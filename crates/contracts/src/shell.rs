@@ -1,0 +1,97 @@
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ShellState {
+    pub version: u8,
+    pub tabs: Vec<String>,
+    pub active_tab: usize,
+    pub sidebar_width: u16,
+    pub preview_width: u16,
+    pub sidebar_open: bool,
+    pub preview_open: bool,
+    pub width: u32,
+    pub height: u32,
+    pub x: Option<i32>,
+    pub y: Option<i32>,
+    pub maximized: bool,
+}
+impl Default for ShellState {
+    fn default() -> Self {
+        Self {
+            version: 1,
+            tabs: vec!["Home".into()],
+            active_tab: 0,
+            sidebar_width: 200,
+            preview_width: 260,
+            sidebar_open: true,
+            preview_open: true,
+            width: 1100,
+            height: 760,
+            x: None,
+            y: None,
+            maximized: false,
+        }
+    }
+}
+impl ShellState {
+    pub fn valid(&self) -> bool {
+        self.version == 1
+            && !self.tabs.is_empty()
+            && self.tabs.len() <= 32
+            && self.active_tab < self.tabs.len()
+            && self
+                .tabs
+                .iter()
+                .all(|s| !s.is_empty() && s.len() <= 4096 && !s.contains('\0'))
+            && (140..=360).contains(&self.sidebar_width)
+            && (180..=400).contains(&self.preview_width)
+            && (640..=16384).contains(&self.width)
+            && (480..=16384).contains(&self.height)
+    }
+}
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SaveShellRequest {
+    pub version: u8,
+    pub request_id: String,
+    pub state: ShellState,
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ShellProbeRequest {
+    pub version: u8,
+    pub request_id: String,
+    pub frames: u32,
+    pub max_frame_ms: f64,
+    pub interactions: u32,
+    pub active_jobs: u32,
+    pub restored: bool,
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ShellVolumes {
+    pub labels: Vec<String>,
+    pub complete: bool,
+    pub unavailable_count: usize,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn bounds_workspace_state() {
+        let mut s = ShellState::default();
+        assert!(s.valid());
+        s.tabs = vec![];
+        assert!(!s.valid());
+        s = ShellState::default();
+        s.width = u32::MAX;
+        assert!(!s.valid());
+        s = ShellState::default();
+        s.active_tab = 1;
+        assert!(!s.valid());
+    }
+}

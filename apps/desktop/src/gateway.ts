@@ -1,0 +1,85 @@
+import { invoke, isTauri } from '@tauri-apps/api/core';
+import { parseStatus, type FoundationStatus, type FoundationRequest } from '@explorer/contracts';
+function request(): FoundationRequest {
+  return { version: 1, requestId: crypto.randomUUID() };
+}
+export async function getStatus(): Promise<FoundationStatus> {
+  if (!isTauri()) throw new Error('Native desktop required');
+  return parseStatus(await invoke<unknown>('foundation_status', { request: request() }));
+}
+export async function announceReady(): Promise<void> {
+  await invoke('frontend_ready', { request: request() });
+}
+
+import { listen } from '@tauri-apps/api/event';
+import {
+  parseVolumes,
+  parseShell,
+  parseTaskManager,
+  type ShellState,
+  type SaveShellRequest,
+  type TaskManagerRequest,
+  type TaskControlRequest,
+} from '@explorer/contracts';
+export async function restoreShell() {
+  if (!isTauri()) throw new Error('Native desktop required');
+  return parseShell(await invoke<unknown>('shell_restore', { request: request() }));
+}
+export async function saveShell(state: ShellState) {
+  const payload: SaveShellRequest = { ...request(), state };
+  await invoke('shell_save', { request: payload });
+}
+export async function taskStatus() {
+  const payload: TaskManagerRequest = { ...request(), afterSequence: '0' };
+  return parseTaskManager(await invoke<unknown>('task_manager_status', { request: payload }));
+}
+export async function controlTask(jobId: string, action: TaskControlRequest['action']) {
+  const payload: TaskControlRequest = { ...request(), jobId, action };
+  await invoke('task_manager_control', { request: payload });
+}
+export async function simulateJob() {
+  await invoke('simulate_job', { request: request() });
+}
+export async function quitShell() {
+  await invoke('shell_quit', { request: request() });
+}
+export async function shellEvents(command: (id: string) => void, changed: () => void) {
+  if (!isTauri()) return () => {};
+  const stops: (() => void)[] = [];
+  try {
+    stops.push(
+      await listen<unknown>('shell-command', (e) => {
+        if (typeof e.payload === 'string') command(e.payload);
+      }),
+    );
+    for (const event of ['tauri://resize', 'tauri://move'])
+      stops.push(await listen(event, changed));
+  } catch (error) {
+    stops.forEach((stop) => stop());
+    throw error;
+  }
+  return () => stops.forEach((stop) => stop());
+}
+
+export async function reportProbe(
+  metrics: Omit<import('@explorer/contracts').ShellProbeRequest, 'version' | 'requestId'>,
+) {
+  await invoke('shell_probe', { request: { ...request(), ...metrics } });
+}
+
+export async function loadVolumes() {
+  return parseVolumes(await invoke<unknown>('shell_volumes', { request: request() }));
+}
+
+import { parseBrowse, type BrowseRequest } from '@explorer/contracts';
+export async function browseDirectory(options: Omit<BrowseRequest, 'version' | 'requestId'>) {
+  if (!isTauri()) throw new Error('Open the native desktop application to browse files.');
+  return parseBrowse(
+    await invoke<unknown>('browse_directory', { request: { ...request(), ...options } }),
+  );
+}
+
+import { parseUsage, type BrowsePage } from '@explorer/contracts';
+export async function storageUsage(root: BrowsePage['path'] | null = null) {
+  return parseUsage(await invoke<unknown>('storage_usage', { request: { ...request(), root } }));
+}

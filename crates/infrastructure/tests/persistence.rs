@@ -1,0 +1,401 @@
+use explorer_domain::{platform::NativePath, storage::*};
+use explorer_infrastructure::{
+    cache::*,
+    storage::{Database, worker::StorageWorker},
+};
+use std::{sync::Arc, time::Duration};
+fn record(key: &str) -> Record {
+    Record {
+        key: key.into(),
+        payload_version: 1,
+        json: r#"{"rating":4,"value":"local"}"#.into(),
+        path: Some(NativePath::Unix(vec![b'/', 255])),
+        revision: 0,
+        updated_at: 0,
+    }
+}
+fn put(collection: Collection, key: &str) -> Mutation {
+    Mutation::Put {
+        collection,
+        record: record(key),
+        expected_revision: None,
+    }
+}
+fn limit(entries: usize) -> CacheLimit {
+    CacheLimit {
+        entries,
+        bytes: 4096,
+        ttl: Duration::from_secs(60),
+    }
+}
+#[test]
+fn all_collections_survive_restart_and_native_paths_round_trip() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("state.db");
+    let db = Database::open(&path).unwrap();
+    db.apply(
+        &Collection::ALL
+            .into_iter()
+            .map(|c| put(c, "first"))
+            .collect::<Vec<_>>(),
+    )
+    .unwrap();
+    let mut windows = record("windows");
+    windows.path = Some(NativePath::Windows(vec![0xd800, 0x5c, 0x1234]));
+    db.apply(&[Mutation::Put {
+        collection: Collection::Bookmarks,
+        record: windows.clone(),
+        expected_revision: None,
+    }])
+    .unwrap();
+    drop(db);
+    let db = Database::open(&path).unwrap();
+    for c in Collection::ALL {
+        let stored = db.get(c, "first").unwrap().unwrap();
+        assert_eq!(stored.path, record("first").path);
+        assert_eq!(stored.revision, 1);
+    }
+    assert_eq!(
+        db.get(Collection::Bookmarks, "windows")
+            .unwrap()
+            .unwrap()
+            .path,
+        windows.path
+    );
+    assert_eq!(
+        db.list(Collection::Bookmarks, "first", 1).unwrap()[0].key,
+        "windows"
+    );
+    assert!(db.list(Collection::Bookmarks, "", 1001).is_err());
+    db.integrity_check().unwrap();
+    let connection = rusqlite::Connection::open(path).unwrap();
+    assert_eq!(
+        connection
+            .query_row("PRAGMA journal_mode", [], |r| r.get::<_, String>(0))
+            .unwrap(),
+        "wal"
+    );
+}
+#[test]
+fn conflicts_and_invalid_payload_roll_back_entire_batch() {
+    let temp = tempfile::tempdir().unwrap();
+    let db = Database::open(&temp.path().join("state.db")).unwrap();
+    db.apply(&[put(Collection::Favorites, "existing")]).unwrap();
+    assert_eq!(
+        db.apply(&[
+            put(Collection::Tags, "rolled-back"),
+            put(Collection::Favorites, "existing")
+        ]),
+        Err(StorageError::Conflict)
+    );
+    assert!(db.get(Collection::Tags, "rolled-back").unwrap().is_none());
+    let mut invalid = record("bad");
+    invalid.json = "not json".into();
+    assert!(
+        db.apply(&[
+            put(Collection::Tags, "also-rolled-back"),
+            Mutation::Put {
+                collection: Collection::Tags,
+                record: invalid,
+                expected_revision: None
+            }
+        ])
+        .is_err()
+    );
+    assert!(
+        db.get(Collection::Tags, "also-rolled-back")
+            .unwrap()
+            .is_none()
+    );
+    db.apply(&[Mutation::Put {
+        collection: Collection::Favorites,
+        record: record("existing"),
+        expected_revision: Some(1),
+    }])
+    .unwrap();
+    assert_eq!(
+        db.get(Collection::Favorites, "existing")
+            .unwrap()
+            .unwrap()
+            .revision,
+        2
+    );
+    assert_eq!(
+        db.apply(&[Mutation::Delete {
+            collection: Collection::Favorites,
+            key: "existing".into(),
+            expected_revision: 1
+        }]),
+        Err(StorageError::Conflict)
+    );
+}
+#[test]
+fn backup_includes_wal_and_recovery_preserves_original() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("state.db");
+    let backup = temp.path().join("backup.db");
+    let db = Database::open(&path).unwrap();
+    db.apply(&[put(Collection::WorkspaceLayouts, "layout")])
+        .unwrap();
+    db.backup(&backup).unwrap();
+    assert!(db.backup(&backup).is_err());
+    drop(db);
+    std::fs::write(&path, b"damaged database").unwrap();
+    assert!(Database::open(&path).is_err());
+    let recovered = Database::recover(&backup, &temp.path().join("recovered.db")).unwrap();
+    assert!(
+        recovered
+            .get(Collection::WorkspaceLayouts, "layout")
+            .unwrap()
+            .is_some()
+    );
+    assert_eq!(std::fs::read(&path).unwrap(), b"damaged database");
+    assert!(Database::recover(&path, &temp.path().join("invalid.db")).is_err());
+}
+#[test]
+fn reject_future_schema_and_changed_migration_history() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("state.db");
+    drop(Database::open(&path).unwrap());
+    let connection = rusqlite::Connection::open(&path).unwrap();
+    connection
+        .execute(
+            "UPDATE schema_migrations SET checksum='tampered' WHERE version=1",
+            [],
+        )
+        .unwrap();
+    drop(connection);
+    assert!(matches!(
+        Database::open(&path),
+        Err(StorageError::Incompatible)
+    ));
+    let future = temp.path().join("future.db");
+    let c = rusqlite::Connection::open(&future).unwrap();
+    c.execute_batch("PRAGMA user_version=999;").unwrap();
+    drop(c);
+    assert!(matches!(
+        Database::open(&future),
+        Err(StorageError::Incompatible)
+    ));
+}
+#[test]
+fn concurrent_connections_cannot_lose_updates() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("state.db");
+    let db = Database::open(&path).unwrap();
+    db.apply(&[put(Collection::UserPreferences, "theme")])
+        .unwrap();
+    let other = Database::open(&path).unwrap();
+    let a = std::thread::spawn(move || {
+        db.apply(&[Mutation::Put {
+            collection: Collection::UserPreferences,
+            record: record("theme"),
+            expected_revision: Some(1),
+        }])
+    });
+    let b = std::thread::spawn(move || {
+        other.apply(&[Mutation::Put {
+            collection: Collection::UserPreferences,
+            record: record("theme"),
+            expected_revision: Some(1),
+        }])
+    });
+    let results = [a.join().unwrap(), b.join().unwrap()];
+    assert_eq!(results.iter().filter(|r| r.is_ok()).count(), 1);
+}
+#[test]
+fn memory_lru_limits_ttl_generation_and_stats() {
+    let mut cache = MemoryCache::new(limit(2));
+    for key in [b"a", b"b"] {
+        cache.put(key.to_vec(), b"v1".to_vec(), Arc::from(&b"value"[..]));
+    }
+    assert!(cache.get(b"a", b"v1").is_some());
+    cache.put(b"c".to_vec(), b"v1".to_vec(), Arc::from(&b"value"[..]));
+    assert!(cache.get(b"b", b"v1").is_none());
+    assert!(cache.get(b"a", b"v2").is_none());
+    assert_eq!(cache.stats().evictions, 1);
+    assert_eq!(cache.stats().hit_rate(), 1.0 / 3.0);
+    cache.set_limit(CacheLimit {
+        entries: 1,
+        bytes: 1,
+        ttl: Duration::ZERO,
+    });
+    cache.put(vec![1], vec![], Arc::from(&b"huge"[..]));
+    assert_eq!(cache.stats().entries, 0);
+    cache.set_limit(CacheLimit {
+        ttl: Duration::ZERO,
+        ..limit(2)
+    });
+    cache.put(vec![1], vec![], Arc::from(&b"small"[..]));
+    assert!(cache.get(&[1], &[]).is_none());
+}
+#[test]
+fn disk_restart_lru_corruption_and_tier_promotion() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("cache.db");
+    let mut cache = DiskThumbnailCache::open(&path, limit(2)).unwrap();
+    cache.put(b"a", b"v1", b"image-a").unwrap();
+    cache.put(b"b", b"v1", b"image-b").unwrap();
+    assert!(cache.get(b"a", b"v1").unwrap().is_some());
+    cache.put(b"c", b"v1", b"image-c").unwrap();
+    assert!(cache.get(b"b", b"v1").unwrap().is_none());
+    drop(cache);
+    let mut manager = CacheManager::open(
+        &path,
+        CacheConfig {
+            disk: limit(2),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert!(manager.thumbnail(b"a", b"v1").unwrap().is_some());
+    assert!(manager.thumbnail(b"a", b"v1").unwrap().is_some());
+    assert_eq!(manager.thumbnails.stats().hits, 1);
+    manager.invalidate(b"a").unwrap();
+    assert!(manager.thumbnail(b"a", b"v1").unwrap().is_none());
+    drop(manager);
+    let c = rusqlite::Connection::open(&path).unwrap();
+    c.execute("UPDATE thumbnails SET payload=x'00' WHERE key=x'63'", [])
+        .unwrap();
+    drop(c);
+    let mut cache = DiskThumbnailCache::open(&path, limit(2)).unwrap();
+    assert!(cache.get(b"c", b"v1").unwrap().is_none());
+    assert_eq!(cache.stats().corruptions, 1);
+    drop(cache);
+    std::fs::write(&path, b"corrupted cache").unwrap();
+    let cache = DiskThumbnailCache::open(&path, limit(2)).unwrap();
+    assert_eq!(cache.stats().corruptions, 1);
+    assert_eq!(cache.stats().entries, 0);
+}
+#[test]
+fn worker_persists_and_survives_failed_requests() {
+    let temp = tempfile::tempdir().unwrap();
+    let worker = StorageWorker::start(
+        temp.path().join("data"),
+        temp.path().join("cache"),
+        Default::default(),
+    )
+    .unwrap();
+    worker
+        .submit(|s| s.database.apply(&[put(Collection::SavedSearches, "query")]))
+        .unwrap()
+        .recv()
+        .unwrap()
+        .unwrap();
+    let result = worker
+        .submit::<()>(|_| panic!("isolated request panic"))
+        .unwrap()
+        .recv()
+        .unwrap();
+    assert_eq!(result, Err(StorageError::Unavailable));
+    assert!(
+        worker
+            .submit(|s| s.database.get(Collection::SavedSearches, "query"))
+            .unwrap()
+            .recv()
+            .unwrap()
+            .unwrap()
+            .is_some()
+    );
+    drop(worker);
+}
+
+#[test]
+fn disk_cache_has_exclusive_ownership_and_releases_it_on_drop() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("cache.db");
+    let cache = DiskThumbnailCache::open(&path, limit(2)).unwrap();
+    assert!(matches!(
+        DiskThumbnailCache::open(&path, limit(2)),
+        Err(StorageError::Busy)
+    ));
+    drop(cache);
+    assert!(DiskThumbnailCache::open(&path, limit(2)).is_ok());
+}
+
+#[test]
+fn storage_queue_applies_backpressure_without_dropping_accepted_work() {
+    let temp = tempfile::tempdir().unwrap();
+    let worker = StorageWorker::start(
+        temp.path().join("data"),
+        temp.path().join("cache"),
+        Default::default(),
+    )
+    .unwrap();
+    let (started_send, started_receive) = std::sync::mpsc::channel();
+    let (release_send, release_receive) = std::sync::mpsc::channel();
+    let first = worker
+        .submit(move |_| {
+            started_send.send(()).unwrap();
+            release_receive.recv().unwrap();
+            Ok(())
+        })
+        .unwrap();
+    started_receive.recv().unwrap();
+    let replies: Vec<_> = (0..64)
+        .map(|_| worker.submit(|_| Ok(())).unwrap())
+        .collect();
+    assert!(matches!(worker.submit(|_| Ok(())), Err(StorageError::Busy)));
+    release_send.send(()).unwrap();
+    first.recv().unwrap().unwrap();
+    for reply in replies {
+        reply.recv().unwrap().unwrap();
+    }
+}
+#[test]
+fn invalid_ratings_and_oversized_batches_are_rejected() {
+    let temp = tempfile::tempdir().unwrap();
+    let db = Database::open(&temp.path().join("state.db")).unwrap();
+    for json in [
+        r#"{"rating":6}"#,
+        r#"{"rating":"5"}"#,
+        r#"{}"#,
+        r#"{"rating":2.5}"#,
+    ] {
+        let mut value = record("rating");
+        value.json = json.into();
+        assert!(
+            db.apply(&[Mutation::Put {
+                collection: Collection::Ratings,
+                record: value,
+                expected_revision: None
+            }])
+            .is_err()
+        );
+    }
+    assert!(
+        db.apply(
+            &(0..1001)
+                .map(|i| put(Collection::Tags, &i.to_string()))
+                .collect::<Vec<_>>()
+        )
+        .is_err()
+    );
+    assert!(db.list(Collection::Tags, "", 1).unwrap().is_empty());
+}
+#[test]
+fn large_pages_stop_at_byte_budget_and_resume_without_skipping_rows() {
+    let temp = tempfile::tempdir().unwrap();
+    let db = Database::open(&temp.path().join("state.db")).unwrap();
+    for batch in 0..2 {
+        let mutations: Vec<_> = (0..9)
+            .map(|i| {
+                let mut value = record(&format!("{:03}", batch * 9 + i));
+                value.json = format!("\"{}\"", "a".repeat(1024 * 1024 - 2));
+                Mutation::Put {
+                    collection: Collection::FileMetadata,
+                    record: value,
+                    expected_revision: None,
+                }
+            })
+            .collect();
+        db.apply(&mutations).unwrap();
+    }
+    let page = db.list(Collection::FileMetadata, "", 1000).unwrap();
+    assert!(page.len() < 18);
+    assert!(!page.is_empty());
+    let remaining = db
+        .list(Collection::FileMetadata, &page.last().unwrap().key, 1000)
+        .unwrap();
+    assert_eq!(page.len() + remaining.len(), 18);
+}

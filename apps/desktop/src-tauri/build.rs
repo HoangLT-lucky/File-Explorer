@@ -1,0 +1,17 @@
+fn main() {
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
+        tauri_build::AppManifest::new().commands(&[
+            "shell_volumes",
+            "shell_probe",
+            "shell_restore",
+            "shell_save",
+            "shell_quit",
+            "simulate_job",
+            "foundation_status",
+            "frontend_ready",
+            "task_manager_status",
+            "task_manager_control",
+        ]),
+    ))
+    .expect("Tauri configuration and permission generation must succeed");
+}

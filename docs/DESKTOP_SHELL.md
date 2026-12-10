@@ -1,0 +1,66 @@
+# Desktop application shell
+
+Phase 06 implements a native-decorated Tauri window with a tab strip, navigation toolbar,
+address field, global workspace search, navigation sidebar, main content, preview/properties
+panel, status bar and background-task drawer. The preview has an explicit unselected state;
+file enumeration, file previews and indexed file search remain later integration work.
+
+## Ownership and lifecycle
+
+`App.tsx` renders presentation state. `shell/controller.ts` owns workspace navigation,
+commands, notifications, serialized saves and lifecycle coordination. `gateway.ts` is the
+only presentation IPC adapter. No React component performs filesystem operations.
+Rust command adapters validate requests and marshal bounded responses. The existing native
+volume provider performs discovery on a blocking worker with single-flight admission.
+The existing central job manager runs the synthetic CPU workload and supports cancellation.
+
+Startup restores a validated workspace from the Phase 05 SQLite storage worker, restores
+logical window geometry, checks monitor visibility before positioning, and acknowledges
+renderer readiness. Invalid or incompatible layout payloads fall back to defaults. Storage
+initialization failure preserves existing data and terminates with a failure exit code.
+
+Workspace changes and window move/resize events debounce saves by 250 ms. Saves are serialized
+and use the bounded storage queue. Native geometry is sampled in Rust rather than trusted
+from JavaScript. Maximized windows preserve the last saved normal geometry. Close requests,
+menu Quit and the platform primary-modifier Quit shortcut route through save-before-exit.
+A failed save keeps the window open and shows a retryable notification. The Rust runtime
+cancels jobs on exit and joins the workers after the event loop; storage drains queued work
+and checkpoints on drop. Forced termination cannot guarantee the last debounced edit.
+
+## Interaction contracts
+
+- At most 32 tabs; at most 100 in-session history entries per tab.
+- Sidebar width 140–360 logical pixels; preview width 180–400. Pointer capture and keyboard
+  arrows support resizing. Both panels can collapse; geometry and visibility persist.
+- One command registry drives toolbar, native menus, application menu, context menu and
+  keyboard shortcuts. Primary modifier is Command on macOS and Control on Windows.
+- Context menus accept pointer activation and Shift+F10; arrows navigate, Escape dismisses,
+  and focus returns to the invoking control. Native Edit menu preserves standard clipboard
+  and undo behavior for text fields.
+- Notifications are bounded to four visible messages and identical messages are coalesced.
+- Task snapshots poll sequentially every 500 ms, never with overlapping requests. Snapshots
+  are bounded by the existing job manager retention policy; the drawer can cancel active work.
+- Loading, empty, unavailable desktop/location/volume, partial-volume discovery and offline
+  states are explicit. Offline detection reports webview network state, not filesystem reachability.
+- Global search currently filters workspace tab locations. It does not claim to search files.
+- Address navigation stores location text, never converts display strings into filesystem authority.
+
+## Limits and security
+
+All new commands validate main-window identity, protocol version and request IDs. Rust denies
+unknown request fields; generated TypeScript and CSP-safe runtime validators mirror Rust
+schemas. Workspace dimensions, tab count, path-text length and active index are bounded.
+The frontend has no unrestricted file, shell, HTTP or process capabilities. Volume responses
+contain at most 256 display labels of 256 characters. Native menu events execute registered
+commands only. Probe reporting is accepted only in an isolated `--smoke-test` run.
+
+Window state currently belongs to the single `main` window. Separate independent windows,
+full-text file search, connected file selection/previews and file listing are not implemented
+in this shell phase. Native Windows behavior and monitor hot-plug need platform qualification.
+
+## Verification
+
+See [Phase 06 validation](PHASE06_VALIDATION.md). The native smoke test performs a CPU-bound
+Rust background job, 120 animation frames and eight React tab-click interactions, then saves
+and restores tabs through SQLite. The acceptance threshold is a maximum frame interval below
+250 ms, at least one active native job, all eight interactions and a successful restore.

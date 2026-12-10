@@ -1,0 +1,63 @@
+# Architectural risks, limitations and decision gates
+
+> Phase 07.3 remains incomplete. Real browsing and bounded storage scanning are now connected, superseding older statements that all browsing is disconnected. Native screenshots are blocked by the host capture environment; full media/operations/usage-history/global-search features remain absent. See [current limitations](PHASE073_VALIDATION.md).
+
+Phase 06 shell: one persisted main window; file listing, file selection/previews and indexed search are not wired yet. Global search filters workspace locations. Native volume discovery is explicit refresh, not hot-plug subscription. Navigation history is session-only. Forced termination may lose changes in the 250 ms debounce window. Windows and mixed-DPI monitor hot-plug behavior need native validation. See [shell details](DESKTOP_SHELL.md).
+
+> Phase 05 remaining limits: feature producers and watcher wiring are deferred; backups/quarantines require explicit retention maintenance; disk quotas exclude SQLite page overhead; Windows runtime is unverified. [Full limits](PHASE05_VALIDATION.md).
+
+> Phase 01 update: the following is the Phase 00 design baseline. See [implemented foundation](FOUNDATION.md), [development workflow](DEVELOPMENT.md) and [current validation evidence](PHASE01_VALIDATION.md) for the executable subset and current status. Historical statements about the absence of code or CI describe Phase 00.
+
+Status: Phase 00 proposal, 2026-12-03. No application bugs are reported because no application exists. Risk owners below are roles to assign when implementation starts.
+
+| ID   | Risk / severity                                                         | Mitigation and decision gate                                                                         | Owner                    |
+| ---- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------ |
+| R-01 | Native webview memory/accessibility diverges; high                      | Phase 01 native prototype and process-tree budget; fail gate and revise architecture if target unmet | Desktop/UI lead          |
+| R-02 | File-operation races or crash uncertainty cause data loss; critical     | Handle-based validation, per-item journal, explicit conflicts, fault injection before Phase 03 exit  | Rust/platform lead       |
+| R-03 | Decoder sandbox ineffective or incompatible with distribution; critical | Phase 04 OS confinement proof; disable high-risk formats until qualified                             | Security/platform lead   |
+| R-04 | SQLite/Tantivy drift or rebuild disk exhaustion; high                   | Outbox replay, generation checkpoints, quota/headroom checks and crash tests / 05                    | Storage/search lead      |
+| R-05 | Huge directory sorting or UI selection exceeds RAM; high                | Disk-backed snapshots, keyset paging, backend selection tokens / 02, 05                              | Performance lead         |
+| R-06 | Network calls cannot be promptly cancelled; high                        | Per-volume admission/circuit breaker, honest pending state, no forced thread termination / 02–03     | Platform lead            |
+| R-07 | Non-UTF-8, case, normalization and reparse differences; high            | Lossless paths and per-volume policies, native fixtures / 02–03                                      | Platform lead            |
+| R-08 | Codec licenses/patents and transitive supply chain; high                | No unreviewed bundle; SBOM/build-flag/distribution review before enabling format / 04, 06, 08        | Release/security lead    |
+| R-09 | RAW rendering/color coverage disappoints photographers; medium          | Published camera/format matrix, embedded-preview labels, reference ICC tests / 06                    | Media/product lead       |
+| R-10 | Disk usage overstates reclaimable space; high                           | Separate logical/allocated/unique estimates; account for links and unknown shared extents / 07       | Storage lead             |
+| R-11 | OS minimum and Intel support age before release; medium                 | Recheck security servicing and dependency compatibility; ADR for minimum change / 01, 08             | Release lead             |
+| R-12 | Broad scope delays a reliable core; high                                | Strict MVP/production boundaries and explicit future gates / all phases                              | Product lead             |
+| R-13 | Test driver/debug capability ships accidentally; critical               | Build-feature separation plus release artifact inspection / 01, 08                                   | Security/release lead    |
+| R-14 | Backup/migration or updater loses durable user data; high               | Consistent backup, schema compatibility checks, interrupted update rehearsal / 05, 08                | Persistence/release lead |
+
+## Open decisions
+
+- Assign implementation/release/security owners and choose product distribution license before dependency adoption commits to incompatible licensing.
+- Confirm camera/RAW/PDF/audio-video target corpus before Phase 06; “universal” does not define coverage.
+- Validate macOS sandboxed helper packaging and Windows restricted worker model in Phase 04.
+- Resolve UI test harness versions and availability of native macOS Intel/Windows 11 infrastructure in Phase 01.
+- Choose signed distribution and update channel by Phase 08; store support is not assumed.
+- Confirm first localization languages and validate layout expansion before production; baseline English is a planning assumption.
+
+## Known limitations and technical debt
+
+No executable, test suite, CI pipeline, exact version pins, measured baseline or native compatibility results exist. Performance budgets/hardware estimates need calibration. Product usability findings are documentation-based hypotheses, not user-study results. Proprietary application internals are unknown. No plugin/remote connector/privileged index security design is approved. Schema and IPC designs are logical specifications and require contract fixtures before implementation can claim compliance.
+
+These are planned validation obligations, not hidden passes. Critical design risks are explicitly contained by disable/fail-closed gates; unresolved critical implementation defects must halt progression. Recommended next action, only when requested: Phase 01 foundation and feasibility work.
+
+## Phase 01 residual dependency notice
+
+RustSec reports no vulnerabilities in the resolved lockfile, but RUSTSEC-2026-0543 identifies transitive `chrono 0.4.45` as unmaintained (through `serde_with` in the lockfile; not active in the local macOS inverse dependency tree). Track upstream replacement and inspect other target graphs before production. No suppression was added. See PHASE01_VALIDATION.md for current platform and accessibility limits.
+
+## Phase 02 qualification limits
+
+Native Windows runtime, macOS Intel, physical external/network devices, Windows junctions and live disconnection remain unverified locally. Windows adapter library and probe cross-compile on both architectures; full cross-target test/benchmark compilation requires a Microsoft SDK unavailable on this Mac. CI runs native tests, probes and builds. Native clipboard multi-format writes are not transactional; Windows recycle restore tokens are not implemented. macOS ACL presence is unknown, and non-UTF-8 icons are explicitly unsupported. Native icon extraction and blocked network OS calls require scheduler/main-thread coordination before browsing integration. See [the capability matrix](PHASE02_VALIDATION.md) for precise evidence; prior Phase 00 statements about absent code are historical.
+
+## Phase 03 limits
+
+The filesystem engine freezes observed metadata, not an atomic OS snapshot. It returns explicit partial/truncated results at configured memory/entry caps; disk-backed external sorting and watcher reconciliation remain future work. Native calls on unavailable network storage cannot be forcibly cancelled. Windows/Intel runtime and cold-device benchmark qualification remain pending. macOS repeated-scan RSS stabilized after replacing large contiguous row buffers; a short regression check is included, but this is not an eight-hour memory soak. See [Phase 03 evidence](PHASE03_VALIDATION.md).
+
+## Phase 04 limits
+
+Jobs are in-memory. Pause, cancellation and shutdown depend on cooperative workload steps; native calls cannot be forcibly interrupted. Declared memory budgets are not allocator enforcement. The task-manager screen and future feature workloads remain separate from the implemented contract. Directory scans support cancellation but not pause and report progress at completion. Standalone probes retain their legacy directory pool. Native Windows runtime qualification remains pending. See [background jobs](BACKGROUND_JOBS.md).
+
+## Phase 07 limitations
+
+Native Windows visual validation and VoiceOver/NVDA qualification remain pending. Browser screenshots are review evidence, not pixel-diff baselines. Grid data loading belongs to the caller; its fixed-size cells must use bounded content. Tables are for bounded pages. Nested menus and rich interactive tooltips are not implemented. Appearance preferences are local to the webview, not synchronized live across windows. Existing file browsing/backend integration deferrals remain unchanged.

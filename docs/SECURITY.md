@@ -1,0 +1,70 @@
+# Security and privacy architecture
+
+Phase 06 restricts shell commands to the main window, validates bounded workspace state, and exposes display-only bounded volume summaries. Window geometry comes from native APIs. Synthetic work uses the bounded job manager. The shell adds no filesystem mutation authority. See [shell security review](DESKTOP_SHELL.md).
+
+> Phase 05: prepared value bindings, a closed table-name enum, bounded payloads/batches, lossless paths, revision checks, integrity checks and non-overwriting backups protect local persistence. Derived caches cannot authorize destructive operations. Corrupt cache quarantine is separate from durable data recovery. See [storage security and limits](DATABASE_SCHEMA.md).
+
+> Phase 04: [central background jobs and task manager contract](BACKGROUND_JOBS.md) are implemented. See [validation and limits](PHASE04_VALIDATION.md). Jobs are in-memory; no durable job schema or mutation authorization is added.
+
+> Phase 03: the [filesystem engine](FILESYSTEM_ENGINE.md) implements bounded native enumeration and immutable pagination. See [actual performance and validation](PHASE03_VALIDATION.md). No new frontend filesystem IPC is exposed.
+
+> Phase 02 implementation: see [platform interfaces and native behavior](PLATFORM_LAYER.md) and [capability validation and remaining qualification](PHASE02_VALIDATION.md). Native APIs remain behind Rust application ports; no new frontend filesystem IPC is exposed.
+
+> Phase 01 update: the following is the Phase 00 design baseline. See [implemented foundation](FOUNDATION.md), [development workflow](DEVELOPMENT.md) and [current validation evidence](PHASE01_VALIDATION.md) for the executable subset and current status. Historical statements about the absence of code or CI describe Phase 00.
+
+Phase 00 design threat review. No implementation has been audited. The trusted computing base is the OS, signed application core, platform adapters and pinned dependencies. All filenames, metadata, archive contents, preview inputs, IPC requests and stored cache bytes are untrusted. A compromised local administrator/OS is outside the protection model; a hostile file or renderer is in scope.
+
+```mermaid
+flowchart TD
+  Files[Untrusted files and network volumes] --> Worker[Restricted decoding helper]
+  Files --> FS[Validated filesystem adapter]
+  UI[Potentially compromised renderer] --> Auth[IPC validation and authorization]
+  Auth --> Core[Trusted operation services]
+  Core --> FS
+  Core --> State[(Private local state)]
+  Core --> Broker[Handle and asset broker]
+  Broker --> Worker
+  Worker --> Broker
+  Broker -->|bounded rendered output| UI
+```
+
+## Threats and required controls
+
+| Threat                                   | Control                                                                                                                                                                                                         | Verification / gate                                                                   |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Renderer invokes unauthorized read/write | Per-window least-privilege capabilities, backend root/session authorization, opaque references, separate read/mutation commands; no generic shell/fs/SQL plugin exposed                                         | Forged refs, wrong window, stale plan and oversized payload tests / 01, 03            |
+| Script injection via names or preview    | Treat names as text; strict CSP without remote scripts; no raw HTML/SVG execution; prohibit navigation to untrusted content in privileged webviews                                                              | XSS corpus, CSP tests, link protocol tests / 02, 04                                   |
+| Path traversal or symlink/reparse race   | Handle-relative operations where supported, no-follow opens, destination containment checks at use time, revalidate identity; reject uncertain operations                                                       | Adversarial concurrent link swaps / 03, 06                                            |
+| Archive extraction escape/bomb           | Validate every entry including symlinks, absolute/UNC/drive-relative paths, alternate stream names and case collisions; extract into restricted staging; size/count/depth/ratio/time caps; bounded publish plan | Malicious archive corpus and disk-full tests / 06                                     |
+| Decoder compromise                       | Dedicated process plus enforced OS filesystem/network/process restrictions, minimal inherited handles, no shell, memory/time/output caps                                                                        | Attempt forbidden reads/writes/network and helper escape probes on both OSes / 04, 06 |
+| Content or metadata leak                 | Per-user cache ACLs, no outbound content/telemetry, redacted logs, scope filtering; explicit purge workflow                                                                                                     | Network-denial and log/privacy tests / 01, 08                                         |
+| Unsafe deletion/overwrite                | Explicit plan confirmation, version revalidation, no silent replacement, native Trash, permanent-delete confirmation, source preservation until verified move                                                   | Fault injection and stale-plan regression / 03, 07                                    |
+| Untrusted cache/index                    | Validate schema/length; never execute cached bytes; cache does not authorize operations; corrupt derived data is rebuilt                                                                                        | Corruption tests / 04–05                                                              |
+| Supply-chain or update substitution      | Lockfiles, SBOM, pinned CI actions by reviewed commit at implementation, signed packages and authenticated update metadata/artifacts; no rollback across unsafe schemas                                         | Dependency/license review and tampered update tests / 08                              |
+| Resource starvation                      | Global/per-root quotas, backpressure, bounded queries, cancellation, worker deadline and circuit breaker                                                                                                        | Stress and malformed input tests / every phase                                        |
+
+## Authorization and operation safety
+
+OS permissions remain authoritative. User navigation may establish a root access context through trusted native selection or an explicit address request; that context is narrower than unrestricted renderer access. Store grants with session/root policy and revoke on root removal or window close. Indexing needs its own selected roots; browsing does not automatically start a full-home content index. Explicit Open With may pass a file to an OS application only after user intent and validated target protocol.
+
+No normal task requests administrator rights. macOS privacy restrictions must yield actionable denial, not an automatic Full Disk Access requirement. Full Disk Access is not a substitute for application scoping. Network credentials remain with OS-mounted shares in MVP. Future connectors require OS credential storage and a new threat model.
+
+Use OS-specific file handles and identity checks to resist TOCTOU; simple canonicalize-then-open is insufficient. If an adapter cannot prove a sensitive mutation is contained, fail closed and explain it. Permanent deletion is never a storage recommendation side effect.
+
+## Preview isolation qualification
+
+Windows candidate: restricted token/AppContainer where feasible, Job Object resource/process limits and explicit inherited handle allowlist. macOS candidate: appropriately signed sandboxed helper/XPC service with constrained entitlements and brokered input. Both need Phase 04 prototypes; naming an API is not evidence of an effective sandbox. No reliance on undocumented sandbox APIs as the production strategy. Native preview provider confinement must be established separately.
+
+Require tests showing the helper cannot read a canary outside its input scope, write outside its output scope, create unauthorized children or access the network. If the chosen packaging model cannot meet these requirements, high-risk preview is disabled and a revised ADR is required. Do not silently execute the decoder inside the main process. Worker crash recovery invalidates partial outputs and suppresses repeated failure loops for that file/version.
+
+## Privacy, release and response
+
+Do not extract document content unless the user enables it for a root. Thumbnails, names and EXIF/GPS data are private too. Store state inside per-user application data, never beside source files except explicitly requested sidecars. App-level encryption is deferred; disclose reliance on OS account and disk encryption. Optional diagnostic export previews/redacts its contents before sharing.
+
+Direct signed distribution is the initial proposal. Verify platform signatures/notarization and independent updater authenticity as appropriate; install updates only after durable jobs reach a safe state. Separate test keys from production credentials. A maintainer must triage vulnerability reports, disable affected decoder capabilities if needed, patch/rebuild and document impacted versions. Critical exploitable issues block release; release owner and contact must be assigned by Phase 08.
+
+Residual risks: in-process platform FFI, kernel/network filesystem behavior, compromised system codecs and OS-level search leakage. The design reduces exposure but does not claim immunity. See [risk register](KNOWN_ISSUES.md).
+
+## Phase 07 presentation review
+
+Gallery data is synthetic and development-only. Components render React text, never raw HTML or file URLs; they introduce no IPC capabilities or filesystem operations. Preference JSON is validated to allowlisted theme/density values and storage failures do not prevent use. Existing native permission and operation-confirmation boundaries are unchanged.

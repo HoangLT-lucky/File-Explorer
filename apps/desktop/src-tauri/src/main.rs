@@ -1,0 +1,214 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod browsing;
+mod jobs;
+mod shell;
+mod usage;
+use explorer_application::platform::DesktopProvider;
+use explorer_application::{AppError, FoundationService, validate_request};
+use explorer_contracts::{ApiError, ErrorCode, FoundationRequest, FoundationStatus};
+use explorer_infrastructure::{config::AppConfig, logging};
+use std::sync::atomic::{AtomicBool, Ordering};
+use tauri::{Emitter, Manager, State, WebviewWindow};
+
+struct RuntimeState {
+    quitting: AtomicBool,
+    service: FoundationService,
+    profile: String,
+    smoke: bool,
+    ready: AtomicBool,
+    storage_ready: AtomicBool,
+}
+fn api_error(error: AppError) -> ApiError {
+    let code = match error {
+        AppError::InvalidRequest => ErrorCode::InvalidRequest,
+        AppError::Forbidden => ErrorCode::Forbidden,
+        AppError::Busy => ErrorCode::Busy,
+        AppError::Cancelled => ErrorCode::Cancelled,
+        AppError::Internal => ErrorCode::Internal,
+    };
+    ApiError {
+        code,
+        message: error.to_string(),
+        retryable: error == AppError::Busy,
+    }
+}
+#[tauri::command]
+fn foundation_status(
+    window: WebviewWindow,
+    state: State<'_, RuntimeState>,
+    request: FoundationRequest,
+) -> Result<FoundationStatus, ApiError> {
+    validate_request(window.label(), request.version, &request.request_id).map_err(api_error)?;
+    let limits = state.service.limits();
+    Ok(FoundationStatus {
+        version: 1,
+        request_id: request.request_id,
+        app_version: env!("CARGO_PKG_VERSION").into(),
+        profile: state.profile.clone(),
+        queue_capacity: u16::try_from(limits.queue_capacity())
+            .map_err(|_| api_error(AppError::Internal))?,
+        worker_count: u8::try_from(limits.worker_count())
+            .map_err(|_| api_error(AppError::Internal))?,
+    })
+}
+#[tauri::command]
+fn frontend_ready(
+    window: WebviewWindow,
+    state: State<'_, RuntimeState>,
+    request: FoundationRequest,
+) -> Result<(), ApiError> {
+    validate_request(window.label(), request.version, &request.request_id).map_err(api_error)?;
+    if !state.ready.swap(true, Ordering::AcqRel) {
+        tracing::info!(
+            event = "frontend.ready",
+            "React renderer and IPC handshake ready"
+        );
+        if state.smoke && state.storage_ready.load(Ordering::Acquire) {
+            window.app_handle().exit(0);
+        }
+    }
+    Ok(())
+}
+fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let config = AppConfig::load(
+        cfg!(debug_assertions),
+        std::env::var("EXPLORER_LOG_LEVEL").ok().as_deref(),
+    )?;
+    logging::init(&config.log_level)?;
+    let smoke = std::env::args().any(|argument| argument == "--smoke-test");
+    let limits = config.limits()?;
+    tracing::info!(event = "foundation.start", profile = %config.profile, version = env!("CARGO_PKG_VERSION"), "Starting desktop foundation");
+    let platform = explorer_platform::NativePlatform::default();
+    tracing::debug!(primary_modifier = ?platform.keyboard_conventions().primary, "Native platform provider initialized");
+    let jobs = std::sync::Arc::new(explorer_application::jobs::JobManager::new(
+        Default::default(),
+    )?);
+    let filesystem = explorer_application::filesystem::FilesystemEngine::with_job_manager(
+        std::sync::Arc::new(explorer_platform::NativePlatform::default()),
+        Default::default(),
+        jobs.clone(),
+    )?;
+    let shutdown_jobs = jobs.clone();
+    let join_jobs = jobs.clone();
+    tauri::Builder::default()
+        .manage(jobs)
+        .manage(usage::UsageState::default())
+        .manage(std::sync::Arc::new(filesystem))
+        .manage(std::sync::Arc::new(browsing::BrowseState::default()))
+        .manage(platform)
+        .manage(RuntimeState {
+            quitting: AtomicBool::new(false),
+            service: FoundationService::new(limits),
+            profile: if smoke {
+                "smoke".into()
+            } else {
+                config.profile
+            },
+            smoke,
+            ready: AtomicBool::new(false),
+            storage_ready: AtomicBool::new(false),
+        })
+        .invoke_handler(tauri::generate_handler![
+            browsing::browse_directory,
+            usage::storage_usage,
+            shell::shell_volumes,
+            shell::shell_probe,
+            shell::shell_restore,
+            shell::shell_save,
+            shell::shell_quit,
+            jobs::simulate_job,
+            foundation_status,
+            frontend_ready,
+            jobs::task_manager_status,
+            jobs::task_manager_control
+        ])
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.emit("shell-command", "quit");
+            }
+        })
+        .on_menu_event(|app, event| {
+            let _ = app.emit("shell-command", event.id().as_ref());
+        })
+        .setup(move |app| {
+            shell::menu(app)?;
+            let (data_dir, cache_dir) = if smoke {
+                let scratch = std::env::temp_dir().join(format!(
+                    "explorer-smoke-{}-{}",
+                    std::process::id(),
+                    std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)?
+                        .as_nanos()
+                ));
+                (scratch.join("data"), scratch.join("cache"))
+            } else {
+                (
+                    app.path().app_local_data_dir()?,
+                    app.path().app_cache_dir()?,
+                )
+            };
+            let storage = explorer_infrastructure::storage::worker::StorageWorker::start(
+                data_dir,
+                cache_dir,
+                Default::default(),
+            )?;
+            let initialized = storage.submit(|storage| storage.database.integrity_check())?;
+            let storage_handle = app.handle().clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                if !matches!(initialized.recv(), Ok(Ok(()))) {
+                    tracing::error!(
+                        event = "storage.failed",
+                        "Local storage initialization failed; user data was preserved"
+                    );
+                    storage_handle.exit(1);
+                } else {
+                    tracing::info!(event = "storage.ready", "Local database and caches ready");
+                    let state = storage_handle.state::<RuntimeState>();
+                    state.storage_ready.store(true, Ordering::Release);
+                    if state.smoke && state.ready.load(Ordering::Acquire) {
+                        storage_handle.exit(0);
+                    }
+                }
+            });
+            app.manage(storage);
+            if smoke {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(20));
+                    let state = handle.state::<RuntimeState>();
+                    if !state.ready.load(Ordering::Acquire)
+                        || !state.storage_ready.load(Ordering::Acquire)
+                    {
+                        tracing::error!(event = "frontend.timeout", "Renderer handshake timed out");
+                        handle.exit(1);
+                    }
+                });
+            }
+            Ok(())
+        })
+        .build(tauri::generate_context!())?
+        .run(move |handle, event| {
+            if let tauri::RunEvent::ExitRequested { api, code, .. } = &event {
+                let state = handle.state::<RuntimeState>();
+                if !state.smoke && code.unwrap_or(0) == 0 && !state.quitting.load(Ordering::Acquire)
+                {
+                    api.prevent_exit();
+                    let _ = handle.emit("shell-command", "quit");
+                }
+            }
+            if matches!(event, tauri::RunEvent::Exit) {
+                shutdown_jobs.request_shutdown();
+            }
+        });
+    join_jobs.shutdown();
+    Ok(())
+}
+fn main() {
+    if run().is_err() {
+        eprintln!(
+            "File Explorer could not start. Check the environment and application configuration."
+        );
+        std::process::exit(1);
+    }
+}

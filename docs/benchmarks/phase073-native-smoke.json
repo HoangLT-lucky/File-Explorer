@@ -1,0 +1,19 @@
+{
+  "shellProbe": {
+    "message": "Native shell responsiveness probe",
+    "event": "shell.probe",
+    "frames": 120,
+    "max_frame_ms": 20,
+    "interactions": 8,
+    "active_jobs": 1,
+    "restored": true,
+    "passed": true
+  },
+  "platform": "darwin",
+  "architecture": "arm64",
+  "exitCode": 0,
+  "start": true,
+  "ready": true,
+  "storageReady": true,
+  "durationMs": 2676
+}

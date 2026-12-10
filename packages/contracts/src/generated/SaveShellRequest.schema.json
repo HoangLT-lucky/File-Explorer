@@ -1,0 +1,64 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "SaveShellRequest",
+  "type": "object",
+  "properties": {
+    "requestId": { "type": "string" },
+    "state": { "$ref": "#/definitions/ShellState" },
+    "version": {
+      "type": "integer",
+      "format": "uint8",
+      "maximum": 255,
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false,
+  "required": ["version", "requestId", "state"],
+  "definitions": {
+    "ShellState": {
+      "type": "object",
+      "properties": {
+        "activeTab": { "type": "integer", "format": "uint", "minimum": 0 },
+        "height": { "type": "integer", "format": "uint32", "minimum": 0 },
+        "maximized": { "type": "boolean" },
+        "previewOpen": { "type": "boolean" },
+        "previewWidth": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "sidebarOpen": { "type": "boolean" },
+        "sidebarWidth": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "tabs": { "type": "array", "items": { "type": "string" } },
+        "version": {
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "width": { "type": "integer", "format": "uint32", "minimum": 0 },
+        "x": { "type": ["integer", "null"], "format": "int32" },
+        "y": { "type": ["integer", "null"], "format": "int32" }
+      },
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "tabs",
+        "activeTab",
+        "sidebarWidth",
+        "previewWidth",
+        "sidebarOpen",
+        "previewOpen",
+        "width",
+        "height",
+        "maximized"
+      ]
+    }
+  }
+}

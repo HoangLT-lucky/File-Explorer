@@ -1,0 +1,6 @@
+//! Local persistence, disposable caches, configuration and diagnostics adapters.
+pub mod config;
+pub mod logging;
+
+pub mod cache;
+pub mod storage;

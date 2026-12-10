@@ -1,0 +1,21 @@
+{
+  "arch": "aarch64",
+  "batch_p50_us": 1054,
+  "batch_p95_us": 1488,
+  "batch_size": 500,
+  "churn_hit_rate": 0.0,
+  "disk_hit_rate": 1.0,
+  "disk_read_ms": 75.77425,
+  "disk_reads": 1000,
+  "disk_write_ms": 32.722333,
+  "disk_writes": 100,
+  "memory_accounted_bytes": 530000,
+  "memory_hit_rate": 0.99,
+  "memory_ms": 14.974082999999998,
+  "memory_requests": 100000,
+  "paged_reads_ms": 2.689084,
+  "platform": "macos",
+  "point_reads_ms": 22.449625,
+  "records": 10000,
+  "write_ms": 23.293875
+}

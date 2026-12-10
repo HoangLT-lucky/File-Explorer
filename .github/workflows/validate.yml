@@ -1,0 +1,134 @@
+name: Foundation validation
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: validate-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS ARM64
+            os: macos-15
+            target: aarch64-apple-darwin
+          - name: macOS Intel
+            os: macos-15-intel
+            target: x86_64-apple-darwin
+          - name: Windows x64
+            os: windows-2025
+            target: x86_64-pc-windows-msvc
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '14.0'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+      - run: npm install --global pnpm@11.25.0
+      - run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt --component clippy
+      - run: rustup target add ${{ matrix.target }} --toolchain 1.100.1
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm env:check
+      - run: pnpm build
+      - run: pnpm check
+      - run: pnpm rust:fmt
+      - run: pnpm rust:lint
+      - run: pnpm rust:test
+      - run: pnpm jobs:bench -- --test
+      - name: Persistence and cache benchmark
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          pnpm storage:bench > artifacts/storage-benchmark.jsonl
+      - run: pnpm platform:probe -- --disposable-session
+      - name: Filesystem corpus and enumeration benchmark
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          pnpm fs:bench -- --quick > artifacts/filesystem-benchmark.jsonl
+      - run: pnpm desktop:build ${{ matrix.target }}
+      - name: Native renderer and IPC launch handshake
+        shell: bash
+        run: |
+          binary="target/${{ matrix.target }}/release/explorer-desktop"
+          if [[ "$RUNNER_OS" == "Windows" ]]; then binary="$binary.exe"; fi
+          pnpm desktop:smoke "$binary"
+      - run: pnpm bench -- --test
+      - run: pnpm platform:bench -- --test
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: evidence-${{ matrix.target }}
+          path: artifacts/
+          if-no-files-found: error
+  renderer:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+      - run: npm install --global pnpm@11.25.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install chromium webkit
+      - run: pnpm test:e2e
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: renderer-test-report-${{ matrix.os }}
+          path: playwright-report/
+          if-no-files-found: error
+  windows-arm64:
+    if: vars.ENABLE_WINDOWS_ARM64 == 'true'
+    runs-on: windows-11-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          architecture: arm64
+      - run: npm install --global pnpm@11.25.0
+      - run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt --component clippy
+      - run: rustup target add aarch64-pc-windows-msvc --toolchain 1.100.1
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm check
+      - run: pnpm rust:fmt
+      - run: pnpm rust:lint
+      - run: pnpm rust:test
+      - run: pnpm jobs:bench -- --test
+      - name: Persistence and cache benchmark
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          pnpm storage:bench > artifacts/storage-benchmark.jsonl
+      - run: pnpm platform:probe -- --disposable-session
+      - name: Filesystem corpus and enumeration benchmark
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          pnpm fs:bench -- --quick > artifacts/filesystem-benchmark.jsonl
+      - run: pnpm desktop:build aarch64-pc-windows-msvc
+      - run: pnpm desktop:smoke target/aarch64-pc-windows-msvc/release/explorer-desktop.exe
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: evidence-windows-arm64
+          path: artifacts/
+          if-no-files-found: error

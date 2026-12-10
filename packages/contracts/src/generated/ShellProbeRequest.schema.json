@@ -1,0 +1,29 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ShellProbeRequest",
+  "type": "object",
+  "properties": {
+    "activeJobs": { "type": "integer", "format": "uint32", "minimum": 0 },
+    "frames": { "type": "integer", "format": "uint32", "minimum": 0 },
+    "interactions": { "type": "integer", "format": "uint32", "minimum": 0 },
+    "maxFrameMs": { "type": "number", "format": "double" },
+    "requestId": { "type": "string" },
+    "restored": { "type": "boolean" },
+    "version": {
+      "type": "integer",
+      "format": "uint8",
+      "maximum": 255,
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "requestId",
+    "frames",
+    "maxFrameMs",
+    "interactions",
+    "activeJobs",
+    "restored"
+  ]
+}

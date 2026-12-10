@@ -1,0 +1,46 @@
+# Typed IPC contracts
+
+> Phase 07.3: `BrowseRequest`/`BrowsePage` provide lossless native paths, a retained snapshot ID, bounded 256-entry pages, sorting and filtering. `UsageRequest`/`UsageView` start or inspect one bounded background storage scan; null root reads the retained result without rescanning. All types are generated from Rust with response validators. See [bounds and accounting](PHASE073_VALIDATION.md).
+
+Phase 06 adds `shell_restore(FoundationRequest) → ShellState`, `shell_save(SaveShellRequest) → void`, `shell_quit(FoundationRequest) → void`, `shell_volumes(FoundationRequest) → ShellVolumes`, `simulate_job(FoundationRequest) → void`, and smoke-only `shell_probe(ShellProbeRequest) → void`. Types and runtime validators are generated from Rust. `shell-command` carries a registered command ID; unknown IDs are ignored. Existing task status/control contracts back the task drawer.
+
+> Phase 05 adds no renderer IPC or binary-buffer transport. Database and cache calls stay behind the native storage worker. Existing IPC schemas remain unchanged.
+
+> Phase 04: [central background jobs and task manager contract](BACKGROUND_JOBS.md) are implemented. See [validation and limits](PHASE04_VALIDATION.md). Jobs are in-memory; no durable job schema or mutation authorization is added.
+
+> Phase 03: the [filesystem engine](FILESYSTEM_ENGINE.md) implements bounded native enumeration and immutable pagination. See [actual performance and validation](PHASE03_VALIDATION.md). No new frontend filesystem IPC is exposed.
+
+> Phase 02 implementation: see [platform interfaces and native behavior](PLATFORM_LAYER.md) and [capability validation and remaining qualification](PHASE02_VALIDATION.md). Native APIs remain behind Rust application ports; no new frontend filesystem IPC is exposed.
+
+> Phase 01 update: the following is the Phase 00 design baseline. See [implemented foundation](FOUNDATION.md), [development workflow](DEVELOPMENT.md) and [current validation evidence](PHASE01_VALIDATION.md) for the executable subset and current status. Historical statements about the absence of code or CI describe Phase 00.
+
+Proposed v1 wire specification; not implemented. Rust DTOs are the source of truth; generate TypeScript declarations and a runtime validation schema at build time. Select the generation library in Phase 01 after checking license, unions, integer handling and schema drift. Domain types remain transport-independent.
+
+## Envelope and representation
+
+Command input: `{version:1, requestId:string, payload:...}`. Result is a discriminated union `{ok:true, requestId, value}` or `{ok:false, requestId, error:{code, message, retryable, jobId?, correlationId}}`. Reject unknown command/version and malformed or excessive inputs. Integers potentially exceeding JavaScript's safe integer range (file sizes, identifiers, timestamps in nanoseconds) are decimal strings. Time for display uses UTC ISO-8601; sort uses backend-native values. IDs are opaque strings, never user-provided filesystem authorization.
+
+Renderer receives EntryRef, VolumeRef, displayName, escaped displayPath, kind, versionToken and capabilities. Raw native paths remain backend-only except an explicit import/export API with a tagged lossless encoding. Address-bar text is a requested resolution operation; dialog/address navigation grants are registered by the backend, not invented by renderer code. Arbitrary window IDs supplied in payloads are ignored; session identity comes from the trusted transport.
+
+## Commands
+
+| Command                     | Input                                                                        | Result / policy                                                                  |
+| --------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| browse.open                 | root/entry reference, sort, filter, pageSize ≤ 256                           | snapshotId, generation, first page, nextCursor, completeness                     |
+| browse.page                 | snapshotId, opaque cursor                                                    | bounded page or SnapshotExpired                                                  |
+| selection.create            | snapshot/query reference, explicit IDs or select-all plus bounded exclusions | scoped selectionToken; overflow uses backend selection updates                   |
+| operations.plan             | selectionToken, destinationRef, operation kind                               | planId, revision, conflict summary, warnings; no mutation                        |
+| operations.confirm          | planId, revision, explicit decisions                                         | one-use confirmation tied to session and current plan                            |
+| operations.start            | confirmed plan reference, idempotencyKey                                     | jobId; duplicate key returns existing job, never repeats mutation                |
+| jobs.get / jobs.cancel      | jobId                                                                        | durable state / cancellation requested; cancellation acknowledgement is separate |
+| search.query                | bounded AST or query string ≤ 4 KiB, scopeRef, cursor                        | page ≤ 256, generation, freshness, partial flag                                  |
+| previews.request            | entryRef, version, kind, bounded dimensions                                  | jobId or short-lived read-only assetToken                                        |
+| roots.configure             | authorized selected roots, exclusions                                        | root IDs and indexing estimate; no implicit full-disk grant                      |
+| workspace.update            | revision, bounded preferences                                                | new revision or Conflict                                                         |
+| events.subscribe / snapshot | resource scope and last sequence                                             | subscriptionRef and authoritative snapshot                                       |
+
+Initial IPC limits: command ≤ 256 KiB, page response ≤ 1 MiB (split before limit), ≤ 32 concurrent requests/window, ≤ 8 active subscriptions/window. Cap text fields, recursion and regex/query complexity. Bulk selections are never uploaded as unbounded arrays. Reject or chunk before parsing excessive payloads. Capability checks are independent of TypeScript typing and schema validation.
+
+Event: `{version:1, subscriptionId, sequence, resourceId, generation, kind, payload}`. Sequence is scoped to subscription; reconnect obtains a new subscription and snapshot. Deduplicate repeated sequence values; gap or overflow causes snapshot resynchronization. Progress is lossy; terminal state lives in jobs.get. Commands with stale generations cannot silently target a different entry.
+
+No generic `execute_shell`, unrestricted `read_file`, raw SQL or renderer-selected decoder executable. Assets use private non-file URLs with expiry, content type, no sniffing, byte/range limits and session authorization. Error details do not reveal excluded roots.

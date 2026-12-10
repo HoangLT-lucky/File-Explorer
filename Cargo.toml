@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+members = ["apps/desktop/src-tauri", "crates/domain", "crates/application", "crates/contracts", "crates/infrastructure", "crates/platform"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"
+
+[workspace.dependencies]
+explorer-domain = { path = "crates/domain" }
+explorer-application = { path = "crates/application" }
+explorer-contracts = { path = "crates/contracts" }
+explorer-infrastructure = { path = "crates/infrastructure" }
+explorer-platform = { path = "crates/platform" }
+tauri = { version = "=2.13.0" }
+tauri-build = { version = "=2.8.0" }
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = { version = "=1.0.154" }
+schemars = { version = "=1.2.3" }
+tracing = { version = "=0.1.44" }
+tracing-subscriber = { version = "=0.3.23", features = ["json"] }
+toml = { version = "=0.9.8" }
+criterion = { version = "=0.8.2" }

@@ -1,0 +1,73 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "UsageView",
+  "type": "object",
+  "properties": {
+    "errors": { "type": "string" },
+    "excluded": { "type": "string" },
+    "files": { "type": "string" },
+    "finished": { "type": "boolean" },
+    "jobId": { "type": ["string", "null"] },
+    "nodes": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/UsageNodeView" }
+    },
+    "partial": { "type": "boolean" }
+  },
+  "additionalProperties": false,
+  "required": ["nodes", "files", "errors", "excluded", "partial", "finished"],
+  "definitions": {
+    "BrowsePath": {
+      "description": "Native code units are transported losslessly; labels must never be used as identity.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "Unix": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 0
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": ["Unix"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "Windows": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": ["Windows"]
+        }
+      ]
+    },
+    "UsageNodeView": {
+      "type": "object",
+      "properties": {
+        "bytes": { "type": "string" },
+        "name": { "type": "string" },
+        "parent": {
+          "type": ["integer", "null"],
+          "format": "uint",
+          "minimum": 0
+        },
+        "path": { "$ref": "#/definitions/BrowsePath" }
+      },
+      "additionalProperties": false,
+      "required": ["name", "path", "bytes"]
+    }
+  }
+}

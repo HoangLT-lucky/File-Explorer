@@ -1,0 +1,220 @@
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+}
+.app-shell {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  position: relative;
+  background: var(--content-bg);
+}
+.app-shell .tab-strip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--window-bg);
+  padding: 0 8px;
+  min-height: var(--tab-height);
+  border-bottom: 1px solid var(--separator);
+}
+.app-shell .tab-strip .desktop-tabbar {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 0;
+}
+.app-shell .toolbar {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--separator);
+  flex-shrink: 0;
+}
+.app-shell .toolbar > button {
+  border: 0;
+  background: transparent;
+  width: var(--control-height);
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+}
+.app-shell .address {
+  flex: 1;
+  min-width: 70px;
+}
+.app-shell .address input {
+  width: 100%;
+  background: var(--window-bg);
+  border-color: transparent;
+  font-size: 12px;
+}
+.app-shell #search {
+  width: clamp(100px, 20vw, 230px);
+}
+.app-shell .workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.app-shell .workspace > .shell-sidebar-slot {
+  flex-shrink: 0;
+}
+.app-shell main {
+  flex: 1;
+  min-width: 100px;
+  overflow: auto;
+  padding: 22px;
+  outline-offset: -2px;
+}
+.app-shell h1 {
+  font-size: var(--type-workspace);
+  font-weight: 600;
+  margin: 0;
+  letter-spacing: -0.3px;
+}
+.app-shell .content-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.app-shell .content-heading button {
+  font-size: 11px;
+}
+.app-shell .empty-state {
+  text-align: center;
+  color: var(--text-muted);
+  padding: 60px 18px;
+  max-width: 480px;
+  margin: 25px auto;
+}
+.app-shell .empty-state > span {
+  display: inline-flex;
+  width: 45px;
+  height: 45px;
+  justify-content: center;
+  align-items: center;
+  border-radius: 10px;
+  background: var(--window-bg);
+}
+.app-shell .empty-state > span > svg {
+  width: 25px;
+  height: 25px;
+}
+.app-shell .empty-state h2 {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+.app-shell .empty-state p {
+  font-size: 12px;
+  line-height: 1.7;
+}
+.app-shell .preview {
+  flex-shrink: 0;
+  background: var(--inspector-bg);
+  padding: 16px;
+  overflow: auto;
+  border-left: 1px solid var(--separator);
+}
+.app-shell .preview h2 {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin: 0;
+}
+.app-shell .preview .empty-state {
+  padding: 30px 0;
+}
+.app-shell .status-bar {
+  border-top: 1px solid var(--separator);
+  background: var(--window-bg);
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 12px;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+.app-shell .status-bar label {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+.app-shell .status-bar select {
+  border: 0;
+  min-height: 22px;
+  height: 22px;
+  font-size: 10px;
+  background: transparent;
+  padding-right: 4px;
+}
+.app-shell .status-bar > button {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  font-size: 10px;
+  min-height: 22px;
+}
+.app-shell .banner {
+  padding: 8px 16px;
+  color: var(--warning);
+  background: var(--window-bg);
+  font-size: 12px;
+}
+.app-shell .task-panel {
+  max-height: 220px;
+  overflow: auto;
+  padding: 16px 20px;
+  border-top: 1px solid var(--separator);
+}
+.app-shell .task-panel h2 {
+  font-size: 12px;
+  font-weight: 500;
+}
+.app-shell .task-panel > div {
+  padding: 8px 0;
+}
+.app-shell .notifications {
+  position: absolute;
+  bottom: 44px;
+  right: 16px;
+  max-width: 360px;
+  z-index: 30;
+}
+.app-shell .notifications > div {
+  margin-top: 6px;
+}
+.virtual-viewport {
+  height: 260px;
+  overflow: auto;
+  border: 1px solid var(--separator);
+}
+.virtual-row {
+  padding: 8px 16px;
+}
+.preview-entry {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 15px;
+  color: var(--accent);
+}
+@media (max-width: 800px) {
+  .app-shell .preview {
+    max-width: 23vw;
+  }
+  .app-shell main {
+    padding: 14px;
+  }
+  .app-shell .status-bar label {
+    display: none;
+  }
+}

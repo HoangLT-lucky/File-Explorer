@@ -1,0 +1,78 @@
+# Testing strategy and validation workflow
+
+> Phase 07.3 adds native storage aggregation/exclusion integration tests and `unified-workspace.spec.ts` test-only IPC fixtures. Chromium/WebKit passed 48 checks. Native smoke passed; native screenshot and Windows qualification remain open. See [validation](PHASE073_VALIDATION.md).
+
+Phase 06 tests tab/history bounds, panel resizing, keyboard/context menus, focus restoration, volume failures, durable workspace updates, invalid state and save-before-quit failure recovery. Native smoke now requires frame/interaction/background-job and restored-tab evidence; `pnpm test:e2e` exercises Chromium and WebKit.
+
+> Phase 05 adds persistence/cache integration tests and migration failure tests in explorer-infrastructure. `cargo test --workspace --locked` covers them; `pnpm storage:bench` measures performance. Native smoke now requires both storage and renderer readiness and uses isolated temporary storage. [Evidence](PHASE05_VALIDATION.md).
+
+> Phase 04: [central background jobs and task manager contract](BACKGROUND_JOBS.md) are implemented. See [validation and limits](PHASE04_VALIDATION.md). Jobs are in-memory; no durable job schema or mutation authorization is added.
+
+> Phase 03: the [filesystem engine](FILESYSTEM_ENGINE.md) implements bounded native enumeration and immutable pagination. See [actual performance and validation](PHASE03_VALIDATION.md). No new frontend filesystem IPC is exposed.
+
+> Phase 02 implementation: see [platform interfaces and native behavior](PLATFORM_LAYER.md) and [capability validation and remaining qualification](PHASE02_VALIDATION.md). Native APIs remain behind Rust application ports; no new frontend filesystem IPC is exposed.
+
+> Phase 01 update: the following is the Phase 00 design baseline. See [implemented foundation](FOUNDATION.md), [development workflow](DEVELOPMENT.md) and [current validation evidence](PHASE01_VALIDATION.md) for the executable subset and current status. Historical statements about the absence of code or CI describe Phase 00.
+
+Phase 00 is documentation-only. Rust formatting/lint, TypeScript checking, unit/integration/E2E execution and performance benchmarks are **not applicable yet**, because there is no source, manifest or runnable application. No platform compatibility result is claimed. Document structure and links are checked separately from future runtime tests.
+
+## Test layers and ownership
+
+| Layer                    | Required checks                                                                                                 | Owner module / milestones           |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| Rust unit/property tests | Path identity, plan invariants, collision policies, accounting, query AST and scheduler transitions             | Domain/application / 01–07          |
+| Integration              | Real temporary filesystems, repository transactions, watcher overflow, search replay, native operation adapters | Infrastructure/platform / 02–07     |
+| Frontend components      | Focus, selection, virtualized list semantics, error/partial states, keyboard shortcuts                          | Presentation / 02 onward            |
+| End-to-end               | Browse → preview → select → plan → move/Trash; restart recovery; native clipboard and drag/drop                 | Desktop / 03–08                     |
+| Performance              | Criterion algorithms plus reference-machine end-to-end budgets and concurrency                                  | Application/desktop / 01, 05, 08    |
+| Memory                   | Process-tree memory, bounded cache eviction, cancellation cleanup, 8-hour workload soak                         | Scheduler/media / 04, 08            |
+| Security                 | IPC fuzzing, path races, XSS, malicious archives, decoder confinement, update tampering                         | Shell/platform/helper / 01–08       |
+| Regression               | Every reproducible defect gains a meaningful fixture at the lowest sufficient layer                             | Affected module / all phases        |
+| Cross-platform           | Native macOS arm64/x86_64 and Windows 11 x86_64, filesystem/case/path/metadata matrix                           | Platform / 02, 03, 08               |
+| Accessibility            | VoiceOver/Narrator, keyboard-only, contrast, reduced motion, text zoom, chart alternatives                      | Presentation / 02–08                |
+| Failure recovery         | Process kill at journal boundaries, disk full, corruption, disappearing source, unmount and locked destination  | Operations/persistence / 03, 05, 08 |
+
+No destructive test may target a real user directory. Each fixture root has a generated marker and canonical identity; destructive harnesses refuse roots without it, root directories, home directories and unexpected mounts. Use disposable test accounts/VMs for native Trash/Recycle Bin and OS integration tests. Test race fixtures must remain inside a disposable volume. Test datasets contain synthetic or explicitly licensed samples without private metadata.
+
+## Failure scenarios that block release
+
+1. Copy failure or cancellation preserves source and reports any app-created destination fragment.
+2. Cross-volume move interruption never removes an unverified source; restart does not repeat deletion.
+3. Destination changes after conflict confirmation invalidate the plan.
+4. Symlink/junction replacement cannot redirect a privileged core mutation outside its permitted scope.
+5. Watch overflow and offline drives cannot cause false catalog deletions or claim a complete scan.
+6. Crash between SQLite commit and Tantivy commit/checkpoint yields eventual correct replay without duplicate logical results.
+7. Decoder hangs, malformed dimensions and decompression bombs stay within configured limits; confinement denies outside canaries/network.
+8. Failed migration preserves durable state and refuses unsafe writes; derived index rebuild preserves annotations.
+9. Keyboard/screen-reader users can resolve a collision and cancel a job; virtualized focus does not disappear.
+10. Release packages contain no test driver, debug listener, development keys or unrestricted capability.
+
+## Future CI workflow specification
+
+This is an implementation-ready workflow design, not an active CI file. Phase 01 will add `.github/workflows/validate.yml` once source/build manifests exist. No empty workflow that falsely passes missing tests is installed in Phase 00.
+
+Triggers: pull requests and main-branch pushes; nightly extended fixtures and scheduled dependency review. Concurrency cancels superseded read-only PR builds but never interrupts a release publication. Permissions default to repository contents read; release signing runs separately with protected credentials.
+
+Jobs:
+
+- `rust-policy`: pinned stable Rust + rustfmt/clippy, `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --locked`; audit dependency boundaries and denied unsafe use outside adapters.
+- `frontend`: pinned Node/package manager with frozen lockfile; `pnpm exec tsc --noEmit`, `pnpm lint`, `pnpm exec vitest run`, `pnpm build`; generated IPC drift check. Phase 01 defines these scripts and pins their versions.
+- `windows-core`: Windows hosted runner (record actual OS; typically not Windows 11 desktop), install pinned toolchains/WebView2 prerequisites; run workspace tests and build Tauri bundle. Test NTFS paths, long names, ACL denial, locks and reparse fixtures; permission-dependent tests must report skipped reason explicitly and remain required on dedicated runner.
+- `windows-11-native`: isolated self-hosted disposable Windows 11 25H2 x64 VM/hardware with interactive session, plus current supported feature release. Run real command/native integration and native-webview E2E, Narrator/keyboard checklist, offline startup, standard-user install/uninstall and driver-removal release inspection. Reset VM after run. Do not run untrusted PR code on a persistent privileged runner; use ephemeral runners without secrets.
+- `macos-native`: native arm64 and x86_64 machines/VMs for minimum and current supported releases, WKWebView behavior, TCC denial, Trash, case-sensitive/insensitive volumes, VoiceOver and signed helper confinement. Compile-only cross targets do not satisfy runtime checks.
+- `browser-e2e`: Playwright against the frontend with controlled IPC fixtures, Chromium and WebKit coverage. Label these renderer tests; mocks do not validate the Tauri transport or OS APIs.
+- `native-webview-e2e`: qualify the [Tauri-documented WebdriverIO service](https://v2.tauri.app/develop/tests/webdriver/) on pinned dependencies. Embedded test driver is allowed only in an explicitly test-only build; assert its absence in production. Plain `tauri-driver` alone does not provide macOS WKWebView support.
+- `nightly-stress`: reference machines, real D2/D3 data, fault injection, malformed-media corpus, leak soak and memory/performance reports. Avoid treating noisy shared-runner times as release benchmarks.
+- `release-audit`: SBOM/licenses, vulnerabilities, signed/notarized package validation, update authenticity, migration/rollback constraints and artifact hashes. No deployment occurs without its authorized release workflow.
+
+Uploads: JUnit/test logs, structured benchmark JSON, platform/fixture manifest, privacy-scrubbed traces, screenshots/accessibility audit record and binary checksums. Required jobs must fail if the expected suite or artifact is missing. Cache keys include OS/architecture/toolchain/lockfile; caches are not trusted release artifacts. Retain failure artifacts for investigation without user data.
+
+## Traceability and release evidence
+
+Each test case records requirement ID, phase, fixture, expected result and evidence path. Roadmap gates define acceptance. A milestone report lists passed, failed, skipped and unverified checks separately, remaining defects, measured budgets and follow-up tasks. Critical data-loss/security defects prevent proceeding to another phase. Lower-severity deferrals need explicit impact and scope decisions.
+
+Windows validation in Phase 00: **unverified; no Windows execution performed**. macOS runtime validation: **unverified; no application exists**. The workflow above is the required plan, not evidence of successful runs.
+
+## Phase 07 renderer checks
+
+`pnpm test` includes preference recovery, menu execution and accessible feedback tests. `pnpm test:e2e` includes system/explicit theme, density persistence, reduced motion, modal keyboard wrapping, menu/context keyboard navigation, table sorting, resizing and 100k-grid DOM bounds. Light/dark × compact/comfortable screenshots are attached to the Playwright report. Renderer CI runs on macOS and Windows; screenshots require human review and are not approved golden baselines.

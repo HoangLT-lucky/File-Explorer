@@ -1,0 +1,110 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "TaskManagerStatus",
+  "type": "object",
+  "properties": {
+    "events": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/TaskEvent" }
+    },
+    "jobs": { "type": "array", "items": { "$ref": "#/definitions/JobView" } },
+    "latestSequence": { "type": "string" },
+    "resyncRequired": { "type": "boolean" },
+    "version": {
+      "type": "integer",
+      "format": "uint8",
+      "maximum": 255,
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false,
+  "required": ["version", "latestSequence", "resyncRequired", "jobs", "events"],
+  "definitions": {
+    "JobFailure": {
+      "type": "string",
+      "enum": [
+        "Cancelled",
+        "Transient",
+        "Permanent",
+        "WorkerPanicked",
+        "DependencyFailed"
+      ]
+    },
+    "JobKind": {
+      "type": "string",
+      "enum": [
+        "DirectoryScan",
+        "Thumbnail",
+        "Metadata",
+        "Copy",
+        "Move",
+        "Delete",
+        "Hash",
+        "SearchIndex",
+        "DiskUsage",
+        "DuplicateDetection",
+        "ArchiveExtraction"
+      ]
+    },
+    "JobPriority": {
+      "type": "string",
+      "enum": ["Background", "Normal", "High", "Interactive"]
+    },
+    "JobState": {
+      "type": "string",
+      "enum": [
+        "Queued",
+        "Waiting",
+        "Running",
+        "Cancelling",
+        "PauseRequested",
+        "Paused",
+        "RetryWaiting",
+        "Succeeded",
+        "Failed",
+        "Cancelled"
+      ]
+    },
+    "JobView": {
+      "type": "object",
+      "properties": {
+        "attempt": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "completed": { "type": "string" },
+        "error": {
+          "anyOf": [{ "$ref": "#/definitions/JobFailure" }, { "type": "null" }]
+        },
+        "id": { "type": "string" },
+        "kind": { "$ref": "#/definitions/JobKind" },
+        "pauseSupported": { "type": "boolean" },
+        "priority": { "$ref": "#/definitions/JobPriority" },
+        "state": { "$ref": "#/definitions/JobState" },
+        "total": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "priority",
+        "state",
+        "completed",
+        "attempt",
+        "pauseSupported"
+      ]
+    },
+    "TaskEvent": {
+      "type": "object",
+      "properties": {
+        "job": { "$ref": "#/definitions/JobView" },
+        "removed": { "type": "boolean" },
+        "sequence": { "type": "string" }
+      },
+      "additionalProperties": false,
+      "required": ["removed", "sequence", "job"]
+    }
+  }
+}

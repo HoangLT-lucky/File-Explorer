@@ -1,0 +1,20 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "Foundation diagnostics and background task status/control for the main local window. No filesystem, shell or network permissions.",
+  "windows": ["main"],
+  "permissions": [
+    "allow-foundation-status",
+    "allow-frontend-ready",
+    "allow-task-manager-status",
+    "allow-task-manager-control",
+    "allow-shell-volumes",
+    "allow-shell-probe",
+    "allow-shell-restore",
+    "allow-shell-save",
+    "allow-shell-quit",
+    "allow-simulate-job",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
+  ]
+}

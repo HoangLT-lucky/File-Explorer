@@ -1,0 +1,302 @@
+.app-shell .workspace > main {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.app-shell .app-wordmark {
+  min-width: 170px;
+}
+.app-shell .workspace-switcher {
+  flex-shrink: 0;
+}
+.native-workspace-tools,
+.directory-pagination,
+.analyzer-toolbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--separator);
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.native-workspace-tools > span {
+  flex: 1;
+}
+.native-workspace-tools button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.native-panes {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.native-directory {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.native-directory + .native-directory {
+  border-left: 1px solid var(--separator);
+}
+.native-directory .file-canvas {
+  flex: 1;
+  min-height: 0;
+}
+.native-directory .file-view-header {
+  padding: 14px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.native-path {
+  padding: 0 14px 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.directory-pagination {
+  border-top: 1px solid var(--separator);
+  border-bottom: 0;
+  margin-top: auto;
+  flex-wrap: wrap;
+}
+.native-hint {
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.6;
+  margin: 12px 14px;
+}
+.native-inspector h3 {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.native-inspector dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 8px;
+  font-size: 11px;
+  margin: 24px 0;
+}
+.native-inspector dt {
+  color: var(--text-muted);
+}
+.native-inspector dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.native-file-icon {
+  display: grid;
+  place-items: center;
+  background: var(--window-bg);
+  margin-top: 20px;
+  height: 130px;
+}
+.native-file-icon svg {
+  width: 60px;
+  height: 60px;
+  color: var(--accent);
+}
+.native-storage {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.storage-sections {
+  width: 165px;
+  flex-shrink: 0;
+  padding: 16px 8px;
+  border-right: 1px solid var(--separator);
+  overflow: auto;
+}
+.storage-sections button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  font-size: 11px;
+  margin: 3px 0;
+  padding: 8px;
+}
+.storage-sections button[aria-current] {
+  background: var(--state-selected);
+  color: var(--accent);
+}
+.storage-content {
+  padding: 22px;
+  overflow: auto;
+  flex: 1;
+  min-width: 0;
+}
+.storage-content h2 {
+  font-size: 12px;
+  font-weight: 600;
+}
+.storage-content .workspace-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+.volume-list > div,
+.review-list > div,
+.activity-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--separator);
+}
+.volume-list span {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.review-list > div > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.review-list small {
+  display: block;
+  margin-top: 5px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.analyzer-toolbar > span {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.analyzer-body {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-height: 320px;
+}
+.usage-chart {
+  flex: 1;
+  min-width: 160px;
+}
+.usage-chart svg {
+  width: 100%;
+  max-height: 440px;
+}
+.usage-chart svg path {
+  stroke: var(--content-bg);
+  stroke-width: 1;
+  cursor: pointer;
+}
+.usage-chart svg path:hover,
+.usage-chart svg path:focus {
+  filter: brightness(1.2);
+  stroke: var(--text-primary);
+  stroke-width: 2;
+  outline: none;
+}
+.usage-chart text {
+  fill: var(--text-primary);
+  font-size: 21px;
+}
+.usage-chart .chart-caption {
+  fill: var(--text-muted);
+  font-size: 10px;
+}
+.usage-legend {
+  width: 210px;
+  max-height: 360px;
+  overflow: auto;
+  font-size: 11px;
+}
+.usage-legend button {
+  display: flex;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 0;
+}
+.usage-legend button span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.usage-legend i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.usage-treemap {
+  display: flex;
+  height: 300px;
+  gap: 2px;
+  overflow: hidden;
+}
+.usage-treemap button {
+  flex-basis: 0;
+  min-width: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  color: white;
+  padding: 8px;
+}
+.usage-treemap small {
+  display: block;
+}
+.activity-workspace {
+  padding: 24px;
+  overflow: auto;
+}
+.activity-row strong {
+  flex: 1;
+}
+@media (max-width: 1100px) {
+  .app-shell .app-wordmark {
+    min-width: 0;
+  }
+  .app-shell .workspace-switcher {
+    gap: 10px;
+  }
+  .app-shell .workspace-switcher nav button {
+    padding: 0 8px;
+  }
+  .analyzer-body {
+    flex-direction: column;
+  }
+  .usage-legend {
+    width: 100%;
+  }
+  .storage-sections {
+    width: 140px;
+  }
+}
+@media (max-width: 800px) {
+  .app-shell .app-wordmark strong {
+    display: none;
+  }
+  .app-shell .workspace-switcher nav button {
+    font-size: 11px;
+    padding: 0 5px;
+  }
+  .native-panes {
+    overflow: auto;
+  }
+  .native-directory {
+    min-width: 260px;
+  }
+}

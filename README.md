@@ -1,1 +1,86 @@
-# File-Explorer
+# File Explorer
+
+A local-first desktop file explorer and storage management application for macOS and Windows 11, built with **Rust, Tauri 2, React, and TypeScript**.
+
+Browse real files, arrange your workspace, inspect directory storage usage, and collect items for review without moving or deleting them.
+
+> **Status:** Phase 07.3 is partially implemented. Native browsing and bounded storage analysis are connected; professional media workflows, advanced file operations, and native visual acceptance remain in progress. See the [implementation and validation report](docs/PHASE073_VALIDATION.md) for the complete inventory and limitations. Windows runtime qualification remains pending.
+
+## Screenshots
+
+These screenshots show the application’s shared UI in a browser with **test-only file and storage data**. They are not native Tauri captures; native screenshot capture was unavailable in the validation environment.
+
+### Explorer — light theme
+
+Compact details view with workspace navigation, tabs, sidebar, and metadata inspector.
+
+![Explorer details view in the light theme using test data](docs/design/phase073/browser-fixture-explorer-light.png)
+
+### Grid browsing — dark theme
+
+Virtualized file grid with adjustable tile size and a shared inspector. Native media thumbnails are not implemented yet.
+
+![Explorer grid view in the dark theme using test data](docs/design/phase073/browser-fixture-grid-dark.png)
+
+### Storage analyzer — dark theme
+
+Hierarchical sunburst with directory drill-down, a size legend, and review-queue actions.
+
+![Storage sunburst in the dark theme using test data](docs/design/phase073/browser-fixture-storage-dark.png)
+
+## Implemented capabilities
+
+- Shared navigation for Explorer, Gallery, Storage, Search, Activity, and Settings.
+- Real filesystem browsing with lossless native paths, bounded pages, list/details/grid views, sorting, filename filtering, keyboard selection, and dual panes.
+- Tabs, navigation history, resizable panels, workspace panel preferences, and persistent light/dark appearance and density.
+- Background Rust storage scans with explicit limits, partial-result reporting, conservative exclusions, sunburst visualization, and an alternative strip treemap.
+- Persistent review references that do not move or delete source files.
+- Shared background job scheduling, cancellation, native platform adapters, SQLite persistence, and bounded cache infrastructure.
+- Rust-generated TypeScript IPC contracts and runtime response validation.
+
+Gallery currently filters media filenames within a directory page. Search currently filters the selected directory. These are not yet full photo-management or indexed global-search implementations. Unavailable storage workflows are labeled in the UI.
+
+## Development
+
+Use the pinned Node.js 24, pnpm, and Rust toolchains described in the [development guide](docs/DEVELOPMENT.md). Native builds require the platform SDK and Tauri prerequisites for your operating system.
+
+```sh
+git clone https://github.com/HoangLT-lucky/File-Explorer.git
+cd File-Explorer
+pnpm install --frozen-lockfile
+pnpm env:check
+pnpm dev
+```
+
+Useful commands:
+
+```sh
+pnpm check          # TypeScript, lint, formatting, tests, contracts, boundaries
+pnpm rust:test      # Rust unit and integration tests
+pnpm rust:lint      # Rust linting
+pnpm test:e2e       # Chromium and WebKit regression tests
+pnpm build         # Production frontend build
+pnpm desktop:build # Native Tauri build
+```
+
+Build the frontend before running Rust checks that embed frontend assets. Do not rebuild the frontend concurrently with those Rust checks.
+
+## Validation
+
+The latest recorded Phase 07.3 checks passed **71 Rust tests**, **15 frontend tests**, and **48 Chromium/WebKit checks**, along with the frontend build and native macOS ARM64 startup/responsiveness smoke test. Browser transport fixtures do not replace native end-to-end testing.
+
+Native screenshots, Windows 11 runtime validation, screen-reader qualification, and the remaining feature acceptance gates are still open. Read the [validation evidence and remaining roadmap](docs/PHASE073_VALIDATION.md) before treating the application as production-ready.
+
+## Architecture and documentation
+
+The application keeps filesystem and performance-sensitive work in Rust. React presents bounded data through typed Tauri IPC, while platform-specific behavior stays behind native adapters.
+
+- [Engineering rules](AGENTS.md)
+- [Architecture](docs/ARCHITECTURE.md) and [architecture decisions](docs/adr/README.md)
+- [Requirements](docs/REQUIREMENTS.md) and [roadmap](docs/ROADMAP.md)
+- [Filesystem engine](docs/FILESYSTEM_ENGINE.md) and [platform layer](docs/PLATFORM_LAYER.md)
+- [Background jobs](docs/BACKGROUND_JOBS.md)
+- [IPC contracts](docs/IPC_CONTRACTS.md) and [database/cache design](docs/DATABASE_SCHEMA.md)
+- [Design system](docs/DESIGN_SYSTEM.md)
+- [Testing](docs/TESTING.md), [performance](docs/PERFORMANCE.md), and [platform compatibility](docs/PLATFORM_COMPATIBILITY.md)
+- [Security](docs/SECURITY.md), [known limitations](docs/KNOWN_ISSUES.md), and [change log](docs/CHANGELOG.md)

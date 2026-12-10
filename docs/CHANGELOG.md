@@ -1,0 +1,52 @@
+# Change log
+
+> 2026-12-10 — Phase 07.3 partial implementation: unified six-workspace shell, typed native browsing, bounded cooperative storage scan, shared sunburst/strip-treemap data, review references, workspace panel arrangements and dual-pane accessibility correction. Full phase acceptance remains open; see [report](PHASE073_VALIDATION.md).
+
+Phase 06: implemented native desktop shell layout, tabs/navigation, panel resizing/collapse, shared commands/shortcuts, native/context menus, notifications, error/loading/empty/offline states, native volume summaries, persisted layout/geometry, orderly shutdown, typed IPC and background-job responsiveness probe.
+
+> 2026-12-06 — Phase 05: versioned SQLite tables for all 15 collections, migration checksums, WAL/transactions/prepared batches, integrity/backup/recovery, bounded storage worker, memory and persistent caches, corruption recovery and benchmarks. [Validation](PHASE05_VALIDATION.md).
+
+## 2026-12-03 — Phase 00
+
+- Read repository AGENTS.md; preserved its engineering rules.
+- Added product analysis, scoped and traceable requirements, technology evaluation, modular architecture, dependency/runtime diagrams, logical database and typed IPC specifications.
+- Added security boundaries, resource/performance targets, platform matrix, test/Windows CI workflow specification, phased acceptance criteria and ADRs.
+- Recorded risks and unverified assumptions. No application feature, build manifest, dependency installation or active CI configuration was added. Phase 01 has not started.
+
+## Phase 00 verification
+
+- Checked all 22 authored Markdown documents for titles, balanced code fences and existing local link targets: passed.
+- Checked FR-01 through FR-17 and all 11 requested competitor names: present.
+- Reviewed dependency direction, persistent/derived-state ownership, unsafe operation recovery, workload limits and roadmap traceability.
+- Seven decision records and five Mermaid diagrams provided; diagram source reviewed, graphical rendering not tested.
+- Runtime tests, Rust formatting/linting, TypeScript checks, frontend linting and benchmarks: not applicable to this documentation-only phase; no source/build manifests exist.
+- macOS and Windows application compatibility: unverified. Native test and Windows CI workflow specifications are in TESTING.md; no CI run is claimed.
+- Remaining work is explicit future qualification, including sandbox implementation, dependency/license pinning, hardware measurements and product usability testing. Phase 01 remains unstarted.
+
+## 2026-12-04 — Phase 01 foundation
+
+- Initialized a local Git repository, Cargo workspace and pnpm frontend workspace.
+- Added the Tauri/React application, shared types/UI/compiler policy, validated configuration, centralized safe errors and structured Tracing.
+- Added bounded admission policies, generated schema/type/runtime contracts, dependency boundary enforcement, test/benchmark infrastructure and cross-platform build scripts.
+- Configured macOS ARM64/Intel and Windows x64 CI, optional Windows ARM64 CI, dependency audit workflow and update proposals.
+- Passed local builds, native launch, Rust/frontend/E2E tests, formatting/lint and contract checks. See PHASE01_VALIDATION.md for measured evidence and remaining qualification.
+- Produced a local macOS app bundle for visual inspection. No file browsing, file mutation, search or preview features were implemented; Phase 02 remains unstarted.
+
+## Phase 02 — Platform abstraction layer
+
+Added lossless native path values, six capability ports, typed errors, macOS and Windows adapters, deterministic mock providers, native capability probes, path/link/failure tests and local metadata benchmarks. Tauri registers the target provider without adding filesystem IPC. Added native probe CI steps and platform architecture/validation documentation. Windows runtime qualification remains pending; no next phase was started.
+
+## Phase 03 — Filesystem engine
+
+Added native no-follow metadata and lazy directory adapters; bounded blocking workers, cancellation/backpressure, partial-error reporting, immutable sorted snapshots, cursor pages, configurable filters, native identity and filesystem-boundary observations. Added complete synthetic corpus generation, permission/link/path/sparse fixtures, repeated-scan memory checks and measured cold-process/warm benchmarks. No recursive directory totals, unrestricted filesystem IPC or mutation features were added.
+
+## Phase 04 — Background Job Management
+
+- Added a centralized Rust executor with eleven workload kinds, interactive priority, resource classes, bounded admission/history/events, cancellation, cooperative pause, retries, dependencies and deduplication.
+- Connected the desktop directory engine to shared execution and wired application shutdown.
+- Generated a typed task-manager status/control contract with lifecycle event recovery and lossless counters.
+- Added concurrency, saturation, failure, shutdown, resource and contract regressions plus executor overhead measurement. See [validation](PHASE04_VALIDATION.md).
+
+## Phase 07 — 2026-12-07
+
+Added desktop semantic tokens, reusable UI components, light/dark/system preferences, compact/comfortable density, keyboard/accessibility behaviors and development gallery. Integrated shared shell controls and added cross-engine interaction/screenshot tests plus Windows renderer CI. See PHASE07_VALIDATION.md for verified evidence and remaining qualification.

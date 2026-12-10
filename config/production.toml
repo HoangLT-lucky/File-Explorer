@@ -1,0 +1,4 @@
+profile = "production"
+log_level = "info"
+queue_capacity = 128
+worker_count = 4

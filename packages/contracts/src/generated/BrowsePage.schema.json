@@ -1,0 +1,87 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "BrowsePage",
+  "type": "object",
+  "properties": {
+    "entries": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/BrowseEntry" }
+    },
+    "errors": { "type": "string" },
+    "location": { "type": "string" },
+    "offset": { "type": "integer", "format": "uint", "minimum": 0 },
+    "parent": {
+      "anyOf": [{ "$ref": "#/definitions/BrowsePath" }, { "type": "null" }]
+    },
+    "partial": { "type": "boolean" },
+    "path": { "$ref": "#/definitions/BrowsePath" },
+    "snapshot": { "type": "string" },
+    "total": { "type": "integer", "format": "uint", "minimum": 0 }
+  },
+  "additionalProperties": false,
+  "required": [
+    "snapshot",
+    "location",
+    "path",
+    "entries",
+    "offset",
+    "total",
+    "partial",
+    "errors"
+  ],
+  "definitions": {
+    "BrowseEntry": {
+      "type": "object",
+      "properties": {
+        "bytes": { "type": ["string", "null"] },
+        "created": { "type": ["integer", "null"], "format": "int64" },
+        "error": { "type": ["string", "null"] },
+        "id": { "type": "string" },
+        "kind": { "type": "string" },
+        "modified": { "type": ["integer", "null"], "format": "int64" },
+        "name": { "type": "string" },
+        "path": { "$ref": "#/definitions/BrowsePath" },
+        "readOnly": { "type": ["boolean", "null"] }
+      },
+      "additionalProperties": false,
+      "required": ["id", "name", "path", "kind"]
+    },
+    "BrowsePath": {
+      "description": "Native code units are transported losslessly; labels must never be used as identity.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "Unix": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 0
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": ["Unix"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "Windows": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": ["Windows"]
+        }
+      ]
+    }
+  }
+}

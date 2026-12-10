@@ -1,0 +1,83 @@
+# Product requirements
+
+> Phase 05 adds the requested SQLite persistence foundation and multi-level cache support. [Implemented scope and limitations](PHASE05_VALIDATION.md). Feature UIs, indexers, decoders and mutation recovery are not implied by the storage schema.
+
+> Phase 04: [central background jobs and task manager contract](BACKGROUND_JOBS.md) are implemented. See [validation and limits](PHASE04_VALIDATION.md). Jobs are in-memory; no durable job schema or mutation authorization is added.
+
+> Phase 03: the [filesystem engine](FILESYSTEM_ENGINE.md) implements bounded native enumeration and immutable pagination. See [actual performance and validation](PHASE03_VALIDATION.md). No new frontend filesystem IPC is exposed.
+
+> Phase 02 implementation: see [platform interfaces and native behavior](PLATFORM_LAYER.md) and [capability validation and remaining qualification](PHASE02_VALIDATION.md). Native APIs remain behind Rust application ports; no new frontend filesystem IPC is exposed.
+
+> Phase 01 update: the following is the Phase 00 design baseline. See [implemented foundation](FOUNDATION.md), [development workflow](DEVELOPMENT.md) and [current validation evidence](PHASE01_VALIDATION.md) for the executable subset and current status. Historical statements about the absence of code or CI describe Phase 00.
+
+Status: proposed baseline, 2026-12-03. Normative “must” statements specify future implementation. No feature is implemented. See [product evidence](PRODUCT_ANALYSIS.md), [phase gates](ROADMAP.md) and [performance metrics](PERFORMANCE.md).
+
+## Product boundaries
+
+A reliable file manager with integrated search, inspection and storage understanding. Files remain authoritative in their filesystem; the database is not a replacement filesystem. No account is required. MVP excludes cloud APIs, arbitrary plugins, scripting, privileged indexing, synchronization engines, full RAW editing and automatic cleanup. Mounted network shares are supported without implementing a new network protocol client.
+
+“Universal preview” means a consistent preview entry point with an explicit supported-format matrix and safe fallback, not a promise to decode every possible format. “Undo” is best-effort for specifically reversible actions, not transaction rollback across a filesystem.
+
+## Functional requirements and traceability
+
+M = MVP; P = production; F = future, separately authorized. Phases are defined in ROADMAP.md.
+
+| ID    | Requirement and observable acceptance                                                                                                                                                                                  | Scope / phase          |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| FR-01 | Browse selected roots with breadcrumbs, history, favorites, list/grid, sorting, filtering and hidden-file preference. Show partial enumeration and permission errors; never present partial counts as final.           | M / 02                 |
+| FR-02 | Create folders, copy, move, rename and Trash/Recycle Bin with destination validation and explicit collision decisions. Preserve source after incomplete cross-volume copy; show per-item outcomes.                     | M / 03                 |
+| FR-03 | Queue, cancel and inspect operations. Recovery after restart identifies uncertain work and never silently replays destructive actions. Pause is supported only at documented safe boundaries.                          | M / 03                 |
+| FR-04 | Tabs, independent windows, resizable navigation/content/inspector panels, persisted workspace and native light/dark appearance. Each pane maintains focus, selection and scroll position.                              | M / 02                 |
+| FR-05 | Native open-with, reveal, clipboard file transfer and drag/drop; app-initiated shell actions require user gestures. Broken/unsupported actions explain recovery.                                                       | M / 03                 |
+| FR-06 | Space preview and thumbnails for JPEG, PNG, WebP and bounded text; unsupported files show metadata and Open With. PDF and broader media support use the same entry point in production.                                | M / 04; P / 06         |
+| FR-07 | Name/path search and size/type/date filters in selected indexed roots, with freshness and excluded-root indicators; unindexed scan is explicit and cancellable.                                                        | M / 05                 |
+| FR-08 | Mounted external/network volume browsing and operations; disconnection produces recoverable state; reconnect verifies volume identity.                                                                                 | M / 02–03              |
+| FR-09 | Advanced query grammar, saved searches and opt-in bounded text-content indexing; metadata filters work consistently across OSes.                                                                                       | P / 06                 |
+| FR-10 | RAW embedded previews and qualified full-decode formats, EXIF/IPTC/XMP inspection, ratings, tags and collections. Sidecar writes need explicit enablement and conflict handling; cache deletion preserves annotations. | P / 06                 |
+| FR-11 | Disk-usage traversal with accessible chart/table, logical versus allocated bytes, hard-link accounting and partial-scan status.                                                                                        | P / 07                 |
+| FR-12 | Exact duplicate candidates grouped by size then hash; revalidate and byte-compare before user-selected removal. Hard links are not reclaimable duplicates. Never automatically delete.                                 | P / 07                 |
+| FR-13 | Storage recommendations explain assumptions and estimated recoverable space; preview the explicit file selection before delegating to the normal operation engine.                                                     | P / 07                 |
+| FR-14 | Optional dual-pane workspace; batch rename dry-run; bounded ZIP listing/extraction with traversal defenses. Unsupported archives remain read-only/unsupported.                                                         | P / 06                 |
+| FR-15 | Settings for caches, indexing roots, exclusions, background work, keyboard mappings, accessibility and privacy; changes apply predictably across windows.                                                              | M / 01–05; P expansion |
+| FR-16 | Explicit permanent-delete confirmation identifying selected items and irreversibility; unavailable Trash never silently falls back to deletion.                                                                        | M / 03                 |
+| FR-17 | Optional native search federation, broader archives, perceptual duplicates, remote connectors, sync and a sandboxed extension SDK. Each needs its own ADR, threat model and acceptance scope.                          | F / 09                 |
+
+## Non-functional requirements
+
+| ID     | Requirement                                                                                                                                                          | Verification / phase                                   |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| NFR-01 | All file operations and browsing run locally without an account; no telemetry/content upload by default.                                                             | Offline and network-denial tests / 01, 08              |
+| NFR-02 | UI, async orchestration and blocking work have separate bounded execution paths.                                                                                     | Scheduler load tests and tracing / 01–08               |
+| NFR-03 | Permissions, invalid paths, full disks, locks and device loss produce typed actionable errors without data loss.                                                     | Fault injection / 03, 08                               |
+| NFR-04 | Raw native names survive round trips; sort/display normalization never modifies path identity.                                                                       | Non-UTF-8 Unix / unpaired UTF-16 Windows fixtures / 02 |
+| NFR-05 | Multi-window resource usage is globally bounded; one million catalog entries meet MVP budgets, ten million production entries remain usable on recommended hardware. | Scale suites / 05, 08                                  |
+| NFR-06 | Persisted jobs, schema migration and derived-index rebuild have documented recovery; no automatic destructive resume.                                                | Crash tests / 03, 05, 08                               |
+| NFR-07 | Structured privacy-safe logs, local diagnostics and opt-in diagnostic export; no raw file content or full paths by default.                                          | Log assertions / 01, 08                                |
+| NFR-08 | Domain is independent of GUI, SQL and OS libraries; generated IPC schemas have version and drift checks.                                                             | Dependency graph and contract tests / 01 onward        |
+| NFR-09 | Meet all target metrics in PERFORMANCE.md, report misses and measured configurations.                                                                                | Reference-machine reports / 05, 08                     |
+| NFR-10 | Release uses signed packages, verified update metadata/artifacts and vulnerability/license inventory.                                                                | Release rehearsal / 08                                 |
+| NFR-11 | Maintainable modules, deterministic fixtures, pinned dependency lockfiles, ADRs for substitutions.                                                                   | Review and CI / 01 onward                              |
+
+## Security requirements
+
+SEC-01: Window-scoped IPC authorization and backend revalidation for every operation. SEC-02: No renderer access to generic filesystem, SQL or shell execution. SEC-03: Decode untrusted files with bounded resources and no script execution; high-risk formats require effective OS confinement or remain disabled. SEC-04: Resolve link/reparse-point races at operation time, not only through string canonicalization. SEC-05: Review explicit permanent deletion and overwrite decisions; detect stale plans. SEC-06: Default private local caches; root removal can purge names, thumbnails and extracted content. SEC-07: No administrator privileges in normal browsing or indexing. See [threats and controls](SECURITY.md); all are production blockers when applicable to an enabled MVP feature.
+
+## Accessibility and interaction requirements
+
+A11Y-01: Every action works by keyboard with visible focus, predictable Tab/F6 pane navigation and OS-specific Command/Control conventions. A11Y-02: Virtualized lists expose item position, selection, busy state and total/unknown counts through semantic accessibility APIs; focus survives scrolling and refresh. A11Y-03: VoiceOver and Narrator can navigate, preview, resolve conflicts and cancel work without sighted assistance. A11Y-04: Status is not color-only; progress announcements are throttled, errors are associated with controls. A11Y-05: Respect reduced motion, increased contrast, system text sizing and 200% zoom; no essential action clips at 1024×768 logical pixels. Use WCAG 2.2 AA as the web-content target, supplemented by native assistive-technology tests; do not claim conformance until audited. A11Y-06: Charts have equivalent keyboard-accessible tables. Gates: 02, each relevant feature phase, and 08.
+
+## Platform and hardware requirements
+
+Proposed minimum product baseline: macOS 14 (Sonoma), Apple Silicon arm64 and Intel x86_64; Windows 11 25H2 x86_64. These are product choices, not claimed Tauri minima. Ship only on security-maintained OS revisions at release; raising the baseline requires an ADR. Windows ARM64 is a future qualification target, not guaranteed through emulation. See [platform matrix](PLATFORM_COMPATIBILITY.md).
+
+Minimum target: OS-supported 64-bit processor with 4 logical cores, 8 GiB RAM, integrated GPU with working system webview, 1 GiB application installation allowance plus 2 GiB writable local working space; index/cache space additional and capped by policy. Recommended: 8 logical cores, 16 GiB RAM, SSD and 10 GiB working space. Large ten-million-entry catalogs may require more disk according to measured bytes/entry; the application must estimate before indexing and pause safely at its quota. No dedicated GPU or always-on network is required. Low disk space must disable optional work without preventing browsing.
+
+## Scope and release exit
+
+MVP = phases 01–05, all M requirements, bounded baseline previews and metadata search, safe native file operations and accessible multi-window browsing. It is a usable internal/beta milestone, not production certification.
+
+Production 1.0 = MVP plus phases 06–08, all P requirements, documented format/filesystem matrix, release security review, signed packaging, verified performance and compatibility. No zero-day parity with every proprietary format is promised.
+
+Future = phase 09 proposals only. Synchronization, plugins, remote credentials and privileged volume indexing substantially change trust boundaries and cannot be implied by existing interfaces.
+
+Open product decisions: commercial distribution/license, desired photo format/camera corpus, deployment channel, localization languages beyond English and whether Intel macOS remains justified at release. Defaults are direct signed distribution, English UI with localization-ready strings, and no embedded credentials. These do not prevent Phase 00 completion; they gate the specific later work listed in KNOWN_ISSUES.md.

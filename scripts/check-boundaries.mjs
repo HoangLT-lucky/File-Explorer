@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import { run } from './tooling.mjs';
+const result = run('cargo', ['metadata', '--locked', '--no-deps', '--format-version', '1'], {
+  encoding: 'utf8',
+  stdio: 'pipe',
+});
+const metadata = JSON.parse(result.stdout);
+const allowed = {
+  'explorer-domain': [],
+  'explorer-platform': [
+    'explorer-application',
+    'unicode-normalization',
+    'criterion',
+    'objc2',
+    'objc2-foundation',
+    'objc2-app-kit',
+    'libc',
+    'windows',
+  ],
+  'explorer-application': ['explorer-domain', 'criterion'],
+  'explorer-contracts': ['serde', 'serde_json', 'schemars'],
+  'explorer-infrastructure': [
+    'explorer-domain',
+    'serde',
+    'serde_json',
+    'toml',
+    'tracing',
+    'tracing-subscriber',
+    'rusqlite',
+    'sha2',
+    'tempfile',
+  ],
+  'explorer-desktop': [
+    'serde_json',
+    'explorer-application',
+    'explorer-contracts',
+    'explorer-infrastructure',
+    'explorer-platform',
+    'tauri',
+    'tauri-build',
+    'tracing',
+  ],
+};
+for (const pkg of metadata.packages) {
+  assert.ok(allowed[pkg.name], `New crate requires a documented boundary: ${pkg.name}`);
+  for (const dependency of pkg.dependencies)
+    assert.ok(
+      allowed[pkg.name].includes(dependency.name),
+      `${pkg.name} cannot import ${dependency.name}`,
+    );
+}
+console.log('Cargo dependency boundaries passed.');

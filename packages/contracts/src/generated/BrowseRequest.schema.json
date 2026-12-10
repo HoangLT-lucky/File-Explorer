@@ -1,0 +1,72 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "BrowseRequest",
+  "type": "object",
+  "properties": {
+    "descending": { "type": "boolean" },
+    "location": { "type": "string" },
+    "offset": { "type": "integer", "format": "uint", "minimum": 0 },
+    "path": {
+      "anyOf": [{ "$ref": "#/definitions/BrowsePath" }, { "type": "null" }]
+    },
+    "query": { "type": "string" },
+    "requestId": { "type": "string" },
+    "snapshot": { "type": ["string", "null"] },
+    "sort": { "type": "string" },
+    "version": {
+      "type": "integer",
+      "format": "uint8",
+      "maximum": 255,
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "requestId",
+    "location",
+    "offset",
+    "query",
+    "sort",
+    "descending"
+  ],
+  "definitions": {
+    "BrowsePath": {
+      "description": "Native code units are transported losslessly; labels must never be used as identity.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "Unix": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 0
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": ["Unix"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "Windows": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": ["Windows"]
+        }
+      ]
+    }
+  }
+}

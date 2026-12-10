@@ -1,0 +1,162 @@
+import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+export interface MenuItem {
+  id: string;
+  label: string;
+  shortcut?: string | undefined;
+  disabled?: boolean;
+  run: () => void;
+}
+export function Menu({
+  label,
+  items,
+  close,
+  position = { x: 12, y: 40 },
+}: {
+  label: string;
+  items: MenuItem[];
+  close: () => void;
+  position?: { x: number; y: number } | undefined;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(close);
+  useEffect(() => {
+    closeRef.current = close;
+  }, [close]);
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    ref.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+    const dismiss = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) closeRef.current();
+    };
+    document.addEventListener('pointerdown', dismiss);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      previous?.focus();
+    };
+  }, []);
+  return createPortal(
+    <div
+      ref={ref}
+      role="menu"
+      aria-label={label}
+      className="ui-menu"
+      style={{
+        left: Math.max(0, Math.min(position.x, window.innerWidth - 260)),
+        top: Math.max(
+          0,
+          Math.min(position.y, window.innerHeight - Math.min(400, window.innerHeight * 0.8)),
+        ),
+      }}
+      onKeyDown={(e) => {
+        const buttons = [
+          ...e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'),
+        ];
+        const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+        if (e.key === 'Escape' || e.key === 'Tab') {
+          if (e.key === 'Escape') e.preventDefault();
+          e.stopPropagation();
+          close();
+          return;
+        }
+        let next: HTMLButtonElement | undefined;
+        if (e.key === 'Home') next = buttons[0];
+        else if (e.key === 'End') next = buttons.at(-1);
+        else if (e.key === 'ArrowDown' || e.key === 'ArrowUp')
+          next =
+            buttons[(index + (e.key === 'ArrowDown' ? 1 : buttons.length - 1)) % buttons.length];
+        else if (e.key.length === 1)
+          next = [...buttons.slice(index + 1), ...buttons.slice(0, index + 1)].find((b) =>
+            b.textContent?.toLowerCase().startsWith(e.key.toLowerCase()),
+          );
+        if (next) {
+          e.preventDefault();
+          next.focus();
+        }
+      }}
+    >
+      {items.map((item) => (
+        <button
+          key={item.id}
+          role="menuitem"
+          disabled={item.disabled}
+          onClick={() => {
+            close();
+            item.run();
+          }}
+        >
+          {item.label}
+          <small>
+            {item.shortcut?.replace('Mod', /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl')}
+          </small>
+        </button>
+      ))}
+    </div>,
+    document.body,
+  );
+}
+export function DropdownMenu({ label, items }: { label: string; items: MenuItem[] }) {
+  const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
+  return (
+    <>
+      <button
+        aria-haspopup="menu"
+        aria-expanded={!!position}
+        onClick={(e) => {
+          e.currentTarget.focus();
+          const rect = e.currentTarget.getBoundingClientRect();
+          setPosition(position ? null : { x: rect.left, y: rect.bottom + 4 });
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            e.currentTarget.focus();
+            const rect = e.currentTarget.getBoundingClientRect();
+            setPosition({ x: rect.left, y: rect.bottom });
+          }
+        }}
+      >
+        {label}
+      </button>
+      {position && (
+        <Menu label={label} items={items} close={() => setPosition(null)} position={position} />
+      )}
+    </>
+  );
+}
+export function ContextMenu({
+  label,
+  items,
+  children,
+}: {
+  label: string;
+  items: MenuItem[];
+  children: ReactNode;
+}) {
+  const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
+  return (
+    <div
+      tabIndex={0}
+      aria-label={label}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.currentTarget.focus();
+        setPosition({ x: e.clientX, y: e.clientY });
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+          e.preventDefault();
+          e.currentTarget.focus();
+          const rect = e.currentTarget.getBoundingClientRect();
+          setPosition({ x: rect.left, y: rect.top });
+        }
+      }}
+    >
+      {children}
+      {position && (
+        <Menu label={label} items={items} close={() => setPosition(null)} position={position} />
+      )}
+    </div>
+  );
+}

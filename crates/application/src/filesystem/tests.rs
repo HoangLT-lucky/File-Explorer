@@ -1,0 +1,519 @@
+use super::*;
+use crate::platform::{FilePermissions, Knowledge};
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::{Duration, Instant},
+};
+fn path(s: &str) -> NativePath {
+    NativePath::Unix(s.as_bytes().to_vec())
+}
+fn meta(kind: FileKind, size: u64) -> FsMetadata {
+    FsMetadata {
+        kind,
+        logical_size: (kind != FileKind::Directory).then_some(size),
+        allocated_size: None,
+        created: None,
+        modified: None,
+        permissions: FilePermissions {
+            read_only: false,
+            unix_mode: None,
+            acl_present: Knowledge::Unknown,
+        },
+        hidden: false,
+        package: Knowledge::Unknown,
+        application_bundle: Knowledge::Unknown,
+        object_id: Some(ObjectId {
+            volume: 1,
+            file: 42,
+        }),
+        volume_id: Some(1),
+    }
+}
+fn mock() -> mock::MockFilesystem {
+    let mut m = mock::MockFilesystem::default();
+    m.metadata
+        .insert(path("/root"), Ok(meta(FileKind::Directory, 0)));
+    m.directories.insert(
+        path("/root"),
+        vec![
+            Ok(Observation {
+                name: path("z"),
+                metadata: Ok(meta(FileKind::File, 9)),
+            }),
+            Ok(Observation {
+                name: path("a"),
+                metadata: Ok(meta(FileKind::File, 1)),
+            }),
+            Ok(Observation {
+                name: path("folder"),
+                metadata: Ok(meta(FileKind::Directory, 0)),
+            }),
+        ],
+    );
+    m
+}
+fn collect(handle: &ScanHandle) -> PlatformResult<SnapshotSummary> {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        assert!(Instant::now() < deadline, "scan timed out");
+        match handle.recv_timeout(Duration::from_millis(20)) {
+            Ok(batch) => assert!(batch.len() <= 256),
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                return handle.completion().expect("completion precedes disconnect");
+            }
+            Err(_) => {}
+        }
+    }
+}
+#[test]
+fn progressive_order_differs_from_frozen_sorted_pages() {
+    let engine = FilesystemEngine::new(Arc::new(mock()), EngineLimits::default()).unwrap();
+    let h = engine
+        .start(
+            path("/root"),
+            DirectoryOptions {
+                batch_size: 1,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        display_name(&h.recv_timeout(Duration::from_secs(2)).unwrap()[0].name),
+        "z"
+    );
+    let summary = collect(&h).unwrap();
+    assert_eq!(summary.entries, 3);
+    let p1 = engine.first_page(h.id, 2).unwrap();
+    assert_eq!(
+        p1.entries
+            .iter()
+            .map(|e| display_name(&e.name))
+            .collect::<Vec<_>>(),
+        ["folder", "a"]
+    );
+    let p2 = engine.page(p1.next.unwrap(), 2).unwrap();
+    assert_eq!(display_name(&p2.entries[0].name), "z");
+    assert!(p2.next.is_none());
+    assert_ne!(p1.entries[1].id, p2.entries[0].id);
+    assert_eq!(
+        p1.entries[1].metadata.as_ref().unwrap().object_id,
+        p2.entries[0].metadata.as_ref().unwrap().object_id
+    );
+    assert!(engine.release(h.id));
+    assert_eq!(engine.stats().reserved_bytes, 0);
+    assert!(engine.first_page(h.id, 2).is_err());
+}
+#[test]
+fn sorting_filtering_unknowns_and_partial_errors() {
+    let mut m = mock();
+    let rows = m.directories.get_mut(&path("/root")).unwrap();
+    let mut hidden = meta(FileKind::File, 100);
+    hidden.hidden = true;
+    rows.push(Ok(Observation {
+        name: path(".hidden"),
+        metadata: Ok(hidden),
+    }));
+    rows.push(Ok(Observation {
+        name: path("gone"),
+        metadata: Err(error(PlatformErrorKind::NotFound, "stat")),
+    }));
+    rows.push(Err(error(PlatformErrorKind::PermissionDenied, "next")));
+    let engine = FilesystemEngine::new(Arc::new(m), EngineLimits::default()).unwrap();
+    let h = engine
+        .start(
+            path("/root"),
+            DirectoryOptions {
+                sort: SortField::Size,
+                descending: true,
+                directories_first: false,
+                include_hidden: false,
+                kinds: vec![FileKind::File],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let summary = collect(&h).unwrap();
+    assert_eq!(summary.error_count, 2);
+    assert_eq!(summary.entries, 3);
+    assert!(!summary.truncated);
+    let page = engine.first_page(h.id, 256).unwrap();
+    assert_eq!(
+        page.entries
+            .iter()
+            .map(|e| display_name(&e.name))
+            .collect::<Vec<_>>(),
+        ["z", "a", "gone"]
+    );
+    assert!(page.entries[2].metadata.is_err());
+}
+#[test]
+fn memory_and_entry_caps_are_explicit_partial_results() {
+    for limits in [
+        EngineLimits {
+            entries_per_snapshot: 1,
+            ..Default::default()
+        },
+        EngineLimits {
+            snapshot_bytes: 4096,
+            ..Default::default()
+        },
+    ] {
+        let engine = FilesystemEngine::new(Arc::new(mock()), limits.clone()).unwrap();
+        let h = engine.start(path("/root"), Default::default()).unwrap();
+        let s = collect(&h).unwrap();
+        assert!(s.truncated);
+        assert_eq!(s.issues[0].kind, PlatformErrorKind::LimitExceeded);
+        assert!(engine.stats().reserved_bytes <= limits.snapshot_bytes);
+        engine.release(h.id);
+        assert_eq!(engine.stats().reserved_bytes, 0);
+    }
+}
+struct Lazy {
+    count: Arc<AtomicUsize>,
+}
+impl FilesystemProvider for Lazy {
+    fn inspect(&self, _: &NativePath) -> PlatformResult<FsMetadata> {
+        Ok(meta(FileKind::Directory, 0))
+    }
+    fn read_directory(&self, _: &NativePath) -> PlatformResult<DirectoryStream> {
+        let count = self.count.clone();
+        Ok(Box::new((0..100_000).map(move |i| {
+            count.fetch_add(1, Ordering::SeqCst);
+            Ok(Observation {
+                name: path(&format!("entry{i}")),
+                metadata: Ok(meta(FileKind::File, 0)),
+            })
+        })))
+    }
+}
+#[test]
+fn backpressure_cancellation_and_worker_admission_are_bounded() {
+    let count = Arc::new(AtomicUsize::new(0));
+    let engine = FilesystemEngine::new(
+        Arc::new(Lazy {
+            count: count.clone(),
+        }),
+        EngineLimits {
+            workers: 1,
+            queue_capacity: 1,
+            snapshots: 4,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let first = engine
+        .start(
+            path("/root"),
+            DirectoryOptions {
+                batch_size: 2,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while count.load(Ordering::SeqCst) < 6 {
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    let second = engine.start(path("/root"), Default::default()).unwrap();
+    assert!(
+        matches!(engine.start(path("/root"),Default::default()),Err(e) if e.kind==PlatformErrorKind::Busy)
+    );
+    std::thread::sleep(Duration::from_millis(20));
+    assert_eq!(count.load(Ordering::SeqCst), 6);
+    first.cancel();
+    second.cancel();
+    assert_eq!(
+        collect(&first).unwrap_err().kind,
+        PlatformErrorKind::Cancelled
+    );
+    assert_eq!(
+        collect(&second).unwrap_err().kind,
+        PlatformErrorKind::Cancelled
+    );
+    assert_eq!(engine.stats().reserved_bytes, 0);
+    assert_eq!(engine.stats().peak_active, 1);
+}
+#[test]
+fn expired_and_cross_engine_cursors_cannot_read_new_snapshots() {
+    let engine = FilesystemEngine::new(
+        Arc::new(mock()),
+        EngineLimits {
+            snapshot_ttl: Duration::from_millis(20),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let h = engine.start(path("/root"), Default::default()).unwrap();
+    collect(&h).unwrap();
+    let cursor = engine.first_page(h.id, 1).unwrap().next.unwrap();
+    let other = FilesystemEngine::new(Arc::new(mock()), Default::default()).unwrap();
+    assert!(other.page(cursor, 1).is_err());
+    std::thread::sleep(Duration::from_millis(30));
+    assert!(engine.page(cursor, 1).is_err());
+    assert_eq!(engine.stats().reserved_bytes, 0);
+}
+#[test]
+fn filesystem_boundaries_and_root_access_failure_are_explicit() {
+    let mut m = mock();
+    let mut child = meta(FileKind::Directory, 0);
+    child.volume_id = Some(2);
+    m.directories
+        .get_mut(&path("/root"))
+        .unwrap()
+        .push(Ok(Observation {
+            name: path("mount"),
+            metadata: Ok(child),
+        }));
+    m.metadata
+        .insert(path("/denied"), Ok(meta(FileKind::Directory, 0)));
+    m.directory_errors.insert(
+        path("/denied"),
+        error(PlatformErrorKind::PermissionDenied, "open"),
+    );
+    let engine = FilesystemEngine::new(Arc::new(m), Default::default()).unwrap();
+    let h = engine.start(path("/root"), Default::default()).unwrap();
+    collect(&h).unwrap();
+    let page = engine.first_page(h.id, 256).unwrap();
+    assert_eq!(
+        page.entries
+            .iter()
+            .find(|e| e.name == path("mount"))
+            .unwrap()
+            .filesystem_boundary,
+        Knowledge::Yes
+    );
+    let denied = engine.start(path("/denied"), Default::default()).unwrap();
+    assert_eq!(
+        collect(&denied).unwrap_err().kind,
+        PlatformErrorKind::PermissionDenied
+    );
+}
+#[test]
+fn invalid_configuration_and_filters_fail_before_admission() {
+    assert!(
+        FilesystemEngine::new(
+            Arc::new(mock()),
+            EngineLimits {
+                workers: 0,
+                ..Default::default()
+            }
+        )
+        .is_err()
+    );
+    let engine = FilesystemEngine::new(Arc::new(mock()), Default::default()).unwrap();
+    assert!(
+        engine
+            .start(
+                path("/root"),
+                DirectoryOptions {
+                    batch_size: 257,
+                    ..Default::default()
+                }
+            )
+            .is_err()
+    );
+    let h = engine
+        .start(
+            path("/root"),
+            DirectoryOptions {
+                name_contains: Some("FOLD".into()),
+                case_sensitive: false,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(collect(&h).unwrap().entries, 1);
+    assert!(engine.first_page(h.id, 257).is_err());
+}
+
+#[test]
+fn shutdown_cancels_backpressured_workers_without_waiting_for_consumers() {
+    let count = Arc::new(AtomicUsize::new(0));
+    let engine = FilesystemEngine::new(
+        Arc::new(Lazy {
+            count: count.clone(),
+        }),
+        EngineLimits {
+            workers: 2,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let a = engine
+        .start(
+            path("/root"),
+            DirectoryOptions {
+                batch_size: 1,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let b = engine
+        .start(
+            path("/root"),
+            DirectoryOptions {
+                batch_size: 1,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while count.load(Ordering::SeqCst) < 6 {
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert_eq!(engine.stats().peak_active, 2);
+    drop(engine);
+    assert_eq!(collect(&a).unwrap_err().kind, PlatformErrorKind::Cancelled);
+    assert_eq!(collect(&b).unwrap_err().kind, PlatformErrorKind::Cancelled);
+}
+#[test]
+fn retained_snapshots_share_one_global_memory_budget() {
+    let engine = FilesystemEngine::new(
+        Arc::new(mock()),
+        EngineLimits {
+            snapshot_bytes: 8192,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let a = engine.start(path("/root"), Default::default()).unwrap();
+    collect(&a).unwrap();
+    let b = engine.start(path("/root"), Default::default()).unwrap();
+    assert_eq!(
+        collect(&b).unwrap_err().kind,
+        PlatformErrorKind::LimitExceeded
+    );
+    assert!(engine.stats().reserved_bytes <= 8192);
+    engine.release(a.id);
+    assert_eq!(engine.stats().reserved_bytes, 0);
+    let c = engine.start(path("/root"), Default::default()).unwrap();
+    assert!(!collect(&c).unwrap().truncated);
+}
+#[test]
+fn native_names_remain_distinct_when_display_keys_collide() {
+    let mut m = mock();
+    m.directories.insert(
+        path("/root"),
+        vec![
+            Ok(Observation {
+                name: NativePath::Unix(vec![0xff]),
+                metadata: Ok(meta(FileKind::File, 1)),
+            }),
+            Ok(Observation {
+                name: NativePath::Unix(vec![0xfe]),
+                metadata: Ok(meta(FileKind::File, 1)),
+            }),
+        ],
+    );
+    let engine = FilesystemEngine::new(Arc::new(m), Default::default()).unwrap();
+    let h = engine.start(path("/root"), Default::default()).unwrap();
+    collect(&h).unwrap();
+    let page = engine.first_page(h.id, 2).unwrap();
+    assert_eq!(page.entries[0].name, NativePath::Unix(vec![0xfe]));
+    assert_eq!(page.entries[1].name, NativePath::Unix(vec![0xff]));
+}
+
+#[test]
+fn every_sort_field_has_deterministic_ascending_and_descending_pages() {
+    let mut m = mock();
+    let mut rows = Vec::new();
+    for (name, kind, size, created, modified) in [
+        ("a", FileKind::File, 9, 3, 2),
+        ("b", FileKind::Directory, 0, 2, 1),
+        ("c", FileKind::SymbolicLink, 1, 1, 3),
+    ] {
+        let mut metadata = meta(kind, size);
+        metadata.created = Some(Timestamp {
+            seconds: created,
+            nanos: 0,
+        });
+        metadata.modified = Some(Timestamp {
+            seconds: modified,
+            nanos: 0,
+        });
+        rows.push(Ok(Observation {
+            name: path(name),
+            metadata: Ok(metadata),
+        }));
+    }
+    m.directories.insert(path("/root"), rows);
+    let engine = FilesystemEngine::new(Arc::new(m), Default::default()).unwrap();
+    for (sort, expected) in [
+        (SortField::Name, vec!["a", "b", "c"]),
+        (SortField::Size, vec!["b", "c", "a"]),
+        (SortField::Created, vec!["c", "b", "a"]),
+        (SortField::Modified, vec!["b", "a", "c"]),
+        (SortField::Kind, vec!["a", "b", "c"]),
+    ] {
+        for descending in [false, true] {
+            let h = engine
+                .start(
+                    path("/root"),
+                    DirectoryOptions {
+                        sort,
+                        descending,
+                        directories_first: false,
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            collect(&h).unwrap();
+            let actual = engine
+                .first_page(h.id, 256)
+                .unwrap()
+                .entries
+                .iter()
+                .map(|e| display_name(&e.name))
+                .collect::<Vec<_>>();
+            let mut expected = expected.clone();
+            if descending {
+                expected.reverse();
+            }
+            assert_eq!(actual, expected, "{sort:?} descending={descending}");
+            engine.release(h.id);
+        }
+    }
+}
+
+#[test]
+fn shared_job_manager_executes_and_cancels_directory_work() {
+    let manager = Arc::new(crate::jobs::JobManager::new(Default::default()).unwrap());
+    let engine = FilesystemEngine::with_job_manager(
+        Arc::new(mock()),
+        EngineLimits::default(),
+        manager.clone(),
+    )
+    .unwrap();
+    let scan = engine
+        .start(path("/root"), DirectoryOptions::default())
+        .unwrap();
+    assert_eq!(collect(&scan).unwrap().entries, 3);
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while !manager.snapshots().iter().all(|s| s.state.terminal()) {
+        assert!(Instant::now() < deadline);
+        std::thread::yield_now();
+    }
+    assert_eq!(
+        manager.snapshots()[0].state,
+        crate::jobs::JobState::Succeeded
+    );
+    let scan = engine
+        .start(
+            path("/root"),
+            DirectoryOptions {
+                batch_size: 1,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    manager.shutdown();
+    assert_eq!(
+        collect(&scan).unwrap_err().kind,
+        PlatformErrorKind::Cancelled
+    );
+}

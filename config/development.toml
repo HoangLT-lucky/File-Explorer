@@ -1,0 +1,4 @@
+profile = "development"
+log_level = "debug"
+queue_capacity = 128
+worker_count = 4

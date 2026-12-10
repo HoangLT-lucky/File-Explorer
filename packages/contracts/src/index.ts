@@ -1,0 +1,63 @@
+import {
+  validateShell,
+  validateStatus,
+  validateError,
+  validateTaskManager,
+} from './generated/validators.js';
+import type { FoundationStatus } from './generated/FoundationStatus';
+import type { ApiError } from './generated/ApiError';
+export type { FoundationStatus, ApiError };
+export type { FoundationRequest } from './generated/FoundationRequest';
+export function parseStatus(value: unknown): FoundationStatus {
+  if (!validateStatus(value)) throw new Error('The desktop returned an invalid response.');
+  return value as FoundationStatus;
+}
+export function errorMessage(error: unknown): string {
+  return validateError(error)
+    ? (error as ApiError).message
+    : 'The desktop connection is unavailable. Please try again.';
+}
+
+export type { TaskManagerRequest } from './generated/TaskManagerRequest';
+export type { TaskControlRequest } from './generated/TaskControlRequest';
+import type { TaskManagerStatus } from './generated/TaskManagerStatus';
+export type { TaskManagerStatus };
+export function parseTaskManager(value: unknown): TaskManagerStatus {
+  if (!validateTaskManager(value)) throw new Error('Invalid task manager response.');
+  return value as TaskManagerStatus;
+}
+
+import type { ShellState } from './generated/ShellState';
+export type { ShellState };
+export type { SaveShellRequest } from './generated/SaveShellRequest';
+export function parseShell(value: unknown): ShellState {
+  if (!validateShell(value)) throw new Error('Invalid workspace response.');
+  return value as ShellState;
+}
+
+export type { ShellProbeRequest } from './generated/ShellProbeRequest';
+
+import type { ShellVolumes } from './generated/ShellVolumes';
+import { validateVolumes } from './generated/validators.js';
+export type { ShellVolumes };
+export function parseVolumes(value: unknown): ShellVolumes {
+  if (!validateVolumes(value)) throw new Error('Invalid volumes response.');
+  return value as ShellVolumes;
+}
+
+import type { BrowsePage } from './generated/BrowsePage';
+import { validateBrowse } from './generated/validators.js';
+export type { BrowsePage };
+export type { BrowseRequest } from './generated/BrowseRequest';
+export function parseBrowse(value: unknown): BrowsePage {
+  if (!validateBrowse(value)) throw new Error('Invalid directory response.');
+  return value as BrowsePage;
+}
+
+import type { UsageView } from './generated/UsageView';
+import { validateUsage } from './generated/validators.js';
+export type { UsageView };
+export function parseUsage(value: unknown): UsageView {
+  if (!validateUsage(value)) throw new Error('Invalid storage response.');
+  return value as UsageView;
+}

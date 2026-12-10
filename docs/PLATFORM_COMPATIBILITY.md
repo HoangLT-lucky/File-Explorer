@@ -1,0 +1,57 @@
+# Platform compatibility
+
+Phase 06 native validation was run on macOS ARM64; Windows remains unverified locally. Existing `.github/workflows/validate.yml` matrix runs native build, tests and smoke on Windows x64 and macOS hosts. Monitor hot-plug and mixed-DPI window placement require manual qualification.
+
+> Phase 05 SQLite/cache tests were run on macOS ARM64. Windows path encoding has portable tests, but native Windows SQLite locking, recovery and timing remain unverified locally; the Windows CI matrix runs the same tests and benchmark.
+
+> Phase 04: [central background jobs and task manager contract](BACKGROUND_JOBS.md) are implemented. See [validation and limits](PHASE04_VALIDATION.md). Jobs are in-memory; no durable job schema or mutation authorization is added.
+
+> Phase 03: the [filesystem engine](FILESYSTEM_ENGINE.md) implements bounded native enumeration and immutable pagination. See [actual performance and validation](PHASE03_VALIDATION.md). No new frontend filesystem IPC is exposed.
+
+> Phase 02 implementation: see [platform interfaces and native behavior](PLATFORM_LAYER.md) and [capability validation and remaining qualification](PHASE02_VALIDATION.md). Native APIs remain behind Rust application ports; no new frontend filesystem IPC is exposed.
+
+> Phase 01 update: the following is the Phase 00 design baseline. See [implemented foundation](FOUNDATION.md), [development workflow](DEVELOPMENT.md) and [current validation evidence](PHASE01_VALIDATION.md) for the executable subset and current status. Historical statements about the absence of code or CI describe Phase 00.
+
+Status: proposed support contract, not tested compatibility. Research date: 2026-12-03. Product minimums intentionally differ from framework minimums.
+
+| Platform      | Proposed minimum / architecture | Runtime and release qualification                                                                                                                                                                           |
+| ------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| macOS         | macOS 14, arm64 and x86_64      | WKWebView supplied by OS; test minimum plus latest supported stable release, native architectures, signed/notarized app and helper entitlements. Raise minimum if it is not security-maintained at release. |
+| Windows       | Windows 11 25H2, x86_64         | WebView2, supported patched OS; test minimum and current supported stable feature release, standard-user install and uninstall.                                                                             |
+| Windows ARM64 | Future, not qualified           | Requires native dependencies/decoder/installer tests; x64 emulation is not a support commitment.                                                                                                            |
+| Linux/mobile  | Out of scope                    | No accidental compatibility promise from using cross-platform libraries.                                                                                                                                    |
+
+Windows version lifecycle must be checked at release against [Microsoft's supported-version table](https://learn.microsoft.com/en-us/windows/release-health/supported-versions-windows-client). Platform webviews differ; see [Tauri's webview reference](https://v2.tauri.app/reference/webview-versions/). A framework supporting an OS does not establish application compatibility. Pin the tested toolchain and publish exact OS/webview versions with each release.
+
+## Filesystem and native behavior matrix
+
+| Concern             | macOS adapter                                                    | Windows adapter                                                    | Required behavior                                                                                 |
+| ------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| Local filesystems   | APFS case-sensitive and insensitive; HFS+ compatibility fixtures | NTFS baseline; ReFS capability tests before claiming support       | Per-volume capabilities, never assume host-wide case behavior                                     |
+| Removable storage   | exFAT, FAT32 fixtures                                            | exFAT, FAT32 fixtures                                              | Size/metadata limits surfaced; unplug preserves operation journal                                 |
+| Network             | OS-mounted SMB; NFS best-effort until qualified                  | UNC/OS-mounted SMB; provider-specific mappings                     | Browse and mutate only permitted files, bounded work, offline/partial state; no local latency SLA |
+| Paths               | Native bytes, normalization-sensitive identity                   | UTF-16 code units, long paths, UNC, reserved names, reparse points | Lossless persistence, escaped display, reject destination-invalid names                           |
+| Links               | Symlinks, mount points, inode/hard links                         | Symlinks, junctions, mount points, file IDs/hard links             | Do not follow recursively by default; track cycles and volume boundaries                          |
+| Permissions         | POSIX/ACLs, privacy/TCC restrictions                             | ACLs, sharing violations, read-only attributes                     | No implicit elevation; explain denied items                                                       |
+| Trash               | Native Trash adapter and receipts                                | Native Recycle Bin adapter and receipts                            | No silent permanent fallback, including unsupported network/removable cases                       |
+| Metadata            | xattrs, timestamps, resource forks where relevant                | alternate streams, ACLs, timestamps                                | Copy preservation policy and explicit incompatibility handling                                    |
+| Notifications       | Native filesystem notifications through adapter                  | Native directory change notifications through adapter              | Watch loss/overflow triggers reconciliation                                                       |
+| Open/drag/clipboard | Native URLs/pasteboard and application launch                    | Shell item/clipboard formats and application launch                | Gesture-based integration, never shell command interpolation                                      |
+| Disk usage          | Clones, snapshots, sparse allocation                             | Sparse/compressed data and hard links                              | Logical/allocated estimates labeled; do not promise exact freed space                             |
+| Online-only files   | Provider placeholders may hydrate                                | Cloud placeholders may hydrate                                     | Do not hydrate during background indexing/thumbnailing by default; explicit user request          |
+
+Disk accounting counts directory entries and unique physical identity separately. Hard-linked bytes count once for a physical usage estimate; shared extents/snapshots may be unknowable with the selected API and must be labeled approximate. “Reclaimable” space is not simply the sum of logical lengths.
+
+## Distribution and runtime policy
+
+Default direct distribution: signed/notarized macOS bundles and signed Windows installers; store distribution is deferred because entitlements and filesystem access differ. No startup login task, global shell replacement or background service by default. Standard-user operation is mandatory. Windows WebView2 provisioning/offline installer behavior must be tested; no download is assumed available at launch. macOS webview/security updates follow OS servicing.
+
+Native previews have a capability matrix by OS, format, provider and version. A file that is unsupported on one OS gets a clear fallback, not a silent broken preview. Baseline common image/text support is cross-platform; PDF, RAW, HEIF/AVIF and AV codecs require sample-specific qualification. ICC orientation/render tests use reference images on both platforms.
+
+## Qualification status
+
+All rows are unverified. No Windows runner, native fixture suite, signed build or decoder helper exists yet. [TESTING.md](TESTING.md) specifies the Windows CI workflow and macOS/native test gates. CI on a server OS does not qualify the Windows 11 desktop UI; native Windows 11 hardware/VM validation remains mandatory.
+
+## Phase 07 UI review
+
+System fonts, vector icons, native window decorations, platform shortcut labels and semantic CSS are shared. Chromium and WebKit tests on macOS approximate renderer differences, not Windows native qualification. Renderer CI now includes Windows 2025 with screenshot artifacts. Before release, review Windows WebView2 at 100/150/200% and macOS WKWebView on Retina; verify VoiceOver/NVDA, forced colors, focus and popup geometry. Those native checks remain unverified in this phase.
