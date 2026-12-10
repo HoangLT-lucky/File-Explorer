@@ -12,7 +12,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "@tauri-apps/api": "2.13.0",
-    "@tanstack/react-virtual": "3.14.31",
+    "@tanstack/react-virtual": "3.14.32",
     "@explorer/contracts": "workspace:*",
     "@explorer/ui": "workspace:*"
   },
