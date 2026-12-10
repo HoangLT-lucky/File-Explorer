@@ -32,5 +32,5 @@ serde_json = { version = "=1.0.154" }
 schemars = { version = "=1.2.3" }
 tracing = { version = "=0.1.44" }
 tracing-subscriber = { version = "=0.3.23", features = ["json"] }
-toml = { version = "=0.9.8" }
+toml = { version = "=1.2.3" }
 criterion = { version = "=0.8.2" }
