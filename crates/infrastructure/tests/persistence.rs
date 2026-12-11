@@ -399,3 +399,57 @@ fn large_pages_stop_at_byte_budget_and_resume_without_skipping_rows() {
         .unwrap();
     assert_eq!(page.len() + remaining.len(), 18);
 }
+
+#[test]
+fn storage_history_retains_100_and_survives_restart_without_losing_on_failed_insert() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("history.sqlite3");
+    let db = Database::open(&path).unwrap();
+    for i in 0..105 {
+        let entry = record(&format!("{:020}", 1000 - i));
+        db.record_scan_history(entry).unwrap();
+    }
+    let before = db.list(Collection::StorageScanHistory, "", 1000).unwrap();
+    assert_eq!(before.len(), 100);
+    assert_eq!(before[0].key, format!("{:020}", 896));
+    assert_eq!(before.last().unwrap().key, format!("{:020}", 995));
+    let mut bad = record("bad");
+    bad.json = "broken".into();
+    assert!(db.record_scan_history(bad).is_err());
+    assert_eq!(
+        db.list(Collection::StorageScanHistory, "", 1000).unwrap(),
+        before
+    );
+    drop(db);
+    let reopened = Database::open(&path).unwrap();
+    assert_eq!(
+        reopened
+            .list(Collection::StorageScanHistory, "", 1000)
+            .unwrap(),
+        before
+    );
+}
+#[test]
+fn storage_handles_do_not_keep_worker_alive_after_owner_drop() {
+    let temp = tempfile::tempdir().unwrap();
+    let worker = StorageWorker::start(
+        temp.path().join("data"),
+        temp.path().join("cache"),
+        Default::default(),
+    )
+    .unwrap();
+    let handle = worker.handle().unwrap();
+    assert!(
+        handle
+            .submit(|s| s.database.integrity_check())
+            .unwrap()
+            .recv()
+            .unwrap()
+            .is_ok()
+    );
+    drop(worker);
+    assert!(matches!(
+        handle.submit(|s| s.database.integrity_check()),
+        Err(StorageError::Unavailable)
+    ));
+}

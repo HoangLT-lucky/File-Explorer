@@ -1,8 +1,42 @@
 # Phase 07.3 — implementation and acceptance status
 
-Date: 2026-12-10. **Phase incomplete; do not advance to the next phase.**
+Updated: 2026-12-11. **Phase incomplete; do not advance to the next phase.**
 
-This change connects the existing desktop foundations to real directory browsing and bounded storage analysis. It is not completion of the full professional media/file-management specification. Native visual acceptance is blocked, and the feature gaps below remain open.
+## Storage continuation — current status
+
+The storage workspace now consumes a bounded Rust file catalog in addition to directory totals. Large Files provides descending size pages and a heatmap; Unused Files and Forgotten Downloads use configurable 30/90/180/365/730-day or custom thresholds. Evidence shows native access, modification and creation dates. These dates support **inferred inactivity**, never proof that a file was not opened. Intentional-use tracking is not implemented; scans do not produce usage events. Unknown dates remain unknown, and the never-observed classification requires observation coverage that current scans do not establish.
+
+Native macOS and Windows volume providers expose filesystem type, mount path, total/free/available capacity. The overview displays capacity separately from the most recent matching whole-volume scan. Capacity errors remain explicit. Windows code cross-compiles; Windows runtime qualification is still pending.
+
+Completed scan summaries persist through the shared SQLite worker, with atomic retention of the latest 100 summaries. History groups timelines by exact native root. It retains summaries, not historical file catalogs; cancelled scans are not saved. Persistence failure is surfaced as a failed scheduler job. Weak worker handles preserve clean shutdown.
+
+The analyzer adds extension-based file categories, a largest-directory table, a proportional binary treemap, and paginated directory legends. The treemap reserves a labeled remainder for direct files and omitted directories. Exclusion reasons and observed excluded file bytes are shown separately; skipped subtree sizes remain unknown.
+
+### Bounds and safety
+
+- Catalog: at most 50,000 files and 32 MiB of accounted records; catalog overflow does not stop aggregate accounting, and file results report partial coverage.
+- Scan: at most 2,048 directory nodes and approximately 100,000 observations at a 256-entry batch boundary. The scheduler memory reservation is now 64 MiB, not a measured allocator ceiling.
+- File IPC pages: at most 128 entries, validated mode and threshold, and an active scan identifier. File queries execute on a blocking worker.
+- Native placeholder flags, links, special files, known cross-volume descendants and conservative protected path components are excluded. Selecting a protected root no longer bypasses exclusions. Custom protection rules remain unimplemented.
+- Logical bytes are not exclusive reclaimable space. No content hashing, hydration, file deletion or automatic cleanup is introduced. Review remains non-destructive.
+
+### Verification of this continuation
+
+- **80 Rust tests passed**, including native aggregation/capacity, bounded catalog, protected roots, exclusions, evidence classification, sorting, atomic history retention, restart durability and worker shutdown.
+- **17 frontend tests passed**, including treemap area conservation and remainder accounting.
+- **52 Chromium/WebKit tests passed**, including file pagination, evidence, inactivity thresholds, Downloads scope, history and volume capacity. These use test-only IPC fixtures, not native end-to-end data.
+- `pnpm check`, workspace Clippy with warnings denied, Rust formatting and the production frontend build passed. Generated IPC contracts match Rust and dependency boundaries pass.
+- `cargo check --locked -p explorer-platform --target x86_64-pc-windows-msvc` passed.
+- Native macOS development app launched and logged database readiness and the React/IPC handshake. Native UI inspection was retried but the desktop-control tool stalled and returned an expired continuation. No native screenshots or completed native visual review are claimed.
+- Browser fixture screenshots were refreshed. The dark storage screenshot was visually inspected for layout, chart labels and category presentation. No new native scan throughput, p95 latency or memory-soak result is claimed; the historical smoke numbers below do not qualify this larger catalog.
+
+### Remaining acceptance work
+
+Professional media decoding/metadata/fullscreen comparison, transaction-safe file operations, duplicate verification, indexed search, intentional usage capture, customizable protection rules, disk-backed million-file scale, richer review evidence and safe Trash transactions remain open. Native visual/screen-reader qualification and Windows runtime validation remain open. The historical missing-work list below describes the initial slice; volume capacity, basic file queries, categories, history and treemap improvements have since been implemented as described above.
+
+## Initial integration record — 2026-12-10
+
+The following records the earlier implementation and its original limits/test counts. It is retained as historical evidence; the continuation above supersedes its storage implementation status and limits.
 
 ## Existing functionality inventory
 

@@ -12,6 +12,8 @@ fn path(s: &str) -> NativePath {
 }
 fn meta(kind: FileKind, size: u64) -> FsMetadata {
     FsMetadata {
+        accessed: None,
+        cloud_placeholder: Knowledge::No,
         kind,
         logical_size: (kind != FileKind::Directory).then_some(size),
         allocated_size: None,

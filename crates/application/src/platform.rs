@@ -42,6 +42,12 @@ pub trait DirectoryProvider {
     fn directory(&self, directory: UserDirectory) -> PlatformResult<NativePath>;
 }
 pub trait VolumeProvider {
+    fn volume_space(&self, _path: &NativePath) -> PlatformResult<VolumeSpace> {
+        Err(PlatformError::new(
+            PlatformErrorKind::Unsupported,
+            "volume_space",
+        ))
+    }
     fn volumes(&self) -> PlatformResult<VolumeSnapshot>;
     fn filesystem_capabilities(&self, path: &NativePath) -> PlatformResult<FilesystemCapabilities>;
 }

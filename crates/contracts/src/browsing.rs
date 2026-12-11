@@ -64,6 +64,18 @@ pub struct UsageView {
     pub excluded: String,
     pub partial: bool,
     pub finished: bool,
+    #[serde(default)]
+    pub state: String,
+    #[serde(default)]
+    pub catalog_count: usize,
+    #[serde(default)]
+    pub catalog_partial: bool,
+    #[serde(default)]
+    pub categories: Vec<UsageCategoryView>,
+    #[serde(default)]
+    pub exclusion_reasons: std::collections::BTreeMap<String, String>,
+    #[serde(default)]
+    pub observed_excluded_bytes: String,
 }
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -72,4 +84,59 @@ pub struct UsageNodeView {
     pub path: BrowsePath,
     pub parent: Option<usize>,
     pub bytes: String,
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UsageCategoryView {
+    pub name: String,
+    pub bytes: String,
+    pub files: String,
+}
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UsageFilesRequest {
+    pub version: u8,
+    pub request_id: String,
+    pub job_id: String,
+    pub mode: String,
+    pub days: u32,
+    pub offset: usize,
+}
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UsageFileView {
+    pub entry: BrowseEntry,
+    pub parent_path: BrowsePath,
+    pub accessed: Option<i64>,
+    pub usage: String,
+    pub category: String,
+}
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UsageFilesPage {
+    pub job_id: String,
+    pub items: Vec<UsageFileView>,
+    pub offset: usize,
+    pub total: usize,
+    pub partial: bool,
+}
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UsageHistoryEntry {
+    pub id: String,
+    pub root: BrowsePath,
+    pub label: String,
+    pub started_at: i64,
+    pub finished_at: Option<i64>,
+    pub bytes: String,
+    pub files: String,
+    pub excluded: String,
+    pub partial: bool,
+    pub state: String,
+}
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UsageHistory {
+    pub scans: Vec<UsageHistoryEntry>,
 }

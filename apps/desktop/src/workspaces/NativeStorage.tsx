@@ -1,6 +1,10 @@
+import { VolumeOverview } from './VolumeOverview';
+import { StorageFiles } from './StorageFiles';
+import { StorageHistory } from './StorageHistory';
+import { StorageTreemap } from './StorageTreemap';
 import { useEffect, useState } from 'react';
 import { Button, Icon } from '@explorer/ui';
-import type { BrowsePage, UsageView } from '@explorer/contracts';
+import type { BrowsePage, UsageView, ShellVolumes } from '@explorer/contracts';
 import { storageUsage, controlTask } from '../gateway';
 import type { NativeEntry } from './NativeDirectory';
 import { formatBytes } from '../features/file-format';
@@ -28,6 +32,7 @@ export function NativeStorage({
   volumePartial,
   refreshVolumes,
   volumes,
+  volumeDetails,
   queue,
   onRemove,
   reveal,
@@ -36,6 +41,7 @@ export function NativeStorage({
 }: {
   root: BrowsePage['path'] | undefined;
   volumes: string[];
+  volumeDetails?: ShellVolumes['volumes'];
   volumePhase: string;
   volumePartial: boolean;
   refreshVolumes: () => void;
@@ -48,7 +54,13 @@ export function NativeStorage({
   const [section, setSection] = useState(initialSection);
   const [data, setData] = useState<UsageView>();
   const [mode, setMode] = useState<'Sunburst' | 'Treemap'>('Sunburst');
-  const [focus, setFocus] = useState(0);
+  const [focus, updateFocus] = useState(0);
+  const [legendOffset, setLegendOffset] = useState(0);
+  const setFocus = (id: number) => {
+    updateFocus(id);
+    setLegendOffset(0);
+  };
+  const [directoryTable, setDirectoryTable] = useState(false);
   const [error, setError] = useState('');
   const [starting, setStarting] = useState(false);
   useEffect(() => {
@@ -79,12 +91,12 @@ export function NativeStorage({
     .filter((n) => n.parent === focus && Number(n.bytes) > 0)
     .sort((a, b) => Number(b.bytes) - Number(a.bytes));
   const total = Number(node?.bytes ?? 0);
-  const startScan = async () => {
-    if (!root) return;
+  const startScan = async (scanRoot = root) => {
+    if (!scanRoot) return;
     setStarting(true);
     setError('');
     try {
-      setData(await storageUsage(root));
+      setData(await storageUsage(scanRoot));
       setFocus(0);
       setSection('Disk Analyzer');
     } catch {
@@ -174,20 +186,16 @@ export function NativeStorage({
                 Some volumes are unavailable or could not be inspected. Reconnect them and refresh.
               </p>
             )}
-            <div className="volume-list">
-              {volumes.map((label, i) => (
-                <div key={i}>
-                  <Icon name="drive" />
-                  <strong>{label}</strong>
-                  <span>Mounted · Capacity not reported by this provider</span>
-                </div>
-              ))}
-            </div>
-            {!volumes.length && <p>Refresh volumes from the sidebar to discover storage.</p>}
-            <p className="native-hint">
-              Scan coverage is directory-based. Volume capacity and filesystem type are not yet
-              exposed by the platform contract.
-            </p>
+            <VolumeOverview
+              volumes={volumeDetails}
+              labels={volumes}
+              revision={`${data?.jobId}:${data?.state}`}
+              scan={(path) => {
+                void startScan(path);
+              }}
+              reveal={reveal}
+            />
+            {!volumes.length && <p>Refresh volumes to discover accessible storage.</p>}
           </>
         ) : section === 'Disk Analyzer' ? (
           <>
@@ -238,33 +246,42 @@ export function NativeStorage({
                         </text>
                       </svg>
                     ) : (
-                      <div className="usage-treemap">
-                        {children.slice(0, 64).map((child, i) => (
-                          <button
-                            key={child.id}
-                            style={{
-                              flexGrow: Number(child.bytes),
-                              background: colors[i % colors.length],
-                            }}
-                            onClick={() => setFocus(child.id)}
-                            title={`${child.name} · ${formatBytes(child.bytes)}`}
-                          >
-                            <span>{child.name}</span>
-                            <small>{formatBytes(child.bytes)}</small>
-                          </button>
-                        ))}
-                      </div>
+                      <StorageTreemap
+                        children={children.map((child) => ({
+                          id: child.id,
+                          name: child.name,
+                          bytes: Number(child.bytes),
+                        }))}
+                        total={total}
+                        open={setFocus}
+                      />
                     )}
                   </div>
                   <div className="usage-legend">
                     <h2>Directories</h2>
-                    {children.slice(0, 64).map((child, i) => (
+                    {children.slice(legendOffset, legendOffset + 64).map((child, i) => (
                       <button key={child.id} onClick={() => setFocus(child.id)}>
                         <i style={{ background: colors[i % colors.length] }} />
                         <span>{child.name}</span>
                         <strong>{formatBytes(child.bytes)}</strong>
                       </button>
                     ))}
+                    {children.length > 64 && (
+                      <div className="directory-pagination">
+                        <Button
+                          disabled={legendOffset === 0}
+                          onClick={() => setLegendOffset(Math.max(0, legendOffset - 64))}
+                        >
+                          Previous directories
+                        </Button>
+                        <Button
+                          disabled={legendOffset + 64 >= children.length}
+                          onClick={() => setLegendOffset(legendOffset + 64)}
+                        >
+                          More directories
+                        </Button>
+                      </div>
+                    )}
                     <p>
                       Files directly in this directory:{' '}
                       {formatBytes(
@@ -281,18 +298,59 @@ export function NativeStorage({
                 <div className="analyzer-toolbar">
                   <Button onClick={() => reveal(node.path)}>Open in Explorer</Button>
                   <Button onClick={queueNode}>Add folder to review</Button>
-                  {data?.jobId && !data.finished && (
-                    <Button
-                      onClick={() => {
-                        void controlTask(data.jobId!, 'Cancel').catch(() =>
-                          setError('Could not cancel; check Activity.'),
-                        );
-                      }}
-                    >
-                      Cancel scan
-                    </Button>
-                  )}
+                  {data?.jobId &&
+                    !['Succeeded', 'Cancelled', 'Failed'].includes(data.state ?? '') &&
+                    !data.finished && (
+                      <Button
+                        onClick={() => {
+                          void controlTask(data.jobId!, 'Cancel').catch(() =>
+                            setError('Could not cancel; check Activity.'),
+                          );
+                        }}
+                      >
+                        Cancel scan
+                      </Button>
+                    )}
                 </div>
+                <section className="storage-categories" aria-label="File category distribution">
+                  <h2>File categories</h2>
+                  {(data?.categories ?? []).map((category) => (
+                    <div key={category.name}>
+                      <span>{category.name}</span>
+                      <progress
+                        max={Math.max(1, Number(nodes[0]?.bytes ?? 0))}
+                        value={Number(category.bytes)}
+                        aria-label={`${category.name} logical bytes`}
+                      />
+                      <strong>{formatBytes(category.bytes)}</strong>
+                      <small>{category.files} files</small>
+                    </div>
+                  ))}
+                </section>
+                <Button
+                  aria-expanded={directoryTable}
+                  onClick={() => setDirectoryTable(!directoryTable)}
+                >
+                  Largest directories
+                </Button>
+                {directoryTable && (
+                  <div className="largest-directories">
+                    {nodes
+                      .map((n, id) => ({ ...n, id }))
+                      .filter((n) => n.parent !== null)
+                      .sort((a, b) => Number(b.bytes) - Number(a.bytes))
+                      .slice(0, 128)
+                      .map((n) => (
+                        <button key={n.id} onClick={() => setFocus(n.id)}>
+                          <span>{n.name}</span>
+                          <strong>{formatBytes(n.bytes)}</strong>
+                        </button>
+                      ))}
+                    <p className="native-hint">
+                      Largest 128 observed directories; nested totals overlap.
+                    </p>
+                  </div>
+                )}
                 <p className="native-hint">
                   {data?.files} files observed · {data?.excluded} excluded entries · {data?.errors}{' '}
                   errors ·{' '}
@@ -300,10 +358,12 @@ export function NativeStorage({
                     ? data.partial
                       ? 'Partial scan'
                       : 'Scan finished within selected scope'
-                    : 'Scan unfinished; check Activity for running or cancelled status'}
+                    : data?.state || 'Scan unfinished; check Activity for status'}
                   . Charts show up to 160 ring segments or 64 rectangles; drill down for detail.
-                  Logical sizes include hard-link entries and are not reclaimable space. Excluded
-                  trees are not traversed.
+                  Catalog: {data?.catalogCount ?? 0} files
+                  {data?.catalogPartial ? ' (catalog limit reached)' : ''}. Job:{' '}
+                  {data?.state || 'Unknown'}. Logical sizes include hard-link entries and are not
+                  reclaimable space. Excluded trees are not traversed.
                 </p>
               </>
             ) : (
@@ -314,6 +374,23 @@ export function NativeStorage({
               </div>
             )}
           </>
+        ) : ['Large Files', 'Unused Files', 'Forgotten Downloads'].includes(section) ? (
+          <StorageFiles
+            key={`${data?.jobId}:${section}`}
+            jobId={data?.jobId}
+            mode={
+              section === 'Large Files'
+                ? 'large'
+                : section === 'Unused Files'
+                  ? 'unused'
+                  : 'downloads'
+            }
+            revision={`${data?.files}:${data?.finished}`}
+            add={add}
+            reveal={reveal}
+          />
+        ) : section === 'Storage History' ? (
+          <StorageHistory revision={`${data?.jobId}:${data?.state}`} />
         ) : section === 'Review Queue' ? (
           <>
             <p>
@@ -351,9 +428,20 @@ export function NativeStorage({
               skipped.
             </p>
             <p>
-              No cleanup recommendations or deletion operations are enabled. Cloud-placeholder
-              classification, custom protection rules, and excluded-byte totals still require
-              platform integration.
+              Cloud-only files, links and protected roots are excluded. These rules never authorize
+              deletion. Custom protection rules are still pending.
+            </p>
+            <dl className="exclusion-counts">
+              {Object.entries(data?.exclusionReasons ?? {}).map(([reason, count]) => (
+                <div key={reason}>
+                  <dt>{reason}</dt>
+                  <dd>{count} entries</dd>
+                </div>
+              ))}
+            </dl>
+            <p>
+              Observed excluded file bytes: {formatBytes(data?.observedExcludedBytes)}. Excluded
+              directory contents are not traversed, so their total storage is unknown.
             </p>
           </>
         ) : (

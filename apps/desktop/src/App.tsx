@@ -341,6 +341,7 @@ export function App() {
                 initialSection={storageSection}
                 root={root}
                 volumes={state.volumes?.labels ?? []}
+                volumeDetails={state.volumes?.volumes}
                 volumePhase={state.volumePhase}
                 volumePartial={
                   !!state.volumes && (!state.volumes.complete || state.volumes.unavailableCount > 0)

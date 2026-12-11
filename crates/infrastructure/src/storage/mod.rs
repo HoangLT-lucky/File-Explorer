@@ -398,6 +398,24 @@ impl Database {
     }
 }
 
+impl Database {
+    /// Persist one completed scan summary and bound history in the same transaction.
+    pub fn record_scan_history(&self, record: Record) -> StorageResult<()> {
+        let old = self.list(Collection::StorageScanHistory, "", 1000)?;
+        let mut changes = vec![Mutation::Put {
+            collection: Collection::StorageScanHistory,
+            record,
+            expected_revision: None,
+        }];
+        changes.extend(old.into_iter().skip(99).map(|r| Mutation::Delete {
+            collection: Collection::StorageScanHistory,
+            key: r.key,
+            expected_revision: r.revision,
+        }));
+        self.apply(&changes)
+    }
+}
+
 #[cfg(test)]
 mod migration_tests {
     use super::*;

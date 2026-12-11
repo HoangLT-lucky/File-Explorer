@@ -121,6 +121,37 @@ impl DirectoryProvider for MacPlatform {
     }
 }
 impl VolumeProvider for MacPlatform {
+    fn volume_space(&self, path: &NativePath) -> PlatformResult<VolumeSpace> {
+        let path = absolute(path)?;
+        let c = CString::new(path.as_os_str().as_bytes())
+            .map_err(|_| err(PlatformErrorKind::InvalidPath, "volume_space"))?;
+        let mut stats = std::mem::MaybeUninit::<libc::statfs>::uninit();
+        // SAFETY: the NUL-terminated path and correctly sized writable output remain valid for this call.
+        if unsafe { libc::statfs(c.as_ptr(), stats.as_mut_ptr()) } != 0 {
+            return Err(io_error(std::io::Error::last_os_error(), "volume_space"));
+        }
+        // SAFETY: a successful statfs call initializes the complete statfs structure.
+        let stats = unsafe { stats.assume_init() };
+        let block = u64::from(stats.f_bsize);
+        let bytes = |blocks: u64| {
+            blocks
+                .checked_mul(block)
+                .ok_or_else(|| err(PlatformErrorKind::LimitExceeded, "volume_space"))
+        };
+        let filesystem: Vec<u8> = stats
+            .f_fstypename
+            .iter()
+            .take_while(|&&v| v != 0)
+            .map(|&v| v as u8)
+            .collect();
+        Ok(VolumeSpace {
+            total: bytes(stats.f_blocks)?,
+            free: bytes(stats.f_bfree)?,
+            available: bytes(stats.f_bavail)?,
+            filesystem: String::from_utf8_lossy(&filesystem).into_owned(),
+        })
+    }
+
     fn filesystem_capabilities(&self, path: &NativePath) -> PlatformResult<FilesystemCapabilities> {
         let p = absolute(path)?;
         std::fs::metadata(&p).map_err(|e| io_error(e, "capabilities"))?;

@@ -165,6 +165,41 @@ impl DirectoryProvider for WindowsPlatform {
     }
 }
 impl VolumeProvider for WindowsPlatform {
+    fn volume_space(&self, path: &NativePath) -> PlatformResult<VolumeSpace> {
+        let root = volume_root(path)?;
+        let (mut available, mut total, mut free) = (0u64, 0u64, 0u64);
+        let mut filesystem = [0u16; 256];
+        // SAFETY: root is NUL-terminated and all outputs are valid, correctly sized native buffers.
+        unsafe {
+            GetDiskFreeSpaceExW(
+                PCWSTR(root.as_ptr()),
+                Some(&mut available),
+                Some(&mut total),
+                Some(&mut free),
+            )
+            .map_err(|e| win(e, "volume_space"))?;
+            GetVolumeInformationW(
+                PCWSTR(root.as_ptr()),
+                None,
+                None,
+                None,
+                None,
+                Some(&mut filesystem),
+            )
+            .map_err(|e| win(e, "volume_space"))?;
+        }
+        let end = filesystem
+            .iter()
+            .position(|&c| c == 0)
+            .unwrap_or(filesystem.len());
+        Ok(VolumeSpace {
+            total,
+            free,
+            available,
+            filesystem: String::from_utf16_lossy(&filesystem[..end]),
+        })
+    }
+
     fn filesystem_capabilities(&self, path: &NativePath) -> PlatformResult<FilesystemCapabilities> {
         let root = volume_root(path)?;
         let mut flags = 0;

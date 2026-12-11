@@ -61,3 +61,16 @@ export function parseUsage(value: unknown): UsageView {
   if (!validateUsage(value)) throw new Error('Invalid storage response.');
   return value as UsageView;
 }
+
+import type { UsageFilesPage } from './generated/UsageFilesPage';
+import type { UsageHistory } from './generated/UsageHistory';
+import { validateUsageFiles, validateUsageHistory } from './generated/validators.js';
+export type { UsageFilesPage, UsageHistory };
+export function parseUsageFiles(value: unknown): UsageFilesPage {
+  if (!validateUsageFiles(value)) throw new Error('Invalid storage file page.');
+  return value as UsageFilesPage;
+}
+export function parseUsageHistory(value: unknown): UsageHistory {
+  if (!validateUsageHistory(value)) throw new Error('Invalid storage history.');
+  return value as UsageHistory;
+}

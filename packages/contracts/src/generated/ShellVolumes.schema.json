@@ -5,8 +5,67 @@
   "properties": {
     "complete": { "type": "boolean" },
     "labels": { "type": "array", "items": { "type": "string" } },
-    "unavailableCount": { "type": "integer", "format": "uint", "minimum": 0 }
+    "unavailableCount": { "type": "integer", "format": "uint", "minimum": 0 },
+    "volumes": {
+      "type": "array",
+      "default": [],
+      "items": { "$ref": "#/definitions/VolumeView" }
+    }
   },
   "additionalProperties": false,
-  "required": ["labels", "complete", "unavailableCount"]
+  "required": ["labels", "complete", "unavailableCount"],
+  "definitions": {
+    "BrowsePath": {
+      "description": "Native code units are transported losslessly; labels must never be used as identity.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "Unix": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 0
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": ["Unix"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "Windows": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": ["Windows"]
+        }
+      ]
+    },
+    "VolumeView": {
+      "type": "object",
+      "properties": {
+        "available": { "type": ["string", "null"] },
+        "capacityError": { "type": "boolean" },
+        "filesystem": { "type": ["string", "null"] },
+        "kind": { "type": "string" },
+        "label": { "type": "string" },
+        "mount": { "$ref": "#/definitions/BrowsePath" },
+        "total": { "type": ["string", "null"] },
+        "used": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false,
+      "required": ["label", "mount", "kind", "capacityError"]
+    }
+  }
 }

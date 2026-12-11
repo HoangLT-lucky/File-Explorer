@@ -4,6 +4,10 @@ import { App } from './App';
 import * as gateway from './gateway';
 import { defaultWorkspace, ShellController } from './shell/controller';
 vi.mock('./gateway', () => ({
+  storageHistory: vi.fn().mockResolvedValue({ scans: [] }),
+  storageFiles: vi
+    .fn()
+    .mockResolvedValue({ jobId: '2', items: [], offset: 0, total: 0, partial: false }),
   browseDirectory: vi.fn().mockRejectedValue(new Error('unavailable')),
   storageUsage: vi.fn().mockResolvedValue({
     nodes: [],

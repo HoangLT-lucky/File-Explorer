@@ -300,3 +300,227 @@
     min-width: 260px;
   }
 }
+.storage-file-controls {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 16px 0;
+  flex-wrap: wrap;
+}
+.storage-file-controls label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.storage-file-controls input {
+  width: 90px;
+}
+.storage-file-list {
+  max-height: 48vh;
+  overflow: auto;
+}
+.storage-file-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--separator);
+}
+.storage-file-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.storage-file-name span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.storage-file-name small {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+.usage-evidence {
+  background: var(--inspector-bg);
+  padding: 16px;
+  margin-top: 16px;
+}
+.usage-evidence header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.usage-evidence dl {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) 2fr;
+  gap: 10px;
+  font-size: 12px;
+}
+.usage-evidence dd {
+  margin: 0;
+}
+.usage-evidence dt {
+  color: var(--text-muted);
+}
+.file-heatmap {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  gap: 3px;
+  margin: 16px 0;
+}
+.file-heatmap button {
+  min-width: 0;
+  padding: 4px;
+  background: var(--accent);
+  color: white;
+  border: 0;
+  border-radius: 2px;
+  font-size: 10px;
+}
+.storage-categories {
+  margin: 20px 0;
+}
+.storage-categories > div {
+  display: grid;
+  grid-template-columns: 140px minmax(60px, 1fr) 80px 80px;
+  gap: 12px;
+  align-items: center;
+  padding: 6px 0;
+  font-size: 11px;
+}
+.storage-categories progress {
+  width: 100%;
+  height: 5px;
+}
+.history-chart {
+  display: block;
+  max-height: 180px;
+  width: 100%;
+  color: var(--accent);
+  margin: 20px 0;
+}
+.history-chart circle {
+  fill: var(--accent);
+}
+.history-list > div {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--separator);
+  font-size: 12px;
+}
+.history-list {
+  max-height: 48vh;
+  overflow: auto;
+}
+.usage-chart .usage-treemap {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 400px;
+}
+.usage-treemap rect {
+  stroke: var(--content-bg);
+  stroke-width: 2;
+}
+.usage-treemap g[role='button'] {
+  cursor: pointer;
+}
+.usage-treemap g:focus {
+  outline: none;
+}
+.usage-treemap g:focus rect,
+.usage-treemap g[role='button']:hover rect {
+  stroke: var(--text-primary);
+  stroke-width: 3;
+}
+.usage-chart .usage-treemap text {
+  fill: #fff;
+  font-size: 12px;
+  pointer-events: none;
+}
+.usage-treemap tspan {
+  font-size: 10px;
+}
+.exclusion-counts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--separator);
+  padding: 10px 0;
+}
+.largest-directories {
+  max-height: 320px;
+  overflow: auto;
+}
+.largest-directories button {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 8px;
+}
+@media (max-width: 900px) {
+  .storage-file-row {
+    flex-wrap: wrap;
+  }
+  .storage-file-name {
+    flex-basis: 65%;
+  }
+  .storage-categories > div {
+    grid-template-columns: 100px 1fr 70px;
+  }
+  .storage-categories small {
+    display: none;
+  }
+}
+.volume-row {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--separator);
+}
+.volume-row header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.volume-row header span {
+  color: var(--text-muted);
+  font-size: 11px;
+  margin-left: auto;
+}
+.volume-row progress {
+  width: 100%;
+  height: 6px;
+  margin: 14px 0 8px;
+}
+.volume-capacity {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.volume-row footer {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.volume-row footer small {
+  flex: 1;
+  color: var(--text-muted);
+}

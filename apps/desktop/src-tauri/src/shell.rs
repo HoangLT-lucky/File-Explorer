@@ -221,19 +221,35 @@ pub async fn shell_volumes(
             .volumes()
             .map_err(|_| super::api_error(AppError::Internal))?;
         let complete = snapshot.complete && snapshot.volumes.len() <= 256;
-        Ok(explorer_contracts::ShellVolumes {
-            labels: snapshot
-                .volumes
-                .into_iter()
-                .take(256)
-                .map(|v| {
-                    v.label
+        let provider = explorer_platform::NativePlatform::default();
+        let volumes: Vec<_> = snapshot
+            .volumes
+            .into_iter()
+            .take(256)
+            .map(|v| {
+                let space = provider.volume_space(&v.mount).ok();
+                explorer_contracts::VolumeView {
+                    label: v
+                        .label
                         .unwrap_or_else(|| "Unnamed volume".into())
                         .chars()
                         .take(256)
-                        .collect()
-                })
-                .collect(),
+                        .collect(),
+                    mount: super::browsing::encode(v.mount),
+                    kind: format!("{:?}", v.kind),
+                    filesystem: space.as_ref().map(|s| s.filesystem.clone()),
+                    total: space.as_ref().map(|s| s.total.to_string()),
+                    used: space
+                        .as_ref()
+                        .map(|s| s.total.saturating_sub(s.free).to_string()),
+                    available: space.as_ref().map(|s| s.available.to_string()),
+                    capacity_error: space.is_none(),
+                }
+            })
+            .collect();
+        Ok(explorer_contracts::ShellVolumes {
+            labels: volumes.iter().map(|v| v.label.clone()).collect(),
+            volumes,
             complete,
             unavailable_count: snapshot.unavailable_count,
         })

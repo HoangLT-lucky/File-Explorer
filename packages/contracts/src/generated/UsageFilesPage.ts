@@ -1,0 +1,38 @@
+/* Generated from Rust. Run pnpm contracts:generate. */
+
+/**
+ * Native code units are transported losslessly; labels must never be used as identity.
+ */
+export type BrowsePath =
+  | {
+      Unix: number[];
+    }
+  | {
+      Windows: number[];
+    };
+
+export interface UsageFilesPage {
+  items: UsageFileView[];
+  jobId: string;
+  offset: number;
+  partial: boolean;
+  total: number;
+}
+export interface UsageFileView {
+  accessed?: number | null;
+  category: string;
+  entry: BrowseEntry;
+  parentPath: BrowsePath;
+  usage: string;
+}
+export interface BrowseEntry {
+  bytes?: string | null;
+  created?: number | null;
+  error?: string | null;
+  id: string;
+  kind: string;
+  modified?: number | null;
+  name: string;
+  path: BrowsePath;
+  readOnly?: boolean | null;
+}

@@ -33,6 +33,27 @@ fn timestamp(time: std::io::Result<SystemTime>) -> Option<Timestamp> {
         }
     }
 }
+fn cloud_placeholder(metadata: &Metadata) -> Knowledge {
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::macos::fs::MetadataExt;
+        // SF_DATALESS from the macOS SDK sys/stat.h. Reading metadata does not hydrate content.
+        if metadata.st_flags() & 0x4000_0000 != 0 {
+            Knowledge::Yes
+        } else {
+            Knowledge::No
+        }
+    }
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::fs::MetadataExt;
+        if metadata.file_attributes() & (0x1000 | 0x40000 | 0x400000) != 0 {
+            Knowledge::Yes
+        } else {
+            Knowledge::No
+        }
+    }
+}
 pub(crate) fn base_metadata(path: &Path, m: &Metadata) -> FsMetadata {
     let kind = if m.file_type().is_symlink() {
         FileKind::SymbolicLink
@@ -49,6 +70,8 @@ pub(crate) fn base_metadata(path: &Path, m: &Metadata) -> FsMetadata {
         allocated_size: None,
         created: timestamp(m.created()),
         modified: timestamp(m.modified()),
+        accessed: timestamp(m.accessed()),
+        cloud_placeholder: cloud_placeholder(m),
         permissions: FilePermissions {
             read_only: m.permissions().readonly(),
             unix_mode: None,

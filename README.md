@@ -33,7 +33,9 @@ Hierarchical sunburst with directory drill-down, a size legend, and review-queue
 - Shared navigation for Explorer, Gallery, Storage, Search, Activity, and Settings.
 - Real filesystem browsing with lossless native paths, bounded pages, list/details/grid views, sorting, filename filtering, keyboard selection, and dual panes.
 - Tabs, navigation history, resizable panels, workspace panel preferences, and persistent light/dark appearance and density.
-- Background Rust storage scans with explicit limits, partial-result reporting, conservative exclusions, sunburst visualization, and an alternative strip treemap.
+- Background Rust storage scans with explicit limits, partial-result reporting, conservative exclusions, sunburst visualization, a proportional treemap, categories, and largest-directory ranking.
+- Native volume capacity and filesystem details; paged large-file lists and heatmaps; evidence-based inactivity and Downloads filters.
+- SQLite scan-summary history with the latest 100 completed scans and per-root timelines.
 - Persistent review references that do not move or delete source files.
 - Shared background job scheduling, cancellation, native platform adapters, SQLite persistence, and bounded cache infrastructure.
 - Rust-generated TypeScript IPC contracts and runtime response validation.
@@ -67,7 +69,7 @@ Build the frontend before running Rust checks that embed frontend assets. Do not
 
 ## Validation
 
-The latest recorded Phase 07.3 checks passed **71 Rust tests**, **15 frontend tests**, and **48 Chromium/WebKit checks**, along with the frontend build and native macOS ARM64 startup/responsiveness smoke test. Browser transport fixtures do not replace native end-to-end testing.
+The latest recorded Phase 07.3 checks passed **80 Rust tests**, **17 frontend tests**, and **52 Chromium/WebKit checks**, along with the frontend build and native macOS ARM64 startup/responsiveness smoke test. Browser transport fixtures do not replace native end-to-end testing.
 
 Native screenshots, Windows 11 runtime validation, screen-reader qualification, and the remaining feature acceptance gates are still open. Read the [validation evidence and remaining roadmap](docs/PHASE073_VALIDATION.md) before treating the application as production-ready.
 
