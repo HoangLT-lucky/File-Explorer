@@ -524,3 +524,72 @@
   flex: 1;
   color: var(--text-muted);
 }
+
+.layout-controls {
+  position: relative;
+  flex-shrink: 0;
+}
+.layout-controls summary {
+  cursor: pointer;
+  padding: 6px 10px;
+}
+.layout-controls summary:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.layout-menu {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 30;
+  width: min(340px, 85vw);
+  max-height: 65vh;
+  overflow: auto;
+  padding: 16px;
+  background: var(--surface);
+  color: var(--text);
+  border: var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px #0003;
+}
+.layout-menu p {
+  white-space: normal;
+  font-size: 12px;
+}
+.layout-menu label {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+.layout-menu input,
+.layout-menu select {
+  width: 100%;
+  min-width: 0;
+}
+.layout-menu form {
+  margin: 12px 0;
+}
+.layout-menu ul {
+  list-style: none;
+  padding: 0;
+}
+.layout-menu li {
+  display: flex;
+  gap: 8px;
+  margin: 6px 0;
+}
+.layout-menu li button:first-child {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.layout-menu [role='status'] {
+  white-space: normal;
+  font-size: 12px;
+  margin-top: 10px;
+}
+.app-shell .toolbar > .content-maximize {
+  width: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 0 6px;
+  font-size: 12px;
+}

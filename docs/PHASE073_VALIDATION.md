@@ -2,7 +2,19 @@
 
 Updated: 2026-12-11. **Phase incomplete; do not advance to the next phase.**
 
-## Storage continuation — current status
+## Workspace layout continuation — 2026-12-11
+
+The toolbar now offers six panel presets (general browsing, photography, media preview, storage analysis, advanced search and dual-pane productivity), and up to 20 named layouts with 60-character names. Layouts store sidebar/inspector widths and visibility plus the dual-pane preference. They do not store file paths, tabs, media settings, filmstrip sizing or custom columns. Preset names describe arrangements, not new underlying media/search capabilities.
+
+Content maximization temporarily hides the sidebar and inspector without modifying their stored arrangement. Restore panels or Escape returns to that arrangement. Panel buttons, keyboard shortcuts and native panel menu commands leave maximization before applying changes. Workspace switches remember dual-pane preference alongside the existing panel settings. Named layouts can be reapplied after restart.
+
+Named-layout persistence uses validated, bounded webview local storage. Malformed records are ignored; duplicate names cannot silently overwrite existing layouts; unavailable/full storage produces a visible error instead of a successful-save claim. Saved records cannot inject unrelated shell settings. Removing a saved layout only removes the preference.
+
+Validation: **19 frontend tests**, the complete **60-test Chromium/WebKit suite**, **80 Rust tests**, frontend production build, workspace Clippy, formatting, generated contracts and architecture boundaries passed. The native-shell browser suite was rerun after the final keyboard adjustment. Regression checks cover reload persistence, duplicate names, removal, workspace isolation, content restoration, shortcut behavior, malformed data, failed storage and 1024-pixel menu visibility in both themes. WebKit initially exposed Escape handling when button clicks did not move focus; document-level dismissal with focus restoration resolved it.
+
+New light/dark browser fixture screenshots were visually inspected for legibility, overflow and alignment. Native visual/screen-reader and Windows runtime acceptance remain unverified; the earlier native-control failure remains unresolved. No new native responsiveness or memory-soak benchmark is claimed. Named layouts remain device/webview-local rather than SQLite-backed or multiwindow synchronized. Filmstrip sizing and complete per-tab navigation restoration remain open.
+
+## Storage continuation — earlier implementation
 
 The storage workspace now consumes a bounded Rust file catalog in addition to directory totals. Large Files provides descending size pages and a heatmap; Unused Files and Forgotten Downloads use configurable 30/90/180/365/730-day or custom thresholds. Evidence shows native access, modification and creation dates. These dates support **inferred inactivity**, never proof that a file was not opened. Intentional-use tracking is not implemented; scans do not produce usage events. Unknown dates remain unknown, and the never-observed classification requires observation coverage that current scans do not establish.
 

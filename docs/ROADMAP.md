@@ -56,3 +56,7 @@ Implementation phases require working backend behavior, integrated UX, applicabl
 ## Phase 07.3 storage continuation (2026-12-11)
 
 Implemented bounded file catalogs, large-file/heatmap and inferred-inactivity/Downloads views, native volume capacity, categories, proportional treemap, paged legends and durable scan-summary history. Phase remains open; [current evidence and remaining acceptance work](PHASE073_VALIDATION.md) govern advancement. No Phase 08 work has started.
+
+## Phase 07.3 workspace layouts (2026-12-11)
+
+Implemented named panel arrangements, six presets, reversible content maximization and workspace-specific dual-pane preferences. Verified persistence/error handling and browser keyboard/layout regressions. Filmstrip sizing, richer view preferences, multiwindow synchronization and native visual acceptance remain open. Phase 08 has not started.

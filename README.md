@@ -28,11 +28,18 @@ Hierarchical sunburst with directory drill-down, a size legend, and review-queue
 
 ![Storage sunburst in the dark theme using test data](docs/design/phase073/browser-fixture-storage-dark.png)
 
+### Workspace layouts — light theme
+
+Save named panel arrangements or apply a preset. These presets configure existing panels; they do not add media decoders or indexed search.
+
+![Workspace layout controls with browser test data](docs/design/phase073/browser-fixture-layouts-light.png)
+
 ## Implemented capabilities
 
 - Shared navigation for Explorer, Gallery, Storage, Search, Activity, and Settings.
 - Real filesystem browsing with lossless native paths, bounded pages, list/details/grid views, sorting, filename filtering, keyboard selection, and dual panes.
 - Tabs, navigation history, resizable panels, workspace panel preferences, and persistent light/dark appearance and density.
+- Up to 20 named panel layouts, six layout presets, per-workspace dual-pane preference, and reversible content maximization.
 - Background Rust storage scans with explicit limits, partial-result reporting, conservative exclusions, sunburst visualization, a proportional treemap, categories, and largest-directory ranking.
 - Native volume capacity and filesystem details; paged large-file lists and heatmaps; evidence-based inactivity and Downloads filters.
 - SQLite scan-summary history with the latest 100 completed scans and per-root timelines.
@@ -69,7 +76,7 @@ Build the frontend before running Rust checks that embed frontend assets. Do not
 
 ## Validation
 
-The latest recorded Phase 07.3 checks passed **80 Rust tests**, **17 frontend tests**, and **52 Chromium/WebKit checks**, along with the frontend build and native macOS ARM64 startup/responsiveness smoke test. Browser transport fixtures do not replace native end-to-end testing.
+The latest recorded Phase 07.3 checks passed **80 Rust tests**, **19 frontend tests**, and **60 Chromium/WebKit checks**, along with the frontend build and native macOS ARM64 startup/responsiveness smoke test. Browser transport fixtures do not replace native end-to-end testing.
 
 Native screenshots, Windows 11 runtime validation, screen-reader qualification, and the remaining feature acceptance gates are still open. Read the [validation evidence and remaining roadmap](docs/PHASE073_VALIDATION.md) before treating the application as production-ready.
 
