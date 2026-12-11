@@ -256,3 +256,86 @@ test('volume capacity and filesystem are displayed without inventing scan covera
   ).toHaveAttribute('value', '40');
   await expect(page.getByText('No saved whole-volume scan')).toBeVisible();
 });
+
+test('named layouts preserve panels, restore content and keep workspace dual panes independent', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Maximize content', exact: true }).click();
+  await expect(page.getByRole('separator', { name: 'Resize sidebar' })).toHaveCount(0);
+  await expect(page.locator('.native-inspector')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('separator', { name: 'Resize sidebar' })).toBeVisible();
+  await page.getByRole('button', { name: 'Maximize content', exact: true }).click();
+  const mac = await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform));
+  await page.keyboard.press(mac ? 'Meta+b' : 'Control+b');
+  await expect(page.getByRole('button', { name: 'Maximize content', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Toggle sidebar', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await page.getByRole('button', { name: 'Toggle sidebar', exact: true }).click();
+  await page.locator('.layout-controls summary').click();
+  await page.getByLabel('Layout preset', { exact: true }).selectOption('Dual-pane productivity');
+  await expect(page.getByRole('grid', { name: 'Files' })).toHaveCount(2);
+  await page.getByLabel('Layout name', { exact: true }).fill('My comparison');
+  await page.getByRole('button', { name: 'Save current layout' }).click();
+  await page.getByLabel('Layout name', { exact: true }).fill('My comparison');
+  await page.getByRole('button', { name: 'Save current layout' }).click();
+  await expect(page.getByText('That name is already saved.', { exact: false })).toBeVisible();
+  await page.getByLabel('Layout preset', { exact: true }).selectOption('General browsing');
+  await expect(page.getByRole('grid', { name: 'Files' })).toHaveCount(1);
+  await page.getByRole('button', { name: 'My comparison', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.layout-controls')).not.toHaveAttribute('open', '');
+  await page.getByRole('button', { name: 'Gallery', exact: true }).click();
+  await page.getByRole('button', { name: 'Explorer', exact: true }).click();
+  await expect(page.getByRole('grid', { name: 'Files' })).toHaveCount(2);
+  await page.reload();
+  await page.locator('.layout-controls summary').click();
+  await page.getByRole('button', { name: 'My comparison', exact: true }).click();
+  await expect(page.getByRole('grid', { name: 'Files' })).toHaveCount(2);
+  await page.getByRole('button', { name: 'Remove layout My comparison' }).click();
+  await page.reload();
+  await page.locator('.layout-controls summary').click();
+  await expect(page.getByRole('button', { name: 'My comparison', exact: true })).toHaveCount(0);
+});
+
+test('layout storage failures are visible and malformed saved layouts are ignored', async ({
+  page,
+}) => {
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'explorer.named-layouts.v1',
+      JSON.stringify({ Invalid: { sidebarWidth: -1 } }),
+    ),
+  );
+  await page.reload();
+  await page.locator('.layout-controls summary').click();
+  await expect(page.getByRole('button', { name: 'Invalid', exact: true })).toHaveCount(0);
+  await page.evaluate(() => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'explorer.named-layouts.v1') throw new DOMException('full', 'QuotaExceededError');
+      return original.call(this, key, value);
+    };
+  });
+  await page.getByLabel('Layout name', { exact: true }).fill('Unsaved');
+  await page.getByRole('button', { name: 'Save current layout' }).click();
+  await expect(page.getByText('Layout could not be saved.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Unsaved', exact: true })).toHaveCount(0);
+});
+
+for (const theme of ['light', 'dark'])
+  test(`workspace layout controls fit 1024 viewport ${theme}`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.getByLabel('Appearance', { exact: true }).selectOption(theme);
+    await page.locator('.layout-controls summary').click();
+    const menu = page.locator('.layout-menu');
+    await expect(menu).toBeVisible();
+    const bounds = await menu.boundingBox();
+    expect(bounds!.x).toBeGreaterThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(1024);
+    await expect(page.getByRole('button', { name: 'Save current layout' })).toBeInViewport();
+    if (testInfo.project.name === 'chromium')
+      await page.screenshot({ path: `docs/design/phase073/browser-fixture-layouts-${theme}.png` });
+  });

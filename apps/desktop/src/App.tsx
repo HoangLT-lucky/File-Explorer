@@ -1,6 +1,8 @@
+import { LayoutControls } from './shell/LayoutControls';
+import { layoutPresets, validLayouts, type WorkspaceLayout } from './shell/layouts';
 import { formatBytes } from './features/file-format';
 import { useStoredState } from './hooks/useStoredState';
-import { parseBrowse, type ShellState } from '@explorer/contracts';
+import { parseBrowse } from '@explorer/contracts';
 import { NativeDirectory, type NativeEntry } from './workspaces/NativeDirectory';
 import { NativeStorage } from './workspaces/NativeStorage';
 import type { BrowsePage } from '@explorer/contracts';
@@ -24,33 +26,29 @@ export function App() {
   const location = w.tabs[w.activeTab] ?? 'Home';
   const [menu, setMenu] = useState<null | { x: number; y: number } | 'application'>(null);
   const [workspace, changeWorkspace] = useState('Explorer');
-  const [layouts, setLayouts] = useStoredState<
-    Record<
-      string,
-      Pick<ShellState, 'sidebarWidth' | 'previewWidth' | 'sidebarOpen' | 'previewOpen'>
-    >
-  >(
+  const [layouts, setLayouts] = useStoredState<Record<string, WorkspaceLayout>>(
     'explorer.layouts.v3',
     {},
-    (
-      value,
-    ): value is Record<
-      string,
-      Pick<ShellState, 'sidebarWidth' | 'previewWidth' | 'sidebarOpen' | 'previewOpen'>
-    > =>
-      !!value &&
-      typeof value === 'object' &&
-      Object.values(value).every(
-        (v) =>
-          v &&
-          typeof v.sidebarOpen === 'boolean' &&
-          typeof v.previewOpen === 'boolean' &&
-          v.sidebarWidth >= 140 &&
-          v.sidebarWidth <= 360 &&
-          v.previewWidth >= 180 &&
-          v.previewWidth <= 400,
-      ),
+    validLayouts,
   );
+  const [contentMaximized, setContentMaximized] = useState(false);
+  const currentLayout: WorkspaceLayout = {
+    sidebarWidth: w.sidebarWidth,
+    previewWidth: w.previewWidth,
+    sidebarOpen: w.sidebarOpen,
+    previewOpen: w.previewOpen,
+    dual: false,
+  };
+  const applyLayout = (layout: WorkspaceLayout) => {
+    controller.workspace({
+      sidebarWidth: layout.sidebarWidth,
+      previewWidth: layout.previewWidth,
+      sidebarOpen: layout.sidebarOpen,
+      previewOpen: layout.previewOpen,
+    });
+    setDual(layout.dual ?? false);
+    setContentMaximized(false);
+  };
   const setWorkspace = (next: string) => {
     if (next === workspace) return;
     if (['Explorer', 'Gallery', 'Search'].includes(workspace) && root) {
@@ -60,13 +58,13 @@ export function App() {
     setLayouts((old) => ({
       ...old,
       [workspace]: {
-        sidebarWidth: w.sidebarWidth,
-        previewWidth: w.previewWidth,
-        sidebarOpen: w.sidebarOpen,
-        previewOpen: w.previewOpen,
+        ...currentLayout,
+        dual,
       },
     }));
-    if (layouts[next]) controller.workspace(layouts[next]);
+    if (layouts[next]) applyLayout(layouts[next]);
+    else setDual(false);
+    setContentMaximized(false);
     changeWorkspace(next);
   };
   const [selected, setSelected] = useState<NativeEntry>();
@@ -97,7 +95,7 @@ export function App() {
       }
     },
   );
-  const [dual, setDual] = useState(false);
+  const [dual, setDual] = useState(layouts.Explorer?.dual ?? false);
   const [storageSection, setStorageSection] = useState('Storage Overview');
   const addToQueue = (entry: NativeEntry) => {
     if (
@@ -124,7 +122,10 @@ export function App() {
     let stop: (() => void) | undefined;
     let timer: ReturnType<typeof setTimeout>;
     void controller.start();
-    void shellEvents((id) => controller.commands.execute(id), controller.scheduleSave)
+    void shellEvents((id) => {
+      if (id === 'sidebar' || id === 'preview') setContentMaximized(false);
+      controller.commands.execute(id);
+    }, controller.scheduleSave)
       .then((unlisten) => {
         if (disposed) unlisten();
         else stop = unlisten;
@@ -140,7 +141,13 @@ export function App() {
     timer = setTimeout(() => {
       void poll();
     }, 500);
-    const key = (event: KeyboardEvent) => controller.commands.keydown(event);
+    const key = (event: KeyboardEvent) => {
+      const before = controller.snapshot().workspace;
+      controller.commands.keydown(event);
+      const after = controller.snapshot().workspace;
+      if (before.sidebarOpen !== after.sidebarOpen || before.previewOpen !== after.previewOpen)
+        setContentMaximized(false);
+    };
     const online = () => controller.online(navigator.onLine);
     document.addEventListener('keydown', key);
     window.addEventListener('online', online);
@@ -155,6 +162,13 @@ export function App() {
       window.removeEventListener('offline', online);
     };
   }, [controller]);
+  useEffect(() => {
+    const restore = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) setContentMaximized(false);
+    };
+    document.addEventListener('keydown', restore);
+    return () => document.removeEventListener('keydown', restore);
+  }, []);
   const activeJobs = state.jobs.filter(
     (j) => !['Succeeded', 'Failed', 'Cancelled'].includes(j.state),
   );
@@ -247,18 +261,36 @@ export function App() {
         />
         <button
           aria-label="Toggle sidebar"
-          aria-pressed={w.sidebarOpen}
-          onClick={() => controller.commands.execute('sidebar')}
+          aria-pressed={w.sidebarOpen && !contentMaximized}
+          onClick={() => {
+            setContentMaximized(false);
+            controller.commands.execute('sidebar');
+          }}
         >
           <Icon name="sidebar" />
         </button>
         <button
           aria-label="Toggle preview"
-          aria-pressed={w.previewOpen}
-          onClick={() => controller.commands.execute('preview')}
+          aria-pressed={w.previewOpen && !contentMaximized}
+          onClick={() => {
+            setContentMaximized(false);
+            controller.commands.execute('preview');
+          }}
         >
           <Icon name="inspector" />
         </button>
+        <button
+          className="content-maximize"
+          aria-pressed={contentMaximized}
+          onClick={() => setContentMaximized((v) => !v)}
+        >
+          {contentMaximized ? 'Restore panels' : 'Maximize content'}
+        </button>
+        <LayoutControls
+          current={{ ...currentLayout, dual }}
+          apply={applyLayout}
+          workspace={workspace}
+        />
       </nav>
       {!state.online && (
         <div className="banner" role="status">
@@ -266,7 +298,7 @@ export function App() {
         </div>
       )}
       <div className="workspace">
-        {w.sidebarOpen && (
+        {w.sidebarOpen && !contentMaximized && (
           <>
             <div className="shell-sidebar-slot" style={{ width: w.sidebarWidth }}>
               <NavigationSidebar
@@ -371,22 +403,23 @@ export function App() {
                 </section>
                 <section>
                   <h2>Panels</h2>
-                  <button onClick={() => controller.workspace({ sidebarOpen: !w.sidebarOpen })}>
+                  <button
+                    onClick={() => {
+                      setContentMaximized(false);
+                      controller.workspace({ sidebarOpen: !w.sidebarOpen });
+                    }}
+                  >
                     Toggle sidebar
                   </button>
-                  <button onClick={() => controller.workspace({ previewOpen: !w.previewOpen })}>
+                  <button
+                    onClick={() => {
+                      setContentMaximized(false);
+                      controller.workspace({ previewOpen: !w.previewOpen });
+                    }}
+                  >
                     Toggle inspector
                   </button>
-                  <button
-                    onClick={() =>
-                      controller.workspace({
-                        sidebarWidth: 200,
-                        previewWidth: 260,
-                        sidebarOpen: true,
-                        previewOpen: true,
-                      })
-                    }
-                  >
+                  <button onClick={() => applyLayout(layoutPresets['General browsing']!)}>
                     Restore default layout
                   </button>
                 </section>
@@ -480,67 +513,69 @@ export function App() {
             )}
           </ErrorBoundary>
         </main>
-        {w.previewOpen && ['Explorer', 'Gallery', 'Search'].includes(workspace) && (
-          <>
-            <PanelHandle
-              label="Resize preview"
-              width={w.previewWidth}
-              min={180}
-              max={400}
-              reverse
-              change={(previewWidth) => controller.workspace({ previewWidth })}
-            />
-            <aside
-              className="preview"
-              aria-label="Preview and properties"
-              style={{ width: w.previewWidth }}
-            >
-              <h2>Preview & properties</h2>
-              {selected ? (
-                <div className="native-inspector">
-                  <div className="native-file-icon">
-                    <Icon name={selected.kind === 'Directory' ? 'folder' : 'document'} />
+        {w.previewOpen &&
+          !contentMaximized &&
+          ['Explorer', 'Gallery', 'Search'].includes(workspace) && (
+            <>
+              <PanelHandle
+                label="Resize preview"
+                width={w.previewWidth}
+                min={180}
+                max={400}
+                reverse
+                change={(previewWidth) => controller.workspace({ previewWidth })}
+              />
+              <aside
+                className="preview"
+                aria-label="Preview and properties"
+                style={{ width: w.previewWidth }}
+              >
+                <h2>Preview & properties</h2>
+                {selected ? (
+                  <div className="native-inspector">
+                    <div className="native-file-icon">
+                      <Icon name={selected.kind === 'Directory' ? 'folder' : 'document'} />
+                    </div>
+                    <h3>{selected.name}</h3>
+                    <dl>
+                      <dt>Kind</dt>
+                      <dd>{selected.kind}</dd>
+                      <dt>Logical size</dt>
+                      <dd>{formatBytes(selected.bytes)}</dd>
+                      <dt>Modified</dt>
+                      <dd>
+                        {selected.modified == null
+                          ? 'Unknown'
+                          : new Date(selected.modified * 1000).toLocaleString()}
+                      </dd>
+                      <dt>Created</dt>
+                      <dd>
+                        {selected.created == null
+                          ? 'Unknown'
+                          : new Date(selected.created * 1000).toLocaleString()}
+                      </dd>
+                      <dt>Read-only attribute</dt>
+                      <dd>
+                        {selected.readOnly == null ? 'Unknown' : selected.readOnly ? 'Yes' : 'No'}
+                      </dd>
+                      <dt>Usage history</dt>
+                      <dd>Unknown</dd>
+                    </dl>
+                    {selected.error && <p role="alert">{selected.error}</p>}
+                    <button onClick={() => addToQueue(selected)}>Add to review queue</button>
+                    <p className="native-hint">
+                      Preview decoding and media metadata are not available yet.
+                    </p>
                   </div>
-                  <h3>{selected.name}</h3>
-                  <dl>
-                    <dt>Kind</dt>
-                    <dd>{selected.kind}</dd>
-                    <dt>Logical size</dt>
-                    <dd>{formatBytes(selected.bytes)}</dd>
-                    <dt>Modified</dt>
-                    <dd>
-                      {selected.modified == null
-                        ? 'Unknown'
-                        : new Date(selected.modified * 1000).toLocaleString()}
-                    </dd>
-                    <dt>Created</dt>
-                    <dd>
-                      {selected.created == null
-                        ? 'Unknown'
-                        : new Date(selected.created * 1000).toLocaleString()}
-                    </dd>
-                    <dt>Read-only attribute</dt>
-                    <dd>
-                      {selected.readOnly == null ? 'Unknown' : selected.readOnly ? 'Yes' : 'No'}
-                    </dd>
-                    <dt>Usage history</dt>
-                    <dd>Unknown</dd>
-                  </dl>
-                  {selected.error && <p role="alert">{selected.error}</p>}
-                  <button onClick={() => addToQueue(selected)}>Add to review queue</button>
-                  <p className="native-hint">
-                    Preview decoding and media metadata are not available yet.
-                  </p>
-                </div>
-              ) : (
-                <div className="empty-state">
-                  <p>No item selected</p>
-                  <small>Select a file to inspect its properties.</small>
-                </div>
-              )}
-            </aside>
-          </>
-        )}
+                ) : (
+                  <div className="empty-state">
+                    <p>No item selected</p>
+                    <small>Select a file to inspect its properties.</small>
+                  </div>
+                )}
+              </aside>
+            </>
+          )}
       </div>
       {state.tasksOpen && (
         <section className="task-panel" aria-label="Background tasks">
