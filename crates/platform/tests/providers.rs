@@ -305,3 +305,15 @@ fn extended_paths_and_unpaired_utf16_keep_their_identity() {
     let raw = NativePath::Windows(vec![67, 58, 92, 0xd800]);
     assert_eq!(from_path(&to_path(&raw).unwrap()), raw);
 }
+
+#[test]
+fn native_volume_capacity_reports_filesystem_and_bounded_counters() {
+    use explorer_application::platform::VolumeProvider;
+    let path = explorer_platform::from_path(&std::env::temp_dir());
+    let space = explorer_platform::NativePlatform::default()
+        .volume_space(&path)
+        .unwrap();
+    assert!(space.total > 0);
+    assert!(space.free <= space.total);
+    assert!(!space.filesystem.is_empty());
+}

@@ -4,7 +4,10 @@ use crate::cache::{CacheConfig, CacheManager};
 use explorer_domain::storage::{StorageError, StorageResult};
 use std::{
     path::PathBuf,
-    sync::mpsc::{self, Receiver, SyncSender, TrySendError},
+    sync::{
+        Arc, Weak,
+        mpsc::{self, Receiver, SyncSender, TrySendError},
+    },
     thread::{self, JoinHandle},
 };
 pub struct LocalStorage {
@@ -13,7 +16,7 @@ pub struct LocalStorage {
 }
 type Work = Box<dyn FnOnce(&mut StorageResult<LocalStorage>) + Send>;
 pub struct StorageWorker {
-    sender: Option<SyncSender<Work>>,
+    sender: Option<Arc<SyncSender<Work>>>,
     thread: Option<JoinHandle<()>>,
 }
 impl StorageWorker {
@@ -40,10 +43,37 @@ impl StorageWorker {
                 }
             })?;
         Ok(Self {
-            sender: Some(sender),
+            sender: Some(Arc::new(sender)),
             thread: Some(thread),
         })
     }
+    pub fn handle(&self) -> StorageResult<StorageHandle> {
+        Ok(StorageHandle {
+            sender: Arc::downgrade(self.sender.as_ref().ok_or(StorageError::Unavailable)?),
+        })
+    }
+    pub fn submit<T: Send + 'static>(
+        &self,
+        operation: impl FnOnce(&mut LocalStorage) -> StorageResult<T> + Send + 'static,
+    ) -> StorageResult<Receiver<StorageResult<T>>> {
+        self.handle()?.submit(operation)
+    }
+}
+impl Drop for StorageWorker {
+    fn drop(&mut self) {
+        self.sender.take();
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+/// Cloneable queue admission handle; the worker remains the database owner.
+#[derive(Clone)]
+pub struct StorageHandle {
+    sender: Weak<SyncSender<Work>>,
+}
+impl StorageHandle {
     /// Queue admission is nonblocking. Receive the reply on a blocking worker, never the UI thread.
     pub fn submit<T: Send + 'static>(
         &self,
@@ -61,7 +91,7 @@ impl StorageWorker {
             let _ = send.send(result);
         });
         self.sender
-            .as_ref()
+            .upgrade()
             .ok_or(StorageError::Unavailable)?
             .try_send(work)
             .map_err(|error| match error {
@@ -69,13 +99,5 @@ impl StorageWorker {
                 TrySendError::Disconnected(_) => StorageError::Unavailable,
             })?;
         Ok(receive)
-    }
-}
-impl Drop for StorageWorker {
-    fn drop(&mut self) {
-        self.sender.take();
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
-        }
     }
 }

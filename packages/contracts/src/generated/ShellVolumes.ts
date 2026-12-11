@@ -1,7 +1,29 @@
 /* Generated from Rust. Run pnpm contracts:generate. */
 
+/**
+ * Native code units are transported losslessly; labels must never be used as identity.
+ */
+export type BrowsePath =
+  | {
+      Unix: number[];
+    }
+  | {
+      Windows: number[];
+    };
+
 export interface ShellVolumes {
   complete: boolean;
   labels: string[];
   unavailableCount: number;
+  volumes?: VolumeView[];
+}
+export interface VolumeView {
+  available?: string | null;
+  capacityError: boolean;
+  filesystem?: string | null;
+  kind: string;
+  label: string;
+  mount: BrowsePath;
+  total?: string | null;
+  used?: string | null;
 }

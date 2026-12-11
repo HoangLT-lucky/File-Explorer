@@ -73,6 +73,8 @@ pub struct ShellProbeRequest {
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ShellVolumes {
+    #[serde(default)]
+    pub volumes: Vec<VolumeView>,
     pub labels: Vec<String>,
     pub complete: bool,
     pub unavailable_count: usize,
@@ -94,4 +96,17 @@ mod tests {
         s.active_tab = 1;
         assert!(!s.valid());
     }
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct VolumeView {
+    pub label: String,
+    pub mount: crate::BrowsePath,
+    pub kind: String,
+    pub filesystem: Option<String>,
+    pub total: Option<String>,
+    pub used: Option<String>,
+    pub available: Option<String>,
+    pub capacity_error: bool,
 }

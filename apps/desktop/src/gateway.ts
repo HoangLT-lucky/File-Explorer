@@ -83,3 +83,20 @@ import { parseUsage, type BrowsePage } from '@explorer/contracts';
 export async function storageUsage(root: BrowsePage['path'] | null = null) {
   return parseUsage(await invoke<unknown>('storage_usage', { request: { ...request(), root } }));
 }
+
+import { parseUsageFiles, parseUsageHistory } from '@explorer/contracts';
+export async function storageFiles(
+  jobId: string,
+  mode: 'large' | 'unused' | 'downloads',
+  days: number,
+  offset: number,
+) {
+  return parseUsageFiles(
+    await invoke<unknown>('storage_files', {
+      request: { ...request(), jobId, mode, days, offset },
+    }),
+  );
+}
+export async function storageHistory() {
+  return parseUsageHistory(await invoke<unknown>('storage_history', { request: request() }));
+}

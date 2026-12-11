@@ -52,3 +52,7 @@ Most consequential early uncertainties: webview accessibility/performance, nativ
 Implementation phases require working backend behavior, integrated UX, applicable formatting/lint/type checks, passing appropriate tests, acceptance evidence, performance measurements where relevant, security/architecture/UX review, updated documentation and explicit limitations/debt. No phase is complete merely because controls are drawn. Phase 00 applies this rule to the architecture deliverables: implementation checks are not applicable and runtime results remain unverified.
 
 > Phase 07 scope superseded by the user: Design System and UI/UX. See [design system](DESIGN_SYSTEM.md) and [validation](PHASE07_VALIDATION.md). Do not begin Phase 08 automatically.
+
+## Phase 07.3 storage continuation (2026-12-11)
+
+Implemented bounded file catalogs, large-file/heatmap and inferred-inactivity/Downloads views, native volume capacity, categories, proportional treemap, paged legends and durable scan-summary history. Phase remains open; [current evidence and remaining acceptance work](PHASE073_VALIDATION.md) govern advancement. No Phase 08 work has started.

@@ -44,3 +44,7 @@ Initial IPC limits: command ≤ 256 KiB, page response ≤ 1 MiB (split before l
 Event: `{version:1, subscriptionId, sequence, resourceId, generation, kind, payload}`. Sequence is scoped to subscription; reconnect obtains a new subscription and snapshot. Deduplicate repeated sequence values; gap or overflow causes snapshot resynchronization. Progress is lossy; terminal state lives in jobs.get. Commands with stale generations cannot silently target a different entry.
 
 No generic `execute_shell`, unrestricted `read_file`, raw SQL or renderer-selected decoder executable. Assets use private non-file URLs with expiry, content type, no sniffing, byte/range limits and session authorization. Error details do not reveal excluded roots.
+
+## Phase 07.3 storage commands (implemented)
+
+`storage_usage` returns bounded hierarchy, category totals, catalog coverage, exclusion reasons and job state. `storage_files` validates the active job ID, mode (`large`, `unused`, `downloads`), threshold (1–36,500 days) and offset, returning at most 128 file observations with native paths and evidence. `storage_history` returns at most 100 persisted completed summaries. `shell_volumes` includes optional native capacity and filesystem details with per-volume failure text. Generated Rust schemas, TypeScript declarations and validators are checked together. History contains summaries only; file observations belong to the current in-memory scan. None of these commands modifies source files.

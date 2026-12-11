@@ -3,8 +3,25 @@
   "title": "UsageView",
   "type": "object",
   "properties": {
+    "catalogCount": {
+      "type": "integer",
+      "format": "uint",
+      "default": 0,
+      "minimum": 0
+    },
+    "catalogPartial": { "type": "boolean", "default": false },
+    "categories": {
+      "type": "array",
+      "default": [],
+      "items": { "$ref": "#/definitions/UsageCategoryView" }
+    },
     "errors": { "type": "string" },
     "excluded": { "type": "string" },
+    "exclusionReasons": {
+      "type": "object",
+      "additionalProperties": { "type": "string" },
+      "default": {}
+    },
     "files": { "type": "string" },
     "finished": { "type": "boolean" },
     "jobId": { "type": ["string", "null"] },
@@ -12,7 +29,9 @@
       "type": "array",
       "items": { "$ref": "#/definitions/UsageNodeView" }
     },
-    "partial": { "type": "boolean" }
+    "observedExcludedBytes": { "type": "string", "default": "" },
+    "partial": { "type": "boolean" },
+    "state": { "type": "string", "default": "" }
   },
   "additionalProperties": false,
   "required": ["nodes", "files", "errors", "excluded", "partial", "finished"],
@@ -53,6 +72,16 @@
           "required": ["Windows"]
         }
       ]
+    },
+    "UsageCategoryView": {
+      "type": "object",
+      "properties": {
+        "bytes": { "type": "string" },
+        "files": { "type": "string" },
+        "name": { "type": "string" }
+      },
+      "additionalProperties": false,
+      "required": ["name", "bytes", "files"]
     },
     "UsageNodeView": {
       "type": "object",

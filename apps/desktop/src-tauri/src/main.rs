@@ -111,6 +111,8 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         .invoke_handler(tauri::generate_handler![
             browsing::browse_directory,
             usage::storage_usage,
+            usage::storage_files,
+            usage::storage_history,
             shell::shell_volumes,
             shell::shell_probe,
             shell::shell_restore,

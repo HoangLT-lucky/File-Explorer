@@ -12,13 +12,26 @@ export type BrowsePath =
     };
 
 export interface UsageView {
+  catalogCount?: number;
+  catalogPartial?: boolean;
+  categories?: UsageCategoryView[];
   errors: string;
   excluded: string;
+  exclusionReasons?: {
+    [k: string]: string;
+  };
   files: string;
   finished: boolean;
   jobId?: string | null;
   nodes: UsageNodeView[];
+  observedExcludedBytes?: string;
   partial: boolean;
+  state?: string;
+}
+export interface UsageCategoryView {
+  bytes: string;
+  files: string;
+  name: string;
 }
 export interface UsageNodeView {
   bytes: string;

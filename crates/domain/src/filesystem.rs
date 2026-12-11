@@ -28,6 +28,9 @@ pub struct FsMetadata {
     pub allocated_size: Option<u64>,
     pub created: Option<Timestamp>,
     pub modified: Option<Timestamp>,
+    pub accessed: Option<Timestamp>,
+    /// Cloud-only content must not be hydrated by background analysis.
+    pub cloud_placeholder: Knowledge,
     pub permissions: FilePermissions,
     pub hidden: bool,
     pub package: Knowledge,

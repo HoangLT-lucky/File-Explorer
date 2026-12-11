@@ -166,3 +166,11 @@ pub struct TrashReceipt {
     pub original: NativePath,
     pub trashed_location: Option<NativePath>,
 }
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VolumeSpace {
+    pub total: u64,
+    pub free: u64,
+    pub available: u64,
+    pub filesystem: String,
+}

@@ -53,7 +53,23 @@ test.beforeEach(async ({ page }) => {
         if (command === 'task_manager_status')
           return { version: 1, latestSequence: '0', resyncRequired: false, jobs: [], events: [] };
         if (command === 'shell_volumes')
-          return { labels: ['Test volume'], complete: true, unavailableCount: 0 };
+          return {
+            labels: ['Test volume'],
+            volumes: [
+              {
+                label: 'Test volume',
+                mount: path,
+                kind: 'Internal',
+                filesystem: 'APFS',
+                total: '1000000000',
+                used: '400000000',
+                available: '600000000',
+                capacityError: false,
+              },
+            ],
+            complete: true,
+            unavailableCount: 0,
+          };
         if (command === 'browse_directory') {
           const filtered = entries.filter((e) =>
             e.name.toLowerCase().includes(String(request.query ?? '').toLowerCase()),
@@ -69,6 +85,45 @@ test.beforeEach(async ({ page }) => {
             total: filtered.length,
             partial: false,
             errors: '0',
+          };
+        }
+        if (command === 'storage_history')
+          return {
+            scans: scanned
+              ? [
+                  {
+                    id: 'history-1',
+                    root: path,
+                    label: '/fixture',
+                    startedAt: 1700000000,
+                    finishedAt: 1700000001,
+                    bytes: '1000000',
+                    files: '300',
+                    excluded: '0',
+                    partial: false,
+                    state: 'Completed',
+                  },
+                ]
+              : [],
+          };
+        if (command === 'storage_files') {
+          const offset = Number(request.offset ?? 0);
+          const matching =
+            request.mode === 'large'
+              ? entries
+              : entries.slice(0, Number(request.days) > 365 ? 0 : 2);
+          return {
+            jobId: '2',
+            offset,
+            total: matching.length,
+            partial: false,
+            items: matching.slice(offset, offset + 128).map((entry) => ({
+              entry,
+              parentPath: path,
+              accessed: null,
+              usage: request.mode === 'large' ? 'Unknown' : 'InferredInactivity',
+              category: 'Documents',
+            })),
           };
         }
         if (command === 'storage_usage') {
@@ -88,6 +143,12 @@ test.beforeEach(async ({ page }) => {
                   },
                 ]
               : [],
+            state: scanned ? 'Succeeded' : 'Idle',
+            catalogCount: scanned ? 300 : 0,
+            catalogPartial: false,
+            categories: scanned ? [{ name: 'Documents', bytes: '1000000', files: '300' }] : [],
+            exclusionReasons: {},
+            observedExcludedBytes: '0',
             files: '300',
             errors: '0',
             excluded: '0',
@@ -136,7 +197,7 @@ test('storage modes share scan and support keyboard drill-down', async ({ page }
   await expect(page.locator('.usage-treemap')).toBeVisible();
   await page.getByRole('button', { name: 'Unused Files', exact: true }).click();
   await expect(
-    page.getByText('Reliable usage history is not collected yet.', { exact: false }),
+    page.getByText('Inferred inactivity from available filesystem timestamps.', { exact: false }),
   ).toBeVisible();
 });
 for (const theme of ['light', 'dark'])
@@ -151,3 +212,47 @@ for (const theme of ['light', 'dark'])
     await expect(page.getByRole('button', { name: /Open Photographs:/ })).toBeVisible();
     await page.screenshot({ path: `docs/design/phase073/browser-fixture-storage-${theme}.png` });
   });
+
+test('storage file pages, inactivity thresholds, evidence, categories and saved history', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Analyze folder', exact: true }).click();
+  await page.getByRole('button', { name: 'Analyze current folder' }).click();
+  await expect(page.getByRole('region', { name: 'File category distribution' })).toBeVisible();
+  await page.getByRole('button', { name: 'Large Files', exact: true }).click();
+  await expect(
+    page.getByRole('list', { name: 'Observed files' }).getByRole('listitem'),
+  ).toHaveCount(128);
+  await page.getByRole('button', { name: 'Next files' }).click();
+  await expect(page.getByText('129–256 of 300')).toBeVisible();
+  await page.getByRole('button', { name: 'Unused Files', exact: true }).click();
+  await expect(
+    page.getByRole('list', { name: 'Observed files' }).getByRole('listitem'),
+  ).toHaveCount(2);
+  await page
+    .getByRole('button', { name: 'Document 000.txt Documents · Inferred inactivity' })
+    .click();
+  await expect(page.getByRole('region', { name: 'Usage evidence' })).toContainText(
+    'Filesystem access time',
+  );
+  await page.getByRole('combobox', { name: 'Inactivity threshold' }).selectOption('730');
+  await expect(page.getByText('No matching observations')).toBeVisible();
+  await page.getByRole('button', { name: 'Forgotten Downloads', exact: true }).click();
+  await expect(
+    page.getByText('Only files under a directory named Downloads', { exact: false }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Storage History', exact: true }).click();
+  await expect(
+    page.getByRole('img', { name: 'Observed logical storage across 1 scans' }),
+  ).toBeVisible();
+});
+test('volume capacity and filesystem are displayed without inventing scan coverage', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Volumes', exact: true }).click();
+  await expect(page.getByText('Internal · APFS · Mounted at last refresh')).toBeVisible();
+  await expect(
+    page.getByRole('progressbar', { name: 'Test volume storage utilization' }),
+  ).toHaveAttribute('value', '40');
+  await expect(page.getByText('No saved whole-volume scan')).toBeVisible();
+});
