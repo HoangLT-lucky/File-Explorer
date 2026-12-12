@@ -1,5 +1,7 @@
 # Product requirements
 
+> Phase 08 implements the core navigation/view/selection requirements with bounded directory paging. Tags/ratings columns currently expose unavailable catalog values; media decoding, full ACL rendering and platform qualification remain outside the verified subset. [Acceptance mapping](PHASE08_VALIDATION.md).
+
 > Phase 05 adds the requested SQLite persistence foundation and multi-level cache support. [Implemented scope and limitations](PHASE05_VALIDATION.md). Feature UIs, indexers, decoders and mutation recovery are not implied by the storage schema.
 
 > Phase 04: [central background jobs and task manager contract](BACKGROUND_JOBS.md) are implemented. See [validation and limits](PHASE04_VALIDATION.md). Jobs are in-memory; no durable job schema or mutation authorization is added.

@@ -31,5 +31,6 @@ export interface BrowseEntry {
   modified?: number | null;
   name: string;
   path: BrowsePath;
+  permissions?: string | null;
   readOnly?: boolean | null;
 }

@@ -1,5 +1,7 @@
 # Testing strategy and validation workflow
 
+> Phase 08 regression: run `node scripts/run.mjs pnpm check`, `pnpm rust:lint`, `pnpm rust:test`, `pnpm rust:fmt`, `node scripts/run.mjs pnpm test:e2e`, and `pnpm fs:bench -- --quick`. Core browser cases are in `tests/e2e/core-explorer.spec.ts`; use the pinned toolchain wrapper. [Evidence and unverified gates](PHASE08_VALIDATION.md).
+
 > Phase 07.3 adds native storage aggregation/exclusion integration tests and `unified-workspace.spec.ts` test-only IPC fixtures. Chromium/WebKit passed 48 checks. Native smoke passed; native screenshot and Windows qualification remain open. See [validation](PHASE073_VALIDATION.md).
 
 Phase 06 tests tab/history bounds, panel resizing, keyboard/context menus, focus restoration, volume failures, durable workspace updates, invalid state and save-before-quit failure recovery. Native smoke now requires frame/interaction/background-job and restored-tab evidence; `pnpm test:e2e` exercises Chromium and WebKit.

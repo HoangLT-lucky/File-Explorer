@@ -3,7 +3,11 @@ import { layoutPresets, validLayouts, type WorkspaceLayout } from './shell/layou
 import { formatBytes } from './features/file-format';
 import { useStoredState } from './hooks/useStoredState';
 import { parseBrowse } from '@explorer/contracts';
-import { NativeDirectory, type NativeEntry } from './workspaces/NativeDirectory';
+import {
+  NativeDirectory,
+  type NativeEntry,
+  type DirectoryHandle,
+} from './workspaces/NativeDirectory';
 import { NativeStorage } from './workspaces/NativeStorage';
 import type { BrowsePage } from '@explorer/contracts';
 import './workspaces/workspace.css';
@@ -12,7 +16,7 @@ import { PreviewWorkspace } from './workspaces/PreviewWorkspace';
 import { NavigationSidebar } from './shell/NavigationSidebar';
 import { DesktopTabs } from './shell/DesktopTabs';
 import { AppearanceControls, SearchField, Notification, Icon } from '@explorer/ui';
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { shellEvents } from './gateway';
 import { ShellController } from './shell/controller';
 import { PanelHandle } from './shell/PanelHandle';
@@ -20,6 +24,8 @@ import { CommandMenu } from './shell/CommandMenu';
 import { ErrorBoundary } from './ErrorBoundary';
 import { VirtualizationCheck } from './VirtualizationCheck';
 export function App() {
+  const directoryRef = useRef<DirectoryHandle>(null);
+  const [nativeLocation, setNativeLocation] = useState('');
   const [controller] = useState(() => new ShellController());
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot);
   const w = state.workspace;
@@ -123,6 +129,8 @@ export function App() {
     let timer: ReturnType<typeof setTimeout>;
     void controller.start();
     void shellEvents((id) => {
+      if (id === 'back' && directoryRef.current?.travel(-1)) return;
+      if (id === 'forward' && directoryRef.current?.travel(1)) return;
       if (id === 'sidebar' || id === 'preview') setContentMaximized(false);
       controller.commands.execute(id);
     }, controller.scheduleSave)
@@ -142,6 +150,15 @@ export function App() {
       void poll();
     }, 500);
     const key = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      if (
+        event.altKey &&
+        ['ArrowLeft', 'ArrowRight'].includes(event.key) &&
+        directoryRef.current?.travel(event.key === 'ArrowLeft' ? -1 : 1)
+      ) {
+        event.preventDefault();
+        return;
+      }
       const before = controller.snapshot().workspace;
       controller.commands.keydown(event);
       const after = controller.snapshot().workspace;
@@ -222,13 +239,26 @@ export function App() {
         />
       </header>
       <nav className="toolbar" aria-label="Navigation toolbar">
-        <button aria-label="Back" onClick={() => controller.travel(-1)}>
+        <button
+          aria-label="Back"
+          onClick={() => directoryRef.current?.travel(-1) || controller.travel(-1)}
+        >
           <Icon name="back" />
         </button>
-        <button aria-label="Forward" onClick={() => controller.travel(1)}>
+        <button
+          aria-label="Forward"
+          onClick={() => directoryRef.current?.travel(1) || controller.travel(1)}
+        >
           <Icon name="forward" />
         </button>
-        <button aria-label="Home" onClick={() => controller.navigate('Home')}>
+        <button
+          aria-label="Home"
+          onClick={() =>
+            directoryRef.current
+              ? directoryRef.current.navigate({ label: 'Home', path: null })
+              : controller.navigate('Home')
+          }
+        >
           <Icon name="home" />
         </button>
         <form
@@ -238,15 +268,17 @@ export function App() {
             const data = new FormData(e.currentTarget);
             setInitialPath(undefined);
             setWorkspace('Explorer');
-            controller.navigate(String(data.get('location')));
+            if (directoryRef.current)
+              directoryRef.current.navigate({ label: String(data.get('location')), path: null });
+            else controller.navigate(String(data.get('location')));
           }}
         >
           <input
-            key={`${w.activeTab}:${location}`}
+            key={`${w.activeTab}:${location}:${nativeLocation}`}
             id="address"
             name="location"
             aria-label="Address bar"
-            defaultValue={location}
+            defaultValue={nativeLocation || location}
             maxLength={4096}
           />
         </form>
@@ -488,7 +520,9 @@ export function App() {
                 </div>
                 <div className="native-panes">
                   <NativeDirectory
-                    key={`${location}:${JSON.stringify(initialPath)}:${workspace}:${state.query}`}
+                    key={`${w.activeTab}:${location}:${JSON.stringify(initialPath)}:${workspace}`}
+                    navigationRef={directoryRef}
+                    onLocation={setNativeLocation}
                     location={location}
                     query={state.query}
                     gallery={workspace === 'Gallery'}

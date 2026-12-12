@@ -1,5 +1,7 @@
 # Architectural risks, limitations and decision gates
 
+> Phase 08 limitations: catalog-backed tags/ratings and media decoding remain unavailable; gallery displays file icons and metadata. Shared snapshot budgets can produce explicitly partial results with concurrent large panes. History is session-local; preferences are webview-local. Windows runtime/native accessibility and native 100k UI soak remain unverified. [Full record](PHASE08_VALIDATION.md).
+
 > Phase 07.3 remains incomplete. Real browsing and bounded storage scanning are now connected, superseding older statements that all browsing is disconnected. Native screenshots are blocked by the host capture environment; full media/operations/usage-history/global-search features remain absent. See [current limitations](PHASE073_VALIDATION.md).
 
 Phase 06 shell: one persisted main window; file listing, file selection/previews and indexed search are not wired yet. Global search filters workspace locations. Native volume discovery is explicit refresh, not hot-plug subscription. Navigation history is session-only. Forced termination may lose changes in the 250 ms debounce window. Windows and mixed-DPI monitor hot-plug behavior need native validation. See [shell details](DESKTOP_SHELL.md).

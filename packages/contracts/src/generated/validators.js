@@ -1268,6 +1268,7 @@ const schema15 = {
         modified: { type: ['integer', 'null'], format: 'int64' },
         name: { type: 'string' },
         path: { $ref: '#/definitions/BrowsePath' },
+        permissions: { type: ['string', 'null'], default: null },
         readOnly: { type: ['boolean', 'null'] },
       },
       additionalProperties: false,
@@ -1381,6 +1382,7 @@ const schema17 = {
     modified: { type: ['integer', 'null'], format: 'int64' },
     name: { type: 'string' },
     path: { $ref: '#/definitions/BrowsePath' },
+    permissions: { type: ['string', 'null'], default: null },
     readOnly: { type: ['boolean', 'null'] },
   },
   additionalProperties: false,
@@ -1988,22 +1990,19 @@ function validate15(
                           var valid0 = true;
                         }
                         if (valid0) {
-                          if (data.readOnly !== undefined) {
-                            let data12 = data.readOnly;
+                          if (data.permissions !== undefined) {
+                            let data12 = data.permissions;
                             const _errs33 = errors;
-                            if (
-                              typeof data12 !== 'boolean' &&
-                              data12 !== null
-                            ) {
+                            if (typeof data12 !== 'string' && data12 !== null) {
                               validate15.errors = [
                                 {
-                                  instancePath: instancePath + '/readOnly',
-                                  schemaPath: '#/properties/readOnly/type',
+                                  instancePath: instancePath + '/permissions',
+                                  schemaPath: '#/properties/permissions/type',
                                   keyword: 'type',
                                   params: {
-                                    type: schema17.properties.readOnly.type,
+                                    type: schema17.properties.permissions.type,
                                   },
-                                  message: 'must be boolean,null',
+                                  message: 'must be string,null',
                                 },
                               ];
                               return false;
@@ -2011,6 +2010,32 @@ function validate15(
                             var valid0 = _errs33 === errors;
                           } else {
                             var valid0 = true;
+                          }
+                          if (valid0) {
+                            if (data.readOnly !== undefined) {
+                              let data13 = data.readOnly;
+                              const _errs35 = errors;
+                              if (
+                                typeof data13 !== 'boolean' &&
+                                data13 !== null
+                              ) {
+                                validate15.errors = [
+                                  {
+                                    instancePath: instancePath + '/readOnly',
+                                    schemaPath: '#/properties/readOnly/type',
+                                    keyword: 'type',
+                                    params: {
+                                      type: schema17.properties.readOnly.type,
+                                    },
+                                    message: 'must be boolean,null',
+                                  },
+                                ];
+                                return false;
+                              }
+                              var valid0 = _errs35 === errors;
+                            } else {
+                              var valid0 = true;
+                            }
                           }
                         }
                       }
@@ -3766,6 +3791,7 @@ const schema23 = {
         modified: { type: ['integer', 'null'], format: 'int64' },
         name: { type: 'string' },
         path: { $ref: '#/definitions/BrowsePath' },
+        permissions: { type: ['string', 'null'], default: null },
         readOnly: { type: ['boolean', 'null'] },
       },
       additionalProperties: false,
@@ -3855,6 +3881,7 @@ const schema24 = {
     modified: { type: ['integer', 'null'], format: 'int64' },
     name: { type: 'string' },
     path: { $ref: '#/definitions/BrowsePath' },
+    permissions: { type: ['string', 'null'], default: null },
     readOnly: { type: ['boolean', 'null'] },
   },
   additionalProperties: false,
@@ -4462,22 +4489,19 @@ function validate22(
                           var valid0 = true;
                         }
                         if (valid0) {
-                          if (data.readOnly !== undefined) {
-                            let data12 = data.readOnly;
+                          if (data.permissions !== undefined) {
+                            let data12 = data.permissions;
                             const _errs33 = errors;
-                            if (
-                              typeof data12 !== 'boolean' &&
-                              data12 !== null
-                            ) {
+                            if (typeof data12 !== 'string' && data12 !== null) {
                               validate22.errors = [
                                 {
-                                  instancePath: instancePath + '/readOnly',
-                                  schemaPath: '#/properties/readOnly/type',
+                                  instancePath: instancePath + '/permissions',
+                                  schemaPath: '#/properties/permissions/type',
                                   keyword: 'type',
                                   params: {
-                                    type: schema24.properties.readOnly.type,
+                                    type: schema24.properties.permissions.type,
                                   },
-                                  message: 'must be boolean,null',
+                                  message: 'must be string,null',
                                 },
                               ];
                               return false;
@@ -4485,6 +4509,32 @@ function validate22(
                             var valid0 = _errs33 === errors;
                           } else {
                             var valid0 = true;
+                          }
+                          if (valid0) {
+                            if (data.readOnly !== undefined) {
+                              let data13 = data.readOnly;
+                              const _errs35 = errors;
+                              if (
+                                typeof data13 !== 'boolean' &&
+                                data13 !== null
+                              ) {
+                                validate22.errors = [
+                                  {
+                                    instancePath: instancePath + '/readOnly',
+                                    schemaPath: '#/properties/readOnly/type',
+                                    keyword: 'type',
+                                    params: {
+                                      type: schema24.properties.readOnly.type,
+                                    },
+                                    message: 'must be boolean,null',
+                                  },
+                                ];
+                                return false;
+                              }
+                              var valid0 = _errs35 === errors;
+                            } else {
+                              var valid0 = true;
+                            }
                           }
                         }
                       }

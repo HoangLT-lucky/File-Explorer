@@ -4,6 +4,9 @@
   "type": "object",
   "properties": {
     "descending": { "type": "boolean" },
+    "foldersFirst": { "type": "boolean", "default": true },
+    "group": { "type": "string", "default": "" },
+    "includeHidden": { "type": "boolean", "default": false },
     "location": { "type": "string" },
     "offset": { "type": "integer", "format": "uint", "minimum": 0 },
     "path": {

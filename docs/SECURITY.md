@@ -1,5 +1,7 @@
 # Security and privacy architecture
 
+> Phase 08 adds read cancellation/snapshot release only, validates group/sort inputs, preserves native path identity in breadcrumbs and rejects stale UI results. New rendering uses text, not file HTML. The 100k diagnostic transport is development-only. [Security review](PHASE08_VALIDATION.md).
+
 Phase 06 restricts shell commands to the main window, validates bounded workspace state, and exposes display-only bounded volume summaries. Window geometry comes from native APIs. Synthetic work uses the bounded job manager. The shell adds no filesystem mutation authority. See [shell security review](DESKTOP_SHELL.md).
 
 > Phase 05: prepared value bindings, a closed table-name enum, bounded payloads/batches, lossless paths, revision checks, integrity checks and non-overwriting backups protect local persistence. Derived caches cannot authorize destructive operations. Corrupt cache quarantine is separate from durable data recovery. See [storage security and limits](DATABASE_SCHEMA.md).

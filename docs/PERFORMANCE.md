@@ -1,5 +1,7 @@
 # Performance requirements and measurement plan
 
+> Phase 08: native 100k-file enumeration/sort measured 533.99–641.81 ms; peak process RSS 51.36 MiB, accounted reservation 106.82 MiB. The renderer caches at most 3,072 entries per viewport and virtualizes all six views. Native and injected-renderer measurements are separate. [Protocol/results](PHASE08_VALIDATION.md).
+
 > Phase 07.3 native smoke observed 120 frames, max 20 ms, 8 interactions, one job and 2,676 ms process duration. A single smoke sample is not a statistically valid improvement claim. Native browsing uses 256-entry pages; storage has explicit partial-result bounds. See [measurement scope](PHASE073_VALIDATION.md).
 
 Phase 06 adds native renderer responsiveness measurement during a CPU-bound Rust simulation. The shell uses debounced serialized saves and sequential 500 ms task polling. See [Phase 06 evidence](PHASE06_VALIDATION.md).

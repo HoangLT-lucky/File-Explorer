@@ -34,6 +34,7 @@ import './workspace.css';
 const workspaces = ['Explorer', 'Photography', 'Storage', 'Search', 'Settings'] as const;
 type Workspace = (typeof workspaces)[number];
 const viewIcons: Record<FileView, IconName> = {
+  compact: 'list',
   details: 'details',
   list: 'list',
   grid: 'grid',

@@ -19,6 +19,12 @@ pub struct BrowseRequest {
     pub query: String,
     pub sort: String,
     pub descending: bool,
+    #[serde(default)]
+    pub include_hidden: bool,
+    #[serde(default = "default_folders_first")]
+    pub folders_first: bool,
+    #[serde(default)]
+    pub group: String,
 }
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -31,6 +37,8 @@ pub struct BrowseEntry {
     pub modified: Option<i64>,
     pub created: Option<i64>,
     pub read_only: Option<bool>,
+    #[serde(default)]
+    pub permissions: Option<String>,
     pub error: Option<String>,
 }
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
@@ -139,4 +147,8 @@ pub struct UsageHistoryEntry {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct UsageHistory {
     pub scans: Vec<UsageHistoryEntry>,
+}
+
+fn default_folders_first() -> bool {
+    true
 }

@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-12",
+  "samples": [
+    {
+      "browserName": "chromium",
+      "directoryEntries": 100000,
+      "elapsedMs": 5406,
+      "beforeHeapBytes": 8335604,
+      "afterHeapBytes": 31246508,
+      "heapDeltaBytes": 22910904,
+      "maxCachedEntries": 1810,
+      "maxRenderedRows": 22,
+      "cacheEntryLimit": 3072,
+      "renderedRowLimit": 150,
+      "fixture": "injected transport; native engine measured separately; CDP Runtime.getHeapUsage; GC not forced"
+    },
+    {
+      "browserName": "webkit",
+      "directoryEntries": 100000,
+      "elapsedMs": 5258,
+      "beforeHeapBytes": null,
+      "afterHeapBytes": null,
+      "heapDeltaBytes": null,
+      "maxCachedEntries": 1810,
+      "maxRenderedRows": 22,
+      "cacheEntryLimit": 3072,
+      "renderedRowLimit": 150,
+      "fixture": "injected transport; native engine measured separately; CDP Runtime.getHeapUsage; GC not forced"
+    }
+  ]
+}

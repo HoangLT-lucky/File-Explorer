@@ -1,5 +1,7 @@
 # Database and cache architecture — Phase 05
 
+> Phase 08 adds no SQL migration. Folder preferences, favorites and recent paths are validated webview-local state (`explorer:folder:*`, `explorer:favorites`, `explorer:recent`), not yet bridged to SQLite collections. Catalog-backed tags/ratings remain unconnected. [Persistence limits](PHASE08_VALIDATION.md).
+
 Phase 06 uses `workspace_layouts` key `main`, payload version 1, for shell layout, tabs and native logical window geometry. Writes use revision-aware updates on the single storage worker. No schema migration is required.
 
 Implemented in `crates/domain/src/storage.rs`, `crates/infrastructure/src/storage/` and

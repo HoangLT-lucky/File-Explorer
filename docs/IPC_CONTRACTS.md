@@ -1,5 +1,7 @@
 # Typed IPC contracts
 
+> Phase 08 extends `BrowseRequest` with optional `includeHidden` (false), `foldersFirst` (true) and `group` (empty/type/extension using `kind`/`extension` wire values); sort also accepts `created`, `extension`, `permissions`. `BrowseEntry.permissions` optionally carries Unix mode bits as octal text. `cancel_browse(FoundationRequest)` uses the original browse request ID; `release_browse(FoundationRequest)` uses the returned numeric snapshot ID as requestId. Both validate window/version/ID and only affect in-memory reads. Pages can contain fewer than 256 entries. [Lifecycle](PHASE08_VALIDATION.md).
+
 > Phase 07.3: `BrowseRequest`/`BrowsePage` provide lossless native paths, a retained snapshot ID, bounded 256-entry pages, sorting and filtering. `UsageRequest`/`UsageView` start or inspect one bounded background storage scan; null root reads the retained result without rescanning. All types are generated from Rust with response validators. See [bounds and accounting](PHASE073_VALIDATION.md).
 
 Phase 06 adds `shell_restore(FoundationRequest) → ShellState`, `shell_save(SaveShellRequest) → void`, `shell_quit(FoundationRequest) → void`, `shell_volumes(FoundationRequest) → ShellVolumes`, `simulate_job(FoundationRequest) → void`, and smoke-only `shell_probe(ShellProbeRequest) → void`. Types and runtime validators are generated from Rust. `shell-command` carries a registered command ID; unknown IDs are ignored. Existing task status/control contracts back the task drawer.

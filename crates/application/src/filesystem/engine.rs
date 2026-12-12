@@ -524,6 +524,12 @@ fn raw_cmp(a: &NativePath, b: &NativePath) -> Cmp {
 fn compare(a: &Row, b: &Row, options: &DirectoryOptions) -> Cmp {
     let am = a.entry.metadata.as_ref().ok();
     let bm = b.entry.metadata.as_ref().ok();
+    if let Some(group) = options.group {
+        let order = field_order(a, b, group);
+        if order != Cmp::Equal {
+            return order;
+        }
+    }
     if options.directories_first {
         let rank = |m: Option<&FsMetadata>| m.is_some_and(|m| m.kind == FileKind::Directory);
         let order = rank(bm).cmp(&rank(am));
@@ -531,8 +537,38 @@ fn compare(a: &Row, b: &Row, options: &DirectoryOptions) -> Cmp {
             return order;
         }
     }
-    let order = match options.sort {
+    let order = field_order(a, b, options.sort)
+        .then_with(|| raw_cmp(&a.entry.name, &b.entry.name))
+        .then_with(|| a.entry.id.ordinal.cmp(&b.entry.id.ordinal));
+    if options.descending {
+        order.reverse()
+    } else {
+        order
+    }
+}
+fn extension(row: &Row) -> &str {
+    if row
+        .entry
+        .metadata
+        .as_ref()
+        .is_ok_and(|m| m.kind == FileKind::Directory)
+    {
+        return "";
+    }
+    row.key
+        .rsplit_once('.')
+        .filter(|(base, _)| !base.is_empty())
+        .map_or("", |(_, ext)| ext)
+}
+fn field_order(a: &Row, b: &Row, field: SortField) -> Cmp {
+    let am = a.entry.metadata.as_ref().ok();
+    let bm = b.entry.metadata.as_ref().ok();
+    match field {
         SortField::Name => a.key.cmp(&b.key),
+        SortField::Extension => extension(a).cmp(extension(b)),
+        SortField::Permissions => am
+            .map(|m| (m.permissions.unix_mode, m.permissions.read_only))
+            .cmp(&bm.map(|m| (m.permissions.unix_mode, m.permissions.read_only))),
         SortField::Size => am
             .and_then(|m| m.logical_size)
             .cmp(&bm.and_then(|m| m.logical_size)),
@@ -542,14 +578,8 @@ fn compare(a: &Row, b: &Row, options: &DirectoryOptions) -> Cmp {
         SortField::Created => am.and_then(|m| m.created).cmp(&bm.and_then(|m| m.created)),
         SortField::Kind => am.map(|m| m.kind).cmp(&bm.map(|m| m.kind)),
     }
-    .then_with(|| raw_cmp(&a.entry.name, &b.entry.name))
-    .then_with(|| a.entry.id.ordinal.cmp(&b.entry.id.ordinal));
-    if options.descending {
-        order.reverse()
-    } else {
-        order
-    }
 }
+
 fn issue(summary: &mut SnapshotSummary, e: PlatformError) {
     summary.error_count += 1;
     if summary.issues.len() < 64 {

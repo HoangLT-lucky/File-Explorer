@@ -1,5 +1,7 @@
 # File Explorer
 
+> Phase 08 adds the native core explorer: cancellable navigation, continuous virtualized paging, six views and saved folder preferences. See [implementation, measurements and qualification limits](docs/PHASE08_VALIDATION.md).
+
 A local-first desktop file explorer and storage management application for macOS and Windows 11, built with **Rust, Tauri 2, React, and TypeScript**.
 
 Browse real files, arrange your workspace, inspect directory storage usage, and collect items for review without moving or deleting them.

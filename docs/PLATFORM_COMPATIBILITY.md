@@ -1,5 +1,7 @@
 # Platform compatibility
 
+> Phase 08 was verified on macOS ARM64 with Chromium/WebKit browser tests, native filesystem benchmarks and native debug-shell startup/IPC smoke. Windows runtime, native screen readers and a native 100k-file renderer soak are not claimed. Existing Windows CI runs the same regression suites. [Evidence](PHASE08_VALIDATION.md).
+
 Phase 06 native validation was run on macOS ARM64; Windows remains unverified locally. Existing `.github/workflows/validate.yml` matrix runs native build, tests and smoke on Windows x64 and macOS hosts. Monitor hot-plug and mixed-DPI window placement require manual qualification.
 
 > Phase 05 SQLite/cache tests were run on macOS ARM64. Windows path encoding has portable tests, but native Windows SQLite locking, recovery and timing remain unverified locally; the Windows CI matrix runs the same tests and benchmark.

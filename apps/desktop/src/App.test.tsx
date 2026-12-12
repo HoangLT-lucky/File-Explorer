@@ -4,6 +4,7 @@ import { App } from './App';
 import * as gateway from './gateway';
 import { defaultWorkspace, ShellController } from './shell/controller';
 vi.mock('./gateway', () => ({
+  releaseDirectory: vi.fn().mockResolvedValue(undefined),
   storageHistory: vi.fn().mockResolvedValue({ scans: [] }),
   storageFiles: vi
     .fn()
