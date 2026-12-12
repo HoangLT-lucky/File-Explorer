@@ -923,9 +923,11 @@ dependencies = [
  "explorer-contracts",
  "explorer-infrastructure",
  "explorer-platform",
+ "serde",
  "serde_json",
  "tauri",
  "tauri-build",
+ "tempfile",
  "tracing",
 ]
 
@@ -937,6 +939,7 @@ version = "0.1.0"
 name = "explorer-infrastructure"
 version = "0.1.0"
 dependencies = [
+ "explorer-application",
  "explorer-domain",
  "rusqlite",
  "serde",
@@ -958,6 +961,7 @@ dependencies = [
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
+ "tempfile",
  "unicode-normalization",
  "windows 0.101.0",
 ]

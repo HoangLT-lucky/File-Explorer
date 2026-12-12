@@ -8,6 +8,7 @@ const metadata = JSON.parse(result.stdout);
 const allowed = {
   'explorer-domain': [],
   'explorer-platform': [
+    'tempfile',
     'explorer-application',
     'unicode-normalization',
     'criterion',
@@ -20,6 +21,7 @@ const allowed = {
   'explorer-application': ['explorer-domain', 'criterion'],
   'explorer-contracts': ['serde', 'serde_json', 'schemars'],
   'explorer-infrastructure': [
+    'explorer-application',
     'explorer-domain',
     'serde',
     'serde_json',
@@ -31,6 +33,8 @@ const allowed = {
     'tempfile',
   ],
   'explorer-desktop': [
+    'tempfile',
+    'serde',
     'serde_json',
     'explorer-application',
     'explorer-contracts',

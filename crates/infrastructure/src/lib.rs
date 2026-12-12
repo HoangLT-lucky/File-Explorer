@@ -3,4 +3,5 @@ pub mod config;
 pub mod logging;
 
 pub mod cache;
+pub mod journal;
 pub mod storage;

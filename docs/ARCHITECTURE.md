@@ -1,5 +1,7 @@
 # System architecture
 
+> [Phase 10](PHASE10_VALIDATION.md) · The application owns planning, revalidation, transfer and control. Platform adapters implement native filesystem primitives. Infrastructure implements the journal port. The desktop coordinates a serialized blocking writer independently of the read-job pool.
+
 > Phase 08 connects `NativeDirectory`, `useDirectoryPages` and the bounded `PageCache` to Rust snapshots. Native cancellation and release commands own read lifetimes; grouping/sorting/filtering remain in the application engine. [Scope and limits](PHASE08_VALIDATION.md).
 
 > Phase 07.3 adds `browse_directory` and `storage_usage` adapters, application-layer `disk_usage::UsageScan`, and the native six-workspace shell. The existing filesystem engine, scheduler and platform ports remain authoritative. See [scope and limits](PHASE073_VALIDATION.md).

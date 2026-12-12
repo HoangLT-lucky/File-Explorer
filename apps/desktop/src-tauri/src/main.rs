@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod browsing;
 mod jobs;
+mod operations;
 mod shell;
 mod usage;
 use explorer_application::platform::DesktopProvider;
@@ -122,6 +123,7 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         })
         .invoke_handler(tauri::generate_handler![
             browsing::browse_directory,
+            operations::file_operation,
             browsing::cancel_browse,
             browsing::release_browse,
             usage::storage_usage,
@@ -142,6 +144,11 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             jobs::task_manager_control
         ])
         .on_window_event(|window, event| {
+            if matches!(event, tauri::WindowEvent::Destroyed)
+                && let Some(ops) = window.try_state::<std::sync::Arc<operations::Operations>>()
+            {
+                ops.close(window.label())
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let _ = window.emit("shell-command", "close-window");
@@ -178,6 +185,9 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                     app.path().app_cache_dir()?,
                 )
             };
+            app.manage(std::sync::Arc::new(operations::Operations::new(
+                data_dir.clone(),
+            )));
             let storage = explorer_infrastructure::storage::worker::StorageWorker::start(
                 data_dir,
                 cache_dir,

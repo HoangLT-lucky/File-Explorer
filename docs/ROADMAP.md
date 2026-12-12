@@ -1,5 +1,7 @@
 # Development roadmap and acceptance criteria
 
+> [Phase 10](PHASE10_VALIDATION.md) · Implementation covers the safe operations milestone. Native Windows, OS Trash, abrupt interruption and provider qualification remain open.
+
 > Execution update: user-requested Phase 08 Core File Explorer is implemented with local validation; Windows/native accessibility and full native UI soak qualification remain open. [Acceptance record](PHASE08_VALIDATION.md). Original proposal numbering below is unchanged.
 
 > Phase 07.3 is in progress: unified native shell, paged filesystem integration and bounded storage analysis. The full requested phase is not complete. Native visual acceptance and the remaining media, operation, usage-evidence and storage features are blocking gates; see [Phase 07.3 report](PHASE073_VALIDATION.md). Do not advance to Phase 08.

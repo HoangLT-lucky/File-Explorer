@@ -1,5 +1,7 @@
 # Testing strategy and validation workflow
 
+> [Phase 10](PHASE10_VALIDATION.md) · Run the platform operations integration target, desktop bridge and infrastructure journal tests with isolated temporary fixtures. The unified workspace browser suite exercises confirmation through a test-only gateway.
+
 > Phase 08 regression: run `node scripts/run.mjs pnpm check`, `pnpm rust:lint`, `pnpm rust:test`, `pnpm rust:fmt`, `node scripts/run.mjs pnpm test:e2e`, and `pnpm fs:bench -- --quick`. Core browser cases are in `tests/e2e/core-explorer.spec.ts`; use the pinned toolchain wrapper. [Evidence and unverified gates](PHASE08_VALIDATION.md).
 
 > Phase 07.3 adds native storage aggregation/exclusion integration tests and `unified-workspace.spec.ts` test-only IPC fixtures. Chromium/WebKit passed 48 checks. Native smoke passed; native screenshot and Windows qualification remain open. See [validation](PHASE073_VALIDATION.md).

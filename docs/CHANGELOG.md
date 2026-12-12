@@ -1,5 +1,7 @@
 # Change log
 
+> [Phase 10](PHASE10_VALIDATION.md) · 2026-12-12 · Added planned file operations with staged verification, conflict resolution, progress controls, local journaling and validated restore receipts.
+
 > 2026-12-11 — Phase 08: native navigation/history/favorites/drives/recents; virtualized list/details/grid/compact/column/gallery views; configurable metadata columns; global sorting/filtering/grouping; selection ranges/complements; visibility and folder preferences; request cancellation, stale-response rejection and snapshot release. Added 100k-entry regression and memory evidence. [Validation and limits](PHASE08_VALIDATION.md).
 
 > 2026-12-10 — Phase 07.3 partial implementation: unified six-workspace shell, typed native browsing, bounded cooperative storage scan, shared sunburst/strip-treemap data, review references, workspace panel arrangements and dual-pane accessibility correction. Full phase acceptance remains open; see [report](PHASE073_VALIDATION.md).

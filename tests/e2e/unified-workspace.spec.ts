@@ -70,6 +70,26 @@ test.beforeEach(async ({ page }) => {
             complete: true,
             unavailableCount: 0,
           };
+        if (command === 'file_operation') {
+          if (request.action === 'history') return { history: [] };
+          if (
+            request.action === 'delete' &&
+            request.snapshot === '1' &&
+            JSON.stringify(request.indices) === '[0]'
+          )
+            return {
+              plan: 'test',
+              operation: 'Delete',
+              items: [{ from: '/fixture/Document 000.txt', to: null, conflict: false }],
+            };
+          if (
+            request.action === 'execute' &&
+            request.plan === 'test' &&
+            request.confirmation === 'DELETE'
+          )
+            return { done: true };
+          throw new Error('Unexpected operation');
+        }
         if (command === 'browse_directory') {
           const filtered = entries.filter((e) =>
             e.name.toLowerCase().includes(String(request.query ?? '').toLowerCase()),
@@ -340,3 +360,17 @@ for (const theme of ['light', 'dark'])
     if (testInfo.project.name === 'chromium')
       await page.screenshot({ path: `docs/design/phase073/browser-fixture-layouts-${theme}.png` });
   });
+test('permanent deletion requires plan review and explicit confirmation in fixture transport', async ({
+  page,
+}) => {
+  await page.locator('[data-file-index="0"]').first().click();
+  await page.getByRole('button', { name: 'File operations' }).click();
+  const dialog = page.getByRole('dialog', { name: 'File operations' });
+  await dialog.getByRole('button', { name: 'Delete permanently' }).click();
+  await expect(dialog.getByText('/fixture/Document 000.txt')).toBeVisible();
+  const execute = dialog.getByRole('button', { name: 'Permanently delete' });
+  await expect(execute).toBeDisabled();
+  await dialog.getByRole('textbox').fill('DELETE');
+  await execute.click();
+  await expect(dialog.getByText(/Operation finished/)).toBeVisible();
+});

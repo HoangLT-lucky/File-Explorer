@@ -1,4 +1,4 @@
-//! Read-only, bounded bridge to the existing filesystem engine. No synthetic fallback.
+//! Bounded snapshot bridge to the existing filesystem engine. No synthetic fallback.
 use explorer_application::{
     AppError,
     filesystem::{DirectoryOptions, FilesystemEngine, SortField},
@@ -15,9 +15,15 @@ use std::{
     time::{Duration, Instant},
 };
 use tauri::{State, WebviewWindow};
+pub struct BrowseRoot {
+    pub id: u64,
+    pub owner: String,
+    pub path: NativePath,
+    pub identity: Option<explorer_application::filesystem::ObjectId>,
+}
 #[derive(Default)]
 pub struct BrowseState(
-    pub Mutex<VecDeque<(u64, NativePath)>>,
+    pub Mutex<VecDeque<BrowseRoot>>,
     Mutex<HashMap<String, Arc<AtomicBool>>>,
 );
 
@@ -49,12 +55,14 @@ pub fn release_browse(
     validate_request(window.label(), request.version, &request.request_id)
         .map_err(super::api_error)?;
     let id = request.request_id.parse::<u64>().map_err(|_| invalid())?;
-    cache
-        .0
-        .lock()
-        .map_err(|_| invalid())?
-        .retain(|(key, _)| *key != id);
-    engine.release(id);
+    let mut roots = cache.0.lock().map_err(|_| invalid())?;
+    if let Some(index) = roots
+        .iter()
+        .position(|r| r.id == id && r.owner == window.label())
+    {
+        roots.remove(index);
+        engine.release(id);
+    }
     Ok(())
 }
 pub(crate) fn encode(path: NativePath) -> BrowsePath {
@@ -109,6 +117,7 @@ pub async fn browse_directory(
     {
         return Err(super::api_error(AppError::Busy));
     }
+    let owner = window.label().to_owned();
     let engine = engine.inner().clone();
     let cache = cache.inner().clone();
     let token = Arc::new(AtomicBool::new(false));
@@ -135,8 +144,8 @@ pub async fn browse_directory(
                 .lock()
                 .map_err(|_| invalid())?
                 .iter()
-                .find(|(key, _)| *key == id)
-                .map(|(_, root)| root.clone())
+                .find(|r| r.id == id && r.owner == owner)
+                .map(|r| r.path.clone())
                 .ok_or_else(invalid)?;
             (id, root)
         } else {
@@ -165,6 +174,10 @@ pub async fn browse_directory(
             if !native.is_absolute() || native.as_os_str().len() > 65536 {
                 return Err(invalid());
             }
+            use explorer_application::operations::Native;
+            let identity = std::fs::symlink_metadata(&native)
+                .and_then(|m| explorer_platform::NativePlatform::default().identity(&native, &m))
+                .ok();
             let scan = engine
                 .start(
                     root.clone(),
@@ -195,11 +208,16 @@ pub async fn browse_directory(
             let id = scan.id;
             let mut entries = cache.0.lock().map_err(|_| invalid())?;
             while entries.len() >= 4 {
-                if let Some((old, _)) = entries.pop_front() {
-                    engine.release(old);
+                if let Some(old) = entries.pop_front() {
+                    engine.release(old.id);
                 }
             }
-            entries.push_back((id, root.clone()));
+            entries.push_back(BrowseRoot {
+                id,
+                owner,
+                path: root.clone(),
+                identity,
+            });
             (id, root)
         };
         let page = engine

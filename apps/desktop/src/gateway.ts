@@ -128,3 +128,39 @@ export async function closeWindow() {
 export async function quitReady() {
   await invoke('shell_quit_ready', { request: request() });
 }
+
+export type ConflictDecision = {
+  index: number;
+  choice: 'skip' | 'both' | 'replace' | 'rename';
+  remaining: boolean;
+  name?: string;
+};
+export type FileResponse = {
+  plan?: string;
+  operation?: string;
+  transferBytes?: string;
+  items?: { from: string | null; to: string | null; conflict: boolean }[];
+  history?: string[];
+  interrupted?: number;
+  undo?: string | null;
+  bytes?: number;
+  total?: number;
+  itemsDone?: number;
+  count?: number;
+  speed?: number;
+  remaining?: number | null;
+  paused?: boolean;
+};
+export function fileOperation(
+  action: string,
+  options: {
+    snapshot?: string;
+    indices?: number[];
+    names?: string[];
+    plan?: string;
+    confirmation?: string;
+    decisions?: ConflictDecision[];
+  } = {},
+) {
+  return invoke<FileResponse>('file_operation', { request: { ...request(), action, ...options } });
+}

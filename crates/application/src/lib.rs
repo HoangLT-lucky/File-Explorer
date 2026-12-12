@@ -84,3 +84,4 @@ pub mod filesystem;
 pub mod jobs;
 
 pub mod disk_usage;
+pub mod operations;
