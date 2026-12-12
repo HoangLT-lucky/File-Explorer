@@ -1,3 +1,4 @@
+import { directoryChanged, volumesChanged } from './monitoring';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { parseStatus, type FoundationStatus, type FoundationRequest } from '@explorer/contracts';
 function request(): FoundationRequest {
@@ -52,6 +53,13 @@ export async function shellEvents(command: (id: string) => void, changed: () => 
         if (typeof e.payload === 'string') command(e.payload);
       }),
     );
+    stops.push(await listen<unknown>('directory-changed', (e) => directoryChanged(e.payload)));
+    stops.push(
+      await listen('volumes-changed', () => {
+        volumesChanged();
+        command('volumes-changed');
+      }),
+    );
     for (const event of ['tauri://resize', 'tauri://move'])
       stops.push(await listen(event, changed));
   } catch (error) {
@@ -67,8 +75,35 @@ export async function reportProbe(
   await invoke('shell_probe', { request: { ...request(), ...metrics } });
 }
 
-export async function loadVolumes() {
-  return parseVolumes(await invoke<unknown>('shell_volumes', { request: request() }));
+// A mount event may wake several windows while the native provider is busy.
+async function withAdmissionRetry<T>(run: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
+    try {
+      return await run();
+    } catch (error) {
+      if (
+        attempt >= 4 ||
+        !error ||
+        typeof error !== 'object' ||
+        !('retryable' in error) ||
+        error.retryable !== true
+      )
+        throw error;
+      await new Promise((resolve) => setTimeout(resolve, 100 * 2 ** attempt));
+    }
+  }
+}
+let volumeRequest: Promise<ReturnType<typeof parseVolumes>> | undefined;
+export function loadVolumes() {
+  volumeRequest ??= withAdmissionRetry(() =>
+    invoke<unknown>('shell_volumes', { request: request() }),
+  )
+    .then(parseVolumes)
+    .finally(() => {
+      volumeRequest = undefined;
+    });
+  return volumeRequest;
 }
 
 import { parseBrowse, type BrowseRequest } from '@explorer/contracts';
@@ -85,7 +120,10 @@ export async function browseDirectory(
   signal?.addEventListener('abort', cancel, { once: true });
   try {
     return parseBrowse(
-      await invoke<unknown>('browse_directory', { request: { ...identity, ...options } }),
+      await withAdmissionRetry(
+        () => invoke<unknown>('browse_directory', { request: { ...identity, ...options } }),
+        signal,
+      ),
     );
   } finally {
     signal?.removeEventListener('abort', cancel);

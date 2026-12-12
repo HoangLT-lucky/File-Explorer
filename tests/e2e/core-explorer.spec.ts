@@ -153,3 +153,16 @@ test('column drill-down, history, cancellation and configurable metadata columns
   await page.getByRole('button', { name: 'Home', exact: true }).click();
   await expect(page.getByRole('grid')).toBeVisible();
 });
+
+test('a live directory batch reruns the active filename filter', async ({ page }) => {
+  await page.goto('/?core-explorer-check');
+  await expect(page.getByRole('grid', { name: 'Files' })).toHaveAttribute(
+    'aria-rowcount',
+    '100001',
+  );
+  await page.getByRole('textbox', { name: 'Fixture filter' }).fill('100000');
+  await expect(page.getByText('No matching files')).toBeVisible();
+  await page.getByRole('button', { name: 'Simulate external creation' }).click();
+  await expect(page.locator('[data-file-index="0"]')).toContainText('file-100000.txt');
+  await expect(page.getByRole('grid', { name: 'Files' })).toHaveAttribute('aria-rowcount', '2');
+});

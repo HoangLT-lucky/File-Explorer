@@ -1,5 +1,7 @@
 # Product requirements
 
+> [Phase 11](PHASE11_VALIDATION.md) · Watch retained browse roots, batch external changes, recover lost events and refresh drive lists without recursive per-directory subscriptions.
+
 > [Phase 10](PHASE10_VALIDATION.md) · FR-02 and FR-16 have an implementation and isolated fixture coverage. Native platform acceptance remains open.
 
 > Phase 08 implements the core navigation/view/selection requirements with bounded directory paging. Tags/ratings columns currently expose unavailable catalog values; media decoding, full ACL rendering and platform qualification remain outside the verified subset. [Acceptance mapping](PHASE08_VALIDATION.md).

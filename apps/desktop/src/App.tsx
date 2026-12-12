@@ -135,6 +135,7 @@ export function App() {
     let timer: ReturnType<typeof setTimeout>;
     void controller.start();
     void shellEvents((id) => {
+      if (id === 'volumes-changed') return void controller.refreshVolumes();
       if (id === 'checkpoint-quit') return void controller.checkpointQuit();
       if (id === 'back' && directoryRef.current?.travel(-1)) return;
       if (id === 'forward' && directoryRef.current?.travel(1)) return;

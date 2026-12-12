@@ -1,5 +1,7 @@
 # Security and privacy architecture
 
+> [Phase 11](PHASE11_VALIDATION.md) · Monitoring uses validated browse roots. Renderer messages contain opaque IDs and no filenames. Cache eviction excludes user records.
+
 > [Phase 10](PHASE10_VALIDATION.md) · Local main and workspace windows may request operations on their own browse snapshots. Permanent deletion needs typed confirmation. The journal contains sensitive local paths. No automatic replay, Trash fallback or unrestricted write-path IPC is provided. Path-based race limitations remain.
 
 > Phase 08 adds read cancellation/snapshot release only, validates group/sort inputs, preserves native path identity in breadcrumbs and rejects stale UI results. New rendering uses text, not file HTML. The 100k diagnostic transport is development-only. [Security review](PHASE08_VALIDATION.md).

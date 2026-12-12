@@ -11,6 +11,7 @@ const allowed = {
     'tempfile',
     'explorer-application',
     'unicode-normalization',
+    'notify',
     'criterion',
     'objc2',
     'objc2-foundation',

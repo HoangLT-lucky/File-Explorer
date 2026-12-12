@@ -1,5 +1,7 @@
 # Development roadmap and acceptance criteria
 
+> [Phase 11](PHASE11_VALIDATION.md) · Filesystem monitoring is implemented locally. Physical hot-plug and Windows runtime qualification remain open.
+
 > [Phase 10](PHASE10_VALIDATION.md) · Implementation covers the safe operations milestone. Native Windows, OS Trash, abrupt interruption and provider qualification remain open.
 
 > Execution update: user-requested Phase 08 Core File Explorer is implemented with local validation; Windows/native accessibility and full native UI soak qualification remain open. [Acceptance record](PHASE08_VALIDATION.md). Original proposal numbering below is unchanged.

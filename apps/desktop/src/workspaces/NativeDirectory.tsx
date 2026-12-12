@@ -1,3 +1,4 @@
+import { subscribeChanges } from '../monitoring';
 import { FileOperations } from '../features/FileOperations';
 import type { PaneState } from '../shell/session';
 import { FileVisual } from '../features/FileVisual';
@@ -99,6 +100,7 @@ export function NativeDirectory({
   );
   const [scroll, setScroll] = useState(savedState?.scroll ?? 0);
   const firstLoad = useRef(true);
+  const refreshing = useRef(false);
   // Preserve the native path when leaving an address entered as display text.
   const resolvedHistory = useMemo(
     () =>
@@ -121,6 +123,7 @@ export function NativeDirectory({
   const [favorites, setFavorites] = useState(() => savedLocations('explorer:favorites'));
   const [recent, setRecent] = useState(() => savedLocations('explorer:recent'));
   const [volumes, setVolumes] = useState<ShellVolumes>();
+  const [volumeRevision, setVolumeRevision] = useState(0);
   const [volumeError, setVolumeError] = useState(false);
   const [columnParent, setColumnParent] = useState<BrowsePage>();
   const retained = useRef<string | null>(null);
@@ -150,11 +153,64 @@ export function NativeDirectory({
     ],
   );
   useEffect(() => {
+    let loadingParent = false;
+    const abort = new AbortController();
+    const unsubscribe = subscribeChanges((ids) => {
+      if (!ids) {
+        setVolumeRevision((n) => n + 1);
+        if (error && !busy) setRevision((n) => n + 1);
+        return;
+      }
+      // Native invalidations repeat until release. Keep active operation dialogs intact.
+      if (document.querySelector('dialog[open]')) return;
+      if (page && !busy && ids.includes(page.snapshot) && !refreshing.current) {
+        refreshing.current = true;
+        setRevision((n) => n + 1);
+      }
+      if (!columnParent || loadingParent || !ids.includes(columnParent.snapshot)) return;
+      loadingParent = true;
+      void client
+        .browseDirectory(
+          {
+            ...options,
+            path: columnParent.path,
+            location: columnParent.location,
+            offset: 0,
+            snapshot: null,
+          },
+          abort.signal,
+        )
+        .then((result) => {
+          if (abort.signal.aborted || retained.current !== columnParent.snapshot) {
+            void client.releaseDirectory(result.snapshot).catch(() => {});
+            return;
+          }
+          retained.current = result.snapshot;
+          setColumnParent(result);
+          void client.releaseDirectory(columnParent.snapshot).catch(() => {});
+        })
+        .catch(() => {
+          if (!abort.signal.aborted && retained.current === columnParent.snapshot) {
+            retained.current = null;
+            setColumnParent(undefined);
+            void client.releaseDirectory(columnParent.snapshot).catch(() => {});
+          }
+        });
+    });
+    return () => {
+      abort.abort();
+      unsubscribe();
+    };
+  }, [page, busy, error, columnParent, options, client]);
+  useEffect(() => {
     let active = true;
     void client
       .loadVolumes()
       .then((v) => {
-        if (active) setVolumes(v);
+        if (active) {
+          setVolumes(v);
+          setVolumeError(false);
+        }
       })
       .catch(() => {
         if (active) setVolumeError(true);
@@ -162,9 +218,11 @@ export function NativeDirectory({
     return () => {
       active = false;
     };
-  }, [revision, client]);
+  }, [volumeRevision, client]);
   useEffect(() => {
     const id = ++generation.current;
+    const live = refreshing.current;
+    refreshing.current = false;
     let snapshot: string | undefined;
     const abort = new AbortController();
     controller.current = abort;
@@ -176,7 +234,7 @@ export function NativeDirectory({
       setPage(undefined);
       if (!firstLoad.current) {
         setSelection(emptySelection());
-        setScroll(0);
+        if (!live) setScroll(0);
       }
       firstLoad.current = false;
       void client
@@ -388,7 +446,14 @@ export function NativeDirectory({
           Parent directory
         </Button>
         <Button onClick={() => navigate({ label: 'Home', path: null })}>Home</Button>
-        <Button onClick={() => setRevision((n) => n + 1)}>Refresh</Button>
+        <Button
+          onClick={() => {
+            setVolumeRevision((n) => n + 1);
+            setRevision((n) => n + 1);
+          }}
+        >
+          Refresh
+        </Button>
         {page && !busy && !error && (
           <FileOperations
             snapshot={page.snapshot}

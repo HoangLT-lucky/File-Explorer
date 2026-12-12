@@ -1,5 +1,7 @@
 # Database and cache architecture — Phase 05
 
+> [Phase 11](PHASE11_VALIDATION.md) · No migration. Monitoring invalidates path-matched file_metadata, thumbnail_metadata and search_index_state rows. Loss of event detail clears derived observations.
+
 > [Phase 10](PHASE10_VALIDATION.md) · The local operations.sqlite3 database uses FULL synchronization. Its events table stores seq, operation, item, phase, recorded Unix time, NUL-separated native path bytes and escaped display locations. The by_item index orders each item by sequence. The final event determines completion or interruption.
 
 > Phase 08 adds no SQL migration. Folder preferences, favorites and recent paths are validated webview-local state (`explorer:folder:*`, `explorer:favorites`, `explorer:recent`), not yet bridged to SQLite collections. Catalog-backed tags/ratings remain unconnected. [Persistence limits](PHASE08_VALIDATION.md).

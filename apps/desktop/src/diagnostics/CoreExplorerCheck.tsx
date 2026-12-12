@@ -1,3 +1,4 @@
+import { directoryChanged } from '../monitoring';
 import { useState } from 'react';
 import type { BrowsePage, BrowseRequest } from '@explorer/contracts';
 import { NativeDirectory } from '../workspaces/NativeDirectory';
@@ -5,6 +6,7 @@ import '../workspaces/native.css';
 import '../workspaces/workspace.css';
 const noop = () => {};
 let sequence = 0;
+let entryCount = 100_000;
 const snapshots = new Map<string, { options: BrowseRequestOptions; indices: number[] }>();
 type BrowseRequestOptions = Omit<BrowseRequest, 'version' | 'requestId'>;
 const path = (s: string): BrowsePage['path'] => ({ Unix: Array.from(new TextEncoder().encode(s)) });
@@ -22,7 +24,7 @@ const client = {
     let snapshot = options.snapshot;
     if (!snapshot) {
       snapshot = String(++sequence);
-      const indices = Array.from({ length: 100_000 }, (_, i) => i).filter((i) =>
+      const indices = Array.from({ length: entryCount }, (_, i) => i).filter((i) =>
         `file-${String(i).padStart(6, '0')}.txt`.includes(options.query),
       );
       if (options.descending) indices.reverse();
@@ -83,6 +85,15 @@ export function CoreExplorerCheck() {
           onChange={(e) => setQuery(e.target.value)}
         />
       </label>
+      <button
+        type="button"
+        onClick={() => {
+          entryCount++;
+          directoryChanged([...snapshots.keys()]);
+        }}
+      >
+        Simulate external creation
+      </button>
       <NativeDirectory
         location="Home"
         query={query}
