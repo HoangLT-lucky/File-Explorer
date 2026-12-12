@@ -9,6 +9,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+explorer-application.workspace = true
 explorer-domain.workspace = true
 rusqlite = { version = "=0.38.0", features = ["bundled", "backup"] }
 serde.workspace = true

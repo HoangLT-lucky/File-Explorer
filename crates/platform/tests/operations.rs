@@ -1,0 +1,380 @@
+//! Every path, including the fake recycle bin and simulated second volume, is private.
+use explorer_application::{filesystem::ObjectId, operations::*};
+use explorer_platform::NativePlatform;
+use std::{
+    fs,
+    io::{ErrorKind, Result},
+    path::{Path, PathBuf},
+    time::Instant,
+};
+
+struct Fixture {
+    root: tempfile::TempDir,
+    native: NativePlatform,
+    fault: &'static str,
+}
+impl Fixture {
+    fn new() -> Self {
+        let root = tempfile::tempdir().unwrap();
+        fs::create_dir(root.path().join("other")).unwrap();
+        Self {
+            root,
+            native: NativePlatform::default(),
+            fault: "",
+        }
+    }
+    fn p(&self, p: &str) -> PathBuf {
+        self.root.path().join(p)
+    }
+    fn plan(&self, op: Action, items: &[(&str, &str)]) -> Result<Plan> {
+        Plan::new(
+            self,
+            op,
+            items
+                .iter()
+                .map(|(a, b)| {
+                    (
+                        (!a.is_empty()).then(|| self.p(a)),
+                        (!b.is_empty()).then(|| self.p(b)),
+                    )
+                })
+                .collect(),
+            &Control::default(),
+        )
+    }
+    fn run(&self, p: Plan) -> Result<Vec<Receipt>> {
+        p.execute(self, &mut Log, "test", &[], true, &Control::default())
+    }
+}
+#[derive(Default)]
+struct Log;
+impl Journal for Log {
+    fn record(&mut self, _: &str, _: usize, _: &str, _: &[&Path]) -> Result<()> {
+        Ok(())
+    }
+}
+impl Native for Fixture {
+    fn identity(&self, p: &Path, m: &fs::Metadata) -> Result<ObjectId> {
+        assert!(p.starts_with(self.root.path()));
+        let mut id = self.native.identity(p, m)?;
+        if p.starts_with(self.p("other")) {
+            id.volume ^= 1
+        }
+        Ok(id)
+    }
+    fn exclusive(&self, a: &Path, b: &Path) -> Result<()> {
+        assert!(a.starts_with(self.root.path()) && b.starts_with(self.root.path()));
+        self.native.exclusive(a, b)?;
+        if self.fault == "published" && b == self.p("other/b") {
+            fs::write(b, b"bad")?
+        }
+        Ok(())
+    }
+    fn trash(&self, p: &Path) -> Result<Option<PathBuf>> {
+        let bin = self.p("bin");
+        self.exclusive(p, &bin)?;
+        Ok(Some(bin))
+    }
+    fn link(&self, t: &Path, p: &Path, d: bool) -> Result<()> {
+        self.native.link(t, p, d)
+    }
+    fn metadata(&self, a: &Path, b: &Path) -> Result<()> {
+        self.native.metadata(a, b)
+    }
+    fn copy(&self, a: &Path, b: &Path, len: u64, c: &Control) -> Result<()> {
+        match self.fault {
+            "full" => {
+                fs::write(b, b"x")?;
+                return Err(ErrorKind::StorageFull.into());
+            }
+            "denied" => return Err(ErrorKind::PermissionDenied.into()),
+            "disconnect" => return Err(ErrorKind::NotConnected.into()),
+            "cancel" => c.cancel(),
+            "source" => fs::write(a, b"longer")?,
+            "destination" => fs::write(self.p("other/b"), b"new")?,
+            _ => {}
+        }
+        self.native.copy(a, b, len, c)?;
+        if self.fault == "corrupt" {
+            fs::write(b, b"bad")?
+        }
+        Ok(())
+    }
+}
+#[test]
+fn create_duplicate_batch_rename_undo_and_guard() {
+    let f = Fixture::new();
+    f.run(f.plan(Action::Folder, &[("", "d")]).unwrap())
+        .unwrap();
+    f.run(f.plan(Action::File, &[("", "d/a")]).unwrap())
+        .unwrap();
+    fs::write(f.p("d/a"), b"abc").unwrap();
+    f.run(f.plan(Action::Duplicate, &[("d/a", "d/a")]).unwrap())
+        .unwrap();
+    let r = f
+        .run(
+            f.plan(Action::Rename, &[("d/a", "d/b"), ("d/a (1)", "d/c")])
+                .unwrap(),
+        )
+        .unwrap();
+    f.run(r[0].restore(&f, &Control::default()).unwrap())
+        .unwrap();
+    assert_eq!(fs::read(f.p("d/a")).unwrap(), b"abc");
+    fs::write(f.p("d/c"), b"changed").unwrap();
+    assert!(r[1].restore(&f, &Control::default()).is_err());
+    assert!(f.plan(Action::Copy, &[("d", "d/nested")]).is_err());
+    for bad in ["..", "a/b", "a:b", "CON.txt", "a\\b", ""] {
+        assert!(leaf(bad).is_err())
+    }
+}
+#[test]
+fn isolated_trash_restore_and_confirmed_delete() {
+    let f = Fixture::new();
+    fs::create_dir(f.p("d")).unwrap();
+    fs::write(f.p("d/a"), b"abc").unwrap();
+    let receipts = f.run(f.plan(Action::Trash, &[("d", "")]).unwrap()).unwrap();
+    assert!(receipts[0].trashed());
+    f.run(receipts[0].restore(&f, &Control::default()).unwrap())
+        .unwrap();
+    let delete = || f.plan(Action::Delete, &[("d", "")]).unwrap();
+    assert!(
+        delete()
+            .execute(&f, &mut Log, "d", &[], false, &Control::default())
+            .is_err()
+    );
+    assert!(f.p("d/a").exists());
+    assert!(f.run(delete()).unwrap().is_empty());
+    assert!(!f.p("d").exists());
+}
+#[test]
+fn replacement_skip_rename_and_keep_both() {
+    let f = Fixture::new();
+    for name in ["a", "b", "c", "d", "e"] {
+        fs::write(f.p(name), b"abc").unwrap();
+        fs::write(f.p(&format!("other/{name}")), b"old").unwrap();
+    }
+    let plan = || {
+        f.plan(
+            Action::Copy,
+            &[
+                ("a", "other/a"),
+                ("b", "other/b"),
+                ("c", "other/c"),
+                ("d", "other/d"),
+                ("e", "other/e"),
+            ],
+        )
+        .unwrap()
+    };
+    assert!(f.run(plan()).is_err());
+    let choices = [
+        Choice::Replace,
+        Choice::Rename("new".into()),
+        Choice::Skip,
+        Choice::KeepBoth,
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(index, choice)| Decision {
+        index,
+        choice,
+        remaining: index == 3,
+    })
+    .collect::<Vec<_>>();
+    plan()
+        .execute(&f, &mut Log, "test", &choices, false, &Control::default())
+        .unwrap();
+    for p in ["a", "new", "d (1)", "e (1)"] {
+        assert_eq!(fs::read(f.p(&format!("other/{p}"))).unwrap(), b"abc")
+    }
+    assert_eq!(fs::read(f.p("other/c")).unwrap(), b"old");
+}
+#[test]
+fn cross_volume_failures_preserve_source() {
+    for fault in [
+        "full",
+        "disconnect",
+        "denied",
+        "cancel",
+        "source",
+        "destination",
+        "corrupt",
+        "published",
+    ] {
+        let mut f = Fixture::new();
+        f.fault = fault;
+        fs::write(f.p("a"), b"abc").unwrap();
+        let plan = f.plan(Action::Move, &[("a", "other/b")]).unwrap();
+        assert!(f.run(plan).is_err(), "{fault}");
+        assert!(f.p("a").exists(), "{fault}");
+        if fault == "destination" {
+            assert_eq!(fs::read(f.p("other/b")).unwrap(), b"new")
+        }
+    }
+}
+#[test]
+fn cross_volume_tree_links_sparse_progress() {
+    let f = Fixture::new();
+    fs::create_dir(f.p("d")).unwrap();
+    fs::File::create(f.p("d/a"))
+        .unwrap()
+        .set_len(8 << 20)
+        .unwrap();
+    fs::hard_link(f.p("d/a"), f.p("d/b")).unwrap();
+    #[cfg(unix)]
+    f.run(f.plan(Action::Link, &[("d/a", "d/link")]).unwrap())
+        .unwrap();
+    let p = f.plan(Action::Move, &[("d", "other/d")]).unwrap();
+    let c = Control::default();
+    let start = Instant::now();
+    assert!(
+        p.execute(&f, &mut Log, "test", &[], false, &c)
+            .unwrap()
+            .is_empty()
+    );
+    eprintln!("16 MiB logical move + verification: {:?}", start.elapsed());
+    assert_eq!(c.progress().bytes, 16 << 20);
+    assert_eq!(c.progress().remaining, Some(0));
+    assert!(!f.p("d").exists());
+    let id = |p: &str| f.identity(&f.p(p), &fs::metadata(f.p(p)).unwrap()).unwrap();
+    assert_eq!(id("other/d/a"), id("other/d/b"));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        assert!(fs::metadata(f.p("other/d/a")).unwrap().blocks() * 512 < 8 << 20);
+        assert_eq!(fs::read_link(f.p("other/d/link")).unwrap(), f.p("d/a"));
+    }
+}
+#[test]
+fn stale_delete_and_missing_destination_fail_closed() {
+    let f = Fixture::new();
+    fs::write(f.p("a"), b"abc").unwrap();
+    let p = f.plan(Action::Delete, &[("a", "")]).unwrap();
+    fs::write(f.p("a"), b"changed").unwrap();
+    assert!(f.run(p).is_err());
+    let p = f.plan(Action::Move, &[("a", "other/b")]).unwrap();
+    fs::remove_dir(f.p("other")).unwrap();
+    assert!(f.run(p).is_err());
+    assert!(f.p("a").exists());
+}
+
+#[test]
+fn real_volume_move_in_isolated_roots() {
+    let source = tempfile::tempdir().unwrap();
+    let destination = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
+    let a = source.path().join("isolated-data");
+    let b = destination.path().join("verified-data");
+    let n = NativePlatform::default();
+    fs::write(&a, vec![37; 4 << 20]).unwrap();
+    let volume = |p: &Path| {
+        n.identity(p, &fs::symlink_metadata(p).unwrap())
+            .unwrap()
+            .volume
+    };
+    let cross = volume(&a) != volume(destination.path());
+    let modified = fs::metadata(&a).unwrap().modified().unwrap();
+    let c = Control::default();
+    let p = Plan::new(
+        &n,
+        Action::Move,
+        vec![(Some(a.clone()), Some(b.clone()))],
+        &c,
+    )
+    .unwrap();
+    let start = Instant::now();
+    let receipts = p.execute(&n, &mut Log, "real", &[], false, &c).unwrap();
+    eprintln!(
+        "4 MiB native move, cross-volume={cross}: {:?}",
+        start.elapsed()
+    );
+    assert_eq!(receipts.is_empty(), cross);
+    assert_eq!(fs::read(b.clone()).unwrap(), vec![37; 4 << 20]);
+    assert_eq!(modified, fs::metadata(&b).unwrap().modified().unwrap());
+    assert!(!a.exists());
+}
+#[test]
+fn paused_worker_resumes_or_cancels_before_commit() {
+    for cancel in [false, true] {
+        let f = Fixture::new();
+        fs::write(f.p("a"), b"abc").unwrap();
+        let plan = f.plan(Action::Delete, &[("a", "")]).unwrap();
+        let c = Control::default();
+        c.pause(true);
+        std::thread::scope(|scope| {
+            let handle = scope.spawn(|| plan.execute(&f, &mut Log, "pause", &[], true, &c));
+            let start = Instant::now();
+            while !c.progress().paused && start.elapsed().as_secs() < 3 {
+                std::thread::yield_now()
+            }
+            let paused = c.progress().paused;
+            if cancel {
+                c.cancel()
+            } else {
+                c.pause(false)
+            }
+            assert!(paused);
+            assert_eq!(handle.join().unwrap().is_err(), cancel);
+            assert_eq!(f.p("a").exists(), cancel);
+        });
+    }
+}
+
+#[test]
+fn journal_failure_before_removal_keeps_both_verified_copies() {
+    struct Failing;
+    impl Journal for Failing {
+        fn record(&mut self, _: &str, _: usize, phase: &str, _: &[&Path]) -> Result<()> {
+            if phase == "verified" {
+                return Err(ErrorKind::StorageFull.into());
+            }
+            Ok(())
+        }
+    }
+    let f = Fixture::new();
+    fs::write(f.p("a"), b"abc").unwrap();
+    let p = f.plan(Action::Move, &[("a", "other/b")]).unwrap();
+    assert!(
+        p.execute(&f, &mut Failing, "failure", &[], false, &Control::default())
+            .is_err()
+    );
+    for p in ["a", "other/b"] {
+        assert_eq!(fs::read(f.p(p)).unwrap(), b"abc")
+    }
+}
+#[test]
+fn changed_conflict_and_alias_cannot_be_replaced() {
+    let f = Fixture::new();
+    fs::write(f.p("a"), b"abc").unwrap();
+    fs::write(f.p("b"), b"old").unwrap();
+    let p = f.plan(Action::Move, &[("a", "b")]).unwrap();
+    fs::write(f.p("b"), b"intervening edit").unwrap();
+    let replace = |p: Plan| {
+        p.execute(
+            &f,
+            &mut Log,
+            "replace",
+            &[Decision {
+                index: 0,
+                choice: Choice::Replace,
+                remaining: false,
+            }],
+            false,
+            &Control::default(),
+        )
+    };
+    assert!(replace(p).is_err());
+    assert_eq!(fs::read(f.p("b")).unwrap(), b"intervening edit");
+    fs::hard_link(f.p("a"), f.p("alias")).unwrap();
+    assert!(replace(f.plan(Action::Copy, &[("a", "alias")]).unwrap()).is_err());
+    assert_eq!(fs::read(f.p("a")).unwrap(), b"abc");
+}
+#[cfg(unix)]
+#[test]
+fn deleting_link_does_not_traverse_or_remove_target() {
+    let f = Fixture::new();
+    fs::write(f.p("other/a"), b"abc").unwrap();
+    std::os::unix::fs::symlink(f.p("other"), f.p("link")).unwrap();
+    f.run(f.plan(Action::Delete, &[("link", "")]).unwrap())
+        .unwrap();
+    assert_eq!(fs::read(f.p("other/a")).unwrap(), b"abc");
+}

@@ -1,5 +1,7 @@
 # Typed IPC contracts
 
+> [Phase 10](PHASE10_VALIDATION.md) · The implemented file_operation command accepts version 1, requestId, action and optional snapshot plus indices and leaf names. Copy and cut save references. Planning returns a window-bound token, display paths, logical transfer size and conflicts. Execute consumes the token with indexed decisions and confirmation. Status, pause, resume, cancel, history and undo are separate actions. Plans expire after ten minutes.
+
 > Phase 08 extends `BrowseRequest` with optional `includeHidden` (false), `foldersFirst` (true) and `group` (empty/type/extension using `kind`/`extension` wire values); sort also accepts `created`, `extension`, `permissions`. `BrowseEntry.permissions` optionally carries Unix mode bits as octal text. `cancel_browse(FoundationRequest)` uses the original browse request ID; `release_browse(FoundationRequest)` uses the returned numeric snapshot ID as requestId. Both validate window/version/ID and only affect in-memory reads. Pages can contain fewer than 256 entries. [Lifecycle](PHASE08_VALIDATION.md).
 
 > Phase 07.3: `BrowseRequest`/`BrowsePage` provide lossless native paths, a retained snapshot ID, bounded 256-entry pages, sorting and filtering. `UsageRequest`/`UsageView` start or inspect one bounded background storage scan; null root reads the retained result without rescanning. All types are generated from Rust with response validators. See [bounds and accounting](PHASE073_VALIDATION.md).

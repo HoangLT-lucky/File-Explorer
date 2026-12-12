@@ -1,12 +1,14 @@
 # File Explorer
 
+> Phase 10 adds **File operations** to native directories, including reviewed transfers, Trash, explicit permanent deletion and a local journal. See [usage, recovery and validation limits](docs/PHASE10_VALIDATION.md).
+
 > Phase 08 adds the native core explorer: cancellable navigation, continuous virtualized paging, six views and saved folder preferences. See [implementation, measurements and qualification limits](docs/PHASE08_VALIDATION.md).
 
 A local-first desktop file explorer and storage management application for macOS and Windows 11, built with **Rust, Tauri 2, React, and TypeScript**.
 
 Browse real files, arrange your workspace, inspect directory storage usage, and collect items for review without moving or deleting them.
 
-> **Status:** Phase 07.3 is partially implemented. Native browsing and bounded storage analysis are connected; professional media workflows, advanced file operations, and native visual acceptance remain in progress. See the [implementation and validation report](docs/PHASE073_VALIDATION.md) for the complete inventory and limitations. Windows runtime qualification remains pending.
+> **Earlier milestone:** Phase 07.3 is partially implemented. Native browsing and bounded storage analysis are connected; professional media workflows, advanced file operations, and native visual acceptance remain in progress. See the [implementation and validation report](docs/PHASE073_VALIDATION.md) for the complete inventory and limitations. Windows runtime qualification remains pending.
 
 ## Screenshots
 

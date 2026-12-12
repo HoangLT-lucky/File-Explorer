@@ -218,3 +218,47 @@ body,
     display: none;
   }
 }
+.file-operations {
+  background: var(--content-bg);
+  color: var(--text-primary);
+  border: 1px solid var(--separator);
+  border-radius: 12px;
+  width: min(540px, 90vw);
+  max-height: 76vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 18px;
+}
+.file-operations::backdrop {
+  background: #0005;
+}
+.file-operations h2 {
+  font-size: 16px;
+  margin: 0 0 12px;
+}
+.file-operations label,
+.file-operations details,
+.operation-row {
+  display: block;
+  margin-block: 12px;
+}
+.file-operations button {
+  margin: 3px;
+}
+.operation-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
+.file-operations progress,
+.file-operations input {
+  width: 100%;
+}
+.file-operations input,
+.file-operations select {
+  background: var(--window-bg);
+  color: inherit;
+  max-width: 100%;
+  border: 1px solid var(--separator);
+  border-radius: 5px;
+  padding: 6px;
+}

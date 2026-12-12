@@ -506,3 +506,86 @@ pub(super) fn filesystem_metadata(
     }
     Ok(info)
 }
+
+fn operation_path(p: &std::path::Path) -> std::io::Result<CString> {
+    Ok(CString::new(p.as_os_str().as_bytes())?)
+}
+impl explorer_application::operations::Native for MacPlatform {
+    fn open_read(&self, p: &std::path::Path) -> std::io::Result<std::fs::File> {
+        use std::os::unix::fs::OpenOptionsExt;
+        std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+            .open(p)
+    }
+    fn create_staging_dir(&self, path: &std::path::Path) -> std::io::Result<()> {
+        use std::os::unix::fs::DirBuilderExt;
+        std::fs::DirBuilder::new().mode(0o700).create(path)
+    }
+    fn copy(
+        &self,
+        from: &std::path::Path,
+        to: &std::path::Path,
+        bytes: u64,
+        c: &explorer_application::operations::Control,
+    ) -> std::io::Result<()> {
+        use std::os::unix::fs::OpenOptionsExt;
+        let input = self.open_read(from)?;
+        let output = std::fs::OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .mode(0o600)
+            .open(to)?;
+        explorer_application::operations::stream(input, output, bytes, c)
+    }
+    fn identity(
+        &self,
+        _: &std::path::Path,
+        m: &std::fs::Metadata,
+    ) -> std::io::Result<explorer_application::filesystem::ObjectId> {
+        Ok(explorer_application::filesystem::ObjectId {
+            volume: m.dev(),
+            file: m.ino().into(),
+        })
+    }
+    fn exclusive(&self, from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+        let (a, b) = (operation_path(from)?, operation_path(to)?);
+        // SAFETY: Both terminated paths live through the synchronous exclusive rename.
+        if unsafe { libc::renamex_np(a.as_ptr(), b.as_ptr(), libc::RENAME_EXCL) } != 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(())
+    }
+    fn metadata(&self, from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+        let (a, b) = (operation_path(from)?, operation_path(to)?);
+        // SAFETY: copyfile borrows both terminated strings, uses default state and follows neither link.
+        if unsafe {
+            libc::copyfile(
+                a.as_ptr(),
+                b.as_ptr(),
+                std::ptr::null_mut(),
+                libc::COPYFILE_METADATA | libc::COPYFILE_NOFOLLOW,
+            )
+        } != 0
+        {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(())
+    }
+    fn link(
+        &self,
+        target: &std::path::Path,
+        path: &std::path::Path,
+        _: bool,
+    ) -> std::io::Result<()> {
+        std::os::unix::fs::symlink(target, path)
+    }
+    fn trash(&self, path: &std::path::Path) -> std::io::Result<Option<std::path::PathBuf>> {
+        let receipt =
+            ShellProvider::trash(self, &from_path(path)).map_err(std::io::Error::other)?;
+        receipt
+            .trashed_location
+            .map(|p| crate::to_path(&p).map_err(std::io::Error::other))
+            .transpose()
+    }
+}

@@ -1,5 +1,7 @@
 # Product requirements
 
+> [Phase 10](PHASE10_VALIDATION.md) · FR-02 and FR-16 have an implementation and isolated fixture coverage. Native platform acceptance remains open.
+
 > Phase 08 implements the core navigation/view/selection requirements with bounded directory paging. Tags/ratings columns currently expose unavailable catalog values; media decoding, full ACL rendering and platform qualification remain outside the verified subset. [Acceptance mapping](PHASE08_VALIDATION.md).
 
 > Phase 05 adds the requested SQLite persistence foundation and multi-level cache support. [Implemented scope and limitations](PHASE05_VALIDATION.md). Feature UIs, indexers, decoders and mutation recovery are not implied by the storage schema.

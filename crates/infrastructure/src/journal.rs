@@ -1,0 +1,111 @@
+//! Separate synchronous durability boundary. A process crash never authorizes replay.
+use explorer_application::operations::Journal;
+use rusqlite::{Connection, params};
+use std::{
+    io::{Error, Result},
+    path::Path,
+};
+
+pub struct OperationJournal {
+    db: Connection,
+    _lock: std::fs::File,
+}
+impl OperationJournal {
+    pub fn open(dir: &Path) -> Result<Self> {
+        std::fs::create_dir_all(dir)?;
+        let lock = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .open(dir.join("operations.lock"))?;
+        lock.try_lock()
+            .map_err(|_| Error::other("Another process is using the operation journal"))?;
+        let db = Connection::open(dir.join("operations.sqlite3")).map_err(Error::other)?;
+        db.execute_batch(
+            "PRAGMA synchronous=FULL;
+        PRAGMA fullfsync=ON;
+        CREATE TABLE IF NOT EXISTS events(
+          seq INTEGER PRIMARY KEY, operation TEXT NOT NULL, item INTEGER NOT NULL,
+          phase TEXT NOT NULL, recorded INTEGER NOT NULL DEFAULT(unixepoch()),
+          native_paths BLOB NOT NULL, locations TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS by_item ON events(operation,item,seq);",
+        )
+        .map_err(Error::other)?;
+        Ok(Self { db, _lock: lock })
+    }
+    pub fn recent(&self) -> Result<Vec<String>> {
+        let mut q = self
+            .db
+            .prepare(
+                "WITH latest AS (
+                    SELECT operation,item,min(seq) AS first,max(seq) AS last
+                    FROM events GROUP BY operation,item ORDER BY last DESC LIMIT 256
+                )
+                SELECT l.operation,l.item,last_event.phase,
+                    first_event.phase || ' ' || first_event.locations ||
+                    CASE WHEN last_event.phase IN ('completed','skipped','not started') THEN ''
+                         ELSE coalesce((SELECT ' · ' || group_concat(locations,' · ') FROM events e
+                             WHERE e.operation=l.operation AND e.item=l.item AND e.seq>l.first AND locations<>''),'')
+                    END
+                FROM latest l JOIN events first_event ON first_event.seq=l.first
+                JOIN events last_event ON last_event.seq=l.last ORDER BY l.last DESC",
+            )
+            .map_err(Error::other)?;
+        q.query_map([], |r| {
+            Ok(format!(
+                "{} #{} · {} {}",
+                r.get::<_, String>(0)?,
+                r.get::<_, i64>(1)? + 1,
+                r.get::<_, String>(2)?,
+                r.get::<_, String>(3)?
+            ))
+        })
+        .map_err(Error::other)?
+        .collect::<rusqlite::Result<_>>()
+        .map_err(Error::other)
+    }
+    pub fn interrupted(&self) -> Result<i64> {
+        self.db.query_row("SELECT count(*) FROM events WHERE seq IN (SELECT max(seq) FROM events GROUP BY operation,item)
+        AND phase NOT IN ('completed','skipped','not started') AND phase NOT LIKE 'stopped %'",[],|r|r.get(0)).map_err(Error::other)
+    }
+}
+impl Journal for OperationJournal {
+    fn record(&mut self, id: &str, index: usize, phase: &str, paths: &[&Path]) -> Result<()> {
+        let raw = paths
+            .iter()
+            .flat_map(|p| p.as_os_str().as_encoded_bytes().iter().copied().chain([0]))
+            .collect::<Vec<_>>();
+        let display = paths
+            .iter()
+            .map(|p| format!("{p:?}"))
+            .collect::<Vec<_>>()
+            .join(" → ");
+        self.db
+            .execute(
+                "INSERT INTO events(operation,item,phase,native_paths,locations) VALUES(?,?,?,?,?)",
+                params![id, index as i64, phase, raw, display],
+            )
+            .map_err(Error::other)?;
+        Ok(())
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn reopen_incomplete_never_replays() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("partial");
+        std::fs::write(&p, b"unverified").unwrap();
+        let mut db = OperationJournal::open(dir.path()).unwrap();
+        db.record("a", 0, "published", &[&p]).unwrap();
+        db.record("b", 0, "completed", &[]).unwrap();
+        assert!(OperationJournal::open(dir.path()).is_err());
+        drop(db);
+        let db = OperationJournal::open(dir.path()).unwrap();
+        assert_eq!(db.interrupted().unwrap(), 1);
+        assert!(db.recent().unwrap()[1].contains("partial"));
+        assert_eq!(std::fs::read(p).unwrap(), b"unverified");
+    }
+}

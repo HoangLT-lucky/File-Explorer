@@ -1,5 +1,7 @@
 # Security and privacy architecture
 
+> [Phase 10](PHASE10_VALIDATION.md) · Local main and workspace windows may request operations on their own browse snapshots. Permanent deletion needs typed confirmation. The journal contains sensitive local paths. No automatic replay, Trash fallback or unrestricted write-path IPC is provided. Path-based race limitations remain.
+
 > Phase 08 adds read cancellation/snapshot release only, validates group/sort inputs, preserves native path identity in breadcrumbs and rejects stale UI results. New rendering uses text, not file HTML. The 100k diagnostic transport is development-only. [Security review](PHASE08_VALIDATION.md).
 
 Phase 06 restricts shell commands to the main window, validates bounded workspace state, and exposes display-only bounded volume summaries. Window geometry comes from native APIs. Synthetic work uses the bounded job manager. The shell adds no filesystem mutation authority. See [shell security review](DESKTOP_SHELL.md).

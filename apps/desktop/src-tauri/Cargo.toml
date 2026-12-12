@@ -12,6 +12,7 @@ workspace = true
 tauri-build.workspace = true
 
 [dependencies]
+serde.workspace = true
 explorer-application.workspace = true
 explorer-contracts.workspace = true
 explorer-infrastructure.workspace = true
@@ -23,3 +24,6 @@ serde_json.workspace = true
 [features]
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
+
+[dev-dependencies]
+tempfile = "=3.24.0"

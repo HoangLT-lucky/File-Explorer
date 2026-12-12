@@ -1,13 +1,17 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Foundation diagnostics and background task status/control for the main local window. No filesystem, shell or network permissions.",
+  "description": "Foundation diagnostics and background task status/control for the main local window. Snapshot-scoped file operations for local windows.",
   "windows": ["main", "workspace-*"],
   "permissions": [
     "allow-foundation-status",
     "allow-frontend-ready",
     "allow-task-manager-status",
     "allow-task-manager-control",
+    "allow-file-operation",
+    "allow-browse-directory",
+    "allow-cancel-browse",
+    "allow-release-browse",
     "allow-shell-volumes",
     "allow-shell-probe",
     "allow-shell-restore",
