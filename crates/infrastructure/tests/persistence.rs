@@ -453,3 +453,47 @@ fn storage_handles_do_not_keep_worker_alive_after_owner_drop() {
         Err(StorageError::Unavailable)
     ));
 }
+
+#[test]
+fn monitoring_invalidates_observations_but_preserves_user_records() {
+    let temp = tempfile::tempdir().unwrap();
+    let worker = StorageWorker::start(
+        temp.path().join("data"),
+        temp.path().join("cache"),
+        Default::default(),
+    )
+    .unwrap();
+    worker
+        .submit(|s| {
+            use Collection::*;
+            s.database.apply(&[
+                put(SearchIndexState, "search"),
+                put(FileMetadata, "file"),
+                put(ThumbnailMetadata, "thumb"),
+                put(Tags, "tag"),
+            ])?;
+            let key = &[b'/', 255];
+            s.caches
+                .put_thumbnail(key, b"v1", Arc::from(&b"image"[..]))?;
+            s.caches
+                .put_thumbnail(b"other", b"v1", Arc::from(&b"image"[..]))?;
+            s.invalidate_changes(Some(vec![NativePath::Unix(key.to_vec())]))?;
+            assert!(s.caches.thumbnail(key, b"v1")?.is_none());
+            assert!(s.caches.thumbnail(b"other", b"v1")?.is_some());
+            for (c, k) in [
+                (SearchIndexState, "search"),
+                (FileMetadata, "file"),
+                (ThumbnailMetadata, "thumb"),
+            ] {
+                assert!(s.database.get(c, k)?.is_none());
+            }
+            s.invalidate_changes(None)?;
+            assert!(s.caches.thumbnail(b"other", b"v1")?.is_none());
+            assert!(s.database.get(Tags, "tag")?.is_some());
+            Ok(())
+        })
+        .unwrap()
+        .recv()
+        .unwrap()
+        .unwrap();
+}

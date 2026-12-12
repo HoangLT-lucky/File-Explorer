@@ -1,5 +1,7 @@
 # File Explorer
 
+> [Phase 11](docs/PHASE11_VALIDATION.md) · Open native directories now refresh after external edits. The drive list follows mount changes.
+
 > Phase 10 adds **File operations** to native directories, including reviewed transfers, Trash, explicit permanent deletion and a local journal. See [usage, recovery and validation limits](docs/PHASE10_VALIDATION.md).
 
 > Phase 08 adds the native core explorer: cancellable navigation, continuous virtualized paging, six views and saved folder preferences. See [implementation, measurements and qualification limits](docs/PHASE08_VALIDATION.md).

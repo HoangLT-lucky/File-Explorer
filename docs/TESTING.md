@@ -1,5 +1,7 @@
 # Testing strategy and validation workflow
 
+> [Phase 11](PHASE11_VALIDATION.md) · Run the platform monitoring integration target, workspace tests and core-explorer browser suite. Physical disconnection remains a manual gate.
+
 > [Phase 10](PHASE10_VALIDATION.md) · Run the platform operations integration target, desktop bridge and infrastructure journal tests with isolated temporary fixtures. The unified workspace browser suite exercises confirmation through a test-only gateway.
 
 > Phase 08 regression: run `node scripts/run.mjs pnpm check`, `pnpm rust:lint`, `pnpm rust:test`, `pnpm rust:fmt`, `node scripts/run.mjs pnpm test:e2e`, and `pnpm fs:bench -- --quick`. Core browser cases are in `tests/e2e/core-explorer.spec.ts`; use the pinned toolchain wrapper. [Evidence and unverified gates](PHASE08_VALIDATION.md).

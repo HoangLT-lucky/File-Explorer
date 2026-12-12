@@ -16,6 +16,7 @@ use std::{
 };
 use tauri::{State, WebviewWindow};
 pub struct BrowseRoot {
+    pub lease: crate::monitoring::Lease,
     pub id: u64,
     pub owner: String,
     pub path: NativePath,
@@ -85,6 +86,7 @@ pub async fn browse_directory(
     window: WebviewWindow,
     engine: State<'_, Arc<FilesystemEngine>>,
     cache: State<'_, Arc<BrowseState>>,
+    registry: State<'_, Arc<crate::monitoring::Registry>>,
     request: BrowseRequest,
 ) -> Result<BrowsePage, ApiError> {
     validate_request(window.label(), request.version, &request.request_id)
@@ -117,6 +119,7 @@ pub async fn browse_directory(
     {
         return Err(super::api_error(AppError::Busy));
     }
+    let registry = registry.inner().clone();
     let owner = window.label().to_owned();
     let engine = engine.inner().clone();
     let cache = cache.inner().clone();
@@ -178,6 +181,18 @@ pub async fn browse_directory(
             let identity = std::fs::symlink_metadata(&native)
                 .and_then(|m| explorer_platform::NativePlatform::default().identity(&native, &m))
                 .ok();
+            use explorer_application::filesystem::{FileKind, FilesystemProvider};
+            if explorer_platform::NativePlatform::default()
+                .inspect(&root)
+                .map_err(|_| invalid())?
+                .kind
+                != FileKind::Directory
+            {
+                return Err(invalid());
+            }
+            let lease = registry
+                .register(&native)
+                .ok_or_else(|| super::api_error(AppError::Busy))?;
             let scan = engine
                 .start(
                     root.clone(),
@@ -213,6 +228,7 @@ pub async fn browse_directory(
                 }
             }
             entries.push_back(BrowseRoot {
+                lease,
                 id,
                 owner,
                 path: root.clone(),

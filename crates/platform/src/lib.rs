@@ -13,3 +13,4 @@ pub use macos::MacPlatform as NativePlatform;
 pub use windows::WindowsPlatform as NativePlatform;
 
 mod filesystem;
+pub mod monitoring;

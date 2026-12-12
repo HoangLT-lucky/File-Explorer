@@ -1,5 +1,7 @@
 # System architecture
 
+> [Phase 11](PHASE11_VALIDATION.md) · The platform adapter reconciles native hints. Desktop snapshot leases share bounded watches and refresh through existing directory jobs.
+
 > [Phase 10](PHASE10_VALIDATION.md) · The application owns planning, revalidation, transfer and control. Platform adapters implement native filesystem primitives. Infrastructure implements the journal port. The desktop coordinates a serialized blocking writer independently of the read-job pool.
 
 > Phase 08 connects `NativeDirectory`, `useDirectoryPages` and the bounded `PageCache` to Rust snapshots. Native cancellation and release commands own read lifetimes; grouping/sorting/filtering remain in the application engine. [Scope and limits](PHASE08_VALIDATION.md).

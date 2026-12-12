@@ -386,6 +386,7 @@ mod tests {
             }
             scan.completion().unwrap().unwrap();
             cache.0.lock().unwrap().push_back(BrowseRoot {
+                lease: Default::default(),
                 id: scan.id,
                 owner: "main".into(),
                 path,

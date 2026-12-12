@@ -1,5 +1,7 @@
 # Platform compatibility
 
+> [Phase 11](PHASE11_VALIDATION.md) · macOS ARM64 native notification delivery passed. Windows notification delivery and physical media disconnection remain unverified.
+
 > [Phase 10](PHASE10_VALIDATION.md) · macOS exercised a local cross-volume move. Windows x64 adapter Clippy passed through cross-compilation. Recycle Bin restore is delegated to Windows. Native Windows validation remains pending.
 
 > Phase 08 was verified on macOS ARM64 with Chromium/WebKit browser tests, native filesystem benchmarks and native debug-shell startup/IPC smoke. Windows runtime, native screen readers and a native 100k-file renderer soak are not claimed. Existing Windows CI runs the same regression suites. [Evidence](PHASE08_VALIDATION.md).

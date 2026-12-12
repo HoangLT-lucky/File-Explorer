@@ -101,3 +101,46 @@ impl StorageHandle {
         Ok(receive)
     }
 }
+
+impl LocalStorage {
+    /// None means event loss. Only derived observations are disposable.
+    pub fn invalidate_changes(
+        &mut self,
+        paths: Option<Vec<explorer_domain::platform::NativePath>>,
+    ) -> StorageResult<()> {
+        use explorer_domain::platform::NativePath;
+        let connection = &mut *self.database.lock()?;
+        let transaction = connection.transaction().map_err(super::sql_error)?;
+        if paths.is_none() {
+            self.caches.clear()?;
+        }
+        let tables = ["file_metadata", "thumbnail_metadata", "search_index_state"];
+        if let Some(paths) = paths {
+            for path in paths {
+                let (platform, key) = match path {
+                    NativePath::Unix(v) => (1, v),
+                    NativePath::Windows(v) => {
+                        (2, v.into_iter().flat_map(u16::to_le_bytes).collect())
+                    }
+                };
+                self.caches.invalidate(&key)?;
+                for table in tables {
+                    transaction
+                        .prepare_cached(&format!(
+                            "DELETE FROM {table} WHERE path_platform=?1 AND path=?2"
+                        ))
+                        .map_err(super::sql_error)?
+                        .execute(rusqlite::params![platform, &key])
+                        .map_err(super::sql_error)?;
+                }
+            }
+        } else {
+            for table in tables {
+                transaction
+                    .execute(&format!("DELETE FROM {table}"), [])
+                    .map_err(super::sql_error)?;
+            }
+        }
+        transaction.commit().map_err(super::sql_error)
+    }
+}

@@ -1,5 +1,7 @@
 # Performance requirements and measurement plan
 
+> [Phase 11](PHASE11_VALIDATION.md) · Six shared roots, constant-space native hint counters and a 4,096-entry detail limit bound watch state. Large roots still require enumeration.
+
 > [Phase 10](PHASE10_VALIDATION.md) · The transfer loop uses 256 KiB buffers and a bounded selection. Optimized fixture measurements and their scope are in the validation report.
 
 > Phase 08: native 100k-file enumeration/sort measured 533.99–641.81 ms; peak process RSS 51.36 MiB, accounted reservation 106.82 MiB. The renderer caches at most 3,072 entries per viewport and virtualizes all six views. Native and injected-renderer measurements are separate. [Protocol/results](PHASE08_VALIDATION.md).

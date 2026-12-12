@@ -1,5 +1,7 @@
 # Architectural risks, limitations and decision gates
 
+> [Phase 11](PHASE11_VALIDATION.md) · Active browse roots now reconcile changes. Mount polling can miss short transitions. Full-text reindexing, physical media and Windows qualification remain open.
+
 > [Phase 10](PHASE10_VALIDATION.md) · In-process clipboard and undo receipts expire with the session. Interrupted siblings require manual reconciliation. Provider metadata fidelity, hostile path races and native Windows behavior need further verification.
 
 > Phase 08 limitations: catalog-backed tags/ratings and media decoding remain unavailable; gallery displays file icons and metadata. Shared snapshot budgets can produce explicitly partial results with concurrent large panes. History is session-local; preferences are webview-local. Windows runtime/native accessibility and native 100k UI soak remain unverified. [Full record](PHASE08_VALIDATION.md).

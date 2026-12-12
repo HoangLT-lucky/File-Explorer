@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod browsing;
 mod jobs;
+mod monitoring;
 mod operations;
 mod shell;
 mod usage;
@@ -147,7 +148,23 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             if matches!(event, tauri::WindowEvent::Destroyed)
                 && let Some(ops) = window.try_state::<std::sync::Arc<operations::Operations>>()
             {
-                ops.close(window.label())
+                ops.close(window.label());
+                let engine = window
+                    .state::<std::sync::Arc<explorer_application::filesystem::FilesystemEngine>>();
+                if let Ok(mut roots) = window
+                    .state::<std::sync::Arc<browsing::BrowseState>>()
+                    .0
+                    .lock()
+                {
+                    roots.retain(|r| {
+                        if r.owner == window.label() {
+                            engine.release(r.id);
+                            false
+                        } else {
+                            true
+                        }
+                    });
+                }
             }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
@@ -214,6 +231,7 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                     }
                 }
             });
+            monitoring::start(app, storage.handle()?)?;
             app.manage(storage);
             if smoke {
                 let handle = app.handle().clone();
@@ -241,6 +259,7 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 }
             }
             if matches!(event, tauri::RunEvent::Exit) {
+                handle.state::<monitoring::Stop>().shutdown();
                 shutdown_jobs.request_shutdown();
             }
         });
