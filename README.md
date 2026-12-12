@@ -95,3 +95,9 @@ The application keeps filesystem and performance-sensitive work in Rust. React p
 - [Design system](docs/DESIGN_SYSTEM.md)
 - [Testing](docs/TESTING.md), [performance](docs/PERFORMANCE.md), and [platform compatibility](docs/PLATFORM_COMPATIBILITY.md)
 - [Security](docs/SECURITY.md), [known limitations](docs/KNOWN_ISSUES.md), and [change log](docs/CHANGELOG.md)
+
+## Project UI/UX skills
+
+[Stageshow](.agents/skills/stageshow/SKILL.md) is available for product UI illustrations, mockups, cursor walkthroughs and motion studies. It includes its own React/CSS kit, references, examples and verification tools. Invoke `$stageshow` for a matching task; use its guidance when planning applicable UI/UX behavior.
+
+The skill is vendored in Codex's project discovery directory, `.agents/skills`, with its license and asset notices intact. See [source revision and maintenance](.agents/skills/README.md). Its independent example project is excluded from the explorer's lint/format checks and is not part of the desktop bundle.

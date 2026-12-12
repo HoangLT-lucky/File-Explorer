@@ -7,6 +7,7 @@ export default tseslint.config(
   {
     ignores: [
       '.tooling/**',
+      '.agents/skills/**',
       '**/node_modules/**',
       '**/dist/**',
       'target/**',
