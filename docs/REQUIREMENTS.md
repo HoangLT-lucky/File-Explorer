@@ -83,3 +83,7 @@ Production 1.0 = MVP plus phases 06–08, all P requirements, documented format/
 Future = phase 09 proposals only. Synchronization, plugins, remote credentials and privileged volume indexing substantially change trust boundaries and cannot be implied by existing interfaces.
 
 Open product decisions: commercial distribution/license, desired photo format/camera corpus, deployment channel, localization languages beyond English and whether Intel macOS remains justified at release. Defaults are direct signed distribution, English UI with localization-ready strings, and no embedded credentials. These do not prevent Phase 00 completion; they gate the specific later work listed in KNOWN_ISSUES.md.
+
+## Phase 09 — Tabs, windows and workspaces
+
+Each tab retains its navigation, view, sort, filter, selection and scroll state when inactive. Users can reopen closed tabs and transfer them between windows. See [validation and limits](PHASE09_VALIDATION.md).

@@ -15,6 +15,8 @@ pub struct ShellState {
     pub x: Option<i32>,
     pub y: Option<i32>,
     pub maximized: bool,
+    #[serde(default)]
+    pub session_data: Option<String>,
 }
 impl Default for ShellState {
     fn default() -> Self {
@@ -31,14 +33,17 @@ impl Default for ShellState {
             x: None,
             y: None,
             maximized: false,
+            session_data: None,
         }
     }
 }
 impl ShellState {
     pub fn valid(&self) -> bool {
-        self.version == 1
+        self.session_data.as_ref().is_none_or(|s| {
+            s.len() <= 8_000_000 && serde_json::from_str::<serde_json::Value>(s).is_ok()
+        }) && self.version == 1
             && !self.tabs.is_empty()
-            && self.tabs.len() <= 32
+            && self.tabs.len() <= 256
             && self.active_tab < self.tabs.len()
             && self
                 .tabs

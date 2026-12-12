@@ -78,3 +78,7 @@ Windows validation in Phase 00: **unverified; no Windows execution performed**. 
 ## Phase 07 renderer checks
 
 `pnpm test` includes preference recovery, menu execution and accessible feedback tests. `pnpm test:e2e` includes system/explicit theme, density persistence, reduced motion, modal keyboard wrapping, menu/context keyboard navigation, table sorting, resizing and 100k-grid DOM bounds. Light/dark × compact/comfortable screenshots are attached to the Playwright report. Renderer CI runs on macOS and Windows; screenshots require human review and are not approved golden baselines.
+
+## Phase 09 — Tabs, windows and workspaces
+
+The session smoke harness tests native tab transfer, abrupt termination and two relaunches in an isolated profile. Playwright covers 256 tabs, split panes and restoration. See [validation and limits](PHASE09_VALIDATION.md).

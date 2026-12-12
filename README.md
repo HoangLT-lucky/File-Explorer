@@ -101,3 +101,7 @@ The application keeps filesystem and performance-sensitive work in Rust. React p
 [Stageshow](.agents/skills/stageshow/SKILL.md) is available for product UI illustrations, mockups, cursor walkthroughs and motion studies. It includes its own React/CSS kit, references, examples and verification tools. Invoke `$stageshow` for a matching task; use its guidance when planning applicable UI/UX behavior.
 
 The skill is vendored in Codex's project discovery directory, `.agents/skills`, with its license and asset notices intact. See [source revision and maintenance](.agents/skills/README.md). Its independent example project is excluded from the explorer's lint/format checks and is not part of the desktop bundle.
+
+## Phase 09 — Tabs, windows and workspaces
+
+Use the tab context menu to duplicate, reopen or transfer tabs. Dual pane supports horizontal and vertical splits and optional synchronized navigation. See [validation and limits](docs/PHASE09_VALIDATION.md).

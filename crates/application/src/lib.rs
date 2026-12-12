@@ -25,7 +25,13 @@ impl fmt::Display for AppError {
 impl std::error::Error for AppError {}
 
 pub fn validate_request(window: &str, version: u8, request_id: &str) -> Result<(), AppError> {
-    if window != "main" {
+    if window != "main"
+        && !window.strip_prefix("workspace-").is_some_and(|id| {
+            !id.is_empty()
+                && id.len() <= 64
+                && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        })
+    {
         return Err(AppError::Forbidden);
     }
     if version != 1

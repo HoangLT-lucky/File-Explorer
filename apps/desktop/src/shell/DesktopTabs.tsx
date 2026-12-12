@@ -7,7 +7,21 @@ export function DesktopTabs({
   onClose,
   onNew,
   onReorder,
+  onDuplicate,
+  onCloseOthers,
+  onReopen,
+  onMoveWindow,
+  windowTargets = [],
+  onDiscoverWindows,
+  onMoveTarget,
 }: {
+  windowTargets?: { id: string; name: string }[];
+  onDiscoverWindows?: () => void;
+  onMoveTarget?: (target: string, index: number) => void;
+  onDuplicate?: (index: number) => void;
+  onCloseOthers?: (index: number) => void;
+  onReopen?: () => void;
+  onMoveWindow?: (index: number) => void;
   tabs: string[];
   active: number;
   onSelect: (i: number) => void;
@@ -48,6 +62,7 @@ export function DesktopTabs({
             onContextMenu={(e) => {
               e.preventDefault();
               e.currentTarget.querySelector<HTMLButtonElement>('[role=tab]')?.focus();
+              onDiscoverWindows?.();
               setMenu({ x: e.clientX, y: e.clientY, index: i });
             }}
           >
@@ -61,6 +76,7 @@ export function DesktopTabs({
               onKeyDown={(e) => {
                 if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
                   e.preventDefault();
+                  onDiscoverWindows?.();
                   const r = e.currentTarget.getBoundingClientRect();
                   setMenu({ x: r.x, y: r.bottom, index: i });
                 }
@@ -84,6 +100,19 @@ export function DesktopTabs({
           close={() => setMenu(null)}
           position={menu}
           items={[
+            ...windowTargets.map((target, i) => ({
+              id: target.id,
+              label: `Move to window ${i + 1}: ${target.name}`,
+              run: () => onMoveTarget?.(target.id, menu.index),
+            })),
+            { id: 'duplicate', label: 'Duplicate tab', run: () => onDuplicate?.(menu.index) },
+            { id: 'others', label: 'Close other tabs', run: () => onCloseOthers?.(menu.index) },
+            { id: 'reopen', label: 'Reopen closed tab', run: () => onReopen?.() },
+            {
+              id: 'window',
+              label: 'Move tab to new window',
+              run: () => onMoveWindow?.(menu.index),
+            },
             { id: 'close', label: 'Close tab', shortcut: 'Mod+W', run: () => onClose(menu.index) },
             {
               id: 'move',

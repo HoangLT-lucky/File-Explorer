@@ -70,3 +70,7 @@ Residual risks: in-process platform FFI, kernel/network filesystem behavior, com
 ## Phase 07 presentation review
 
 Gallery data is synthetic and development-only. Components render React text, never raw HTML or file URLs; they introduce no IPC capabilities or filesystem operations. Preference JSON is validated to allowlisted theme/density values and storage failures do not prevent use. Existing native permission and operation-confirmation boundaries are unchanged.
+
+## Phase 09 — Tabs, windows and workspaces
+
+Local main and workspace-* windows use the same restricted capability. Request validation checks label suffixes and IDs. Window creation targets the bundled index page. Recovery validates pane data and preserves native path units. See [validation and limits](PHASE09_VALIDATION.md).

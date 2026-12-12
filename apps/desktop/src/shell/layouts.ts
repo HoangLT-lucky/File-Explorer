@@ -1,8 +1,15 @@
+import { restoreSession, type Session } from './session';
 import type { ShellState } from '@explorer/contracts';
 export type WorkspaceLayout = Pick<
   ShellState,
   'sidebarWidth' | 'previewWidth' | 'sidebarOpen' | 'previewOpen'
-> & { dual?: boolean };
+> & {
+  session?: Session;
+  activeTab?: number;
+  dual?: boolean;
+  split?: 'none' | 'horizontal' | 'vertical';
+  synchronized?: boolean;
+};
 export const layoutPresets: Record<string, WorkspaceLayout> = {
   'General browsing': {
     sidebarWidth: 200,
@@ -52,11 +59,37 @@ export function validLayout(value: unknown): value is WorkspaceLayout {
   if (
     Object.keys(value).some(
       (key) =>
-        !['sidebarWidth', 'previewWidth', 'sidebarOpen', 'previewOpen', 'dual'].includes(key),
+        ![
+          'sidebarWidth',
+          'previewWidth',
+          'sidebarOpen',
+          'previewOpen',
+          'dual',
+          'split',
+          'synchronized',
+          'session',
+          'activeTab',
+        ].includes(key),
     )
   )
     return false;
   const v = value as WorkspaceLayout;
+  if (v.session) {
+    if (
+      !Array.isArray(v.session.tabs) ||
+      !v.session.tabs.length ||
+      v.session.tabs.length > 256 ||
+      !Number.isInteger(v.activeTab) ||
+      v.activeTab! < 0 ||
+      v.activeTab! >= v.session.tabs.length
+    )
+      return false;
+    const restored = restoreSession(
+      JSON.stringify(v.session),
+      v.session.tabs.map(() => 'Home'),
+    );
+    if (restored.tabs[0]?.id !== v.session.tabs[0]?.id) return false;
+  }
   return (
     typeof v.sidebarOpen === 'boolean' &&
     typeof v.previewOpen === 'boolean' &&
@@ -66,7 +99,9 @@ export function validLayout(value: unknown): value is WorkspaceLayout {
     Number.isFinite(v.previewWidth) &&
     v.previewWidth >= 180 &&
     v.previewWidth <= 400 &&
-    (v.dual === undefined || typeof v.dual === 'boolean')
+    (v.dual === undefined || typeof v.dual === 'boolean') &&
+    (v.split === undefined || ['none', 'horizontal', 'vertical'].includes(v.split)) &&
+    (v.synchronized === undefined || typeof v.synchronized === 'boolean')
   );
 }
 export function validLayouts(value: unknown): value is Record<string, WorkspaceLayout> {

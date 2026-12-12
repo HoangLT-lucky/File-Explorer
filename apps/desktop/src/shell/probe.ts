@@ -26,7 +26,19 @@ export async function probeShell(controller: ShellController) {
     }
     requestAnimationFrame(frame);
   });
-  const workspace = controller.state.workspace;
+  await controller.newWindow();
+  for (let attempt = 0; attempt < 30 && !controller.state.windowTargets.length; attempt++) {
+    controller.discoverWindows();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  const source = controller.state.session.tabs[0]!.id;
+  const destination = controller.state.windowTargets[0];
+  if (destination) await controller.moveToWindow(destination.id, 0);
+  const transferred = !controller.state.session.tabs.some((tab) => tab.id === source);
+  const workspace = {
+    ...controller.state.workspace,
+    sessionData: JSON.stringify(controller.state.session),
+  };
   await gateway.saveShell(workspace);
   const restored = await gateway.restoreShell();
   await gateway.reportProbe({
@@ -35,7 +47,9 @@ export async function probeShell(controller: ShellController) {
     interactions,
     activeJobs,
     restored:
+      transferred &&
       JSON.stringify(restored.tabs) === JSON.stringify(workspace.tabs) &&
-      restored.activeTab === workspace.activeTab,
+      restored.activeTab === workspace.activeTab &&
+      restored.sessionData === workspace.sessionData,
   });
 }

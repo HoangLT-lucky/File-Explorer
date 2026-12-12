@@ -44,7 +44,11 @@ fn foundation_status(
         version: 1,
         request_id: request.request_id,
         app_version: env!("CARGO_PKG_VERSION").into(),
-        profile: state.profile.clone(),
+        profile: if state.smoke && window.label() != "main" {
+            "smoke-secondary".into()
+        } else {
+            state.profile.clone()
+        },
         queue_capacity: u16::try_from(limits.queue_capacity())
             .map_err(|_| api_error(AppError::Internal))?,
         worker_count: u8::try_from(limits.worker_count())
@@ -58,12 +62,19 @@ fn frontend_ready(
     request: FoundationRequest,
 ) -> Result<(), ApiError> {
     validate_request(window.label(), request.version, &request.request_id).map_err(api_error)?;
+    if window.label() != "main" {
+        tracing::info!(event = "window.ready", "Secondary renderer ready");
+        return Ok(());
+    }
     if !state.ready.swap(true, Ordering::AcqRel) {
         tracing::info!(
             event = "frontend.ready",
             "React renderer and IPC handshake ready"
         );
-        if state.smoke && state.storage_ready.load(Ordering::Acquire) {
+        if state.smoke
+            && std::env::var_os("EXPLORER_SMOKE_HOLD").is_none()
+            && state.storage_ready.load(Ordering::Acquire)
+        {
             window.app_handle().exit(0);
         }
     }
@@ -91,6 +102,7 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let shutdown_jobs = jobs.clone();
     let join_jobs = jobs.clone();
     tauri::Builder::default()
+        .manage(shell::QuitBarrier::default())
         .manage(jobs)
         .manage(usage::UsageState::default())
         .manage(std::sync::Arc::new(filesystem))
@@ -119,7 +131,10 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             shell::shell_probe,
             shell::shell_restore,
             shell::shell_save,
+            shell::shell_open_window,
+            shell::shell_close_window,
             shell::shell_quit,
+            shell::shell_quit_ready,
             jobs::simulate_job,
             foundation_status,
             frontend_ready,
@@ -129,22 +144,33 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
-                let _ = window.emit("shell-command", "quit");
+                let _ = window.emit("shell-command", "close-window");
             }
         })
         .on_menu_event(|app, event| {
-            let _ = app.emit("shell-command", event.id().as_ref());
+            if let Some(window) = app
+                .webview_windows()
+                .values()
+                .find(|w| w.is_focused().unwrap_or(false))
+            {
+                let _ = window.emit("shell-command", event.id().as_ref());
+            }
         })
         .setup(move |app| {
             shell::menu(app)?;
             let (data_dir, cache_dir) = if smoke {
-                let scratch = std::env::temp_dir().join(format!(
-                    "explorer-smoke-{}-{}",
-                    std::process::id(),
-                    std::time::SystemTime::now()
-                        .duration_since(std::time::UNIX_EPOCH)?
-                        .as_nanos()
-                ));
+                let scratch = std::env::var_os("EXPLORER_SMOKE_DIRECTORY")
+                    .map(std::path::PathBuf::from)
+                    .unwrap_or_else(|| {
+                        std::env::temp_dir().join(format!(
+                            "explorer-smoke-{}-{}",
+                            std::process::id(),
+                            std::time::SystemTime::now()
+                                .duration_since(std::time::UNIX_EPOCH)
+                                .unwrap_or_default()
+                                .as_nanos()
+                        ))
+                    });
                 (scratch.join("data"), scratch.join("cache"))
             } else {
                 (
@@ -170,7 +196,10 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                     tracing::info!(event = "storage.ready", "Local database and caches ready");
                     let state = storage_handle.state::<RuntimeState>();
                     state.storage_ready.store(true, Ordering::Release);
-                    if state.smoke && state.ready.load(Ordering::Acquire) {
+                    if state.smoke
+                        && std::env::var_os("EXPLORER_SMOKE_HOLD").is_none()
+                        && state.ready.load(Ordering::Acquire)
+                    {
                         storage_handle.exit(0);
                     }
                 }

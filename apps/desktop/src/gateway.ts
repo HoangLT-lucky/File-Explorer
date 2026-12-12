@@ -117,3 +117,14 @@ export async function storageHistory() {
 export async function releaseDirectory(snapshot: string) {
   await invoke('release_browse', { request: { version: 1, requestId: snapshot } });
 }
+
+export async function openWindow(state: ShellState) {
+  await invoke('shell_open_window', { request: { ...request(), state } });
+}
+export async function closeWindow() {
+  await invoke('shell_close_window', { request: request() });
+}
+
+export async function quitReady() {
+  await invoke('shell_quit_ready', { request: request() });
+}

@@ -63,6 +63,7 @@ jobs:
           binary="target/${{ matrix.target }}/release/explorer-desktop"
           if [[ "$RUNNER_OS" == "Windows" ]]; then binary="$binary.exe"; fi
           pnpm desktop:smoke "$binary"
+          node scripts/session-smoke.mjs "$binary"
       - run: pnpm bench -- --test
       - run: pnpm platform:bench -- --test
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

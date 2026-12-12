@@ -50,3 +50,7 @@ No generic `execute_shell`, unrestricted `read_file`, raw SQL or renderer-select
 ## Phase 07.3 storage commands (implemented)
 
 `storage_usage` returns bounded hierarchy, category totals, catalog coverage, exclusion reasons and job state. `storage_files` validates the active job ID, mode (`large`, `unused`, `downloads`), threshold (1–36,500 days) and offset, returning at most 128 file observations with native paths and evidence. `storage_history` returns at most 100 persisted completed summaries. `shell_volumes` includes optional native capacity and filesystem details with per-volume failure text. Generated Rust schemas, TypeScript declarations and validators are checked together. History contains summaries only; file observations belong to the current in-memory scan. None of these commands modifies source files.
+
+## Phase 09 — Tabs, windows and workspaces
+
+ShellState adds optional sessionData. shell_open_window takes SaveShellRequest. shell_close_window and shell_quit_ready take FoundationRequest. Quit waits for each window to acknowledge its checkpoint. See [validation and limits](PHASE09_VALIDATION.md).

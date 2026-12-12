@@ -159,3 +159,7 @@ Security boundaries and unresolved risks are detailed in [SECURITY.md](SECURITY.
 ## Phase 07 presentation boundary
 
 `@explorer/ui` owns semantic tokens and reusable desktop interaction primitives. The shell imports shared menu, resize, search and notification components; command execution and workspace persistence stay in the shell controller. Appearance settings are local renderer preferences. See [design system](DESIGN_SYSTEM.md) and [ADR 0013](adr/0013-desktop-ui-primitives.md).
+
+## Phase 09 — Tabs, windows and workspaces
+
+Stable tab IDs own two pane snapshots. Only visible directories mount and own directory jobs. A worker serializes automatic checkpoints. Same-origin windows acknowledge transfers after destination persistence. See [validation and limits](PHASE09_VALIDATION.md).

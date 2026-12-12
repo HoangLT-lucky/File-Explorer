@@ -62,3 +62,7 @@ Implemented bounded file catalogs, large-file/heatmap and inferred-inactivity/Do
 ## Phase 07.3 workspace layouts (2026-12-11)
 
 Implemented named panel arrangements, six presets, reversible content maximization and workspace-specific dual-pane preferences. Verified persistence/error handling and browser keyboard/layout regressions. Filmstrip sizing, richer view preferences, multiwindow synchronization and native visual acceptance remain open. Phase 08 has not started.
+
+## Phase 09 — Tabs, windows and workspaces
+
+Tabs, native windows, independent panes, saved layouts and session recovery are implemented. Windows runtime qualification remains open. See [validation and limits](PHASE09_VALIDATION.md).

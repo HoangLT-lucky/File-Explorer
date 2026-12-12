@@ -1,7 +1,7 @@
 use explorer_application::{AppError, validate_request};
 use explorer_contracts::{ApiError, FoundationRequest, SaveShellRequest, ShellState};
 use explorer_infrastructure::storage::worker::StorageWorker;
-use tauri::{Manager, State, WebviewWindow};
+use tauri::{Emitter, Manager, State, WebviewWindow};
 
 #[tauri::command]
 pub async fn shell_restore(
@@ -11,18 +11,43 @@ pub async fn shell_restore(
 ) -> Result<ShellState, ApiError> {
     validate_request(window.label(), request.version, &request.request_id)
         .map_err(super::api_error)?;
+    let primary = window.label() == "main";
     let reply = storage
-        .submit(|s| s.database.read_workspace())
+        .submit(move |s| {
+            let raw = s.database.read_session_bundle()?;
+            let mut sessions = decode_sessions(raw.clone());
+            if primary
+                && !sessions.contains_key("main")
+                && let Some((_, state)) = sessions.pop_first()
+            {
+                sessions.insert("main".into(), state);
+                let json = serde_json::to_string(&sessions).expect("serializable sessions");
+                s.database.write_session_bundle(json.clone())?;
+                return Ok(Some(json));
+            }
+            Ok(raw)
+        })
         .map_err(|_| super::api_error(AppError::Busy))?;
     let json = tauri::async_runtime::spawn_blocking(move || reply.recv())
         .await
         .map_err(|_| super::api_error(AppError::Internal))?
         .map_err(|_| super::api_error(AppError::Internal))?
         .map_err(|_| super::api_error(AppError::Internal))?;
-    let state = json
-        .and_then(|s| serde_json::from_str::<ShellState>(&s).ok())
-        .filter(ShellState::valid)
-        .unwrap_or_default();
+    let sessions = decode_sessions(json);
+    let state = sessions.get(window.label()).cloned().unwrap_or_default();
+    tracing::info!(
+        event = "session.restored",
+        tabs = state.tabs.len(),
+        windows = sessions.len(),
+        "Restored session checkpoint"
+    );
+    if window.label() == "main" {
+        for label in sessions.keys().filter(|label| label.as_str() != "main") {
+            if window.app_handle().get_webview_window(label).is_none() {
+                let _ = build_window(window.app_handle(), label);
+            }
+        }
+    }
     window
         .set_size(tauri::LogicalSize::new(state.width, state.height))
         .map_err(|_| super::api_error(AppError::Internal))?;
@@ -78,22 +103,21 @@ pub async fn shell_save(
             state.y = Some(pos.y);
         }
     }
+    let label = window.label().to_owned();
     let reply = storage
         .submit(move |s| {
+            let mut sessions = decode_sessions(s.database.read_session_bundle()?);
             if state.maximized
-                && let Some(previous) = s
-                    .database
-                    .read_workspace()?
-                    .and_then(|json| serde_json::from_str::<ShellState>(&json).ok())
-                    .filter(ShellState::valid)
+                && let Some(previous) = sessions.get(&label)
             {
                 state.width = previous.width;
                 state.height = previous.height;
                 state.x = previous.x;
                 state.y = previous.y;
             }
-            let json = serde_json::to_string(&state).expect("serializable shell state");
-            s.database.write_workspace(json)
+            sessions.insert(label, state);
+            let json = serde_json::to_string(&sessions).expect("serializable shell state");
+            s.database.write_session_bundle(json)
         })
         .map_err(|_| super::api_error(AppError::Busy))?;
     tauri::async_runtime::spawn_blocking(move || reply.recv())
@@ -102,15 +126,134 @@ pub async fn shell_save(
         .map_err(|_| super::api_error(AppError::Internal))?
         .map_err(|_| super::api_error(AppError::Internal))
 }
+// All read/modify/write operations run on the single storage worker, preventing lost updates.
+fn decode_sessions(json: Option<String>) -> std::collections::BTreeMap<String, ShellState> {
+    let Some(json) = json else {
+        return Default::default();
+    };
+    if let Ok(legacy) = serde_json::from_str::<ShellState>(&json) {
+        return if legacy.valid() {
+            [("main".into(), legacy)].into()
+        } else {
+            Default::default()
+        };
+    }
+    serde_json::from_str::<std::collections::BTreeMap<String, ShellState>>(&json)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|(label, state)| {
+            explorer_application::validate_request(label, 1, "restore").is_ok() && state.valid()
+        })
+        .take(16)
+        .collect()
+}
+fn build_window(app: &tauri::AppHandle, label: &str) -> tauri::Result<WebviewWindow> {
+    tauri::WebviewWindowBuilder::new(app, label, tauri::WebviewUrl::App("index.html".into()))
+        .title("File Explorer")
+        .inner_size(1100.0, 760.0)
+        .min_inner_size(640.0, 480.0)
+        .visible(false)
+        .build()
+}
+#[tauri::command]
+pub async fn shell_open_window(
+    window: WebviewWindow,
+    storage: State<'_, StorageWorker>,
+    request: SaveShellRequest,
+) -> Result<(), ApiError> {
+    validate_request(window.label(), request.version, &request.request_id)
+        .map_err(super::api_error)?;
+    if !request.state.valid() || window.app_handle().webview_windows().len() >= 16 {
+        return Err(super::api_error(AppError::InvalidRequest));
+    }
+    let label = format!("workspace-{}", request.request_id);
+    let key = label.clone();
+    let reply = storage
+        .submit(move |s| {
+            let mut sessions = decode_sessions(s.database.read_session_bundle()?);
+            sessions.insert(key, request.state);
+            s.database.write_session_bundle(
+                serde_json::to_string(&sessions).expect("serializable sessions"),
+            )
+        })
+        .map_err(|_| super::api_error(AppError::Busy))?;
+    tauri::async_runtime::spawn_blocking(move || reply.recv())
+        .await
+        .map_err(|_| super::api_error(AppError::Internal))?
+        .map_err(|_| super::api_error(AppError::Internal))?
+        .map_err(|_| super::api_error(AppError::Internal))?;
+    build_window(window.app_handle(), &label).map_err(|_| super::api_error(AppError::Internal))?;
+    Ok(())
+}
+#[tauri::command]
+pub async fn shell_close_window(
+    window: WebviewWindow,
+    storage: State<'_, StorageWorker>,
+    request: FoundationRequest,
+) -> Result<(), ApiError> {
+    validate_request(window.label(), request.version, &request.request_id)
+        .map_err(super::api_error)?;
+    // Closing the last window keeps its durable recovery checkpoint.
+    if window.app_handle().webview_windows().len() == 1 {
+        window
+            .state::<super::RuntimeState>()
+            .quitting
+            .store(true, std::sync::atomic::Ordering::Release);
+        window.app_handle().exit(0);
+        return Ok(());
+    }
+    let label = window.label().to_owned();
+    let reply = storage
+        .submit(move |s| {
+            let mut sessions = decode_sessions(s.database.read_session_bundle()?);
+            sessions.remove(&label);
+            s.database.write_session_bundle(
+                serde_json::to_string(&sessions).expect("serializable sessions"),
+            )
+        })
+        .map_err(|_| super::api_error(AppError::Busy))?;
+    tauri::async_runtime::spawn_blocking(move || reply.recv())
+        .await
+        .map_err(|_| super::api_error(AppError::Internal))?
+        .map_err(|_| super::api_error(AppError::Internal))?
+        .map_err(|_| super::api_error(AppError::Internal))?;
+    window
+        .destroy()
+        .map_err(|_| super::api_error(AppError::Internal))
+}
+
+#[derive(Default)]
+pub struct QuitBarrier(std::sync::Mutex<std::collections::HashSet<String>>);
 #[tauri::command]
 pub fn shell_quit(window: WebviewWindow, request: FoundationRequest) -> Result<(), ApiError> {
     validate_request(window.label(), request.version, &request.request_id)
         .map_err(super::api_error)?;
-    window
-        .state::<super::RuntimeState>()
-        .quitting
-        .store(true, std::sync::atomic::Ordering::Release);
-    window.app_handle().exit(0);
+    let app = window.app_handle();
+    *app.state::<QuitBarrier>()
+        .0
+        .lock()
+        .map_err(|_| super::api_error(AppError::Internal))? =
+        app.webview_windows().keys().cloned().collect();
+    app.emit("shell-command", "checkpoint-quit")
+        .map_err(|_| super::api_error(AppError::Internal))
+}
+#[tauri::command]
+pub fn shell_quit_ready(window: WebviewWindow, request: FoundationRequest) -> Result<(), ApiError> {
+    validate_request(window.label(), request.version, &request.request_id)
+        .map_err(super::api_error)?;
+    let app = window.app_handle();
+    let barrier = app.state::<QuitBarrier>();
+    let mut pending = barrier
+        .0
+        .lock()
+        .map_err(|_| super::api_error(AppError::Internal))?;
+    if pending.remove(window.label()) && pending.is_empty() {
+        window
+            .state::<super::RuntimeState>()
+            .quitting
+            .store(true, std::sync::atomic::Ordering::Release);
+        app.exit(0);
+    }
     Ok(())
 }
 pub fn menu(app: &tauri::App) -> tauri::Result<()> {
@@ -173,7 +316,9 @@ pub fn shell_probe(
     if !window.state::<super::RuntimeState>().smoke {
         return Err(super::api_error(AppError::Forbidden));
     }
-    let passed = request.frames >= 120
+    let windows = window.app_handle().webview_windows().len();
+    let passed = windows >= 2
+        && request.frames >= 120
         && request.max_frame_ms.is_finite()
         && request.max_frame_ms < 250.0
         && request.interactions >= 8
@@ -181,6 +326,7 @@ pub fn shell_probe(
         && request.restored;
     tracing::info!(
         event = "shell.probe",
+        windows,
         frames = request.frames,
         max_frame_ms = request.max_frame_ms,
         interactions = request.interactions,
@@ -256,4 +402,21 @@ pub async fn shell_volumes(
     })
     .await
     .map_err(|_| super::api_error(AppError::Internal))?
+}
+
+#[cfg(test)]
+mod session_tests {
+    use super::*;
+    #[test]
+    fn migrates_legacy_and_recovers_only_valid_windows() {
+        let old = ShellState::default();
+        let migrated = decode_sessions(Some(serde_json::to_string(&old).unwrap()));
+        assert_eq!(migrated.len(), 1);
+        let mut sessions = migrated;
+        sessions.insert("workspace-test".into(), old.clone());
+        sessions.insert("untrusted".into(), old);
+        let recovered = decode_sessions(Some(serde_json::to_string(&sessions).unwrap()));
+        assert_eq!(recovered.len(), 2);
+        assert!(decode_sessions(Some("broken".into())).is_empty());
+    }
 }

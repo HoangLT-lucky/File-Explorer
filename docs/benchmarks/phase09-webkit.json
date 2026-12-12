@@ -1,0 +1,9 @@
+{
+  "browserName": "webkit",
+  "tabs": 256,
+  "mountedBrowsers": 1,
+  "elapsedMs": 326,
+  "beforeHeapBytes": null,
+  "afterHeapBytes": null,
+  "fixture": "Browser IPC fixture; no native filesystem measurement"
+}

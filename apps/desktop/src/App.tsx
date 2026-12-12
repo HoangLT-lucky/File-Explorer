@@ -1,13 +1,10 @@
+import { SessionDirectory } from './shell/SessionDirectory';
 import { LayoutControls } from './shell/LayoutControls';
 import { layoutPresets, validLayouts, type WorkspaceLayout } from './shell/layouts';
 import { formatBytes } from './features/file-format';
 import { useStoredState } from './hooks/useStoredState';
 import { parseBrowse } from '@explorer/contracts';
-import {
-  NativeDirectory,
-  type NativeEntry,
-  type DirectoryHandle,
-} from './workspaces/NativeDirectory';
+import { type NativeEntry, type DirectoryHandle } from './workspaces/NativeDirectory';
 import { NativeStorage } from './workspaces/NativeStorage';
 import type { BrowsePage } from '@explorer/contracts';
 import './workspaces/workspace.css';
@@ -25,10 +22,12 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { VirtualizationCheck } from './VirtualizationCheck';
 export function App() {
   const directoryRef = useRef<DirectoryHandle>(null);
-  const [nativeLocation, setNativeLocation] = useState('');
+  const secondDirectoryRef = useRef<DirectoryHandle>(null);
+  const syncing = useRef(false);
   const [controller] = useState(() => new ShellController());
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot);
   const w = state.workspace;
+  const active = controller.active;
   const location = w.tabs[w.activeTab] ?? 'Home';
   const [menu, setMenu] = useState<null | { x: number; y: number } | 'application'>(null);
   const [workspace, changeWorkspace] = useState('Explorer');
@@ -43,24 +42,26 @@ export function App() {
     previewWidth: w.previewWidth,
     sidebarOpen: w.sidebarOpen,
     previewOpen: w.previewOpen,
-    dual: false,
+    dual: active.split !== 'none',
+    split: active.split,
+    synchronized: active.synchronized,
   };
   const applyLayout = (layout: WorkspaceLayout) => {
+    if (layout.session) controller.restoreLayout(layout.session, layout.activeTab ?? 0);
     controller.workspace({
       sidebarWidth: layout.sidebarWidth,
       previewWidth: layout.previewWidth,
       sidebarOpen: layout.sidebarOpen,
       previewOpen: layout.previewOpen,
     });
-    setDual(layout.dual ?? false);
+    controller.patchTab({
+      split: layout.split ?? (layout.dual ? 'vertical' : 'none'),
+      synchronized: layout.synchronized ?? false,
+    });
     setContentMaximized(false);
   };
   const setWorkspace = (next: string) => {
     if (next === workspace) return;
-    if (['Explorer', 'Gallery', 'Search'].includes(workspace) && root) {
-      setInitialPath(root);
-      setPathLocation(location);
-    }
     setLayouts((old) => ({
       ...old,
       [workspace]: {
@@ -75,8 +76,6 @@ export function App() {
   };
   const [selected, setSelected] = useState<NativeEntry>();
   const [root, setRoot] = useState<BrowsePage['path']>();
-  const [initialPath, setInitialPath] = useState<BrowsePage['path']>();
-  const [pathLocation, setPathLocation] = useState('Home');
   const [queue, setQueue] = useStoredState<NativeEntry[]>(
     'explorer.review.v3',
     [],
@@ -101,7 +100,14 @@ export function App() {
       }
     },
   );
-  const [dual, setDual] = useState(layouts.Explorer?.dual ?? false);
+  const dual = active.split !== 'none';
+  const setDual = (value: boolean) => controller.patchTab({ split: value ? 'vertical' : 'none' });
+  const synchronize = (index: 0 | 1, next: import('./features/explorer-model').Location) => {
+    if (!active.synchronized || syncing.current) return;
+    syncing.current = true;
+    (index === 0 ? secondDirectoryRef : directoryRef).current?.navigate(next);
+    syncing.current = false;
+  };
   const [storageSection, setStorageSection] = useState('Storage Overview');
   const addToQueue = (entry: NativeEntry) => {
     if (
@@ -129,6 +135,7 @@ export function App() {
     let timer: ReturnType<typeof setTimeout>;
     void controller.start();
     void shellEvents((id) => {
+      if (id === 'checkpoint-quit') return void controller.checkpointQuit();
       if (id === 'back' && directoryRef.current?.travel(-1)) return;
       if (id === 'forward' && directoryRef.current?.travel(1)) return;
       if (id === 'sidebar' || id === 'preview') setContentMaximized(false);
@@ -224,16 +231,26 @@ export function App() {
           <Icon name="more" />
         </button>
         <DesktopTabs
+          windowTargets={state.windowTargets}
+          onDiscoverWindows={() => controller.discoverWindows()}
+          onMoveTarget={(target, i) => {
+            void controller.moveToWindow(target, i);
+          }}
           tabs={w.tabs}
           active={w.activeTab}
           onSelect={(activeTab) => {
-            setInitialPath(undefined);
             controller.workspace({ activeTab });
+          }}
+          onDuplicate={(i) => controller.duplicateTab(i)}
+          onCloseOthers={(i) => controller.closeOthers(i)}
+          onReopen={() => controller.reopenTab()}
+          onMoveWindow={(i) => {
+            controller.workspace({ activeTab: i });
+            void controller.newWindow(true);
           }}
           onNew={() => controller.newTab()}
           onClose={(index) => {
-            controller.workspace({ activeTab: index });
-            controller.closeTab();
+            controller.closeTab(index);
           }}
           onReorder={(from, to) => controller.reorderTab(from, to)}
         />
@@ -266,7 +283,6 @@ export function App() {
           onSubmit={(e) => {
             e.preventDefault();
             const data = new FormData(e.currentTarget);
-            setInitialPath(undefined);
             setWorkspace('Explorer');
             if (directoryRef.current)
               directoryRef.current.navigate({ label: String(data.get('location')), path: null });
@@ -274,11 +290,11 @@ export function App() {
           }}
         >
           <input
-            key={`${w.activeTab}:${location}:${nativeLocation}`}
+            key={`${active.id}:${location}`}
             id="address"
             name="location"
             aria-label="Address bar"
-            defaultValue={nativeLocation || location}
+            defaultValue={location}
             maxLength={4096}
           />
         </form>
@@ -319,7 +335,7 @@ export function App() {
           {contentMaximized ? 'Restore panels' : 'Maximize content'}
         </button>
         <LayoutControls
-          current={{ ...currentLayout, dual }}
+          current={{ ...currentLayout, dual, session: state.session, activeTab: w.activeTab }}
           apply={applyLayout}
           workspace={workspace}
         />
@@ -345,9 +361,13 @@ export function App() {
                     setWorkspace('Storage');
                     setStorageSection('Review Queue');
                   } else {
-                    setInitialPath(undefined);
                     setWorkspace('Explorer');
-                    controller.navigate(name === 'Movies' ? 'Videos' : name);
+                    if (directoryRef.current)
+                      directoryRef.current.navigate({
+                        label: name === 'Movies' ? 'Videos' : name,
+                        path: null,
+                      });
+                    else controller.navigate(name === 'Movies' ? 'Videos' : name);
                   }
                 }}
               />
@@ -417,9 +437,18 @@ export function App() {
                 onRemove={(id) => setQueue((old) => old.filter((entry) => entry.id !== id))}
                 add={addToQueue}
                 reveal={(path) => {
-                  setInitialPath(path);
-                  setPathLocation(location);
                   setWorkspace('Explorer');
+                  const current = controller.active;
+                  const previous = current.panes[0];
+                  const history = [
+                    ...previous.history.slice(0, previous.cursor + 1),
+                    { label: location, path },
+                  ].slice(-100);
+                  controller.updatePane(current.id, 0, {
+                    history,
+                    cursor: history.length - 1,
+                    scroll: 0,
+                  });
                 }}
               />
             ) : workspace === 'Settings' ? (
@@ -509,6 +538,28 @@ export function App() {
                     <Icon name="columns" />
                     Dual pane
                   </button>
+                  {dual && (
+                    <>
+                      <select
+                        aria-label="Split orientation"
+                        value={active.split}
+                        onChange={(e) =>
+                          controller.patchTab({
+                            split: e.target.value as 'horizontal' | 'vertical',
+                          })
+                        }
+                      >
+                        <option value="vertical">Side by side</option>
+                        <option value="horizontal">Top and bottom</option>
+                      </select>
+                      <button
+                        aria-pressed={active.synchronized}
+                        onClick={() => controller.patchTab({ synchronized: !active.synchronized })}
+                      >
+                        Synchronize browsing
+                      </button>
+                    </>
+                  )}
                   <button
                     onClick={() => {
                       setWorkspace('Storage');
@@ -518,22 +569,34 @@ export function App() {
                     Analyze folder
                   </button>
                 </div>
-                <div className="native-panes">
-                  <NativeDirectory
-                    key={`${w.activeTab}:${location}:${JSON.stringify(initialPath)}:${workspace}`}
+                <div
+                  className="native-panes"
+                  style={{ flexDirection: active.split === 'horizontal' ? 'column' : 'row' }}
+                >
+                  <SessionDirectory
+                    controller={controller}
+                    tabId={active.id}
+                    paneIndex={0}
+                    savedState={active.panes[0]}
+                    onNavigate={(next) => synchronize(0, next)}
+                    key={`${active.id}:${workspace}`}
                     navigationRef={directoryRef}
-                    onLocation={setNativeLocation}
                     location={location}
                     query={state.query}
                     gallery={workspace === 'Gallery'}
-                    initialPath={pathLocation === location ? initialPath : undefined}
                     onInspect={setSelected}
                     onRoot={setRoot}
                     onQueue={addToQueue}
                   />
                   {dual && (
-                    <NativeDirectory
-                      key={`second:${location}`}
+                    <SessionDirectory
+                      controller={controller}
+                      tabId={active.id}
+                      paneIndex={1}
+                      savedState={active.panes[1]}
+                      navigationRef={secondDirectoryRef}
+                      onNavigate={(next) => synchronize(1, next)}
+                      key={`second:${active.id}`}
                       location={location}
                       query=""
                       gallery={false}

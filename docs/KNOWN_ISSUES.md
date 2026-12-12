@@ -63,3 +63,7 @@ Jobs are in-memory. Pause, cancellation and shutdown depend on cooperative workl
 ## Phase 07 limitations
 
 Native Windows visual validation and VoiceOver/NVDA qualification remain pending. Browser screenshots are review evidence, not pixel-diff baselines. Grid data loading belongs to the caller; its fixed-size cells must use bounded content. Tables are for bounded pages. Nested menus and rich interactive tooltips are not implemented. Appearance preferences are local to the webview, not synchronized live across windows. Existing file browsing/backend integration deferrals remain unchanged.
+
+## Phase 09 — Tabs, windows and workspaces
+
+Recovery uses the last committed checkpoint. Selection is positional. Very large histories can exceed the 1 MiB window record limit. See [validation and limits](PHASE09_VALIDATION.md).

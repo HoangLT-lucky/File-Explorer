@@ -52,3 +52,7 @@ Added native no-follow metadata and lazy directory adapters; bounded blocking wo
 ## Phase 07 — 2026-12-07
 
 Added desktop semantic tokens, reusable UI components, light/dark/system preferences, compact/comfortable density, keyboard/accessibility behaviors and development gallery. Integrated shared shell controls and added cross-engine interaction/screenshot tests plus Windows renderer CI. See PHASE07_VALIDATION.md for verified evidence and remaining qualification.
+
+## Phase 09 — Tabs, windows and workspaces
+
+Added tab management, native multiwindow browsing, synchronized and independent split panes, named workspace snapshots and automatic session recovery. See [validation and limits](PHASE09_VALIDATION.md).

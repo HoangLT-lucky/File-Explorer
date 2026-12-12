@@ -57,3 +57,7 @@ All rows are unverified. No Windows runner, native fixture suite, signed build o
 ## Phase 07 UI review
 
 System fonts, vector icons, native window decorations, platform shortcut labels and semantic CSS are shared. Chromium and WebKit tests on macOS approximate renderer differences, not Windows native qualification. Renderer CI now includes Windows 2025 with screenshot artifacts. Before release, review Windows WebView2 at 100/150/200% and macOS WKWebView on Retina; verify VoiceOver/NVDA, forced colors, focus and popup geometry. Those native checks remain unverified in this phase.
+
+## Phase 09 — Tabs, windows and workspaces
+
+Native multiwindow recovery passed on macOS arm64. Windows validation is configured in CI and remains unverified locally. See [validation and limits](PHASE09_VALIDATION.md).

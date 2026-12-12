@@ -1,3 +1,4 @@
+import type { PaneState } from '../shell/session';
 import { FileVisual } from '../features/FileVisual';
 import { DirectoryColumn } from './DirectoryColumn';
 import { useDirectoryPages } from '../features/use-directory-pages';
@@ -55,7 +56,13 @@ export function NativeDirectory({
   client = nativeClient,
   navigationRef,
   onLocation,
+  savedState,
+  onState,
+  onNavigate,
 }: {
+  savedState?: PaneState;
+  onState?: (state: PaneState) => void;
+  onNavigate?: (location: Location) => void;
   client?: typeof nativeClient;
   navigationRef?: React.Ref<DirectoryHandle>;
   onLocation?: (label: string) => void;
@@ -67,14 +74,14 @@ export function NativeDirectory({
   onRoot: (path: BrowsePage['path']) => void;
   initialPath?: BrowsePage['path'] | undefined;
 }) {
-  const [history, setHistory] = useState<Location[]>([
-    { label: location, path: initialPath ?? null },
-  ]);
-  const [cursor, setCursor] = useState(0);
+  const [history, setHistory] = useState<Location[]>(
+    savedState?.history ?? [{ label: location, path: initialPath ?? null }],
+  );
+  const [cursor, setCursor] = useState(savedState?.cursor ?? 0);
   const target = history[cursor]!;
   const preferenceKey = JSON.stringify(target.path ?? target.label);
   const [preferences, setPreferences] = useState<FolderPreferences>(() => ({
-    ...readPreferences(preferenceKey),
+    ...(savedState?.preferences ?? readPreferences(preferenceKey)),
     ...(gallery ? { view: 'gallery' as const } : {}),
   }));
   const [page, setPage] = useState<BrowsePage>();
@@ -82,8 +89,29 @@ export function NativeDirectory({
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(true);
-  const [address, setAddress] = useState(location);
-  const [selection, setSelection] = useState<Selection>(emptySelection);
+  const [address, setAddress] = useState(savedState?.history[savedState.cursor]?.label ?? location);
+  const addressDirty = useRef(false);
+  const [selection, setSelection] = useState<Selection>(() =>
+    savedState?.selection
+      ? { ...savedState.selection, toggles: new Set(savedState.selection.toggles) }
+      : emptySelection(),
+  );
+  const [scroll, setScroll] = useState(savedState?.scroll ?? 0);
+  const firstLoad = useRef(true);
+  useEffect(() => {
+    onState?.({
+      history:
+        page && !busy && !error
+          ? history.map((item, i) =>
+              i === cursor ? { label: page.location, path: page.path } : item,
+            )
+          : history,
+      cursor,
+      preferences,
+      selection: { ...selection, toggles: [...selection.toggles].slice(0, 10000) },
+      scroll,
+    });
+  }, [history, cursor, preferences, selection, scroll, onState, page, busy, error]);
   const [favorites, setFavorites] = useState(() => savedLocations('explorer:favorites'));
   const [recent, setRecent] = useState(() => savedLocations('explorer:recent'));
   const [volumes, setVolumes] = useState<ShellVolumes>();
@@ -140,7 +168,11 @@ export function NativeDirectory({
       setBusy(true);
       setError('');
       setPage(undefined);
-      setSelection(emptySelection());
+      if (!firstLoad.current) {
+        setSelection(emptySelection());
+        setScroll(0);
+      }
+      firstLoad.current = false;
       void client
         .browseDirectory({ ...options, snapshot: null, offset: 0 }, abort.signal)
         .then((result) => {
@@ -154,7 +186,7 @@ export function NativeDirectory({
           setCache(next);
           setPage(result);
           setBusy(false);
-          setAddress(result.location);
+          if (!addressDirty.current) setAddress(result.location);
           onRoot(result.path);
           onLocation?.(result.location);
           const resolved = { label: result.location, path: result.path };
@@ -201,6 +233,8 @@ export function NativeDirectory({
     }
   };
   const navigate = (next: Location, column: 'child' | 'sibling' | 'location' = 'location') => {
+    addressDirty.current = false;
+    setAddress(next.label);
     controller.current?.abort();
     generation.current++;
     setBusy(true);
@@ -212,11 +246,15 @@ export function NativeDirectory({
     }
     setHistory((old) => [...old.slice(0, cursor + 1), next].slice(-100));
     setCursor(Math.min(cursor + 1, 99));
-    setPreferences(readPreferences(JSON.stringify(next.path ?? next.label), preferences));
+    setSelection(emptySelection());
+    setScroll(0);
+    onNavigate?.(next);
   };
   const travel = (step: number) => {
     const next = history[cursor + step];
     if (!next) return false;
+    addressDirty.current = false;
+    setAddress(next.label);
     controller.current?.abort();
     generation.current++;
     setBusy(true);
@@ -224,7 +262,9 @@ export function NativeDirectory({
     retained.current = null;
     setColumnParent(undefined);
     setCursor(cursor + step);
-    setPreferences(readPreferences(JSON.stringify(next.path ?? next.label), preferences));
+    setSelection(emptySelection());
+    setScroll(0);
+    onNavigate?.(next);
     return true;
   };
   useEffect(() => {
@@ -374,7 +414,14 @@ export function NativeDirectory({
           if (address.trim()) navigate({ label: address.trim(), path: null });
         }}
       >
-        <input aria-label="Address" value={address} onChange={(e) => setAddress(e.target.value)} />
+        <input
+          aria-label="Address"
+          value={address}
+          onChange={(e) => {
+            addressDirty.current = true;
+            setAddress(e.target.value);
+          }}
+        />
         <Button type="submit">Go</Button>
       </form>
       <nav className="explorer-breadcrumbs" aria-label="Breadcrumbs">
@@ -556,6 +603,8 @@ export function NativeDirectory({
           )}
           {page?.total ? (
             <FileCanvas
+              initialScroll={scroll}
+              onScrollPosition={setScroll}
               count={page.total}
               getFile={file}
               view={preferences.view}

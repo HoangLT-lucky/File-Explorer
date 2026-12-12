@@ -108,3 +108,7 @@ thumbnail decoding, search indexing and job-history producers are not implemente
 this phase. Watcher events must invalidate file and parent-directory keys, and event loss
 must clear affected tiers. Destructive operations must independently inspect the current
 filesystem and revalidate native identity immediately before acting.
+
+## Phase 09 — Tabs, windows and workspaces
+
+WorkspaceLayouts stores session-manifest and session-<window label> records in one transaction. Legacy main records remain readable. Closed window records are removed with the manifest update. See [validation and limits](PHASE09_VALIDATION.md).

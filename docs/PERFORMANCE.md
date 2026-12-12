@@ -62,3 +62,7 @@ On the local ARM64 macOS development machine, Criterion (20 samples, 3-second wa
 ## Phase 03 filesystem measurements
 
 The [Phase 03 report](PHASE03_VALIDATION.md) and [raw sample data](benchmarks/phase03-enumeration.json) record all four requested corpus sizes. On the local M1 Pro, 100,000-file warm enumeration reached the first batch in 2.327 ms median and the frozen sorted snapshot in 538.752 ms median / 559.679 ms p95; backend peak RSS was 47.20 MiB. Process-cold completion was 649.571 ms median, with OS caches uncontrolled. No cold-device or whole-webview performance claim is made. A repeated-scan allocator retention regression was diagnosed and corrected before the final measurements. The engine uses conservative 128 MiB shared snapshot accounting, superseding the initial proposal's 64 MiB snapshot budget for this bounded implementation.
+
+## Phase 09 — Tabs, windows and workspaces
+
+With 256 tabs only the active directory mounts in single-pane mode. Automatic checkpoints coalesce pending changes while a save is in flight. See [validation and limits](PHASE09_VALIDATION.md).

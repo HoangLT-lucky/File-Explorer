@@ -7,6 +7,8 @@ export type FileView = 'details' | 'list' | 'grid' | 'gallery' | 'columns' | 'co
 import { isSelected } from './selection';
 import type { Selection } from './selection';
 export function FileCanvas({
+  initialScroll = 0,
+  onScrollPosition,
   count,
   getFile,
   view,
@@ -22,6 +24,8 @@ export function FileCanvas({
   onRange,
   onSelectAll,
 }: {
+  initialScroll?: number;
+  onScrollPosition?: (offset: number) => void;
   configuredColumns?: string[];
   onColumnsChange?: (columns: string[]) => void;
   onRange?: (start: number, end: number) => void;
@@ -80,6 +84,7 @@ export function FileCanvas({
     getScrollElement: () => parent.current,
     estimateSize: () => itemHeight,
     overscan: 3,
+    initialOffset: initialScroll,
   });
   useLayoutEffect(() => virtualizer.measure(), [itemHeight, columns, virtualizer]);
   const visibleColumns = (configuredColumns ?? columnOrder).filter(
@@ -129,6 +134,7 @@ export function FileCanvas({
     <div
       className={`file-canvas ${grid ? 'thumbnail-canvas' : 'details-canvas'}`}
       ref={parent}
+      onScroll={(event) => onScrollPosition?.(event.currentTarget.scrollTop)}
       tabIndex={0}
       role="grid"
       aria-label="Files"
