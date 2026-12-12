@@ -1,4 +1,5 @@
 export interface Selection {
+  inverted?: boolean;
   anchor: number;
   focus: number;
   start: number;
@@ -6,11 +7,12 @@ export interface Selection {
   toggles: Set<number>;
 }
 export const isSelected = (s: Selection, i: number) =>
-  (i >= s.start && i <= s.end) !== s.toggles.has(i);
+  ((i >= s.start && i <= s.end) !== s.toggles.has(i)) !== !!s.inverted;
 export function nextSelection(old: Selection, i: number, shift = false, toggle = false): Selection {
   if (shift)
     return {
       ...old,
+      inverted: false,
       focus: i,
       start: Math.min(old.anchor, i),
       end: Math.max(old.anchor, i),

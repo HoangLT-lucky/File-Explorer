@@ -72,11 +72,24 @@ export async function loadVolumes() {
 }
 
 import { parseBrowse, type BrowseRequest } from '@explorer/contracts';
-export async function browseDirectory(options: Omit<BrowseRequest, 'version' | 'requestId'>) {
+export async function browseDirectory(
+  options: Omit<BrowseRequest, 'version' | 'requestId'>,
+  signal?: AbortSignal,
+) {
   if (!isTauri()) throw new Error('Open the native desktop application to browse files.');
-  return parseBrowse(
-    await invoke<unknown>('browse_directory', { request: { ...request(), ...options } }),
-  );
+  const identity = request();
+  const cancel = () => {
+    void invoke('cancel_browse', { request: identity }).catch(() => {});
+  };
+  if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
+  signal?.addEventListener('abort', cancel, { once: true });
+  try {
+    return parseBrowse(
+      await invoke<unknown>('browse_directory', { request: { ...identity, ...options } }),
+    );
+  } finally {
+    signal?.removeEventListener('abort', cancel);
+  }
 }
 
 import { parseUsage, type BrowsePage } from '@explorer/contracts';
@@ -99,4 +112,19 @@ export async function storageFiles(
 }
 export async function storageHistory() {
   return parseUsageHistory(await invoke<unknown>('storage_history', { request: request() }));
+}
+
+export async function releaseDirectory(snapshot: string) {
+  await invoke('release_browse', { request: { version: 1, requestId: snapshot } });
+}
+
+export async function openWindow(state: ShellState) {
+  await invoke('shell_open_window', { request: { ...request(), state } });
+}
+export async function closeWindow() {
+  await invoke('shell_close_window', { request: request() });
+}
+
+export async function quitReady() {
+  await invoke('shell_quit_ready', { request: request() });
 }

@@ -196,6 +196,10 @@ pub async fn storage_files(
                         modified: meta.modified.map(|v| v.seconds),
                         created: meta.created.map(|v| v.seconds),
                         read_only: Some(meta.permissions.read_only),
+                        permissions: meta
+                            .permissions
+                            .unix_mode
+                            .map(|mode| format!("{:04o}", mode & 0o7777)),
                         error: None,
                     },
                     parent_path: super::browsing::encode(parent.path.clone()),

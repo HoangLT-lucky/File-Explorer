@@ -41,6 +41,7 @@
         "modified": { "type": ["integer", "null"], "format": "int64" },
         "name": { "type": "string" },
         "path": { "$ref": "#/definitions/BrowsePath" },
+        "permissions": { "type": ["string", "null"], "default": null },
         "readOnly": { "type": ["boolean", "null"] }
       },
       "additionalProperties": false,

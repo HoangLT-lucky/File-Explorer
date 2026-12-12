@@ -376,6 +376,80 @@ impl RecordStore for Database {
 pub mod worker;
 
 impl Database {
+    /// A window is one bounded record; the manifest and records commit atomically.
+    pub fn read_session_bundle(&self) -> StorageResult<Option<String>> {
+        let Some(manifest) = self.get(Collection::WorkspaceLayouts, "session-manifest")? else {
+            return self.read_workspace();
+        };
+        let labels: Vec<String> =
+            serde_json::from_str(&manifest.json).map_err(|_| StorageError::Corrupt)?;
+        let mut sessions = serde_json::Map::new();
+        for label in labels.into_iter().take(16) {
+            if let Some(record) =
+                self.get(Collection::WorkspaceLayouts, &format!("session-{label}"))?
+                && let Ok(value) = serde_json::from_str(&record.json)
+            {
+                sessions.insert(label, value);
+            }
+        }
+        Ok(Some(serde_json::Value::Object(sessions).to_string()))
+    }
+    pub fn write_session_bundle(&self, json: String) -> StorageResult<()> {
+        let sessions: std::collections::BTreeMap<String, serde_json::Value> =
+            serde_json::from_str(&json).map_err(|_| StorageError::Invalid)?;
+        if sessions.len() > 16 {
+            return Err(StorageError::Invalid);
+        }
+        let mut records: Vec<(String, String)> = sessions
+            .iter()
+            .map(|(label, value)| (format!("session-{label}"), value.to_string()))
+            .collect();
+        records.push((
+            "session-manifest".into(),
+            serde_json::to_string(&sessions.keys().collect::<Vec<_>>())
+                .map_err(|_| StorageError::Invalid)?,
+        ));
+        let mut mutations = Vec::new();
+        if let Some(old) = self.get(Collection::WorkspaceLayouts, "session-manifest")? {
+            let labels: Vec<String> =
+                serde_json::from_str(&old.json).map_err(|_| StorageError::Corrupt)?;
+            for label in labels {
+                if !sessions.contains_key(&label) {
+                    let key = format!("session-{label}");
+                    if let Some(record) = self.get(Collection::WorkspaceLayouts, &key)? {
+                        mutations.push(Mutation::Delete {
+                            collection: Collection::WorkspaceLayouts,
+                            key,
+                            expected_revision: record.revision,
+                        });
+                    }
+                }
+            }
+        }
+        for (key, json) in records {
+            let old = self.get(Collection::WorkspaceLayouts, &key)?;
+            if old.as_ref().is_some_and(|r| r.json == json) {
+                continue;
+            }
+            mutations.push(Mutation::Put {
+                collection: Collection::WorkspaceLayouts,
+                expected_revision: old.map(|r| r.revision),
+                record: Record {
+                    key,
+                    json,
+                    payload_version: 1,
+                    path: None,
+                    revision: 0,
+                    updated_at: 0,
+                },
+            });
+        }
+        if mutations.is_empty() {
+            Ok(())
+        } else {
+            self.apply(&mutations)
+        }
+    }
     pub fn read_workspace(&self) -> StorageResult<Option<String>> {
         Ok(self
             .get(Collection::WorkspaceLayouts, "main")?
@@ -419,6 +493,29 @@ impl Database {
 #[cfg(test)]
 mod migration_tests {
     use super::*;
+    #[test]
+    fn session_manifest_and_windows_recover_atomically() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("sessions.sqlite3");
+        let db = Database::open(&path).unwrap();
+        let original =
+            serde_json::json!({"main": {"tabs": ["one"]}, "workspace-second": {"tabs": ["two"]}})
+                .to_string();
+        db.write_session_bundle(original.clone()).unwrap();
+        let oversized = serde_json::json!({"main": {"tabs": ["changed"]}, "workspace-second": {"payload": "x".repeat(1_048_577)}}).to_string();
+        assert!(db.write_session_bundle(oversized).is_err());
+        drop(db);
+        let db = Database::open(&path).unwrap();
+        assert_eq!(db.read_session_bundle().unwrap().unwrap(), original);
+        db.write_session_bundle(serde_json::json!({"main": {"tabs": ["one"]}}).to_string())
+            .unwrap();
+        assert!(
+            db.get(Collection::WorkspaceLayouts, "session-workspace-second")
+                .unwrap()
+                .is_none()
+        );
+    }
+
     #[test]
     fn workspace_roundtrip_is_durable_and_updates_revision() {
         let temp = tempfile::tempdir().unwrap();

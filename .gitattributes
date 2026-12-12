@@ -2,3 +2,5 @@
 *.png binary
 *.ico binary
 *.icns binary
+# Preserve vendored skill sources, including upstream line endings and EOF whitespace.
+.agents/skills/stageshow/** -text whitespace=-blank-at-eof,cr-at-eol

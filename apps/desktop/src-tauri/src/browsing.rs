@@ -7,16 +7,56 @@ use explorer_application::{
 };
 use explorer_contracts::{ApiError, BrowseEntry, BrowsePage, BrowsePath, BrowseRequest};
 use std::{
-    collections::VecDeque,
+    collections::{HashMap, VecDeque},
     sync::{
         Arc, Mutex,
-        atomic::{AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     time::{Duration, Instant},
 };
 use tauri::{State, WebviewWindow};
 #[derive(Default)]
-pub struct BrowseState(pub Mutex<VecDeque<(u64, NativePath)>>);
+pub struct BrowseState(
+    pub Mutex<VecDeque<(u64, NativePath)>>,
+    Mutex<HashMap<String, Arc<AtomicBool>>>,
+);
+
+#[tauri::command]
+pub fn cancel_browse(
+    window: WebviewWindow,
+    cache: State<'_, Arc<BrowseState>>,
+    request: explorer_contracts::FoundationRequest,
+) -> Result<(), ApiError> {
+    validate_request(window.label(), request.version, &request.request_id)
+        .map_err(super::api_error)?;
+    if let Some(token) = cache
+        .1
+        .lock()
+        .map_err(|_| invalid())?
+        .get(&request.request_id)
+    {
+        token.store(true, Ordering::Release);
+    }
+    Ok(())
+}
+#[tauri::command]
+pub fn release_browse(
+    window: WebviewWindow,
+    engine: State<'_, Arc<FilesystemEngine>>,
+    cache: State<'_, Arc<BrowseState>>,
+    request: explorer_contracts::FoundationRequest,
+) -> Result<(), ApiError> {
+    validate_request(window.label(), request.version, &request.request_id)
+        .map_err(super::api_error)?;
+    let id = request.request_id.parse::<u64>().map_err(|_| invalid())?;
+    cache
+        .0
+        .lock()
+        .map_err(|_| invalid())?
+        .retain(|(key, _)| *key != id);
+    engine.release(id);
+    Ok(())
+}
 pub(crate) fn encode(path: NativePath) -> BrowsePath {
     match path {
         NativePath::Unix(v) => BrowsePath::Unix(v),
@@ -49,6 +89,15 @@ pub async fn browse_directory(
         "size" => SortField::Size,
         "modified" => SortField::Modified,
         "kind" => SortField::Kind,
+        "created" => SortField::Created,
+        "extension" => SortField::Extension,
+        "permissions" => SortField::Permissions,
+        _ => return Err(invalid()),
+    };
+    let group = match request.group.as_str() {
+        "" => None,
+        "kind" => Some(SortField::Kind),
+        "extension" => Some(SortField::Extension),
         _ => return Err(invalid()),
     };
     static ACTIVE: AtomicUsize = AtomicUsize::new(0);
@@ -62,14 +111,23 @@ pub async fn browse_directory(
     }
     let engine = engine.inner().clone();
     let cache = cache.inner().clone();
+    let token = Arc::new(AtomicBool::new(false));
+    cache
+        .1
+        .lock()
+        .map_err(|_| invalid())?
+        .insert(request.request_id.clone(), token.clone());
     tauri::async_runtime::spawn_blocking(move || {
-        struct Guard;
+        struct Guard(Arc<BrowseState>, String);
         impl Drop for Guard {
             fn drop(&mut self) {
+                if let Ok(mut requests) = self.0.1.lock() {
+                    requests.remove(&self.1);
+                }
                 ACTIVE.fetch_sub(1, Ordering::AcqRel);
             }
         }
-        let _guard = Guard;
+        let _guard = Guard(cache.clone(), request.request_id.clone());
         let (id, root) = if let Some(snapshot) = request.snapshot {
             let id = snapshot.parse::<u64>().map_err(|_| invalid())?;
             let root = cache
@@ -112,9 +170,11 @@ pub async fn browse_directory(
                     root.clone(),
                     DirectoryOptions {
                         sort,
+                        group,
                         descending: request.descending,
                         case_sensitive: false,
-                        include_hidden: false,
+                        include_hidden: request.include_hidden,
+                        directories_first: request.folders_first,
                         name_contains: (!request.query.is_empty()).then_some(request.query),
                         ..Default::default()
                     },
@@ -127,7 +187,7 @@ pub async fn browse_directory(
                     result.map_err(|_| super::api_error(AppError::Internal))?;
                     break;
                 }
-                if Instant::now() > deadline {
+                if token.load(Ordering::Acquire) || Instant::now() > deadline {
                     scan.cancel();
                     return Err(super::api_error(AppError::Cancelled));
                 }
@@ -168,6 +228,9 @@ pub async fn browse_directory(
                     modified: meta.and_then(|m| m.modified).map(|t| t.seconds),
                     created: meta.and_then(|m| m.created).map(|t| t.seconds),
                     read_only: meta.map(|m| m.permissions.read_only),
+                    permissions: meta
+                        .and_then(|m| m.permissions.unix_mode)
+                        .map(|mode| format!("{:04o}", mode & 0o7777)),
                     error: entry.metadata.err().map(|e| e.to_string()),
                 }
             })

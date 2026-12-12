@@ -1,0 +1,9 @@
+{
+  "browserName": "chromium",
+  "tabs": 256,
+  "mountedBrowsers": 1,
+  "elapsedMs": 275,
+  "beforeHeapBytes": 8477264,
+  "afterHeapBytes": 26031068,
+  "fixture": "Browser IPC fixture; no native filesystem measurement"
+}

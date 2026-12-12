@@ -1,5 +1,7 @@
 # Testing strategy and validation workflow
 
+> Phase 08 regression: run `node scripts/run.mjs pnpm check`, `pnpm rust:lint`, `pnpm rust:test`, `pnpm rust:fmt`, `node scripts/run.mjs pnpm test:e2e`, and `pnpm fs:bench -- --quick`. Core browser cases are in `tests/e2e/core-explorer.spec.ts`; use the pinned toolchain wrapper. [Evidence and unverified gates](PHASE08_VALIDATION.md).
+
 > Phase 07.3 adds native storage aggregation/exclusion integration tests and `unified-workspace.spec.ts` test-only IPC fixtures. Chromium/WebKit passed 48 checks. Native smoke passed; native screenshot and Windows qualification remain open. See [validation](PHASE073_VALIDATION.md).
 
 Phase 06 tests tab/history bounds, panel resizing, keyboard/context menus, focus restoration, volume failures, durable workspace updates, invalid state and save-before-quit failure recovery. Native smoke now requires frame/interaction/background-job and restored-tab evidence; `pnpm test:e2e` exercises Chromium and WebKit.
@@ -76,3 +78,7 @@ Windows validation in Phase 00: **unverified; no Windows execution performed**. 
 ## Phase 07 renderer checks
 
 `pnpm test` includes preference recovery, menu execution and accessible feedback tests. `pnpm test:e2e` includes system/explicit theme, density persistence, reduced motion, modal keyboard wrapping, menu/context keyboard navigation, table sorting, resizing and 100k-grid DOM bounds. Light/dark × compact/comfortable screenshots are attached to the Playwright report. Renderer CI runs on macOS and Windows; screenshots require human review and are not approved golden baselines.
+
+## Phase 09 — Tabs, windows and workspaces
+
+The session smoke harness tests native tab transfer, abrupt termination and two relaunches in an isolated profile. Playwright covers 256 tabs, split panes and restoration. See [validation and limits](PHASE09_VALIDATION.md).

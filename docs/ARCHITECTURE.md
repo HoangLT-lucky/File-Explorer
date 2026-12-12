@@ -1,5 +1,7 @@
 # System architecture
 
+> Phase 08 connects `NativeDirectory`, `useDirectoryPages` and the bounded `PageCache` to Rust snapshots. Native cancellation and release commands own read lifetimes; grouping/sorting/filtering remain in the application engine. [Scope and limits](PHASE08_VALIDATION.md).
+
 > Phase 07.3 adds `browse_directory` and `storage_usage` adapters, application-layer `disk_usage::UsageScan`, and the native six-workspace shell. The existing filesystem engine, scheduler and platform ports remain authoritative. See [scope and limits](PHASE073_VALIDATION.md).
 
 Phase 06 adds a presentation controller and registries, thin typed Tauri adapters, and a fixed-key workspace persistence API on the existing storage worker. See [desktop shell ownership](DESKTOP_SHELL.md).
@@ -157,3 +159,7 @@ Security boundaries and unresolved risks are detailed in [SECURITY.md](SECURITY.
 ## Phase 07 presentation boundary
 
 `@explorer/ui` owns semantic tokens and reusable desktop interaction primitives. The shell imports shared menu, resize, search and notification components; command execution and workspace persistence stay in the shell controller. Appearance settings are local renderer preferences. See [design system](DESIGN_SYSTEM.md) and [ADR 0013](adr/0013-desktop-ui-primitives.md).
+
+## Phase 09 — Tabs, windows and workspaces
+
+Stable tab IDs own two pane snapshots. Only visible directories mount and own directory jobs. A worker serializes automatic checkpoints. Same-origin windows acknowledge transfers after destination persistence. See [validation and limits](PHASE09_VALIDATION.md).

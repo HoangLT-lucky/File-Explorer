@@ -1,0 +1,114 @@
+import type { BrowsePage } from '@explorer/contracts';
+import type { FileView } from './FileCanvas';
+export type Location = { label: string; path: BrowsePage['path'] | null };
+export const columnLabels: Record<string, string> = {
+  name: 'Name',
+  kind: 'Type',
+  size: 'Size',
+  created: 'Date created',
+  modified: 'Date modified',
+  extension: 'Extension',
+  permissions: 'Permissions',
+  tag: 'Tags',
+  rating: 'Rating',
+};
+export interface FolderPreferences {
+  view: FileView;
+  columns: string[];
+  sort: string;
+  descending: boolean;
+  hidden: boolean;
+  extensions: boolean;
+  foldersFirst: boolean;
+  group: string;
+}
+export const defaults: FolderPreferences = {
+  view: 'details',
+  columns: ['name', 'kind', 'size', 'modified'],
+  sort: 'name',
+  descending: false,
+  hidden: false,
+  extensions: true,
+  foldersFirst: true,
+  group: '',
+};
+export function readPreferences(
+  key: string,
+  fallback: FolderPreferences = defaults,
+): FolderPreferences {
+  try {
+    const p = JSON.parse(
+      localStorage.getItem(`explorer:folder:${key}`) ?? 'null',
+    ) as FolderPreferences | null;
+    if (
+      p &&
+      ['list', 'details', 'grid', 'compact', 'columns', 'gallery'].includes(p.view) &&
+      Array.isArray(p.columns) &&
+      p.columns.every((c) => c in columnLabels) &&
+      p.columns.includes('name') &&
+      ['name', 'kind', 'size', 'created', 'modified', 'extension', 'permissions'].includes(
+        p.sort,
+      ) &&
+      ['', 'kind', 'extension'].includes(p.group) &&
+      ['descending', 'hidden', 'extensions', 'foldersFirst'].every(
+        (k) => typeof p[k as keyof FolderPreferences] === 'boolean',
+      )
+    )
+      return p;
+  } catch {
+    /* corrupt or unavailable storage */
+  }
+  return fallback;
+}
+export function breadcrumbs(location: Location): Location[] {
+  if (!location.path) return [location];
+  const windows = 'Windows' in location.path;
+  const units = 'Windows' in location.path ? location.path.Windows : location.path.Unix;
+  const cuts: number[] = [];
+  // Keep drive roots and UNC server/share roots intact. Never reconstruct native paths from labels.
+  const separators = units.flatMap((n, i) => (n === 47 || (windows && n === 92) ? [i] : []));
+  const unc = windows && units[0] === 92 && units[1] === 92;
+  for (const i of separators)
+    if (i > 0 && (!unc || i >= (separators[3] ?? units.length)))
+      cuts.push(windows && (i === 2 || (unc && i === separators[3])) ? i + 1 : i);
+  if (!windows) cuts.unshift(1);
+  if (windows && !unc && units[1] === 58) cuts.unshift(3);
+  cuts.push(units.length);
+  return [...new Set(cuts)]
+    .filter((n) => n > 0)
+    .map((n) => {
+      const value = units.slice(0, n);
+      const label = windows
+        ? String.fromCharCode(...value)
+        : new TextDecoder().decode(new Uint8Array(value));
+      return { label, path: windows ? { Windows: value } : { Unix: value } };
+    });
+}
+export const emptySelection = () => ({
+  anchor: 0,
+  focus: 0,
+  start: 0,
+  end: -1,
+  toggles: new Set<number>(),
+});
+export const PAGE_SIZE = 256;
+export const CACHE_PAGES = 12;
+/** Bounded LRU, independent of directory size. */
+export class PageCache {
+  pages = new Map<number, BrowsePage['entries']>();
+  put(offset: number, entries: BrowsePage['entries']) {
+    // Native byte budgets may return fewer than 256 rows; responses may also span buckets.
+    entries.forEach((entry, relative) => {
+      const index = offset + relative;
+      const bucket = Math.floor(index / PAGE_SIZE) * PAGE_SIZE;
+      const values = this.pages.get(bucket) ?? [];
+      values[index % PAGE_SIZE] = entry;
+      this.pages.delete(bucket);
+      this.pages.set(bucket, values);
+    });
+    while (this.pages.size > CACHE_PAGES) this.pages.delete(this.pages.keys().next().value!);
+  }
+  get(index: number) {
+    return this.pages.get(Math.floor(index / PAGE_SIZE) * PAGE_SIZE)?.[index % PAGE_SIZE];
+  }
+}

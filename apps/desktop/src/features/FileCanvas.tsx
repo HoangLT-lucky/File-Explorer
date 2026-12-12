@@ -3,10 +3,12 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { Icon } from '@explorer/ui';
 import { FileVisual } from './FileVisual';
 import type { FileItem } from './demo-data';
-export type FileView = 'details' | 'list' | 'grid' | 'gallery' | 'columns';
+export type FileView = 'details' | 'list' | 'grid' | 'gallery' | 'columns' | 'compact';
 import { isSelected } from './selection';
 import type { Selection } from './selection';
 export function FileCanvas({
+  initialScroll = 0,
+  onScrollPosition,
   count,
   getFile,
   view,
@@ -17,7 +19,17 @@ export function FileCanvas({
   onSort,
   sort,
   descending,
+  configuredColumns,
+  onColumnsChange,
+  onRange,
+  onSelectAll,
 }: {
+  initialScroll?: number;
+  onScrollPosition?: (offset: number) => void;
+  configuredColumns?: string[];
+  onColumnsChange?: (columns: string[]) => void;
+  onRange?: (start: number, end: number) => void;
+  onSelectAll?: () => void;
   count: number;
   getFile: (i: number) => FileItem;
   view: FileView;
@@ -63,43 +75,58 @@ export function FileCanvas({
       density.disconnect();
     };
   }, []);
-  const grid = view === 'grid';
+  const grid = view === 'grid' || view === 'gallery';
   const columns = grid ? Math.max(1, Math.floor(size.width / thumbnailSize)) : 1;
-  const itemHeight = grid ? thumbnailSize * 0.76 + 63 : rowHeight;
+  const itemHeight = grid ? thumbnailSize * 0.76 + 63 : view === 'compact' ? 22 : rowHeight;
   // eslint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer({
     count: Math.ceil(count / columns),
     getScrollElement: () => parent.current,
     estimateSize: () => itemHeight,
     overscan: 3,
+    initialOffset: initialScroll,
   });
   useLayoutEffect(() => virtualizer.measure(), [itemHeight, columns, virtualizer]);
-  const visibleColumns = columnOrder.filter(
+  const visibleColumns = (configuredColumns ?? columnOrder).filter(
     (key) =>
-      (view !== 'list' &&
-        (size.width >= 650 || key !== 'modified') &&
-        (size.width >= 470 || key !== 'kind')) ||
+      (!['list', 'compact', 'columns'].includes(view) &&
+        (configuredColumns || size.width >= 650 || key !== 'modified') &&
+        (configuredColumns || size.width >= 470 || key !== 'kind')) ||
       key === 'name',
   );
   const template = visibleColumns
-    .map((key) => (key === 'name' ? 'minmax(150px, 1fr)' : `${widths[key]}px`))
+    .map((key) => (key === 'name' ? 'minmax(150px, 1fr)' : `${widths[key] ?? 120}px`))
     .join(' ');
+  const minimumWidth = grid
+    ? undefined
+    : visibleColumns.reduce((n, key) => n + (key === 'name' ? 150 : (widths[key] ?? 120)), 0);
   const labels: Record<string, string> = {
     name: 'Name',
-    kind: 'Kind',
+    kind: configuredColumns ? 'Type' : 'Kind',
+    created: 'Date created',
+    extension: 'Extension',
+    permissions: 'Permissions',
+    tag: 'Tags',
+    rating: 'Rating',
     modified: 'Date modified',
     size: 'Size',
   };
-  const moveColumn = (key: string, target: string) =>
-    setColumnOrder((old) => {
-      const a = old.indexOf(key),
-        b = old.indexOf(target);
-      if (a < 0 || b < 0) return old;
-      const next = old.filter((k) => k !== key);
-      next.splice(b, 0, key);
-      return next;
-    });
+  const moveColumn = (key: string, target: string) => {
+    const old = configuredColumns ?? columnOrder;
+    const a = old.indexOf(key),
+      b = old.indexOf(target);
+    if (a < 0 || b < 0) return;
+    const next = old.filter((k) => k !== key);
+    next.splice(b, 0, key);
+    if (onColumnsChange) onColumnsChange(next);
+    else setColumnOrder(next);
+  };
   const rows = virtualizer.getVirtualItems();
+  const first = (rows[0]?.index ?? 0) * columns;
+  const last = Math.min(count - 1, ((rows.at(-1)?.index ?? 0) + 1) * columns - 1);
+  useEffect(() => {
+    onRange?.(first, last);
+  }, [first, last, onRange]);
   const activeVisible = rows.some(
     (r) => selection.focus >= r.index * columns && selection.focus < (r.index + 1) * columns,
   );
@@ -107,6 +134,7 @@ export function FileCanvas({
     <div
       className={`file-canvas ${grid ? 'thumbnail-canvas' : 'details-canvas'}`}
       ref={parent}
+      onScroll={(event) => onScrollPosition?.(event.currentTarget.scrollTop)}
       tabIndex={0}
       role="grid"
       aria-label="Files"
@@ -116,6 +144,11 @@ export function FileCanvas({
       aria-activedescendant={activeVisible ? `${gridId}-file-row-${selection.focus}` : undefined}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a') {
+          e.preventDefault();
+          onSelectAll?.();
+          return;
+        }
         let next = selection.focus;
         const step = grid ? columns : 1;
         if (e.key === 'ArrowDown') next += step;
@@ -144,7 +177,11 @@ export function FileCanvas({
       }}
     >
       {!grid && (
-        <div className="file-column-header" role="row" style={{ gridTemplateColumns: template }}>
+        <div
+          className="file-column-header"
+          role="row"
+          style={{ gridTemplateColumns: template, minWidth: minimumWidth }}
+        >
           {visibleColumns.map((key) => (
             <div
               key={key}
@@ -160,12 +197,15 @@ export function FileCanvas({
               }}
             >
               <button
+                disabled={key === 'tag' || key === 'rating'}
                 onClick={() => onSort(key)}
                 onKeyDown={(e) => {
                   if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
                     e.preventDefault();
-                    const target =
-                      columnOrder[columnOrder.indexOf(key) + (e.key === 'ArrowRight' ? 1 : -1)];
+                    const target = (configuredColumns ?? columnOrder)[
+                      (configuredColumns ?? columnOrder).indexOf(key) +
+                        (e.key === 'ArrowRight' ? 1 : -1)
+                    ];
                     if (target) moveColumn(key, target);
                   }
                 }}
@@ -179,7 +219,7 @@ export function FileCanvas({
                   role="separator"
                   aria-label={`Resize ${labels[key]} column`}
                   aria-orientation="vertical"
-                  aria-valuenow={widths[key]}
+                  aria-valuenow={widths[key] ?? 120}
                   aria-valuemin={60}
                   aria-valuemax={240}
                   tabIndex={0}
@@ -190,14 +230,14 @@ export function FileCanvas({
                         ...w,
                         [key]: Math.max(
                           60,
-                          Math.min(240, w[key]! + (e.key === 'ArrowRight' ? 10 : -10)),
+                          Math.min(240, (w[key] ?? 120) + (e.key === 'ArrowRight' ? 10 : -10)),
                         ),
                       }));
                     }
                   }}
                   onPointerDown={(e) => {
                     e.currentTarget.setPointerCapture(e.pointerId);
-                    e.currentTarget.dataset.start = `${e.clientX},${widths[key]}`;
+                    e.currentTarget.dataset.start = `${e.clientX},${widths[key] ?? 120}`;
                   }}
                   onPointerMove={(e) => {
                     if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
@@ -214,7 +254,10 @@ export function FileCanvas({
           ))}
         </div>
       )}
-      <div role="rowgroup" style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
+      <div
+        role="rowgroup"
+        style={{ height: virtualizer.getTotalSize(), position: 'relative', minWidth: minimumWidth }}
+      >
         {rows.map((row) => (
           <div
             key={row.key}
@@ -276,15 +319,24 @@ export function FileCanvas({
                         {key === 'name' ? (
                           <>
                             <FileVisual file={file} />
-                            <span>{file.name}</span>
+                            <span>
+                              {file.group && <small>{file.group} · </small>}
+                              {file.name}
+                            </span>
                             {file.tag && <span className="file-tag">{file.tag}</span>}
                           </>
                         ) : key === 'size' ? (
                           file.size
                         ) : key === 'kind' ? (
                           file.kind
-                        ) : (
+                        ) : key === 'modified' ? (
                           file.modified
+                        ) : key === 'rating' ? (
+                          (file.rating ?? '—')
+                        ) : key === 'tag' ? (
+                          (file.tag ?? '—')
+                        ) : (
+                          (file[key as 'created' | 'extension' | 'permissions'] ?? '—')
                         )}
                       </div>
                     ))

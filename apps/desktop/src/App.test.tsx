@@ -4,6 +4,7 @@ import { App } from './App';
 import * as gateway from './gateway';
 import { defaultWorkspace, ShellController } from './shell/controller';
 vi.mock('./gateway', () => ({
+  releaseDirectory: vi.fn().mockResolvedValue(undefined),
   storageHistory: vi.fn().mockResolvedValue({ scans: [] }),
   storageFiles: vi
     .fn()
@@ -85,8 +86,8 @@ describe('desktop shell', () => {
     c.navigate('Volumes');
     c.travel(-1);
     expect(c.state.workspace.tabs).toEqual(['Recent', 'Home']);
-    for (let i = 0; i < 40; i++) c.newTab();
-    expect(c.state.workspace.tabs).toHaveLength(32);
+    for (let i = 0; i < 260; i++) c.newTab();
+    expect(c.state.workspace.tabs).toHaveLength(256);
     c.dispose();
   });
   it('waits for durable save before quit and keeps window open on failure', async () => {

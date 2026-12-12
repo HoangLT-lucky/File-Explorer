@@ -13,6 +13,7 @@
       "maximum": 65535,
       "minimum": 0
     },
+    "sessionData": { "type": ["string", "null"], "default": null },
     "sidebarOpen": { "type": "boolean" },
     "sidebarWidth": {
       "type": "integer",

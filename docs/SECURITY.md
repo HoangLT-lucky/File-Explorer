@@ -1,5 +1,7 @@
 # Security and privacy architecture
 
+> Phase 08 adds read cancellation/snapshot release only, validates group/sort inputs, preserves native path identity in breadcrumbs and rejects stale UI results. New rendering uses text, not file HTML. The 100k diagnostic transport is development-only. [Security review](PHASE08_VALIDATION.md).
+
 Phase 06 restricts shell commands to the main window, validates bounded workspace state, and exposes display-only bounded volume summaries. Window geometry comes from native APIs. Synthetic work uses the bounded job manager. The shell adds no filesystem mutation authority. See [shell security review](DESKTOP_SHELL.md).
 
 > Phase 05: prepared value bindings, a closed table-name enum, bounded payloads/batches, lossless paths, revision checks, integrity checks and non-overwriting backups protect local persistence. Derived caches cannot authorize destructive operations. Corrupt cache quarantine is separate from durable data recovery. See [storage security and limits](DATABASE_SCHEMA.md).
@@ -68,3 +70,7 @@ Residual risks: in-process platform FFI, kernel/network filesystem behavior, com
 ## Phase 07 presentation review
 
 Gallery data is synthetic and development-only. Components render React text, never raw HTML or file URLs; they introduce no IPC capabilities or filesystem operations. Preference JSON is validated to allowlisted theme/density values and storage failures do not prevent use. Existing native permission and operation-confirmation boundaries are unchanged.
+
+## Phase 09 — Tabs, windows and workspaces
+
+Local main and workspace-* windows use the same restricted capability. Request validation checks label suffixes and IDs. Window creation targets the bundled index page. Recovery validates pane data and preserves native path units. See [validation and limits](PHASE09_VALIDATION.md).

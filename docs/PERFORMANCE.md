@@ -1,5 +1,7 @@
 # Performance requirements and measurement plan
 
+> Phase 08: native 100k-file enumeration/sort measured 533.99–641.81 ms; peak process RSS 51.36 MiB, accounted reservation 106.82 MiB. The renderer caches at most 3,072 entries per viewport and virtualizes all six views. Native and injected-renderer measurements are separate. [Protocol/results](PHASE08_VALIDATION.md).
+
 > Phase 07.3 native smoke observed 120 frames, max 20 ms, 8 interactions, one job and 2,676 ms process duration. A single smoke sample is not a statistically valid improvement claim. Native browsing uses 256-entry pages; storage has explicit partial-result bounds. See [measurement scope](PHASE073_VALIDATION.md).
 
 Phase 06 adds native renderer responsiveness measurement during a CPU-bound Rust simulation. The shell uses debounced serialized saves and sequential 500 ms task polling. See [Phase 06 evidence](PHASE06_VALIDATION.md).
@@ -60,3 +62,7 @@ On the local ARM64 macOS development machine, Criterion (20 samples, 3-second wa
 ## Phase 03 filesystem measurements
 
 The [Phase 03 report](PHASE03_VALIDATION.md) and [raw sample data](benchmarks/phase03-enumeration.json) record all four requested corpus sizes. On the local M1 Pro, 100,000-file warm enumeration reached the first batch in 2.327 ms median and the frozen sorted snapshot in 538.752 ms median / 559.679 ms p95; backend peak RSS was 47.20 MiB. Process-cold completion was 649.571 ms median, with OS caches uncontrolled. No cold-device or whole-webview performance claim is made. A repeated-scan allocator retention regression was diagnosed and corrected before the final measurements. The engine uses conservative 128 MiB shared snapshot accounting, superseding the initial proposal's 64 MiB snapshot budget for this bounded implementation.
+
+## Phase 09 — Tabs, windows and workspaces
+
+With 256 tabs only the active directory mounts in single-pane mode. Automatic checkpoints coalesce pending changes while a save is in flight. See [validation and limits](PHASE09_VALIDATION.md).

@@ -519,3 +519,93 @@ fn shared_job_manager_executes_and_cancels_directory_work() {
         PlatformErrorKind::Cancelled
     );
 }
+
+#[test]
+fn grouping_preserves_secondary_sort_and_hidden_filtering() {
+    let mut provider = mock();
+    provider.directories.insert(
+        path("/root"),
+        vec![
+            Ok(Observation {
+                name: path("big.txt"),
+                metadata: Ok(meta(FileKind::File, 100)),
+            }),
+            Ok(Observation {
+                name: path("small.txt"),
+                metadata: Ok(meta(FileKind::File, 1)),
+            }),
+            Ok(Observation {
+                name: path("photo.png"),
+                metadata: Ok(meta(FileKind::File, 50)),
+            }),
+            Ok(Observation {
+                name: path(".hidden.txt"),
+                metadata: Ok(FsMetadata {
+                    hidden: true,
+                    ..meta(FileKind::File, 2)
+                }),
+            }),
+        ],
+    );
+    let engine = FilesystemEngine::new(Arc::new(provider), Default::default()).unwrap();
+    let scan = engine
+        .start(
+            path("/root"),
+            DirectoryOptions {
+                sort: SortField::Size,
+                group: Some(SortField::Extension),
+                descending: true,
+                include_hidden: false,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(collect(&scan).unwrap().entries, 3);
+    let names: Vec<_> = engine
+        .page_at(scan.id, 0, 256)
+        .unwrap()
+        .entries
+        .into_iter()
+        .map(|e| display_name(&e.name))
+        .collect();
+    assert_eq!(names, ["photo.png", "big.txt", "small.txt"]);
+}
+
+#[test]
+fn hundred_thousand_entry_navigation_sort_filter_and_release() {
+    let engine = FilesystemEngine::new(
+        Arc::new(Lazy {
+            count: Arc::new(AtomicUsize::new(0)),
+        }),
+        Default::default(),
+    )
+    .unwrap();
+    for query in [None, Some("entry99"), None] {
+        let scan = engine
+            .start(
+                path("/root"),
+                DirectoryOptions {
+                    descending: true,
+                    name_contains: query.map(str::to_owned),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let summary = collect(&scan).unwrap();
+        assert_eq!(
+            summary.entries,
+            if query.is_some() { 1111 } else { 100_000 }
+        );
+        assert!(!summary.truncated);
+        assert!(summary.reserved_bytes < 128 * 1024 * 1024);
+        let first = engine.page_at(scan.id, 0, 256).unwrap();
+        assert_eq!(display_name(&first.entries[0].name), "entry99999");
+        let last = engine.page_at(scan.id, summary.entries - 1, 256).unwrap();
+        assert_eq!(
+            display_name(&last.entries[0].name),
+            if query.is_some() { "entry99" } else { "entry0" }
+        );
+        engine.release(scan.id);
+        assert_eq!(engine.stats().reserved_bytes, 0);
+    }
+}

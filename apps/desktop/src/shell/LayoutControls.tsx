@@ -13,7 +13,7 @@ export function LayoutControls({
   const [saved, setSaved] = useState<Record<string, WorkspaceLayout>>(() => {
     try {
       const raw = localStorage.getItem(key) ?? 'null';
-      if (raw.length > 64 * 1024) return {};
+      if (raw.length > 8_000_000) return {};
       const value: unknown = JSON.parse(raw);
       return validLayouts(value) ? value : {};
     } catch {
@@ -57,10 +57,7 @@ export function LayoutControls({
       <summary>Layouts</summary>
       <div className="layout-menu" aria-label="Workspace layouts">
         <strong>{workspace} layout</strong>
-        <p>
-          Panel sizes, visibility and dual-pane preference. Saved on this device. Dual panes apply
-          to Explorer.
-        </p>
+        <p>Tabs, pane locations, view settings and panel arrangement. Saved on this device.</p>
         <label>
           Layout preset
           <select

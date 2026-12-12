@@ -11,6 +11,7 @@ export interface ShellState {
   maximized: boolean;
   previewOpen: boolean;
   previewWidth: number;
+  sessionData?: string | null;
   sidebarOpen: boolean;
   sidebarWidth: number;
   tabs: string[];

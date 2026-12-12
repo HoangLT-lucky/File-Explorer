@@ -1,5 +1,7 @@
 # File Explorer
 
+> Phase 08 adds the native core explorer: cancellable navigation, continuous virtualized paging, six views and saved folder preferences. See [implementation, measurements and qualification limits](docs/PHASE08_VALIDATION.md).
+
 A local-first desktop file explorer and storage management application for macOS and Windows 11, built with **Rust, Tauri 2, React, and TypeScript**.
 
 Browse real files, arrange your workspace, inspect directory storage usage, and collect items for review without moving or deleting them.
@@ -93,3 +95,13 @@ The application keeps filesystem and performance-sensitive work in Rust. React p
 - [Design system](docs/DESIGN_SYSTEM.md)
 - [Testing](docs/TESTING.md), [performance](docs/PERFORMANCE.md), and [platform compatibility](docs/PLATFORM_COMPATIBILITY.md)
 - [Security](docs/SECURITY.md), [known limitations](docs/KNOWN_ISSUES.md), and [change log](docs/CHANGELOG.md)
+
+## Project UI/UX skills
+
+[Stageshow](.agents/skills/stageshow/SKILL.md) is available for product UI illustrations, mockups, cursor walkthroughs and motion studies. It includes its own React/CSS kit, references, examples and verification tools. Invoke `$stageshow` for a matching task; use its guidance when planning applicable UI/UX behavior.
+
+The skill is vendored in Codex's project discovery directory, `.agents/skills`, with its license and asset notices intact. See [source revision and maintenance](.agents/skills/README.md). Its independent example project is excluded from the explorer's lint/format checks and is not part of the desktop bundle.
+
+## Phase 09 — Tabs, windows and workspaces
+
+Use the tab context menu to duplicate, reopen or transfer tabs. Dual pane supports horizontal and vertical splits and optional synchronized navigation. See [validation and limits](docs/PHASE09_VALIDATION.md).

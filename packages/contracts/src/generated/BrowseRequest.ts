@@ -13,6 +13,9 @@ export type BrowsePath =
 
 export interface BrowseRequest {
   descending: boolean;
+  foldersFirst?: boolean;
+  group?: string;
+  includeHidden?: boolean;
   location: string;
   offset: number;
   path?: BrowsePath | null;

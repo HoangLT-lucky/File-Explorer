@@ -7,6 +7,10 @@ export interface FileItem {
   bytes: number;
   modified: string;
   icon: IconName;
+  created?: string;
+  extension?: string;
+  permissions?: string;
+  group?: string;
   photo?: number;
   rating?: number;
   tag?: string;

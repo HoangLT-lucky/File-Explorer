@@ -1,5 +1,7 @@
 # Database and cache architecture — Phase 05
 
+> Phase 08 adds no SQL migration. Folder preferences, favorites and recent paths are validated webview-local state (`explorer:folder:*`, `explorer:favorites`, `explorer:recent`), not yet bridged to SQLite collections. Catalog-backed tags/ratings remain unconnected. [Persistence limits](PHASE08_VALIDATION.md).
+
 Phase 06 uses `workspace_layouts` key `main`, payload version 1, for shell layout, tabs and native logical window geometry. Writes use revision-aware updates on the single storage worker. No schema migration is required.
 
 Implemented in `crates/domain/src/storage.rs`, `crates/infrastructure/src/storage/` and
@@ -106,3 +108,7 @@ thumbnail decoding, search indexing and job-history producers are not implemente
 this phase. Watcher events must invalidate file and parent-directory keys, and event loss
 must clear affected tiers. Destructive operations must independently inspect the current
 filesystem and revalidate native identity immediately before acting.
+
+## Phase 09 — Tabs, windows and workspaces
+
+WorkspaceLayouts stores session-manifest and session-<window label> records in one transaction. Legacy main records remain readable. Closed window records are removed with the manifest update. See [validation and limits](PHASE09_VALIDATION.md).

@@ -23,10 +23,13 @@ pub enum SortField {
     Modified,
     Created,
     Kind,
+    Extension,
+    Permissions,
 }
 #[derive(Clone, Debug)]
 pub struct DirectoryOptions {
     pub sort: SortField,
+    pub group: Option<SortField>,
     pub descending: bool,
     pub directories_first: bool,
     pub case_sensitive: bool,
@@ -39,6 +42,7 @@ impl Default for DirectoryOptions {
     fn default() -> Self {
         Self {
             sort: SortField::Name,
+            group: None,
             descending: false,
             directories_first: true,
             case_sensitive: true,

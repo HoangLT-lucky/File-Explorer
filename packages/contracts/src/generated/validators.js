@@ -1268,6 +1268,7 @@ const schema15 = {
         modified: { type: ['integer', 'null'], format: 'int64' },
         name: { type: 'string' },
         path: { $ref: '#/definitions/BrowsePath' },
+        permissions: { type: ['string', 'null'], default: null },
         readOnly: { type: ['boolean', 'null'] },
       },
       additionalProperties: false,
@@ -1381,6 +1382,7 @@ const schema17 = {
     modified: { type: ['integer', 'null'], format: 'int64' },
     name: { type: 'string' },
     path: { $ref: '#/definitions/BrowsePath' },
+    permissions: { type: ['string', 'null'], default: null },
     readOnly: { type: ['boolean', 'null'] },
   },
   additionalProperties: false,
@@ -1988,22 +1990,19 @@ function validate15(
                           var valid0 = true;
                         }
                         if (valid0) {
-                          if (data.readOnly !== undefined) {
-                            let data12 = data.readOnly;
+                          if (data.permissions !== undefined) {
+                            let data12 = data.permissions;
                             const _errs33 = errors;
-                            if (
-                              typeof data12 !== 'boolean' &&
-                              data12 !== null
-                            ) {
+                            if (typeof data12 !== 'string' && data12 !== null) {
                               validate15.errors = [
                                 {
-                                  instancePath: instancePath + '/readOnly',
-                                  schemaPath: '#/properties/readOnly/type',
+                                  instancePath: instancePath + '/permissions',
+                                  schemaPath: '#/properties/permissions/type',
                                   keyword: 'type',
                                   params: {
-                                    type: schema17.properties.readOnly.type,
+                                    type: schema17.properties.permissions.type,
                                   },
-                                  message: 'must be boolean,null',
+                                  message: 'must be string,null',
                                 },
                               ];
                               return false;
@@ -2011,6 +2010,32 @@ function validate15(
                             var valid0 = _errs33 === errors;
                           } else {
                             var valid0 = true;
+                          }
+                          if (valid0) {
+                            if (data.readOnly !== undefined) {
+                              let data13 = data.readOnly;
+                              const _errs35 = errors;
+                              if (
+                                typeof data13 !== 'boolean' &&
+                                data13 !== null
+                              ) {
+                                validate15.errors = [
+                                  {
+                                    instancePath: instancePath + '/readOnly',
+                                    schemaPath: '#/properties/readOnly/type',
+                                    keyword: 'type',
+                                    params: {
+                                      type: schema17.properties.readOnly.type,
+                                    },
+                                    message: 'must be boolean,null',
+                                  },
+                                ];
+                                return false;
+                              }
+                              var valid0 = _errs35 === errors;
+                            } else {
+                              var valid0 = true;
+                            }
                           }
                         }
                       }
@@ -3766,6 +3791,7 @@ const schema23 = {
         modified: { type: ['integer', 'null'], format: 'int64' },
         name: { type: 'string' },
         path: { $ref: '#/definitions/BrowsePath' },
+        permissions: { type: ['string', 'null'], default: null },
         readOnly: { type: ['boolean', 'null'] },
       },
       additionalProperties: false,
@@ -3855,6 +3881,7 @@ const schema24 = {
     modified: { type: ['integer', 'null'], format: 'int64' },
     name: { type: 'string' },
     path: { $ref: '#/definitions/BrowsePath' },
+    permissions: { type: ['string', 'null'], default: null },
     readOnly: { type: ['boolean', 'null'] },
   },
   additionalProperties: false,
@@ -4462,22 +4489,19 @@ function validate22(
                           var valid0 = true;
                         }
                         if (valid0) {
-                          if (data.readOnly !== undefined) {
-                            let data12 = data.readOnly;
+                          if (data.permissions !== undefined) {
+                            let data12 = data.permissions;
                             const _errs33 = errors;
-                            if (
-                              typeof data12 !== 'boolean' &&
-                              data12 !== null
-                            ) {
+                            if (typeof data12 !== 'string' && data12 !== null) {
                               validate22.errors = [
                                 {
-                                  instancePath: instancePath + '/readOnly',
-                                  schemaPath: '#/properties/readOnly/type',
+                                  instancePath: instancePath + '/permissions',
+                                  schemaPath: '#/properties/permissions/type',
                                   keyword: 'type',
                                   params: {
-                                    type: schema24.properties.readOnly.type,
+                                    type: schema24.properties.permissions.type,
                                   },
-                                  message: 'must be boolean,null',
+                                  message: 'must be string,null',
                                 },
                               ];
                               return false;
@@ -4485,6 +4509,32 @@ function validate22(
                             var valid0 = _errs33 === errors;
                           } else {
                             var valid0 = true;
+                          }
+                          if (valid0) {
+                            if (data.readOnly !== undefined) {
+                              let data13 = data.readOnly;
+                              const _errs35 = errors;
+                              if (
+                                typeof data13 !== 'boolean' &&
+                                data13 !== null
+                              ) {
+                                validate22.errors = [
+                                  {
+                                    instancePath: instancePath + '/readOnly',
+                                    schemaPath: '#/properties/readOnly/type',
+                                    keyword: 'type',
+                                    params: {
+                                      type: schema24.properties.readOnly.type,
+                                    },
+                                    message: 'must be boolean,null',
+                                  },
+                                ];
+                                return false;
+                              }
+                              var valid0 = _errs35 === errors;
+                            } else {
+                              var valid0 = true;
+                            }
                           }
                         }
                       }
@@ -6599,6 +6649,7 @@ const schema31 = {
       maximum: 65535,
       minimum: 0,
     },
+    sessionData: { type: ['string', 'null'], default: null },
     sidebarOpen: { type: 'boolean' },
     sidebarWidth: {
       type: 'integer',
@@ -6842,16 +6893,19 @@ function validate27(
                     var valid0 = true;
                   }
                   if (valid0) {
-                    if (data.sidebarOpen !== undefined) {
+                    if (data.sessionData !== undefined) {
+                      let data5 = data.sessionData;
                       const _errs12 = errors;
-                      if (typeof data.sidebarOpen !== 'boolean') {
+                      if (typeof data5 !== 'string' && data5 !== null) {
                         validate27.errors = [
                           {
-                            instancePath: instancePath + '/sidebarOpen',
-                            schemaPath: '#/properties/sidebarOpen/type',
+                            instancePath: instancePath + '/sessionData',
+                            schemaPath: '#/properties/sessionData/type',
                             keyword: 'type',
-                            params: { type: 'boolean' },
-                            message: 'must be boolean',
+                            params: {
+                              type: schema31.properties.sessionData.type,
+                            },
+                            message: 'must be string,null',
                           },
                         ];
                         return false;
@@ -6861,101 +6915,75 @@ function validate27(
                       var valid0 = true;
                     }
                     if (valid0) {
-                      if (data.sidebarWidth !== undefined) {
-                        let data6 = data.sidebarWidth;
+                      if (data.sidebarOpen !== undefined) {
                         const _errs14 = errors;
-                        if (!(
-                          typeof data6 == 'number' &&
-                          !(data6 % 1) &&
-                          !isNaN(data6)
-                        )) {
+                        if (typeof data.sidebarOpen !== 'boolean') {
                           validate27.errors = [
                             {
-                              instancePath: instancePath + '/sidebarWidth',
-                              schemaPath: '#/properties/sidebarWidth/type',
+                              instancePath: instancePath + '/sidebarOpen',
+                              schemaPath: '#/properties/sidebarOpen/type',
                               keyword: 'type',
-                              params: { type: 'integer' },
-                              message: 'must be integer',
+                              params: { type: 'boolean' },
+                              message: 'must be boolean',
                             },
                           ];
                           return false;
-                        }
-                        if (errors === _errs14) {
-                          if (typeof data6 == 'number') {
-                            if (data6 > 65535 || isNaN(data6)) {
-                              validate27.errors = [
-                                {
-                                  instancePath: instancePath + '/sidebarWidth',
-                                  schemaPath:
-                                    '#/properties/sidebarWidth/maximum',
-                                  keyword: 'maximum',
-                                  params: { comparison: '<=', limit: 65535 },
-                                  message: 'must be <= 65535',
-                                },
-                              ];
-                              return false;
-                            } else {
-                              if (data6 < 0 || isNaN(data6)) {
-                                validate27.errors = [
-                                  {
-                                    instancePath:
-                                      instancePath + '/sidebarWidth',
-                                    schemaPath:
-                                      '#/properties/sidebarWidth/minimum',
-                                    keyword: 'minimum',
-                                    params: { comparison: '>=', limit: 0 },
-                                    message: 'must be >= 0',
-                                  },
-                                ];
-                                return false;
-                              }
-                            }
-                          }
                         }
                         var valid0 = _errs14 === errors;
                       } else {
                         var valid0 = true;
                       }
                       if (valid0) {
-                        if (data.tabs !== undefined) {
-                          let data7 = data.tabs;
+                        if (data.sidebarWidth !== undefined) {
+                          let data7 = data.sidebarWidth;
                           const _errs16 = errors;
+                          if (!(
+                            typeof data7 == 'number' &&
+                            !(data7 % 1) &&
+                            !isNaN(data7)
+                          )) {
+                            validate27.errors = [
+                              {
+                                instancePath: instancePath + '/sidebarWidth',
+                                schemaPath: '#/properties/sidebarWidth/type',
+                                keyword: 'type',
+                                params: { type: 'integer' },
+                                message: 'must be integer',
+                              },
+                            ];
+                            return false;
+                          }
                           if (errors === _errs16) {
-                            if (Array.isArray(data7)) {
-                              var valid1 = true;
-                              const len0 = data7.length;
-                              for (let i0 = 0; i0 < len0; i0++) {
-                                const _errs18 = errors;
-                                if (typeof data7[i0] !== 'string') {
+                            if (typeof data7 == 'number') {
+                              if (data7 > 65535 || isNaN(data7)) {
+                                validate27.errors = [
+                                  {
+                                    instancePath:
+                                      instancePath + '/sidebarWidth',
+                                    schemaPath:
+                                      '#/properties/sidebarWidth/maximum',
+                                    keyword: 'maximum',
+                                    params: { comparison: '<=', limit: 65535 },
+                                    message: 'must be <= 65535',
+                                  },
+                                ];
+                                return false;
+                              } else {
+                                if (data7 < 0 || isNaN(data7)) {
                                   validate27.errors = [
                                     {
                                       instancePath:
-                                        instancePath + '/tabs/' + i0,
+                                        instancePath + '/sidebarWidth',
                                       schemaPath:
-                                        '#/properties/tabs/items/type',
-                                      keyword: 'type',
-                                      params: { type: 'string' },
-                                      message: 'must be string',
+                                        '#/properties/sidebarWidth/minimum',
+                                      keyword: 'minimum',
+                                      params: { comparison: '>=', limit: 0 },
+                                      message: 'must be >= 0',
                                     },
                                   ];
                                   return false;
                                 }
-                                var valid1 = _errs18 === errors;
-                                if (!valid1) {
-                                  break;
-                                }
                               }
-                            } else {
-                              validate27.errors = [
-                                {
-                                  instancePath: instancePath + '/tabs',
-                                  schemaPath: '#/properties/tabs/type',
-                                  keyword: 'type',
-                                  params: { type: 'array' },
-                                  message: 'must be array',
-                                },
-                              ];
-                              return false;
                             }
                           }
                           var valid0 = _errs16 === errors;
@@ -6963,63 +6991,54 @@ function validate27(
                           var valid0 = true;
                         }
                         if (valid0) {
-                          if (data.version !== undefined) {
-                            let data9 = data.version;
-                            const _errs20 = errors;
-                            if (!(
-                              typeof data9 == 'number' &&
-                              !(data9 % 1) &&
-                              !isNaN(data9)
-                            )) {
-                              validate27.errors = [
-                                {
-                                  instancePath: instancePath + '/version',
-                                  schemaPath: '#/properties/version/type',
-                                  keyword: 'type',
-                                  params: { type: 'integer' },
-                                  message: 'must be integer',
-                                },
-                              ];
-                              return false;
-                            }
-                            if (errors === _errs20) {
-                              if (typeof data9 == 'number') {
-                                if (data9 > 255 || isNaN(data9)) {
-                                  validate27.errors = [
-                                    {
-                                      instancePath: instancePath + '/version',
-                                      schemaPath:
-                                        '#/properties/version/maximum',
-                                      keyword: 'maximum',
-                                      params: { comparison: '<=', limit: 255 },
-                                      message: 'must be <= 255',
-                                    },
-                                  ];
-                                  return false;
-                                } else {
-                                  if (data9 < 0 || isNaN(data9)) {
+                          if (data.tabs !== undefined) {
+                            let data8 = data.tabs;
+                            const _errs18 = errors;
+                            if (errors === _errs18) {
+                              if (Array.isArray(data8)) {
+                                var valid1 = true;
+                                const len0 = data8.length;
+                                for (let i0 = 0; i0 < len0; i0++) {
+                                  const _errs20 = errors;
+                                  if (typeof data8[i0] !== 'string') {
                                     validate27.errors = [
                                       {
-                                        instancePath: instancePath + '/version',
+                                        instancePath:
+                                          instancePath + '/tabs/' + i0,
                                         schemaPath:
-                                          '#/properties/version/minimum',
-                                        keyword: 'minimum',
-                                        params: { comparison: '>=', limit: 0 },
-                                        message: 'must be >= 0',
+                                          '#/properties/tabs/items/type',
+                                        keyword: 'type',
+                                        params: { type: 'string' },
+                                        message: 'must be string',
                                       },
                                     ];
                                     return false;
                                   }
+                                  var valid1 = _errs20 === errors;
+                                  if (!valid1) {
+                                    break;
+                                  }
                                 }
+                              } else {
+                                validate27.errors = [
+                                  {
+                                    instancePath: instancePath + '/tabs',
+                                    schemaPath: '#/properties/tabs/type',
+                                    keyword: 'type',
+                                    params: { type: 'array' },
+                                    message: 'must be array',
+                                  },
+                                ];
+                                return false;
                               }
                             }
-                            var valid0 = _errs20 === errors;
+                            var valid0 = _errs18 === errors;
                           } else {
                             var valid0 = true;
                           }
                           if (valid0) {
-                            if (data.width !== undefined) {
-                              let data10 = data.width;
+                            if (data.version !== undefined) {
+                              let data10 = data.version;
                               const _errs22 = errors;
                               if (!(
                                 typeof data10 == 'number' &&
@@ -7028,8 +7047,8 @@ function validate27(
                               )) {
                                 validate27.errors = [
                                   {
-                                    instancePath: instancePath + '/width',
-                                    schemaPath: '#/properties/width/type',
+                                    instancePath: instancePath + '/version',
+                                    schemaPath: '#/properties/version/type',
                                     keyword: 'type',
                                     params: { type: 'integer' },
                                     message: 'must be integer',
@@ -7039,18 +7058,39 @@ function validate27(
                               }
                               if (errors === _errs22) {
                                 if (typeof data10 == 'number') {
-                                  if (data10 < 0 || isNaN(data10)) {
+                                  if (data10 > 255 || isNaN(data10)) {
                                     validate27.errors = [
                                       {
-                                        instancePath: instancePath + '/width',
+                                        instancePath: instancePath + '/version',
                                         schemaPath:
-                                          '#/properties/width/minimum',
-                                        keyword: 'minimum',
-                                        params: { comparison: '>=', limit: 0 },
-                                        message: 'must be >= 0',
+                                          '#/properties/version/maximum',
+                                        keyword: 'maximum',
+                                        params: {
+                                          comparison: '<=',
+                                          limit: 255,
+                                        },
+                                        message: 'must be <= 255',
                                       },
                                     ];
                                     return false;
+                                  } else {
+                                    if (data10 < 0 || isNaN(data10)) {
+                                      validate27.errors = [
+                                        {
+                                          instancePath:
+                                            instancePath + '/version',
+                                          schemaPath:
+                                            '#/properties/version/minimum',
+                                          keyword: 'minimum',
+                                          params: {
+                                            comparison: '>=',
+                                            limit: 0,
+                                          },
+                                          message: 'must be >= 0',
+                                        },
+                                      ];
+                                      return false;
+                                    }
                                   }
                                 }
                               }
@@ -7059,37 +7099,52 @@ function validate27(
                               var valid0 = true;
                             }
                             if (valid0) {
-                              if (data.x !== undefined) {
-                                let data11 = data.x;
+                              if (data.width !== undefined) {
+                                let data11 = data.width;
                                 const _errs24 = errors;
-                                if (
-                                  !(
-                                    typeof data11 == 'number' &&
-                                    !(data11 % 1) &&
-                                    !isNaN(data11)
-                                  ) &&
-                                  data11 !== null
-                                ) {
+                                if (!(
+                                  typeof data11 == 'number' &&
+                                  !(data11 % 1) &&
+                                  !isNaN(data11)
+                                )) {
                                   validate27.errors = [
                                     {
-                                      instancePath: instancePath + '/x',
-                                      schemaPath: '#/properties/x/type',
+                                      instancePath: instancePath + '/width',
+                                      schemaPath: '#/properties/width/type',
                                       keyword: 'type',
-                                      params: {
-                                        type: schema31.properties.x.type,
-                                      },
-                                      message: 'must be integer,null',
+                                      params: { type: 'integer' },
+                                      message: 'must be integer',
                                     },
                                   ];
                                   return false;
+                                }
+                                if (errors === _errs24) {
+                                  if (typeof data11 == 'number') {
+                                    if (data11 < 0 || isNaN(data11)) {
+                                      validate27.errors = [
+                                        {
+                                          instancePath: instancePath + '/width',
+                                          schemaPath:
+                                            '#/properties/width/minimum',
+                                          keyword: 'minimum',
+                                          params: {
+                                            comparison: '>=',
+                                            limit: 0,
+                                          },
+                                          message: 'must be >= 0',
+                                        },
+                                      ];
+                                      return false;
+                                    }
+                                  }
                                 }
                                 var valid0 = _errs24 === errors;
                               } else {
                                 var valid0 = true;
                               }
                               if (valid0) {
-                                if (data.y !== undefined) {
-                                  let data12 = data.y;
+                                if (data.x !== undefined) {
+                                  let data12 = data.x;
                                   const _errs26 = errors;
                                   if (
                                     !(
@@ -7101,11 +7156,11 @@ function validate27(
                                   ) {
                                     validate27.errors = [
                                       {
-                                        instancePath: instancePath + '/y',
-                                        schemaPath: '#/properties/y/type',
+                                        instancePath: instancePath + '/x',
+                                        schemaPath: '#/properties/x/type',
                                         keyword: 'type',
                                         params: {
-                                          type: schema31.properties.y.type,
+                                          type: schema31.properties.x.type,
                                         },
                                         message: 'must be integer,null',
                                       },
@@ -7115,6 +7170,36 @@ function validate27(
                                   var valid0 = _errs26 === errors;
                                 } else {
                                   var valid0 = true;
+                                }
+                                if (valid0) {
+                                  if (data.y !== undefined) {
+                                    let data13 = data.y;
+                                    const _errs28 = errors;
+                                    if (
+                                      !(
+                                        typeof data13 == 'number' &&
+                                        !(data13 % 1) &&
+                                        !isNaN(data13)
+                                      ) &&
+                                      data13 !== null
+                                    ) {
+                                      validate27.errors = [
+                                        {
+                                          instancePath: instancePath + '/y',
+                                          schemaPath: '#/properties/y/type',
+                                          keyword: 'type',
+                                          params: {
+                                            type: schema31.properties.y.type,
+                                          },
+                                          message: 'must be integer,null',
+                                        },
+                                      ];
+                                      return false;
+                                    }
+                                    var valid0 = _errs28 === errors;
+                                  } else {
+                                    var valid0 = true;
+                                  }
                                 }
                               }
                             }

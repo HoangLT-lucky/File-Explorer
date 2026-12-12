@@ -167,10 +167,12 @@ test.beforeEach(async ({ page }) => {
 test('native transport pages, selection, independent panes and safe review queue', async ({
   page,
 }) => {
-  await expect(page.getByText('1–256 of 300')).toBeVisible();
+  await expect(page.getByText('300 items', { exact: true })).toBeVisible();
   expect(await page.locator('[data-file-index]').count()).toBeLessThan(200);
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(page.getByText('257–300 of 300')).toBeVisible();
+  const viewport = page.getByRole('grid', { name: 'Files' });
+  await viewport.focus();
+  await page.keyboard.press('End');
+  await expect(page.locator('[data-file-index="299"]')).toContainText('Document 299.txt');
   await page.getByRole('button', { name: 'Add to review', exact: true }).click();
   await page.getByRole('button', { name: 'Dual pane', exact: true }).click();
   await expect(page.getByRole('grid', { name: 'Files' })).toHaveCount(2);
@@ -180,7 +182,7 @@ test('native transport pages, selection, independent panes and safe review queue
   });
   expect(duplicateIds).toEqual([]);
   await page.getByRole('button', { name: 'Review Queue', exact: true }).click();
-  await expect(page.getByText('Document 256.txt', { exact: true })).toBeVisible();
+  await expect(page.getByText('Document 299.txt', { exact: true })).toBeVisible();
   await expect(page.getByText('References only.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Remove from queue' }).click();
   await expect(page.getByText('Your review queue is empty')).toBeVisible();
@@ -205,7 +207,7 @@ for (const theme of ['light', 'dark'])
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByLabel('Appearance', { exact: true }).selectOption(theme);
     await page.screenshot({ path: `docs/design/phase073/browser-fixture-explorer-${theme}.png` });
-    await page.getByRole('button', { name: 'grid view', exact: true }).click();
+    await page.getByRole('combobox', { name: 'View mode', exact: true }).selectOption('grid');
     await page.screenshot({ path: `docs/design/phase073/browser-fixture-grid-${theme}.png` });
     await page.getByRole('button', { name: 'Analyze folder', exact: true }).click();
     await page.getByRole('button', { name: 'Analyze current folder' }).click();
