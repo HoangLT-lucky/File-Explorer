@@ -297,6 +297,7 @@ test('named layouts preserve panels, restore content and keep workspace dual pan
   await page.getByRole('button', { name: 'My comparison', exact: true }).click();
   await expect(page.getByRole('grid', { name: 'Files' })).toHaveCount(2);
   await page.getByRole('button', { name: 'Remove layout My comparison' }).click();
+  await expect(page.getByText('Removed My comparison.')).toBeVisible();
   await page.reload();
   await page.locator('.layout-controls summary').click();
   await expect(page.getByRole('button', { name: 'My comparison', exact: true })).toHaveCount(0);
@@ -315,10 +316,8 @@ test('layout storage failures are visible and malformed saved layouts are ignore
   await page.locator('.layout-controls summary').click();
   await expect(page.getByRole('button', { name: 'Invalid', exact: true })).toHaveCount(0);
   await page.evaluate(() => {
-    const original = Storage.prototype.setItem;
-    Storage.prototype.setItem = function (key, value) {
-      if (key === 'explorer.named-layouts.v1') throw new DOMException('full', 'QuotaExceededError');
-      return original.call(this, key, value);
+    IDBObjectStore.prototype.add = function () {
+      throw new DOMException('full', 'QuotaExceededError');
     };
   });
   await page.getByLabel('Layout name', { exact: true }).fill('Unsaved');

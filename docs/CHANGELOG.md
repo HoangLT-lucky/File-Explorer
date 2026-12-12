@@ -56,3 +56,5 @@ Added desktop semantic tokens, reusable UI components, light/dark/system prefere
 ## Phase 09 — Tabs, windows and workspaces
 
 Added tab management, native multiwindow browsing, synchronized and independent split panes, named workspace snapshots and automatic session recovery. See [validation and limits](PHASE09_VALIDATION.md).
+
+Named layouts now save asynchronously and update across open windows. Tab changes publish a consistent filter, active index and pane snapshot. Navigation preserves resolved native paths in back and forward history, and the tab strip scrolls to the active tab.

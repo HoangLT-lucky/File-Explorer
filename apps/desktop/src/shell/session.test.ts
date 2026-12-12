@@ -81,6 +81,23 @@ describe('Phase 09 sessions', () => {
     expect(restoreSession(target.sessionData, target.tabs).tabs[0]?.id).toBe(id);
     c.dispose();
   });
+  it('publishes consistent active tabs and filters to subscribers during bulk closes', () => {
+    const c = new ShellController();
+    c.subscribe(() => {
+      expect(c.active).toBeDefined();
+      expect(c.active.query).toBe(c.state.query);
+      expect(c.state.workspace.tabs).toHaveLength(c.state.session.tabs.length);
+    });
+    c.search('first');
+    c.newTab();
+    c.search('second');
+    c.closeOthers();
+    c.reopenTab();
+    expect(c.state.query).toBe('first');
+    c.closeTab();
+    expect(c.state.query).toBe('second');
+    c.dispose();
+  });
   it('bounds 256 inactive tab snapshots without opening directories', () => {
     const c = new ShellController();
     const start = performance.now();

@@ -112,3 +112,5 @@ filesystem and revalidate native identity immediately before acting.
 ## Phase 09 — Tabs, windows and workspaces
 
 WorkspaceLayouts stores session-manifest and session-<window label> records in one transaction. Legacy main records remain readable. Closed window records are removed with the manifest update. See [validation and limits](PHASE09_VALIDATION.md).
+
+Named layouts live in the local IndexedDB database `explorer.named-layouts` (version 1). The `layouts` store uses the layout name as its key. A read-write transaction checks uniqueness and the 20-layout limit before inserting. The first open imports valid `explorer.named-layouts.v1` data from localStorage and removes that key only after the upgrade commits.

@@ -149,6 +149,7 @@ test('256 tabs keep only the active directory mounted', async ({ page, browserNa
     for (let i = 0; i < 255; i++) (el as HTMLButtonElement).click();
   });
   await expect(page.getByRole('tab')).toHaveCount(256);
+  await expect(page.getByRole('tab', { selected: true })).toBeInViewport();
   await expect(page.getByRole('region', { name: 'Directory browser' })).toHaveCount(1);
   await expect(page.getByRole('grid')).toBeVisible();
   expect(await page.locator('[data-file-index]').count()).toBeLessThan(150);
@@ -215,4 +216,78 @@ test('selection, sorting and filtering survive switching tabs and reopening', as
   await page.getByRole('menuitem', { name: 'Reopen closed tab' }).click();
   await expect(row).toHaveAttribute('aria-selected', 'true');
   await expect(filter).toHaveValue('File');
+});
+
+test('concurrent windows share new layouts and retain migrated snapshots', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/');
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'explorer.named-layouts.v1',
+      JSON.stringify({
+        Legacy: { sidebarOpen: false, previewOpen: false, sidebarWidth: 200, previewWidth: 260 },
+      }),
+    ),
+  );
+  const other = await context.newPage();
+  await other.goto('/');
+  const windows = [page, other];
+  await Promise.all(
+    windows.map(async (win, i) => {
+      await expect(win.getByRole('grid')).toBeVisible();
+      await win.locator('.layout-controls summary').click();
+      await expect(win.getByRole('button', { name: 'Legacy', exact: true })).toBeVisible();
+      await win.getByLabel('Layout name', { exact: true }).fill('Snapshot ' + i);
+    }),
+  );
+  await Promise.all(
+    windows.map((win) => win.getByRole('button', { name: 'Save current layout' }).click()),
+  );
+  for (const win of windows) {
+    for (const name of ['Snapshot 0', 'Snapshot 1']) {
+      await expect(win.getByRole('button', { name, exact: true })).toBeVisible();
+    }
+  }
+  await other.getByRole('button', { name: 'Remove layout Snapshot 0' }).click();
+  await expect(page.getByRole('button', { name: 'Snapshot 0', exact: true })).toHaveCount(0);
+  await page.reload();
+  await page.locator('.layout-controls summary').click();
+  await expect(page.getByRole('button', { name: 'Snapshot 1', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Legacy', exact: true })).toBeVisible();
+  await other.close();
+});
+
+test('navigation keeps resolved native paths in both directions after restart', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const address = page.getByRole('textbox', { name: 'Address', exact: true });
+  for (const path of ['/one', '/two']) {
+    await expect(page.getByRole('grid')).toBeVisible();
+    await address.fill(path);
+    await address.press('Enter');
+    await expect(page.getByRole('tab', { name: path })).toBeVisible();
+  }
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const data = JSON.parse(sessionStorage.getItem('checkpoint') ?? '{}').sessionData;
+        return (
+          data &&
+          JSON.parse(data)
+            .tabs[0].panes[0].history.slice(-2)
+            .map((item: { path: unknown }) => item.path)
+        );
+      }),
+    )
+    .toEqual([{ Unix: [47, 111, 110, 101] }, { Unix: [47, 116, 119, 111] }]);
+  await page.reload();
+  const toolbar = page.getByRole('navigation', { name: 'Navigation toolbar' });
+  await expect(page.getByRole('grid')).toBeVisible();
+  await toolbar.getByRole('button', { name: 'Back' }).click();
+  await expect(address).toHaveValue('/one');
+  await toolbar.getByRole('button', { name: 'Forward' }).click();
+  await expect(address).toHaveValue('/two');
 });

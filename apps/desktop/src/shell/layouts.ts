@@ -1,4 +1,4 @@
-import { restoreSession, type Session } from './session';
+import { validSession, type Session } from './session';
 import type { ShellState } from '@explorer/contracts';
 export type WorkspaceLayout = Pick<
   ShellState,
@@ -76,19 +76,12 @@ export function validLayout(value: unknown): value is WorkspaceLayout {
   const v = value as WorkspaceLayout;
   if (v.session) {
     if (
-      !Array.isArray(v.session.tabs) ||
-      !v.session.tabs.length ||
-      v.session.tabs.length > 256 ||
+      !validSession(v.session) ||
       !Number.isInteger(v.activeTab) ||
       v.activeTab! < 0 ||
       v.activeTab! >= v.session.tabs.length
     )
       return false;
-    const restored = restoreSession(
-      JSON.stringify(v.session),
-      v.session.tabs.map(() => 'Home'),
-    );
-    if (restored.tabs[0]?.id !== v.session.tabs[0]?.id) return false;
   }
   return (
     typeof v.sidebarOpen === 'boolean' &&

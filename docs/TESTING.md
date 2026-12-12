@@ -82,3 +82,5 @@ Windows validation in Phase 00: **unverified; no Windows execution performed**. 
 ## Phase 09 — Tabs, windows and workspaces
 
 The session smoke harness tests native tab transfer, abrupt termination and two relaunches in an isolated profile. Playwright covers 256 tabs, split panes and restoration. See [validation and limits](PHASE09_VALIDATION.md).
+
+The session browser suite checks concurrent layout saves and removal in two windows, legacy migration, active-tab visibility at 256 tabs and native path history after reload. The unified workspace suite injects an IndexedDB write failure and checks that the failed layout stays out of the list.

@@ -262,7 +262,6 @@ export class ShellController {
     this.update({ online });
   }
   search(query: string) {
-    this.update({ query });
     this.patchTab({ query });
   }
   toggleTasks() {
@@ -275,31 +274,41 @@ export class ShellController {
     const tabs = this.state.session.tabs.map((t) =>
       t.id === this.active.id ? { ...t, ...patch } : t,
     );
-    this.update({ session: { ...this.state.session, tabs } });
+    this.update({
+      session: { ...this.state.session, tabs },
+      query: patch.query ?? this.state.query,
+    });
     this.scheduleSave();
   }
   updatePane(id: string, index: 0 | 1, value: PaneState) {
-    const tabs = this.state.session.tabs.map((t) => {
-      if (t.id !== id) return t;
-      const panes: TabState['panes'] = [...t.panes];
-      panes[index] = value;
-      return { ...t, panes };
-    });
-    this.update({
-      session: { ...this.state.session, tabs },
-      workspace: {
-        ...this.state.workspace,
-        tabs: tabs.map((t) => t.panes[0].history[t.panes[0].cursor]!.label),
-      },
-    });
+    const { session, workspace } = this.state;
+    const active = session.tabs[workspace.activeTab];
+    if (!active || active.id !== id || this.state.phase === 'closing') return;
+    const panes: TabState['panes'] = [...active.panes];
+    panes[index] = value;
+    const tabs = session.tabs.slice();
+    tabs[workspace.activeTab] = { ...active, panes };
+    const label = panes[0].history[panes[0].cursor]!.label;
+    let next = workspace;
+    if (workspace.tabs[workspace.activeTab] !== label) {
+      next = { ...workspace, tabs: workspace.tabs.slice() };
+      next.tabs[workspace.activeTab] = label;
+    }
+    this.update({ session: { ...session, tabs }, workspace: next });
     this.scheduleSave();
   }
   private replaceTabs(tabs: TabState[], activeTab: number, closed = this.state.session.closed) {
-    this.update({ session: { ...this.state.session, tabs, closed } });
-    this.workspace({
-      tabs: tabs.map((t) => t.panes[0].history[t.panes[0].cursor]!.label),
-      activeTab,
+    if (this.state.phase === 'closing') return;
+    this.update({
+      session: { ...this.state.session, tabs, closed },
+      query: tabs[activeTab]!.query,
+      workspace: {
+        ...this.state.workspace,
+        tabs: tabs.map((t) => t.panes[0].history[t.panes[0].cursor]!.label),
+        activeTab,
+      },
     });
+    this.scheduleSave();
   }
   restoreLayout(session: Session, activeTab: number) {
     const copy = structuredClone(session);
@@ -346,10 +355,10 @@ export class ShellController {
     if (this.state.session.tabs.length >= 256) return;
     const closed = [...this.state.session.closed];
     const restored = closed.pop();
-    if (restored) restored.id = crypto.randomUUID();
+
     if (restored)
       this.replaceTabs(
-        [...this.state.session.tabs, restored],
+        [...this.state.session.tabs, { ...restored, id: crypto.randomUUID() }],
         this.state.session.tabs.length,
         closed,
       );
@@ -450,7 +459,6 @@ export class ShellController {
     if (location === 'Volumes') void this.refreshVolumes();
     location = location.trim();
     if (!location || location.length > 4096) return;
-    const w = this.state.workspace;
     const p = this.active.panes[0];
     const history = [...p.history.slice(0, p.cursor + 1), { label: location, path: null }].slice(
       -100,
@@ -461,18 +469,12 @@ export class ShellController {
       cursor: history.length - 1,
       ...(p.preferences ? { preferences: p.preferences } : {}),
     });
-    this.workspace({ tabs: w.tabs.map((t, i) => (i === w.activeTab ? location : t)) });
   }
   travel(delta: number) {
     const p = this.active.panes[0];
     const cursor = p.cursor + delta;
     if (!p.history[cursor]) return;
     this.updatePane(this.active.id, 0, { ...p, cursor });
-    this.workspace({
-      tabs: this.state.workspace.tabs.map((t, i) =>
-        i === this.state.workspace.activeTab ? p.history[cursor]!.label : t,
-      ),
-    });
   }
   async poll() {
     if (this.state.phase !== 'ready') return;

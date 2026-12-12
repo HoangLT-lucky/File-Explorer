@@ -98,20 +98,25 @@ export function NativeDirectory({
   );
   const [scroll, setScroll] = useState(savedState?.scroll ?? 0);
   const firstLoad = useRef(true);
+  // Preserve the native path when leaving an address entered as display text.
+  const resolvedHistory = useMemo(
+    () =>
+      page && !busy && !error
+        ? history.map((item, i) =>
+            i === cursor ? { label: page.location, path: page.path } : item,
+          )
+        : history,
+    [history, cursor, page, busy, error],
+  );
   useEffect(() => {
     onState?.({
-      history:
-        page && !busy && !error
-          ? history.map((item, i) =>
-              i === cursor ? { label: page.location, path: page.path } : item,
-            )
-          : history,
+      history: resolvedHistory,
       cursor,
       preferences,
       selection: { ...selection, toggles: [...selection.toggles].slice(0, 10000) },
       scroll,
     });
-  }, [history, cursor, preferences, selection, scroll, onState, page, busy, error]);
+  }, [resolvedHistory, cursor, preferences, selection, scroll, onState]);
   const [favorites, setFavorites] = useState(() => savedLocations('explorer:favorites'));
   const [recent, setRecent] = useState(() => savedLocations('explorer:recent'));
   const [volumes, setVolumes] = useState<ShellVolumes>();
@@ -244,7 +249,7 @@ export function NativeDirectory({
         column === 'child' && preferences.view === 'columns' && page ? page.snapshot : null;
       setColumnParent(column === 'child' && preferences.view === 'columns' ? page : undefined);
     }
-    setHistory((old) => [...old.slice(0, cursor + 1), next].slice(-100));
+    setHistory([...resolvedHistory.slice(0, cursor + 1), next].slice(-100));
     setCursor(Math.min(cursor + 1, 99));
     setSelection(emptySelection());
     setScroll(0);
@@ -261,6 +266,7 @@ export function NativeDirectory({
     if (retained.current) void client.releaseDirectory(retained.current).catch(() => {});
     retained.current = null;
     setColumnParent(undefined);
+    setHistory(resolvedHistory);
     setCursor(cursor + step);
     setSelection(emptySelection());
     setScroll(0);

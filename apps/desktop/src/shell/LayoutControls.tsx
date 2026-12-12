@@ -1,5 +1,6 @@
+import { addLayout, layoutNames, loadLayout, removeLayout } from './layout-store';
 import { useEffect, useRef, useState } from 'react';
-import { layoutPresets, validLayouts, type WorkspaceLayout } from './layouts';
+import { layoutPresets, type WorkspaceLayout } from './layouts';
 export function LayoutControls({
   current,
   apply,
@@ -9,29 +10,53 @@ export function LayoutControls({
   apply: (layout: WorkspaceLayout) => void;
   workspace: string;
 }) {
-  const key = 'explorer.named-layouts.v1';
-  const [saved, setSaved] = useState<Record<string, WorkspaceLayout>>(() => {
-    try {
-      const raw = localStorage.getItem(key) ?? 'null';
-      if (raw.length > 8_000_000) return {};
-      const value: unknown = JSON.parse(raw);
-      return validLayouts(value) ? value : {};
-    } catch {
-      return {};
-    }
-  });
-  const persist = (next: Record<string, WorkspaceLayout>) => {
-    try {
-      localStorage.setItem(key, JSON.stringify(next));
-      setSaved(next);
-      return true;
-    } catch {
-      setMessage('Layout could not be saved. Device storage is unavailable or full.');
-      return false;
-    }
-  };
+  const [saved, setSaved] = useState<string[]>([]);
+  const [pending, setPending] = useState(false);
   const [name, setName] = useState('');
   const [message, setMessage] = useState('');
+  const channel = useRef<BroadcastChannel | null>(null);
+  const refresh = () => {
+    void layoutNames()
+      .then(setSaved)
+      .catch(() => setMessage('Saved layouts are unavailable.'));
+  };
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return;
+    const bus = new BroadcastChannel('explorer.layouts.changed');
+    channel.current = bus;
+    bus.onmessage = refresh;
+    return () => {
+      channel.current = null;
+      bus.close();
+    };
+  }, []);
+  const change = async (key: string, layout?: WorkspaceLayout) => {
+    setPending(true);
+    try {
+      if (layout) {
+        const error = await addLayout(key, layout);
+        if (error) {
+          setMessage(error);
+          return;
+        }
+        setName('');
+        setMessage(`Added ${key}.`);
+      } else {
+        await removeLayout(key);
+        setMessage(`Removed ${key}.`);
+      }
+      channel.current?.postMessage('changed');
+    } catch {
+      setMessage(
+        layout
+          ? 'Layout could not be saved. Device storage is unavailable or full.'
+          : 'Layout could not be removed.',
+      );
+    } finally {
+      refresh();
+      setPending(false);
+    }
+  };
   const menu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const close = (event: KeyboardEvent) => {
@@ -53,7 +78,13 @@ export function LayoutControls({
     };
   }, []);
   return (
-    <details className="layout-controls" ref={menu}>
+    <details
+      className="layout-controls"
+      ref={menu}
+      onToggle={(e) => {
+        if (e.currentTarget.open) refresh();
+      }}
+    >
       <summary>Layouts</summary>
       <div className="layout-menu" aria-label="Workspace layouts">
         <strong>{workspace} layout</strong>
@@ -88,54 +119,47 @@ export function LayoutControls({
               setMessage('Enter a valid layout name.');
               return;
             }
-            if (Object.hasOwn(saved, key)) {
-              setMessage(
-                'That name is already saved. Choose another name or remove the old layout.',
-              );
-              return;
-            }
-            if (Object.keys(saved).length >= 20) {
-              setMessage('20 layouts are saved. Remove one before adding another.');
-              return;
-            }
-            if (!persist({ ...saved, [key]: { ...current } })) return;
-            setName('');
-            setMessage(`Added ${key}.`);
+            void change(key, current);
           }}
         >
           <label>
             Layout name
             <input
               aria-label="Layout name"
+              disabled={pending}
               value={name}
               maxLength={60}
               onChange={(e) => setName(e.target.value)}
             />
           </label>
-          <button type="submit">Save current layout</button>
+          <button disabled={pending} type="submit">
+            Save current layout
+          </button>
         </form>
         <ul>
-          {Object.entries(saved).map(([n, layout]) => (
+          {saved.map((n) => (
             <li key={n}>
               <button
+                disabled={pending}
                 type="button"
                 onClick={() => {
-                  apply(layout);
-                  setMessage(`Applied ${n}.`);
+                  setPending(true);
+                  void loadLayout(n)
+                    .then((layout) => {
+                      apply(layout);
+                      setMessage(`Applied ${n}.`);
+                    })
+                    .catch(() => setMessage('Layout could not be restored.'))
+                    .finally(() => setPending(false));
                 }}
               >
                 {n}
               </button>
               <button
+                disabled={pending}
                 type="button"
                 aria-label={`Remove layout ${n}`}
-                onClick={() => {
-                  if (
-                    !persist(Object.fromEntries(Object.entries(saved).filter(([key]) => key !== n)))
-                  )
-                    return;
-                  setMessage(`Removed ${n}.`);
-                }}
+                onClick={() => void change(n)}
               >
                 Remove
               </button>

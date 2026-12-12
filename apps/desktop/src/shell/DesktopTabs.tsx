@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { Icon, IconButton, Menu } from '@explorer/ui';
 export function DesktopTabs({
   tabs,
@@ -30,6 +30,12 @@ export function DesktopTabs({
   onReorder: (from: number, to: number) => void;
 }) {
   const [menu, setMenu] = useState<{ x: number; y: number; index: number } | null>(null);
+  useLayoutEffect(() => {
+    document
+      .getElementById(`tab-${active}`)
+      ?.closest('.desktop-tab')
+      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [active, tabs.length]);
   return (
     <div className="desktop-tabbar">
       <div

@@ -31,14 +31,24 @@ export function restoreSession(raw: string | null | undefined, labels: string[])
   try {
     if (!raw || raw.length > 8_000_000) throw Error();
     const s = JSON.parse(raw) as Session;
+    if (!validSession(s) || s.tabs.length !== labels.length) throw Error();
+    return s;
+  } catch {
+    return { version: 1, tabs: labels.map(tab), closed: [] };
+  }
+}
+
+export function validSession(s: Session): boolean {
+  try {
     if (
       s.version !== 1 ||
       !Array.isArray(s.tabs) ||
-      s.tabs.length !== labels.length ||
+      !s.tabs.length ||
+      s.tabs.length > 256 ||
       !Array.isArray(s.closed) ||
       s.closed.length > 20
     )
-      throw Error();
+      return false;
     for (const t of [...s.tabs, ...s.closed]) {
       if (
         !t ||
@@ -51,7 +61,7 @@ export function restoreSession(raw: string | null | undefined, labels: string[])
         !Array.isArray(t.panes) ||
         t.panes.length !== 2
       )
-        throw Error();
+        return false;
       for (const p of t.panes) {
         if (
           !p ||
@@ -64,9 +74,9 @@ export function restoreSession(raw: string | null | undefined, labels: string[])
           !Number.isFinite(p.scroll) ||
           p.scroll < 0
         )
-          throw Error();
+          return false;
         for (const l of p.history) {
-          if (!l || typeof l.label !== 'string' || l.label.length > 4096) throw Error();
+          if (!l || typeof l.label !== 'string' || l.label.length > 4096) return false;
           if (l.path !== null) {
             const units = 'Unix' in l.path ? l.path.Unix : l.path.Windows;
             if (
@@ -76,7 +86,7 @@ export function restoreSession(raw: string | null | undefined, labels: string[])
                 (n) => Number.isInteger(n) && n >= 0 && n <= ('Unix' in l.path! ? 255 : 65535),
               )
             )
-              throw Error();
+              return false;
           }
         }
         const v = p.preferences;
@@ -92,7 +102,7 @@ export function restoreSession(raw: string | null | undefined, labels: string[])
               (k) => typeof v[k as keyof FolderPreferences] === 'boolean',
             ))
         )
-          throw Error();
+          return false;
         const sel = p.selection;
         if (
           sel &&
@@ -102,12 +112,12 @@ export function restoreSession(raw: string | null | undefined, labels: string[])
               (n) => Number.isSafeInteger(n) && n >= -1,
             ))
         )
-          throw Error();
+          return false;
       }
     }
-    if (new Set(s.tabs.map((t) => t.id)).size !== s.tabs.length) throw Error();
-    return s;
+    if (new Set(s.tabs.map((t) => t.id)).size !== s.tabs.length) return false;
+    return true;
   } catch {
-    return { version: 1, tabs: labels.map(tab), closed: [] };
+    return false;
   }
 }
