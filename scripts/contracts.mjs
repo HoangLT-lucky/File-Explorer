@@ -24,6 +24,8 @@ try {
   const ajv = new Ajv({ code: { source: true, esm: true }, strict: false, validateFormats: false });
   const outputs = {};
   for (const name of [
+    'PreviewRequest',
+    'PreviewView',
     'UsageFilesRequest',
     'UsageFilesPage',
     'UsageHistory',
@@ -61,11 +63,12 @@ try {
       validateStatus: 'FoundationStatus',
       validateError: 'ApiError',
       validateTaskManager: 'TaskManagerStatus',
+      validatePreview: 'PreviewView',
     }),
     { parser: 'babel', singleQuote: true },
   );
   outputs['validators.d.ts'] =
-    'export function validateUsageFiles(value: unknown): boolean;\nexport function validateUsageHistory(value: unknown): boolean;\nexport function validateUsage(value: unknown): boolean;\nexport function validateBrowse(value: unknown): boolean;\nexport function validateVolumes(value: unknown): boolean;\nexport function validateShell(value: unknown): boolean;\nexport function validateStatus(value: unknown): boolean;\nexport function validateError(value: unknown): boolean;\nexport function validateTaskManager(value: unknown): boolean;\n';
+    'export function validateUsageFiles(value: unknown): boolean;\nexport function validateUsageHistory(value: unknown): boolean;\nexport function validateUsage(value: unknown): boolean;\nexport function validateBrowse(value: unknown): boolean;\nexport function validateVolumes(value: unknown): boolean;\nexport function validateShell(value: unknown): boolean;\nexport function validateStatus(value: unknown): boolean;\nexport function validateError(value: unknown): boolean;\nexport function validateTaskManager(value: unknown): boolean;\nexport function validatePreview(value: unknown): boolean;\n';
   mkdirSync(destination, { recursive: true });
   for (const [name, content] of Object.entries(outputs)) {
     if (check) {

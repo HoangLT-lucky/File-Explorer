@@ -1,0 +1,18 @@
+{
+  "serialRuns": [
+    {
+      "browserName": "chromium",
+      "frames": 90,
+      "p95Ms": 33.30000000000018,
+      "over50Ms": 1,
+      "workload": "2048 entries, 70 ms injected thumbnail response latency"
+    },
+    {
+      "browserName": "chromium",
+      "frames": 90,
+      "p95Ms": 50,
+      "over50Ms": 2,
+      "workload": "2048 entries, 70 ms injected thumbnail response latency"
+    }
+  ]
+}

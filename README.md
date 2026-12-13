@@ -1,5 +1,9 @@
 # File Explorer
 
+> Select a file and press **Space** for quick preview. Use the inspector, full screen, search, zoom and playback controls. See [Phase 13 formats and limitations](docs/PHASE13_VALIDATION.md).
+
+> Native Grid and Gallery now load thumbnails as files enter view. See [Phase 12 support and benchmarks](docs/PHASE12_VALIDATION.md).
+
 > [Phase 11](docs/PHASE11_VALIDATION.md) · Open native directories now refresh after external edits. The drive list follows mount changes.
 
 > Phase 10 adds **File operations** to native directories, including reviewed transfers, Trash, explicit permanent deletion and a local journal. See [usage, recovery and validation limits](docs/PHASE10_VALIDATION.md).
@@ -24,7 +28,7 @@ Compact details view with workspace navigation, tabs, sidebar, and metadata insp
 
 ### Grid browsing — dark theme
 
-Virtualized file grid with adjustable tile size and a shared inspector. Native media thumbnails are not implemented yet.
+Virtualized file grid with adjustable tile size and a shared inspector.
 
 ![Explorer grid view in the dark theme using test data](docs/design/phase073/browser-fixture-grid-dark.png)
 

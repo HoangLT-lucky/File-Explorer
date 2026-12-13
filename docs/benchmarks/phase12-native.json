@@ -1,0 +1,53 @@
+[
+  {
+    "childPeakRssBytes": 19251200,
+    "cpuPercentOneCore": 163.4714484435693,
+    "diskCacheBytes": 187673697,
+    "firstMs": 22.770458,
+    "hitRate": 0.0,
+    "items": 2048,
+    "jpegAndRaster": 1024,
+    "memoryCacheBytes": 134185761,
+    "memoryHitRate": 0.0,
+    "parentPeakRssBytes": 188760064,
+    "perSec": 44.83940814206933,
+    "phase": "cold",
+    "raw": 1024,
+    "seconds": 45.674108666,
+    "success": 2048
+  },
+  {
+    "childPeakRssBytes": 19251200,
+    "cpuPercentOneCore": 105.08302363674477,
+    "diskCacheBytes": 187673697,
+    "firstMs": 1.842125,
+    "hitRate": 1.0,
+    "items": 2048,
+    "jpegAndRaster": 1024,
+    "memoryCacheBytes": 134185761,
+    "memoryHitRate": 0.0,
+    "parentPeakRssBytes": 192724992,
+    "perSec": 866.9954505328142,
+    "phase": "disk-warm",
+    "raw": 1024,
+    "seconds": 2.362180792,
+    "success": 2048
+  },
+  {
+    "childPeakRssBytes": 19251200,
+    "cpuPercentOneCore": 201.17474925278967,
+    "diskCacheBytes": 187673697,
+    "firstMs": 0.140875,
+    "hitRate": 1.0,
+    "items": 128,
+    "jpegAndRaster": 64,
+    "memoryCacheBytes": 11355424,
+    "memoryHitRate": 1.0,
+    "parentPeakRssBytes": 192757760,
+    "perSec": 21713.77679764202,
+    "phase": "viewport-memory-warm",
+    "raw": 64,
+    "seconds": 0.005894875,
+    "success": 128
+  }
+]

@@ -85,3 +85,4 @@ pub mod jobs;
 
 pub mod disk_usage;
 pub mod operations;
+pub mod preview;

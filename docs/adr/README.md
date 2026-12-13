@@ -1,5 +1,7 @@
 # Architecture decision records
 
+> [0015 — Snapshot-scoped file previews](0015-universal-preview.md) extends [0014 — Native thumbnail workers](0014-native-thumbnail-delivery.md).
+
 > Phase 05: [0012 — Local persistence and bounded caches](0012-local-persistence-and-cache.md), including the SQLx-to-rusqlite adapter decision.
 
 Phase 00 proposals. Changes to an accepted decision require a superseding ADR with evidence, migration impact and validation. Do not silently change mandated technologies.

@@ -16,15 +16,20 @@ undocumented_unsafe_blocks = "deny"
 explorer-application.workspace = true
 unicode-normalization = "=0.1.26"
 notify = "=8.2.0"
+flate2 = "=1.1.11"
+quick-xml = "=0.42.0"
+crc32fast = "=1.5.6"
 
 [target.'cfg(target_os = "macos")'.dependencies]
+tempfile = "=3.24.0"
 objc2 = "=0.6.5"
 objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSArray", "NSDictionary", "NSData", "NSError", "NSFileManager", "NSPathUtilities", "NSString", "NSURL", "NSValue", "NSUserDefaults"] }
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSWorkspace", "NSImage", "NSImageRep", "NSBitmapImageRep", "NSPasteboard", "NSPasteboardItem", "NSAccessibility", "NSGraphicsContext", "objc2-core-graphics"] }
 libc = "=0.2.191"
 
 [target.'cfg(target_os = "windows")'.dependencies]
-windows = { version = "=0.101.0", features = ["Win32_Foundation", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging", "Win32_UI_Controls", "Win32_UI_Accessibility", "Win32_System_Com", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_Ole", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Registry", "Win32_System_SystemServices", "Win32_Storage_FileSystem", "Win32_Security", "Win32_Security_Authorization", "Win32_Graphics_Gdi"] }
+png = "=0.18.1"
+windows = { version = "=0.101.0", features = ["Data_Pdf", "Storage_Streams", "Graphics_Imaging", "Win32_Foundation", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging", "Win32_UI_Controls", "Win32_UI_Accessibility", "Win32_System_Com", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_Ole", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Registry", "Win32_System_SystemServices", "Win32_Storage_FileSystem", "Win32_Security", "Win32_Security_Authorization", "Win32_Graphics_Gdi", "Win32_Graphics_Imaging", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_Console"] }
 
 [[bin]]
 name = "platform-probe"

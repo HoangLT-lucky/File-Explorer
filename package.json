@@ -31,6 +31,8 @@
     "platform:probe": "node scripts/run.mjs cargo run --locked -p explorer-platform --bin platform-probe",
     "platform:bench": "node scripts/run.mjs cargo bench --locked -p explorer-platform --bench platform",
     "jobs:bench": "node scripts/run.mjs cargo bench --locked -p explorer-application --bench jobs",
+    "thumbnail:bench": "node scripts/thumbnail-bench.mjs",
+    "thumbnail:sandbox-probe": "node scripts/thumbnail-sandbox-probe.mjs",
     "storage:bench": "node scripts/run.mjs cargo run --release --locked -p explorer-infrastructure --example storage-bench",
     "fs:bench": "node scripts/run.mjs cargo run --release --locked -p explorer-platform --bin fs-bench"
   },

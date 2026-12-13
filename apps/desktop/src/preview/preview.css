@@ -1,0 +1,207 @@
+.preview-dialog {
+  background: var(--window-bg);
+  color: var(--text-primary);
+  border: 1px solid var(--separator);
+  border-radius: 14px;
+  width: min(1020px, 94vw);
+  height: min(840px, 91vh);
+  box-shadow: var(--shadow-dialog);
+  padding: 0;
+  margin: auto;
+  max-width: 100vw;
+  max-height: 100vh;
+}
+.preview-dialog::backdrop {
+  background: rgb(10 15 25 / 42%);
+}
+.preview-dialog.preview-full {
+  width: 100vw;
+  height: 100vh;
+  border: 0;
+  border-radius: 0;
+}
+.file-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text-primary);
+  font-size: 12px;
+}
+.preview-dialog .file-preview {
+  height: 100%;
+  padding: 12px 16px;
+  overflow: auto;
+}
+.preview-tools {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-width: 0;
+}
+.preview-heading {
+  justify-content: space-between;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--separator);
+}
+.preview-heading strong {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-inline: 10px;
+  text-align: center;
+  font-size: 14px;
+}
+.preview-tools .button {
+  font-size: 12px;
+  min-height: 26px;
+  height: auto;
+  padding: 4px 7px;
+}
+.preview-tools .icon-button {
+  width: 26px;
+  height: 26px;
+  padding: 4px;
+}
+.preview-format {
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+.preview-find input {
+  border: 1px solid var(--separator);
+  border-radius: 6px;
+  background: var(--content-bg);
+  color: inherit;
+  flex: 1 1 112px;
+  min-width: 0;
+  font-size: 12px;
+  padding: 6px 8px;
+}
+.preview-viewport {
+  background: var(--content-bg);
+  border: 1px solid var(--separator);
+  border-radius: 8px;
+  overflow: auto;
+  min-height: 130px;
+  height: clamp(164px, 30vh, 350px);
+  overscroll-behavior: contain;
+  min-width: 0;
+}
+.preview-dialog .preview-viewport {
+  height: auto;
+  flex: 1;
+}
+.preview-message,
+.preview-media {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+  text-align: center;
+  color: var(--text-secondary);
+  padding: 10px;
+  line-height: 1.5;
+}
+.preview-message svg {
+  height: 36px;
+  width: 36px;
+  color: var(--accent);
+}
+.preview-media {
+  background: #14161b;
+  padding: 0;
+}
+.preview-media video,
+.preview-media audio {
+  width: 100%;
+  max-height: 100%;
+  min-width: 0;
+}
+.preview-raster {
+  display: grid;
+  place-items: center;
+  margin: auto;
+}
+.preview-raster img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  object-fit: contain;
+}
+.preview-paper {
+  user-select: text;
+  cursor: text;
+}
+.preview-paper pre {
+  font: inherit;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  padding: 12px;
+  tab-size: 4;
+}
+.preview-paper pre.preview-source {
+  font-family: ui-monospace, monospace;
+}
+.preview-paper mark {
+  background: #ffe281;
+  color: #221c05;
+}
+.preview-paper table {
+  border-collapse: collapse;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.preview-paper th,
+.preview-paper td {
+  border: 1px solid var(--separator);
+  padding: 5px 9px;
+  text-align: left;
+  min-width: 4em;
+  max-width: 32em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+.preview-paper th {
+  min-width: 2em;
+  font-weight: 400;
+  color: var(--text-muted);
+  background: var(--window-bg);
+}
+.preview-properties {
+  max-height: 32%;
+  overflow: auto;
+}
+.preview-properties summary {
+  cursor: pointer;
+  color: var(--text-secondary);
+  padding: 5px;
+}
+.preview-properties dl {
+  max-width: 500px;
+  margin: 10px;
+}
+.syntax-keyword {
+  color: light-dark(#7337ad, #d3aaff);
+  font-weight: 600;
+}
+.syntax-string {
+  color: light-dark(#12613b, #8ed8ab);
+}
+.syntax-number {
+  color: light-dark(#9d4219, #ffb585);
+}
+.syntax-comment {
+  color: var(--text-muted);
+  font-style: italic;
+}

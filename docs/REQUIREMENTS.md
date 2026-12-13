@@ -1,5 +1,7 @@
 # Product requirements
 
+> [Phase 13](PHASE13_VALIDATION.md) implements the FR-06 preview entry points, document and media controls and metadata fallback. External Open With handoff remains outside this phase.
+
 > [Phase 11](PHASE11_VALIDATION.md) · Watch retained browse roots, batch external changes, recover lost events and refresh drive lists without recursive per-directory subscriptions.
 
 > [Phase 10](PHASE10_VALIDATION.md) · FR-02 and FR-16 have an implementation and isolated fixture coverage. Native platform acceptance remains open.

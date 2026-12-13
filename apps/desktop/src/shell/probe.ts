@@ -41,7 +41,7 @@ export async function probeShell(controller: ShellController) {
   };
   await gateway.saveShell(workspace);
   const restored = await gateway.restoreShell();
-  await gateway.reportProbe({
+  const { path, scrollDirectory } = await gateway.reportProbe({
     frames,
     maxFrameMs,
     interactions,
@@ -52,4 +52,123 @@ export async function probeShell(controller: ShellController) {
       restored.activeTab === workspace.activeTab &&
       restored.sessionData === workspace.sessionData,
   });
+  const fixture = await gateway.browseDirectory({
+    location: 'Thumbnail fixture',
+    path,
+    snapshot: null,
+    offset: 0,
+    query: '',
+    sort: 'name',
+    descending: false,
+  });
+  try {
+    const url = await gateway.loadThumbnail(
+      fixture.snapshot,
+      0,
+      128,
+      false,
+      new AbortController().signal,
+    );
+    if (!url) throw new Error('Native thumbnail was not ready');
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    if (image.naturalWidth !== 128 || image.naturalHeight !== 64)
+      throw new Error('Native thumbnail has unexpected dimensions');
+    const preview = new AbortController();
+    try {
+      const read = (extension: string) =>
+        gateway.loadPreview(
+          fixture.snapshot,
+          fixture.entries.findIndex((e) => e.name === 'fixture.' + extension),
+          1,
+          preview.signal,
+        );
+      const text = await read('txt');
+      if (text.text !== 'Safe <script>test</script>') throw new Error('Text preview failed');
+      const bitmap = await read('bmp');
+      if (!bitmap.url) throw new Error('Missing image');
+      const rendered = new Image();
+      rendered.src = bitmap.url;
+      await rendered.decode();
+      if (rendered.naturalWidth !== 256) throw new Error('Preview size mismatch');
+      const media = await read('wav');
+      if (!media.url) throw new Error('Missing media');
+      const audio = new Audio();
+      await new Promise<void>((resolve, reject) => {
+        audio.onloadedmetadata = () => {
+          if (Math.abs(audio.duration - 60) > 0.01) reject(new Error('Incorrect audio duration'));
+          else audio.currentTime = 55;
+        };
+        audio.onseeked = () =>
+          Math.abs(audio.currentTime - 55) < 0.1
+            ? resolve()
+            : reject(new Error('Incorrect seek position'));
+        audio.onerror = () => reject(new Error('Audio playback failed'));
+        audio.src = media.url!;
+        audio.load();
+      });
+      audio.removeAttribute('src');
+      audio.load();
+    } finally {
+      preview.abort();
+    }
+  } finally {
+    await gateway.releaseDirectory(fixture.snapshot);
+  }
+  return scrollDirectory ? scrollThumbnails(controller, scrollDirectory) : undefined;
+}
+
+async function scrollThumbnails(
+  controller: ShellController,
+  directory: string,
+): Promise<gateway.ThumbnailScrollProbe> {
+  const waitFor = async <T>(find: () => T | null | undefined): Promise<T> => {
+    for (let timeout = 0; timeout < 240; timeout++) {
+      const found = find();
+      if (found) return found;
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    }
+    throw new Error('Native thumbnail scroll fixture did not appear');
+  };
+
+  controller.navigate(directory);
+  controller.restoreLayout(controller.state.session, controller.state.workspace.activeTab);
+  const view = await waitFor(() =>
+    document.querySelector<HTMLSelectElement>('.native-directory select[aria-label="View mode"]'),
+  );
+  const started = performance.now();
+  view.value = 'grid';
+  view.dispatchEvent(new Event('change', { bubbles: true }));
+  const canvas = await waitFor(() =>
+    document.querySelector<HTMLElement>('.native-directory .thumbnail-canvas'),
+  );
+  await waitFor(() => {
+    const grid = canvas.getAttribute('aria-rowcount');
+    const image = canvas.querySelector<HTMLImageElement>('img.native-file-thumbnail');
+    const items = Number(canvas.closest<HTMLElement>('.native-directory')?.dataset.thumbnailCount);
+    return Number(grid) > 0 && items >= 1000 && image?.naturalWidth ? image : null;
+  });
+  const firstImageMs = performance.now() - started;
+  const frames: number[] = [];
+  let previous: number | undefined;
+  await new Promise<void>((resolve) => {
+    function tick(time: number) {
+      if (previous !== undefined) frames.push(time - previous);
+      previous = time;
+      canvas.scrollTop =
+        (frames.length * 815) % Math.max(1, canvas.scrollHeight - canvas.clientHeight);
+      if (frames.length === 90) resolve();
+      else requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  });
+  frames.sort((a, b) => a - b);
+  return {
+    frames: frames.length,
+    p95Ms: frames[Math.ceil(frames.length * 0.95) - 1]!,
+    over50Ms: frames.filter((time) => time > 50).length,
+    firstImageMs,
+    items: Number(canvas.closest<HTMLElement>('.native-directory')?.dataset.thumbnailCount) || 0,
+  };
 }

@@ -1,5 +1,9 @@
 # System architecture
 
+> The application preview port connects a platform provider registry to the desktop preview broker and shared job manager. See [ADR 0015](adr/0015-universal-preview.md).
+
+> [Phase 12](PHASE12_VALIDATION.md) connects the virtualized renderer to the shared job manager and the storage worker. The broker verifies snapshot and file identity, dispatches an OS decoder with a read handle, and issues a window-scoped local URL for the generated PNG.
+
 > [Phase 11](PHASE11_VALIDATION.md) · The platform adapter reconciles native hints. Desktop snapshot leases share bounded watches and refresh through existing directory jobs.
 
 > [Phase 10](PHASE10_VALIDATION.md) · The application owns planning, revalidation, transfer and control. Platform adapters implement native filesystem primitives. Infrastructure implements the journal port. The desktop coordinates a serialized blocking writer independently of the read-job pool.

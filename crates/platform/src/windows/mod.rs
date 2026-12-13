@@ -639,3 +639,5 @@ pub(super) fn filesystem_metadata(
 }
 
 mod operations;
+
+pub(crate) mod thumbnail;

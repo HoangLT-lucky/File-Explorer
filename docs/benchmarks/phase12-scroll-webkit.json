@@ -1,0 +1,18 @@
+{
+  "serialRuns": [
+    {
+      "browserName": "webkit",
+      "frames": 90,
+      "p95Ms": 24,
+      "over50Ms": 0,
+      "workload": "2048 entries, 70 ms injected thumbnail response latency"
+    },
+    {
+      "browserName": "webkit",
+      "frames": 90,
+      "p95Ms": 24,
+      "over50Ms": 0,
+      "workload": "2048 entries, 70 ms injected thumbnail response latency"
+    }
+  ]
+}

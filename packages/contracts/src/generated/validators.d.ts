@@ -7,3 +7,4 @@ export function validateShell(value: unknown): boolean;
 export function validateStatus(value: unknown): boolean;
 export function validateError(value: unknown): boolean;
 export function validateTaskManager(value: unknown): boolean;
+export function validatePreview(value: unknown): boolean;

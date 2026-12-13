@@ -11,6 +11,7 @@ fn view(s: app::JobSnapshot) -> JobView {
         pause_supported: s.pause_supported,
         kind: match s.kind {
             app::JobKind::DirectoryScan => JobKind::DirectoryScan,
+            app::JobKind::Preview => JobKind::Preview,
             app::JobKind::Thumbnail => JobKind::Thumbnail,
             app::JobKind::Metadata => JobKind::Metadata,
             app::JobKind::Copy => JobKind::Copy,

@@ -1,7 +1,8 @@
 import { SessionDirectory } from './shell/SessionDirectory';
 import { LayoutControls } from './shell/LayoutControls';
 import { layoutPresets, validLayouts, type WorkspaceLayout } from './shell/layouts';
-import { formatBytes } from './features/file-format';
+import { PreviewDialog, PreviewPanel } from './preview/Preview';
+import type { PreviewTarget } from './workspaces/NativeDirectory';
 import { useStoredState } from './hooks/useStoredState';
 import { parseBrowse } from '@explorer/contracts';
 import { type NativeEntry, type DirectoryHandle } from './workspaces/NativeDirectory';
@@ -74,7 +75,15 @@ export function App() {
     setContentMaximized(false);
     changeWorkspace(next);
   };
-  const [selected, setSelected] = useState<NativeEntry>();
+  const [selected, setSelected] = useState<PreviewTarget>();
+  const [quick, setQuick] = useState(false);
+  const inspect = useCallback(
+    (target: PreviewTarget | undefined, open = false) => {
+      setSelected(target);
+      if (!target || open) setQuick(!!target && open);
+    },
+    [setQuick, setSelected],
+  );
   const [root, setRoot] = useState<BrowsePage['path']>();
   const [queue, setQueue] = useStoredState<NativeEntry[]>(
     'explorer.review.v3',
@@ -585,7 +594,7 @@ export function App() {
                     location={location}
                     query={state.query}
                     gallery={workspace === 'Gallery'}
-                    onInspect={setSelected}
+                    onInspect={inspect}
                     onRoot={setRoot}
                     onQueue={addToQueue}
                   />
@@ -601,7 +610,7 @@ export function App() {
                       location={location}
                       query=""
                       gallery={false}
-                      onInspect={setSelected}
+                      onInspect={inspect}
                       onRoot={setRoot}
                       onQueue={addToQueue}
                     />
@@ -630,41 +639,13 @@ export function App() {
               >
                 <h2>Preview & properties</h2>
                 {selected ? (
-                  <div className="native-inspector">
-                    <div className="native-file-icon">
-                      <Icon name={selected.kind === 'Directory' ? 'folder' : 'document'} />
-                    </div>
-                    <h3>{selected.name}</h3>
-                    <dl>
-                      <dt>Kind</dt>
-                      <dd>{selected.kind}</dd>
-                      <dt>Logical size</dt>
-                      <dd>{formatBytes(selected.bytes)}</dd>
-                      <dt>Modified</dt>
-                      <dd>
-                        {selected.modified == null
-                          ? 'Unknown'
-                          : new Date(selected.modified * 1000).toLocaleString()}
-                      </dd>
-                      <dt>Created</dt>
-                      <dd>
-                        {selected.created == null
-                          ? 'Unknown'
-                          : new Date(selected.created * 1000).toLocaleString()}
-                      </dd>
-                      <dt>Read-only attribute</dt>
-                      <dd>
-                        {selected.readOnly == null ? 'Unknown' : selected.readOnly ? 'Yes' : 'No'}
-                      </dd>
-                      <dt>Usage history</dt>
-                      <dd>Unknown</dd>
-                    </dl>
-                    {selected.error && <p role="alert">{selected.error}</p>}
-                    <button onClick={() => addToQueue(selected)}>Add to review queue</button>
-                    <p className="native-hint">
-                      Preview decoding and media metadata are not available yet.
-                    </p>
-                  </div>
+                  !quick && (
+                    <PreviewPanel
+                      target={selected}
+                      open={() => setQuick(true)}
+                      queue={() => addToQueue(selected.entry)}
+                    />
+                  )
                 ) : (
                   <div className="empty-state">
                     <p>No item selected</p>
@@ -675,6 +656,9 @@ export function App() {
             </>
           )}
       </div>
+      {quick && selected && ['Explorer', 'Gallery', 'Search'].includes(workspace) && (
+        <PreviewDialog target={selected} close={() => setQuick(false)} />
+      )}
       {state.tasksOpen && (
         <section className="task-panel" aria-label="Background tasks">
           <h2>Background tasks</h2>

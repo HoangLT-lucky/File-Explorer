@@ -306,11 +306,18 @@ pub fn menu(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SmokeFixture {
+    path: explorer_contracts::BrowsePath,
+    scroll_directory: Option<String>,
+}
+
 #[tauri::command]
 pub fn shell_probe(
     window: WebviewWindow,
     request: explorer_contracts::ShellProbeRequest,
-) -> Result<(), ApiError> {
+) -> Result<SmokeFixture, ApiError> {
     validate_request(window.label(), request.version, &request.request_id)
         .map_err(super::api_error)?;
     if !window.state::<super::RuntimeState>().smoke {
@@ -336,7 +343,19 @@ pub fn shell_probe(
         "Native shell responsiveness probe"
     );
     if passed {
-        Ok(())
+        let state = window.state::<super::RuntimeState>();
+        let path = state
+            .smoke_thumbnail
+            .get()
+            .cloned()
+            .ok_or_else(|| super::api_error(AppError::Internal))?;
+        if state.smoke_scroll_directory.is_some() {
+            let _ = window.set_focus();
+        }
+        Ok(SmokeFixture {
+            path,
+            scroll_directory: state.smoke_scroll_directory.clone(),
+        })
     } else {
         Err(super::api_error(AppError::Internal))
     }

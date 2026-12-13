@@ -3,7 +3,9 @@ mod browsing;
 mod jobs;
 mod monitoring;
 mod operations;
+mod previews;
 mod shell;
+mod thumbnails;
 mod usage;
 use explorer_application::platform::DesktopProvider;
 use explorer_application::{AppError, FoundationService, validate_request};
@@ -19,6 +21,8 @@ struct RuntimeState {
     smoke: bool,
     ready: AtomicBool,
     storage_ready: AtomicBool,
+    smoke_thumbnail: std::sync::OnceLock<explorer_contracts::BrowsePath>,
+    smoke_scroll_directory: Option<String>,
 }
 fn api_error(error: AppError) -> ApiError {
     let code = match error {
@@ -57,13 +61,46 @@ fn foundation_status(
             .map_err(|_| api_error(AppError::Internal))?,
     })
 }
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ThumbnailScrollProbe {
+    frames: usize,
+    p95_ms: f64,
+    over_50_ms: usize,
+    first_image_ms: f64,
+    items: usize,
+}
+
 #[tauri::command]
 fn frontend_ready(
     window: WebviewWindow,
     state: State<'_, RuntimeState>,
     request: FoundationRequest,
+    thumbnail_scroll: Option<ThumbnailScrollProbe>,
 ) -> Result<(), ApiError> {
     validate_request(window.label(), request.version, &request.request_id).map_err(api_error)?;
+    if let Some(metrics) = thumbnail_scroll {
+        if !state.smoke
+            || state.smoke_scroll_directory.is_none()
+            || !metrics.p95_ms.is_finite()
+            || !metrics.first_image_ms.is_finite()
+            || metrics.p95_ms < 0.0
+            || metrics.first_image_ms < 0.0
+            || !(1..=240).contains(&metrics.frames)
+            || metrics.over_50_ms > metrics.frames
+        {
+            return Err(api_error(AppError::InvalidRequest));
+        }
+        tracing::info!(
+            event = "thumbnail.scroll",
+            frames = metrics.frames,
+            p95_ms = metrics.p95_ms,
+            over_50_ms = metrics.over_50_ms,
+            first_image_ms = metrics.first_image_ms,
+            items = metrics.items,
+            "Native thumbnail scroll probe"
+        );
+    }
     if window.label() != "main" {
         tracing::info!(event = "window.ready", "Secondary renderer ready");
         return Ok(());
@@ -104,9 +141,25 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let shutdown_jobs = jobs.clone();
     let join_jobs = jobs.clone();
     tauri::Builder::default()
+        .register_uri_scheme_protocol("thumbnail", |ctx, request| {
+            thumbnails::protocol(ctx.app_handle(), ctx.webview_label(), request)
+        })
+        .register_asynchronous_uri_scheme_protocol("preview", |ctx, req, responder| {
+            previews::protocol(
+                ctx.app_handle().clone(),
+                ctx.webview_label().to_owned(),
+                req,
+                responder,
+            );
+        })
+        .manage(std::sync::Arc::new(previews::Previews::default()))
         .manage(shell::QuitBarrier::default())
         .manage(jobs)
         .manage(usage::UsageState::default())
+        .manage(std::sync::Arc::new(thumbnails::ThumbnailJobs::default()))
+        .manage(std::sync::Arc::new(
+            thumbnails::ThumbnailResources::default(),
+        ))
         .manage(std::sync::Arc::new(filesystem))
         .manage(std::sync::Arc::new(browsing::BrowseState::default()))
         .manage(platform)
@@ -121,9 +174,17 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             smoke,
             ready: AtomicBool::new(false),
             storage_ready: AtomicBool::new(false),
+            smoke_thumbnail: std::sync::OnceLock::new(),
+            smoke_scroll_directory: smoke
+                .then(|| std::env::var("EXPLORER_THUMBNAIL_SMOKE_DIRECTORY").ok())
+                .flatten(),
         })
         .invoke_handler(tauri::generate_handler![
             browsing::browse_directory,
+            previews::preview_request,
+            previews::cancel_preview,
+            thumbnails::thumbnail_request,
+            thumbnails::cancel_thumbnail,
             operations::file_operation,
             browsing::cancel_browse,
             browsing::release_browse,
@@ -149,6 +210,19 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 && let Some(ops) = window.try_state::<std::sync::Arc<operations::Operations>>()
             {
                 ops.close(window.label());
+                window.state::<std::sync::Arc<previews::Previews>>().close(
+                    window.label(),
+                    &window.state::<std::sync::Arc<explorer_application::jobs::JobManager>>(),
+                );
+                window
+                    .state::<std::sync::Arc<thumbnails::ThumbnailResources>>()
+                    .close(window.label());
+                window
+                    .state::<std::sync::Arc<thumbnails::ThumbnailJobs>>()
+                    .close(
+                        window.label(),
+                        &window.state::<std::sync::Arc<explorer_application::jobs::JobManager>>(),
+                    );
                 let engine = window
                     .state::<std::sync::Arc<explorer_application::filesystem::FilesystemEngine>>();
                 if let Ok(mut roots) = window
@@ -195,6 +269,11 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                                 .as_nanos()
                         ))
                     });
+                let fixture = thumbnails::smoke_fixture(&scratch)?;
+                app.state::<RuntimeState>()
+                    .smoke_thumbnail
+                    .set(browsing::encode(explorer_platform::from_path(&fixture)))
+                    .map_err(|_| AppError::Internal)?;
                 (scratch.join("data"), scratch.join("cache"))
             } else {
                 (
@@ -208,7 +287,7 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             let storage = explorer_infrastructure::storage::worker::StorageWorker::start(
                 data_dir,
                 cache_dir,
-                Default::default(),
+                thumbnails::cache_config(),
             )?;
             let initialized = storage.submit(|storage| storage.database.integrity_check())?;
             let storage_handle = app.handle().clone();
@@ -267,6 +346,19 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     Ok(())
 }
 fn main() {
+    if let Some(status) = explorer_platform::thumbnail::worker_main() {
+        std::process::exit(status);
+    }
+    #[cfg(target_os = "macos")]
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--thumbnail-benchmark"))
+    {
+        let args = std::env::args_os().skip(2).collect::<Vec<_>>();
+        if let Err(error) = thumbnails::benchmark(&args) {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
+        return;
+    }
     if run().is_err() {
         eprintln!(
             "File Explorer could not start. Check the environment and application configuration."

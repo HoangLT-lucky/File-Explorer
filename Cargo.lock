@@ -955,13 +955,17 @@ dependencies = [
 name = "explorer-platform"
 version = "0.1.0"
 dependencies = [
+ "crc32fast",
  "criterion",
  "explorer-application",
+ "flate2",
  "libc",
  "notify",
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
+ "png",
+ "quick-xml",
  "tempfile",
  "unicode-normalization",
  "windows 0.101.0",

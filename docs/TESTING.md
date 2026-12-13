@@ -1,5 +1,9 @@
 # Testing strategy and validation workflow
 
+> [Phase 13](PHASE13_VALIDATION.md) adds provider and worker regressions, an opt-in native benchmark, renderer component tests, browser navigation tests and native image, text and audio smoke checks.
+
+> [Phase 12](PHASE12_VALIDATION.md) adds worker, source identity and local resource ownership tests plus a large-directory renderer fixture. macOS can also run `pnpm thumbnail:sandbox-probe` and `pnpm thumbnail:bench <directory>`.
+
 > [Phase 11](PHASE11_VALIDATION.md) · Run the platform monitoring integration target, workspace tests and core-explorer browser suite. Physical disconnection remains a manual gate.
 
 > [Phase 10](PHASE10_VALIDATION.md) · Run the platform operations integration target, desktop bridge and infrastructure journal tests with isolated temporary fixtures. The unified workspace browser suite exercises confirmation through a test-only gateway.

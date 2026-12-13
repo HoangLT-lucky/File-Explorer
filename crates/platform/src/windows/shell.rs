@@ -36,80 +36,91 @@ impl Drop for Selection {
         }
     }
 }
+pub(super) fn type_icon(extension: &str) -> PlatformResult<FileIcon> {
+    let _com = ComApartment::enter()?;
+    let name: Vec<u16> = format!("item.{extension}")
+        .encode_utf16()
+        .chain([0])
+        .collect();
+    icon(&name, SHGFI_USEFILEATTRIBUTES)
+}
+
+fn icon(p: &[u16], flags: SHGFI_FLAGS) -> PlatformResult<FileIcon> {
+    // SAFETY: all input/output buffers have the exact native types; resources are owned by guards in dependency order.
+    unsafe {
+        let mut info = SHFILEINFOW::default();
+        if SHGetFileInfoW(
+            PCWSTR(p.as_ptr()),
+            FILE_ATTRIBUTE_NORMAL,
+            Some(&mut info),
+            size_of::<SHFILEINFOW>() as u32,
+            SHGFI_ICON | SHGFI_LARGEICON | flags,
+        ) == 0
+        {
+            return Err(err(PlatformErrorKind::Unavailable, "icon"));
+        }
+        let icon = Icon(info.hIcon);
+        let dc = Dc(CreateCompatibleDC(None));
+        if dc.0.0.is_null() {
+            return Err(err(PlatformErrorKind::Unavailable, "icon"));
+        }
+        let mut pixels = ptr::null_mut();
+        let format = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: 32,
+                biHeight: -32,
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let bitmap = Bitmap(
+            CreateDIBSection(Some(dc.0), &format, DIB_RGB_COLORS, &mut pixels, None, 0)
+                .map_err(|e| win(e, "icon"))?,
+        );
+        if pixels.is_null() {
+            return Err(err(PlatformErrorKind::Unavailable, "icon"));
+        }
+        let old = SelectObject(dc.0, HGDIOBJ(bitmap.0.0));
+        if old.0.is_null() || old.0 as isize == -1 {
+            return Err(err(PlatformErrorKind::Unavailable, "icon"));
+        }
+        let _selection = Selection(dc.0, old);
+        ptr::write_bytes(pixels, 0, 32 * 32 * 4);
+        DrawIconEx(dc.0, 0, 0, icon.0, 32, 32, 0, None, DI_NORMAL).map_err(|e| win(e, "icon"))?;
+        if !GdiFlush().as_bool() {
+            return Err(err(PlatformErrorKind::Unavailable, "icon"));
+        }
+        let mut bytes = std::slice::from_raw_parts(pixels.cast::<u8>(), 32 * 32 * 4).to_vec();
+        let legacy = bytes.as_chunks::<4>().0.iter().all(|p| p[3] == 0);
+        for p in bytes.as_chunks_mut::<4>().0 {
+            p.swap(0, 2);
+            if legacy {
+                p[3] = 255;
+            } else if p[3] > 0 {
+                let a = u32::from(p[3]);
+                for c in &mut p[..3] {
+                    *c = (u32::from(*c) * 255 / a).min(255) as u8;
+                }
+            }
+        }
+        Ok(FileIcon {
+            encoding: IconEncoding::Rgba8,
+            bytes,
+            width: 32,
+            height: 32,
+        })
+    }
+}
 impl ShellProvider for WindowsPlatform {
     fn file_icon(&self, path: &NativePath) -> PlatformResult<FileIcon> {
         let _com = ComApartment::enter()?;
         let p = wide(path)?;
         std::fs::symlink_metadata(absolute(path)?).map_err(|e| io_error(e, "icon"))?;
-        // SAFETY: all input/output buffers have the exact native types; resources are owned by guards in dependency order.
-        unsafe {
-            let mut info = SHFILEINFOW::default();
-            if SHGetFileInfoW(
-                PCWSTR(p.as_ptr()),
-                FILE_FLAGS_AND_ATTRIBUTES(0),
-                Some(&mut info),
-                size_of::<SHFILEINFOW>() as u32,
-                SHGFI_ICON | SHGFI_LARGEICON,
-            ) == 0
-            {
-                return Err(err(PlatformErrorKind::Unavailable, "icon"));
-            }
-            let icon = Icon(info.hIcon);
-            let dc = Dc(CreateCompatibleDC(None));
-            if dc.0.0.is_null() {
-                return Err(err(PlatformErrorKind::Unavailable, "icon"));
-            }
-            let mut pixels = ptr::null_mut();
-            let format = BITMAPINFO {
-                bmiHeader: BITMAPINFOHEADER {
-                    biSize: size_of::<BITMAPINFOHEADER>() as u32,
-                    biWidth: 32,
-                    biHeight: -32,
-                    biPlanes: 1,
-                    biBitCount: 32,
-                    biCompression: BI_RGB.0,
-                    ..Default::default()
-                },
-                ..Default::default()
-            };
-            let bitmap = Bitmap(
-                CreateDIBSection(Some(dc.0), &format, DIB_RGB_COLORS, &mut pixels, None, 0)
-                    .map_err(|e| win(e, "icon"))?,
-            );
-            if pixels.is_null() {
-                return Err(err(PlatformErrorKind::Unavailable, "icon"));
-            }
-            let old = SelectObject(dc.0, HGDIOBJ(bitmap.0.0));
-            if old.0.is_null() || old.0 as isize == -1 {
-                return Err(err(PlatformErrorKind::Unavailable, "icon"));
-            }
-            let _selection = Selection(dc.0, old);
-            ptr::write_bytes(pixels, 0, 32 * 32 * 4);
-            DrawIconEx(dc.0, 0, 0, icon.0, 32, 32, 0, None, DI_NORMAL)
-                .map_err(|e| win(e, "icon"))?;
-            if !GdiFlush().as_bool() {
-                return Err(err(PlatformErrorKind::Unavailable, "icon"));
-            }
-            let mut bytes = std::slice::from_raw_parts(pixels.cast::<u8>(), 32 * 32 * 4).to_vec();
-            let legacy = bytes.as_chunks::<4>().0.iter().all(|p| p[3] == 0);
-            for p in bytes.as_chunks_mut::<4>().0 {
-                p.swap(0, 2);
-                if legacy {
-                    p[3] = 255;
-                } else if p[3] > 0 {
-                    let a = u32::from(p[3]);
-                    for c in &mut p[..3] {
-                        *c = (u32::from(*c) * 255 / a).min(255) as u8;
-                    }
-                }
-            }
-            Ok(FileIcon {
-                encoding: IconEncoding::Rgba8,
-                bytes,
-                width: 32,
-                height: 32,
-            })
-        }
+        icon(&p, SHGFI_FLAGS(0))
     }
     fn association(&self, path: &NativePath) -> PlatformResult<Option<FileAssociation>> {
         use std::os::windows::ffi::OsStrExt;

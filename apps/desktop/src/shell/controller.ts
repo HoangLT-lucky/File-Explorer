@@ -175,9 +175,10 @@ export class ShellController {
       const status = await gateway.getStatus();
       if (status.profile === 'smoke') {
         const { probeShell } = await import('./probe');
-        await probeShell(this);
+        await gateway.announceReady(await probeShell(this));
+      } else {
+        await gateway.announceReady();
       }
-      await gateway.announceReady();
     } catch {
       if (generation === this.generation) this.update({ phase: 'unavailable' });
     }

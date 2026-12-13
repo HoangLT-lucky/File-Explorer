@@ -1,5 +1,5 @@
 import { directoryChanged, volumesChanged } from './monitoring';
-import { invoke, isTauri } from '@tauri-apps/api/core';
+import { convertFileSrc, invoke, isTauri } from '@tauri-apps/api/core';
 import { parseStatus, type FoundationStatus, type FoundationRequest } from '@explorer/contracts';
 function request(): FoundationRequest {
   return { version: 1, requestId: crypto.randomUUID() };
@@ -8,8 +8,16 @@ export async function getStatus(): Promise<FoundationStatus> {
   if (!isTauri()) throw new Error('Native desktop required');
   return parseStatus(await invoke<unknown>('foundation_status', { request: request() }));
 }
-export async function announceReady(): Promise<void> {
-  await invoke('frontend_ready', { request: request() });
+export type ThumbnailScrollProbe = {
+  frames: number;
+  p95Ms: number;
+  over50Ms: number;
+  firstImageMs: number;
+  items: number;
+};
+
+export async function announceReady(thumbnailScroll?: ThumbnailScrollProbe): Promise<void> {
+  await invoke('frontend_ready', { request: request(), thumbnailScroll });
 }
 
 import { listen } from '@tauri-apps/api/event';
@@ -72,7 +80,9 @@ export async function shellEvents(command: (id: string) => void, changed: () => 
 export async function reportProbe(
   metrics: Omit<import('@explorer/contracts').ShellProbeRequest, 'version' | 'requestId'>,
 ) {
-  await invoke('shell_probe', { request: { ...request(), ...metrics } });
+  return invoke<{ path: BrowsePage['path']; scrollDirectory: string | null }>('shell_probe', {
+    request: { ...request(), ...metrics },
+  });
 }
 
 // A mount event may wake several windows while the native provider is busy.
@@ -201,4 +211,71 @@ export function fileOperation(
   } = {},
 ) {
   return invoke<FileResponse>('file_operation', { request: { ...request(), action, ...options } });
+}
+
+export async function loadThumbnail(
+  snapshot: string,
+  index: number,
+  pixels: number,
+  prefetch: boolean,
+  signal: AbortSignal,
+): Promise<string | undefined> {
+  if (!isTauri() || signal.aborted) return;
+  const identity = request();
+  const cancel = () => {
+    void invoke('cancel_thumbnail', { request: identity }).catch(() => {});
+  };
+  signal.addEventListener('abort', cancel, { once: true });
+  try {
+    const ready = await withAdmissionRetry(
+      () =>
+        invoke<boolean>('thumbnail_request', {
+          request: { ...identity, snapshot, index, pixels, prefetch },
+        }),
+      signal,
+    );
+    return !signal.aborted && ready ? convertFileSrc(identity.requestId, 'thumbnail') : undefined;
+  } finally {
+    signal.removeEventListener('abort', cancel);
+  }
+}
+
+import { parsePreview, type PreviewRequest } from '@explorer/contracts';
+import { getCurrentWindow } from '@tauri-apps/api/window';
+
+export async function loadPreview(
+  snapshot: string,
+  index: number,
+  page: number,
+  signal: AbortSignal,
+) {
+  const identity = request();
+  const cancel = () => {
+    void invoke('cancel_preview', { request: identity }).catch(() => {});
+  };
+  signal.addEventListener('abort', cancel, { once: true });
+  const payload: PreviewRequest = { ...identity, snapshot, index, page };
+  const view = parsePreview(
+    await withAdmissionRetry(
+      () => invoke<unknown>('preview_request', { request: payload }),
+      signal,
+    ),
+  );
+  if (signal.aborted) {
+    cancel();
+    throw new DOMException('Cancelled', 'AbortError');
+  }
+  const url =
+    view.playback || view.kind === 'image' || view.kind === 'pdf'
+      ? convertFileSrc(identity.requestId, 'preview')
+      : undefined;
+  return { ...view, url };
+}
+
+// Restore only the window state changed by this preview.
+export async function enterPreviewFullscreen() {
+  const window = getCurrentWindow();
+  if (await window.isFullscreen()) return;
+  await window.setFullscreen(true);
+  return () => window.setFullscreen(false);
 }

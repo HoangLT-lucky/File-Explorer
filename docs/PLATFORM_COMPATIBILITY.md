@@ -1,5 +1,9 @@
 # Platform compatibility
 
+> [Phase 13](PHASE13_VALIDATION.md) uses ImageIO, CoreGraphics and system libarchive on macOS, WIC and Windows.Data.Pdf on Windows, and webview playback. Windows x64 platform Clippy passed by cross-compilation. Windows 7Z remains unavailable.
+
+> [Phase 12](PHASE12_VALIDATION.md) exercised ImageIO, RAW, PDF, video and document thumbnail providers on macOS ARM64. The Windows WIC adapter was cross-checked for x64. Runtime validation is pending on Windows.
+
 > [Phase 11](PHASE11_VALIDATION.md) · macOS ARM64 native notification delivery passed. Windows notification delivery and physical media disconnection remain unverified.
 
 > [Phase 10](PHASE10_VALIDATION.md) · macOS exercised a local cross-volume move. Windows x64 adapter Clippy passed through cross-compilation. Recycle Bin restore is delegated to Windows. Native Windows validation remains pending.

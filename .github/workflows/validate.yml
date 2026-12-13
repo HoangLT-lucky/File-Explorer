@@ -44,6 +44,8 @@ jobs:
       - run: pnpm rust:fmt
       - run: pnpm rust:lint
       - run: pnpm rust:test
+      - if: runner.os == 'macOS'
+        run: pnpm thumbnail:sandbox-probe
       - run: pnpm jobs:bench -- --test
       - name: Persistence and cache benchmark
         shell: bash
@@ -113,6 +115,8 @@ jobs:
       - run: pnpm rust:fmt
       - run: pnpm rust:lint
       - run: pnpm rust:test
+      - if: runner.os == 'macOS'
+        run: pnpm thumbnail:sandbox-probe
       - run: pnpm jobs:bench -- --test
       - name: Persistence and cache benchmark
         shell: bash

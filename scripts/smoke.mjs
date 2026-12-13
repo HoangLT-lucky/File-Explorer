@@ -13,7 +13,10 @@ const binary = resolve(
 mkdirSync(join(root, 'artifacts'), { recursive: true });
 const started = performance.now();
 const child = spawn(binary, ['--smoke-test'], {
-  env: environment(),
+  env: {
+    ...environment(),
+    ...(process.argv[3] ? { EXPLORER_THUMBNAIL_SMOKE_DIRECTORY: resolve(process.argv[3]) } : {}),
+  },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let output = '';
@@ -44,7 +47,11 @@ child.on('close', (code) => {
   const storageReady = events.some((event) => event.fields?.event === 'storage.ready');
   const start = events.some((event) => event.fields?.event === 'foundation.start');
   const shellProbe = events.find((event) => event.fields?.event === 'shell.probe')?.fields;
+  const thumbnailScroll = events.find(
+    (event) => event.fields?.event === 'thumbnail.scroll',
+  )?.fields;
   const report = {
+    thumbnailScroll,
     shellProbe,
     platform: process.platform,
     architecture: process.arch,
@@ -57,7 +64,14 @@ child.on('close', (code) => {
   writeFileSync(join(root, 'artifacts/native-smoke.json'), JSON.stringify(report, null, 2));
   writeFileSync(join(root, 'artifacts/native-smoke.log'), output);
   console.log(report);
-  if (code !== 0 || !ready || !start || !storageReady || !shellProbe?.passed) {
+  if (
+    code !== 0 ||
+    !ready ||
+    !start ||
+    !storageReady ||
+    !shellProbe?.passed ||
+    (process.argv[3] && !thumbnailScroll)
+  ) {
     console.error(output);
     process.exitCode = 1;
   }

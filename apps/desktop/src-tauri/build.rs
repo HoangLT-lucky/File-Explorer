@@ -3,6 +3,10 @@ fn main() {
         tauri_build::AppManifest::new().commands(&[
             "file_operation",
             "browse_directory",
+            "preview_request",
+            "cancel_preview",
+            "thumbnail_request",
+            "cancel_thumbnail",
             "cancel_browse",
             "release_browse",
             "shell_volumes",

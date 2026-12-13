@@ -74,3 +74,12 @@ export function parseUsageHistory(value: unknown): UsageHistory {
   if (!validateUsageHistory(value)) throw new Error('Invalid storage history.');
   return value as UsageHistory;
 }
+
+import type { PreviewView } from './generated/PreviewView';
+import { validatePreview } from './generated/validators.js';
+export type { PreviewView };
+export type { PreviewRequest } from './generated/PreviewRequest';
+export function parsePreview(value: unknown): PreviewView {
+  if (!validatePreview(value)) throw new Error('Invalid preview response.');
+  return value as PreviewView;
+}

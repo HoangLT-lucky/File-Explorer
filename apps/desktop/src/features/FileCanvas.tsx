@@ -23,12 +23,14 @@ export function FileCanvas({
   onColumnsChange,
   onRange,
   onSelectAll,
+  onPreview,
 }: {
   initialScroll?: number;
   onScrollPosition?: (offset: number) => void;
   configuredColumns?: string[];
   onColumnsChange?: (columns: string[]) => void;
   onRange?: (start: number, end: number) => void;
+  onPreview?: () => void;
   onSelectAll?: () => void;
   count: number;
   getFile: (i: number) => FileItem;
@@ -87,6 +89,12 @@ export function FileCanvas({
     initialOffset: initialScroll,
   });
   useLayoutEffect(() => virtualizer.measure(), [itemHeight, columns, virtualizer]);
+  const previousFocus = useRef(selection.focus);
+  useLayoutEffect(() => {
+    if (previousFocus.current !== selection.focus && selection.focus < count && onPreview)
+      virtualizer.scrollToIndex(Math.floor(selection.focus / columns), { align: 'auto' });
+    previousFocus.current = selection.focus;
+  }, [selection.focus, columns, virtualizer, count, onPreview]);
   const visibleColumns = (configuredColumns ?? columnOrder).filter(
     (key) =>
       (!['list', 'compact', 'columns'].includes(view) &&
@@ -122,6 +130,9 @@ export function FileCanvas({
     else setColumnOrder(next);
   };
   const rows = virtualizer.getVirtualItems();
+  const viewTop = virtualizer.scrollOffset ?? initialScroll;
+  const targetPixels = (thumbnailSize - 12) * Math.min(3, globalThis.devicePixelRatio || 1);
+  const pixels = targetPixels <= 128 ? 128 : targetPixels <= 256 ? 256 : 512;
   const first = (rows[0]?.index ?? 0) * columns;
   const last = Math.min(count - 1, ((rows.at(-1)?.index ?? 0) + 1) * columns - 1);
   useEffect(() => {
@@ -166,7 +177,9 @@ export function FileCanvas({
           return;
         } else if (e.key === ' ') {
           e.preventDefault();
-          select(next, false, true);
+          if (onPreview && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+            if (!e.repeat) onPreview();
+          } else select(next, false, true);
           return;
         } else return;
         e.preventDefault();
@@ -296,7 +309,12 @@ export function FileCanvas({
                   {grid ? (
                     <>
                       <div className="thumbnail-image">
-                        <FileVisual file={file} thumbnail />
+                        <FileVisual
+                          file={file}
+                          thumbnail
+                          pixels={pixels}
+                          prefetch={row.end <= viewTop || row.start >= viewTop + size.height}
+                        />
                         {file.kind === 'RAW image' && <span className="raw-label">RAW</span>}
                       </div>
                       <div className="thumbnail-name">{file.name}</div>

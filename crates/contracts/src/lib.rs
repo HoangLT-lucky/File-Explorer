@@ -63,3 +63,5 @@ pub use jobs::*;
 
 pub mod browsing;
 pub use browsing::*;
+mod preview;
+pub use preview::*;

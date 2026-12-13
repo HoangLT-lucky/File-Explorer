@@ -4,6 +4,7 @@ export type JobFailure = "Cancelled" | "Transient" | "Permanent" | "WorkerPanick
 export type JobKind =
   | "DirectoryScan"
   | "Thumbnail"
+  | "Preview"
   | "Metadata"
   | "Copy"
   | "Move"

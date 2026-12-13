@@ -1,0 +1,85 @@
+use crate::thumbnail;
+use std::{
+    fs::File,
+    io::Read,
+    process::{Command, Stdio},
+    time::{Duration, Instant},
+};
+pub const DECODER_BUDGET: usize = 120 * 1024 * 1024;
+
+pub fn run(
+    file: Option<File>,
+    side: u16,
+    ext: &str,
+    mode: i32,
+    cancelled: impl Fn() -> bool,
+) -> Option<Vec<u8>> {
+    if cancelled() {
+        return None;
+    }
+    let helper;
+    let mut command = if matches!(mode, 4 | 5) || (cfg!(target_os = "macos") && mode >= 6) {
+        helper = thumbnail::media_helper().ok()?;
+        Command::new(&helper.1)
+    } else {
+        let mut command = Command::new(std::env::current_exe().ok()?);
+        command.arg("--thumbnail-worker");
+        command
+    };
+    let mut child = command
+        .args([&side.to_string(), &mode.to_string(), ext])
+        .env_clear()
+        .stdin(file.map_or_else(Stdio::null, Stdio::from))
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let stdout = child.stdout.take().expect("piped thumbnail output");
+    let limit = if side > 512 {
+        12 * 1024 * 1024
+    } else {
+        2 * 1024 * 1024
+    };
+    let reader = std::thread::Builder::new()
+        .name("thumbnail-output".into())
+        .spawn(move || {
+            let mut bytes = Vec::new();
+            stdout.take(limit as u64 + 1).read_to_end(&mut bytes).ok()?;
+            Some(bytes)
+        });
+    let deadline = Instant::now() + Duration::from_secs(4);
+    let ok = loop {
+        if reader.is_err()
+            || cancelled()
+            || Instant::now() >= deadline
+            || thumbnail::decoder_over_memory_limit(child.id(), DECODER_BUDGET as u64)
+        {
+            let _ = child.kill();
+            let _ = child.wait();
+            break false;
+        }
+        match child.try_wait() {
+            Ok(Some(status)) => break status.success(),
+            Ok(None) => std::thread::sleep(Duration::from_millis(3)),
+            Err(_) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break false;
+            }
+        }
+    };
+    let bytes = reader.ok()?.join().ok()??;
+    (ok && bytes.len() <= limit).then_some(bytes)
+}
+
+pub fn valid_png(bytes: &[u8], side: u16) -> bool {
+    if !(24..=12 * 1024 * 1024).contains(&bytes.len())
+        || !bytes.starts_with(b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR")
+    {
+        return false;
+    }
+    bytes[16..24].as_chunks::<4>().0.iter().all(|dimension| {
+        let n = u32::from_be_bytes(*dimension);
+        (1..=u32::from(side)).contains(&n)
+    })
+}

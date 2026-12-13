@@ -108,6 +108,9 @@ impl MemoryCache {
         for key in stale {
             self.invalidate(&key);
         }
+        self.enforce_limits();
+    }
+    fn enforce_limits(&mut self) {
         while self.stats.bytes > self.limit.bytes || self.stats.entries > self.limit.entries {
             if let Some((_, key)) = self.order.first_key_value() {
                 let key = key.clone();
@@ -123,6 +126,15 @@ impl MemoryCache {
         self.clear();
     }
     pub fn put(&mut self, key: Vec<u8>, fingerprint: Vec<u8>, value: Arc<[u8]>) {
+        self.put_for(key, fingerprint, value, self.limit.ttl);
+    }
+    pub(crate) fn put_for(
+        &mut self,
+        key: Vec<u8>,
+        fingerprint: Vec<u8>,
+        value: Arc<[u8]>,
+        ttl: Duration,
+    ) {
         self.invalidate(&key);
         // Include both key copies and per-entry overhead in accounting.
         let cost = value
@@ -133,7 +145,7 @@ impl MemoryCache {
         if cost > self.limit.bytes || self.limit.entries == 0 {
             return;
         }
-        let Some(expires) = Instant::now().checked_add(self.limit.ttl) else {
+        let Some(expires) = Instant::now().checked_add(ttl.min(self.limit.ttl)) else {
             return;
         };
         self.clock += 1;
@@ -150,7 +162,7 @@ impl MemoryCache {
         );
         self.stats.bytes += cost;
         self.stats.entries += 1;
-        self.cleanup();
+        self.enforce_limits();
     }
     pub fn get(&mut self, key: &[u8], fingerprint: &[u8]) -> Option<Arc<[u8]>> {
         if self
@@ -276,11 +288,23 @@ impl DiskThumbnailCache {
         Ok(())
     }
     pub fn invalidate(&mut self, key: &[u8]) -> StorageResult<()> {
-        self.stats.invalidations += self
+        let deleted = self
             .connection
-            .execute("DELETE FROM thumbnails WHERE key=?1", [key])
-            .map_err(sql_error)? as u64;
-        self.recount()
+            .prepare_cached("DELETE FROM thumbnails WHERE key=?1 RETURNING bytes")
+            .map_err(sql_error)?
+            .query_row([key], |row| row.get::<_, i64>(0))
+            .optional()
+            .map_err(sql_error)?;
+        if let Some(bytes) = deleted {
+            self.stats.entries -= 1;
+            self.stats.bytes = self
+                .stats
+                .bytes
+                .checked_sub(usize::try_from(bytes).map_err(|_| StorageError::Corrupt)?)
+                .ok_or(StorageError::Corrupt)?;
+            self.stats.invalidations += 1;
+        }
+        Ok(())
     }
     pub fn clear(&mut self) -> StorageResult<()> {
         self.stats.invalidations += self
@@ -299,14 +323,25 @@ impl DiskThumbnailCache {
             .execute("DELETE FROM thumbnails WHERE expires<=?1", [now()])
             .map_err(sql_error)? as u64;
         self.recount()?;
-        while self.stats.entries > self.limit.entries || self.stats.bytes > self.limit.bytes {
-            self.connection.execute("DELETE FROM thumbnails WHERE key=(SELECT key FROM thumbnails ORDER BY access,key LIMIT 1)",[]).map_err(sql_error)?;
-            self.stats.evictions += 1;
-            self.recount()?;
-        }
+        self.enforce_limits()?;
         self.connection
             .execute_batch("PRAGMA wal_checkpoint(TRUNCATE); PRAGMA incremental_vacuum;")
             .map_err(sql_error)?;
+        Ok(())
+    }
+    fn enforce_limits(&mut self) -> StorageResult<()> {
+        while self.stats.entries > self.limit.entries || self.stats.bytes > self.limit.bytes {
+            let bytes = self.connection.prepare_cached(
+                "DELETE FROM thumbnails WHERE key=(SELECT key FROM thumbnails ORDER BY access,key LIMIT 1) RETURNING bytes",
+            ).map_err(sql_error)?.query_row([], |row| row.get::<_, i64>(0)).map_err(sql_error)?;
+            self.stats.bytes = self
+                .stats
+                .bytes
+                .checked_sub(usize::try_from(bytes).map_err(|_| StorageError::Corrupt)?)
+                .ok_or(StorageError::Corrupt)?;
+            self.stats.entries -= 1;
+            self.stats.evictions += 1;
+        }
         Ok(())
     }
     pub fn put(&mut self, key: &[u8], fingerprint: &[u8], value: &[u8]) -> StorageResult<()> {
@@ -325,7 +360,9 @@ impl DiskThumbnailCache {
         }
         let digest = Sha256::digest(value).to_vec();
         self.connection.prepare_cached("INSERT INTO thumbnails VALUES (?1,?2,?3,?4,?5,?6,(SELECT coalesce(max(access),0)+1 FROM thumbnails))").map_err(sql_error)?.execute(params![key,fingerprint,value,digest,bytes as i64,now().saturating_add(self.limit.ttl.as_secs().min(i64::MAX as u64) as i64)]).map_err(sql_error)?;
-        self.cleanup()
+        self.stats.bytes += bytes;
+        self.stats.entries += 1;
+        self.enforce_limits()
     }
     pub fn get(&mut self, key: &[u8], fingerprint: &[u8]) -> StorageResult<Option<Arc<[u8]>>> {
         // Reject oversized/corrupt lengths in SQL before allocating the payload.

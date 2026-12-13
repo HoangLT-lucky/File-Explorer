@@ -14,3 +14,8 @@ pub use windows::WindowsPlatform as NativePlatform;
 
 mod filesystem;
 pub mod monitoring;
+
+pub mod thumbnail;
+
+pub mod preview;
+mod thumbnail_archive;

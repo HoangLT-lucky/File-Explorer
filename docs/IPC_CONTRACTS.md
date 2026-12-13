@@ -1,5 +1,9 @@
 # Typed IPC contracts
 
+> [Phase 13](PHASE13_VALIDATION.md) adds preview_request(PreviewRequest) returning PreviewView. Version 1 takes requestId, decimal snapshot, index and one-based page. The response includes format, capabilities, page count, optional text or rows and a safe error. The request ID identifies a window-scoped preview resource for raster or media responses. cancel_preview(FoundationRequest) cancels work and releases that resource. The task manager reports Preview jobs.
+
+> [Phase 12](PHASE12_VALIDATION.md) adds `thumbnail_request` with version, requestId, snapshot, index, pixels and prefetch. A ready response makes the PNG available once from the local `thumbnail` scheme using the request ID. `cancel_thumbnail` reuses the original request ID.
+
 > [Phase 11](PHASE11_VALIDATION.md) · The desktop sends `directory-changed` with up to four decimal snapshot ID strings to the owner and broadcasts `volumes-changed` with a unit payload. No new commands.
 
 > [Phase 10](PHASE10_VALIDATION.md) · The implemented file_operation command accepts version 1, requestId, action and optional snapshot plus indices and leaf names. Copy and cut save references. Planning returns a window-bound token, display paths, logical transfer size and conflicts. Execute consumes the token with indexed decisions and confirmation. Status, pause, resume, cancel, history and undo are separate actions. Plans expire after ten minutes.

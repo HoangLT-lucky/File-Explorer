@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 pub enum JobKind {
     DirectoryScan,
     Thumbnail,
+    Preview,
     Metadata,
     Copy,
     Move,

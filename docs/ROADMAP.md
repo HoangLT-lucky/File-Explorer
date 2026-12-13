@@ -1,5 +1,7 @@
 # Development roadmap and acceptance criteria
 
+> [Phase 13 · Universal File Preview](PHASE13_VALIDATION.md) implements the provider registry and native directory viewers. Release qualification still needs Windows runtime, codec corpus and assistive technology checks.
+
 > [Phase 11](PHASE11_VALIDATION.md) · Filesystem monitoring is implemented locally. Physical hot-plug and Windows runtime qualification remain open.
 
 > [Phase 10](PHASE10_VALIDATION.md) · Implementation covers the safe operations milestone. Native Windows, OS Trash, abrupt interruption and provider qualification remain open.

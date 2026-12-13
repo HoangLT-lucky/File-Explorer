@@ -601,6 +601,9 @@ summary::-webkit-details-marker {
   object-fit: cover;
   display: block;
 }
+.native-file-thumbnail {
+  object-fit: contain;
+}
 .file-visual.large {
   width: 100%;
   height: 100%;

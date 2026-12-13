@@ -1,0 +1,12 @@
+{
+  "platform": "darwin",
+  "architecture": "arm64",
+  "firstImageMs": 179,
+  "items": 2048,
+  "frames": 90,
+  "p95Ms": 18,
+  "over50Ms": 0,
+  "scrollStepPixels": 815,
+  "imageCache": "cold",
+  "nativeThumbnailResourceProbePassed": true
+}

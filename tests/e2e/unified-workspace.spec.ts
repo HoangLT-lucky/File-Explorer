@@ -1,17 +1,24 @@
 import { test, expect } from '@playwright/test';
+import { writeFile } from 'node:fs/promises';
 // Transport fixtures are test-only. The production gateway never substitutes file data.
-test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
+test.beforeEach(async ({ page }, testInfo) => {
+  await page.addInitScript((thumbnailFixture) => {
     const host = window as unknown as {
       isTauri: boolean;
       __TAURI_INTERNALS__: unknown;
       __TAURI_EVENT_PLUGIN_INTERNALS__: unknown;
+      thumbnailCalls: { request: string; index: number; prefetch: boolean }[];
+      thumbnailCancellations: string[];
     };
     host.isTauri = true;
+    host.thumbnailCalls = [];
+    host.thumbnailCancellations = [];
     const path = { Unix: [47, 102, 105, 120, 116, 117, 114, 101] };
-    const entries = Array.from({ length: 300 }, (_, index) => ({
+    const entries = Array.from({ length: thumbnailFixture ? 2048 : 300 }, (_, index) => ({
       id: `1:${index}`,
-      name: `Document ${String(index).padStart(3, '0')}.txt`,
+      name: thumbnailFixture
+        ? `Photo-${index}.${index % 2 ? 'arw' : 'jpeg'}`
+        : `Document ${String(index).padStart(3, '0')}.txt`,
       path: { Unix: [...path.Unix, 47, ...Array.from(String(index)).map((c) => c.charCodeAt(0))] },
       kind: 'File',
       bytes: String(1024 * (index + 1)),
@@ -22,6 +29,7 @@ test.beforeEach(async ({ page }) => {
     }));
     let scanned = false;
     host.__TAURI_INTERNALS__ = {
+      convertFileSrc: (token: string) => `/thumbnail-fixture/${token}`,
       transformCallback: () => 1,
       unregisterCallback: () => {},
       invoke: async (command: string, args: { request?: Record<string, unknown> } = {}) => {
@@ -89,6 +97,42 @@ test.beforeEach(async ({ page }) => {
           )
             return { done: true };
           throw new Error('Unexpected operation');
+        }
+        if (command === 'preview_request') {
+          const i = Number(request.index);
+          const common = {
+            kind: 'code',
+            extension: 'html',
+            pages: 1,
+            searchable: true,
+            zoom: true,
+            playback: false,
+          };
+          if (i === 1)
+            return { ...common, kind: 'pdf', pages: 2, extension: 'pdf', searchable: false };
+          if (i === 2)
+            return {
+              ...common,
+              kind: 'properties',
+              error: 'No safe preview is available for this format.',
+            };
+          return {
+            ...common,
+            text: '<script>document.title="changed"</script> needle ' + i + ' needle',
+          };
+        }
+        if (command === 'thumbnail_request' && thumbnailFixture) {
+          host.thumbnailCalls.push({
+            request: String(request.requestId),
+            index: Number(request.index),
+            prefetch: Boolean(request.prefetch),
+          });
+          await new Promise((resolve) => setTimeout(resolve, 70));
+          return true;
+        }
+        if (command === 'cancel_thumbnail' && thumbnailFixture) {
+          host.thumbnailCancellations.push(String(request.requestId));
+          return null;
         }
         if (command === 'browse_directory') {
           const filtered = entries.filter((e) =>
@@ -180,7 +224,7 @@ test.beforeEach(async ({ page }) => {
       },
     };
     host.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
-  });
+  }, testInfo.title.includes('thumbnail scroll'));
   await page.goto('/');
   await expect(page.getByRole('grid', { name: 'Files' })).toBeVisible();
 });
@@ -373,4 +417,123 @@ test('permanent deletion requires plan review and explicit confirmation in fixtu
   await dialog.getByRole('textbox').fill('DELETE');
   await execute.click();
   await expect(dialog.getByText(/Operation finished/)).toBeVisible();
+});
+
+test('thumbnail scroll keeps visible work ahead of prefetch and cancels offscreen work', async ({
+  page,
+  browserName,
+}) => {
+  await page.route('**/thumbnail-fixture/*', (route) =>
+    route.fulfill({
+      contentType: 'image/png',
+      body: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aPucAAAAASUVORK5CYII=',
+        'base64',
+      ),
+    }),
+  );
+  await page.getByRole('combobox', { name: 'View mode', exact: true }).selectOption('grid');
+  const grid = page.getByRole('grid', { name: 'Files' });
+  await expect(grid.locator('img[src*="thumbnail-fixture"]').first()).toBeVisible();
+  const initial = await page.evaluate(() => {
+    const host = window as unknown as { thumbnailCalls: { prefetch: boolean }[] };
+    return host.thumbnailCalls.slice(0, 4);
+  });
+  expect(initial).toHaveLength(4);
+  expect(initial.every((item) => !item.prefetch)).toBe(true);
+  const frames = await grid.evaluate(async (element) => {
+    const durations: number[] = [];
+    let before = performance.now();
+    for (let frame = 0; frame < 90; frame++) {
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame((now) => {
+          durations.push(now - before);
+          before = now;
+          element.scrollTop =
+            (frame * 815) % Math.max(1, element.scrollHeight - element.clientHeight);
+          resolve();
+        }),
+      );
+    }
+    return durations.sort((a, b) => a - b);
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const host = window as unknown as { thumbnailCancellations: string[] };
+        return host.thumbnailCancellations.length;
+      }),
+    )
+    .toBeGreaterThan(0);
+  expect(await grid.locator('[data-file-index]').count()).toBeLessThan(200);
+  await expect(grid.locator('img[src*="thumbnail-fixture"]').first()).toBeVisible();
+  const metrics = {
+    browserName,
+    frames: frames.length,
+    p95Ms: frames[Math.ceil(frames.length * 0.95) - 1],
+    over50Ms: frames.filter((frame) => frame > 50).length,
+    workload: '2048 entries, 70 ms injected thumbnail response latency',
+  };
+  await writeFile(`artifacts/phase12-scroll-${browserName}.json`, JSON.stringify(metrics, null, 2));
+});
+
+test('universal preview uses selection, safe search, paging, full screen and focus restoration', async ({
+  page,
+}) => {
+  await page.route('**/thumbnail-fixture/*', (route) =>
+    route.fulfill({
+      contentType: 'image/png',
+      body: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',
+        'base64',
+      ),
+    }),
+  );
+  const grid = page.getByRole('grid', { name: 'Files' });
+  await grid.focus();
+  await page.keyboard.press('Home');
+  const panel = page.getByRole('complementary', { name: 'Preview and properties' });
+  await expect(panel.locator('pre')).toContainText('<script>');
+  await expect(panel.locator('script')).toHaveCount(0);
+  await page.keyboard.press('Space');
+  const modal = page.getByRole('dialog', { name: 'Quick preview' });
+  await expect(modal).toBeVisible();
+  await expect(modal.locator('.syntax-keyword').first()).toBeVisible();
+  await modal.getByLabel('Zoom in').click();
+  await expect(modal.getByLabel('Reset zoom')).toHaveText('125%');
+  const find = modal.getByRole('searchbox');
+  await find.fill('needle');
+  await find.press('Enter');
+  await expect(modal.getByText('2 / 2')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('preview.png') });
+  await find.press('Space');
+  await expect(modal).toBeVisible();
+  await modal.getByRole('button', { name: 'Full screen', exact: true }).click();
+  await expect(modal).toHaveClass(/preview-full/);
+  await page.keyboard.press('Escape');
+  await expect(modal).not.toHaveClass(/preview-full/);
+  await modal.getByLabel('Next file').click();
+  await expect(modal.getByText('Page 1 / 2')).toBeVisible();
+  await modal.getByLabel('Next page').click();
+  await expect(modal.getByText('Page 2 / 2')).toBeVisible();
+  await modal.getByLabel('Next file').click();
+  await expect(modal.getByText(/No safe preview/)).toBeVisible();
+  await modal.locator('summary').click();
+  await expect(modal.getByText('Logical size')).toBeVisible();
+  await modal.getByLabel('Previous file').click();
+  await expect(modal.getByText('Page 1 / 2')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(grid).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(modal).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(modal).toHaveCount(0);
+  await grid.press('End');
+  await expect(panel.locator('pre')).toContainText('needle 299');
+  await grid.press('Space');
+  await page.keyboard.press('ArrowLeft');
+  await expect(modal.locator('pre')).toContainText('needle 298');
+  await page.keyboard.press('ArrowRight');
+  await expect(modal.locator('pre')).toContainText('needle 299');
+  await expect(modal.getByLabel('Next file')).toBeDisabled();
 });

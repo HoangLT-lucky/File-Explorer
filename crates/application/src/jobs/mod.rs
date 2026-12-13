@@ -17,6 +17,7 @@ pub struct JobId(pub u64);
 pub enum JobKind {
     DirectoryScan,
     Thumbnail,
+    Preview,
     Metadata,
     Copy,
     Move,
@@ -112,6 +113,7 @@ impl JobSpec {
     pub fn new(kind: JobKind) -> Self {
         let resources = match kind {
             JobKind::Thumbnail
+            | JobKind::Preview
             | JobKind::Hash
             | JobKind::DuplicateDetection
             | JobKind::ArchiveExtraction => vec![ResourceClass::Cpu, ResourceClass::DiskIo],
@@ -325,7 +327,9 @@ impl JobManager {
     }
     pub fn submit(&self, mut spec: JobSpec, task: impl JobTask) -> Result<JobId, AppError> {
         for required in match spec.kind {
-            JobKind::Thumbnail => &[ResourceClass::Cpu, ResourceClass::DiskIo][..],
+            JobKind::Thumbnail | JobKind::Preview => {
+                &[ResourceClass::Cpu, ResourceClass::DiskIo][..]
+            }
             JobKind::SearchIndex | JobKind::DiskUsage => &[ResourceClass::DiskIo][..],
             _ => &[],
         } {

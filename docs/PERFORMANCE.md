@@ -1,5 +1,9 @@
 # Performance requirements and measurement plan
 
+> [Phase 13 measurements](PHASE13_VALIDATION.md) include provider latency and process high-water marks for bounded text, tables and PDF pages. Media delivery uses single ranges capped at 2 MiB.
+
+> [Phase 12](PHASE12_VALIDATION.md) measured native thumbnail processing on 2,048 JPEG/RAW entries and browser fixture scrolling separately. The macOS native benchmark is available as `pnpm thumbnail:bench`.
+
 > [Phase 11](PHASE11_VALIDATION.md) · Six shared roots, constant-space native hint counters and a 4,096-entry detail limit bound watch state. Large roots still require enumeration.
 
 > [Phase 10](PHASE10_VALIDATION.md) · The transfer loop uses 256 KiB buffers and a bounded selection. Optimized fixture measurements and their scope are in the validation report.

@@ -10,7 +10,7 @@ import type { BrowsePage, ShellVolumes } from '@explorer/contracts';
 import { browseDirectory, loadVolumes, releaseDirectory } from '../gateway';
 import { FileCanvas, type FileView } from '../features/FileCanvas';
 import type { FileItem } from '../features/demo-data';
-import { nextSelection, type Selection } from '../features/selection';
+import { isSelected, nextSelection, type Selection } from '../features/selection';
 import { formatBytes } from '../features/file-format';
 import {
   breadcrumbs,
@@ -22,7 +22,23 @@ import {
   type FolderPreferences,
   type Location,
 } from '../features/explorer-model';
+const fileDateFormatter = new Intl.DateTimeFormat(undefined, {
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+  second: 'numeric',
+});
+
 export type NativeEntry = BrowsePage['entries'][number];
+export interface PreviewTarget {
+  snapshot: string;
+  index: number;
+  total: number;
+  entry: NativeEntry;
+  move: (step: number, abort: AbortSignal) => Promise<boolean>;
+}
 function savedLocations(key: string): Location[] {
   try {
     const values: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
@@ -71,7 +87,7 @@ export function NativeDirectory({
   location: string;
   query: string;
   gallery: boolean;
-  onInspect: (entry: NativeEntry | undefined) => void;
+  onInspect: (target: PreviewTarget | undefined, quick?: boolean) => void;
   onQueue: (entry: NativeEntry) => void;
   onRoot: (path: BrowsePage['path']) => void;
   initialPath?: BrowsePage['path'] | undefined;
@@ -347,8 +363,47 @@ export function NativeDirectory({
     signal,
     setError,
   );
-  const entry = busy || error ? undefined : cache.get(selection.focus);
-  useEffect(() => onInspect(entry), [entry, onInspect]);
+  const index = selection.focus;
+  const entry = busy || error || !isSelected(selection, index) ? undefined : cache.get(index);
+  const preview = useMemo<PreviewTarget | undefined>(() => {
+    if (!entry || !page) return;
+    return {
+      entry,
+      index,
+      total: page.total,
+      snapshot: page.snapshot,
+      move: async (step, abort) => {
+        for (
+          let i = index + step;
+          i >= 0 && i < page.total && !abort.aborted && !signal?.aborted;
+          i += step
+        ) {
+          let candidate = cache.get(i);
+          if (!candidate) {
+            const offset = step > 0 ? i : Math.max(0, i - 255);
+            const read = async (offset: number) =>
+              client.browseDirectory({ ...options, offset, snapshot: page.snapshot }, abort);
+            let result = await read(offset);
+            if (abort.aborted || signal?.aborted) return false;
+            if (!result.entries[i - offset]) result = await read(i);
+            if (abort.aborted || signal?.aborted) return false;
+            cache.put(result.offset, result.entries);
+            candidate = cache.get(i);
+            if (!candidate) throw new Error('Expired snapshot');
+          }
+          if (candidate.kind === 'File') {
+            setSelection((s) => nextSelection(s, i));
+            return true;
+          }
+        }
+        return false;
+      },
+    };
+  }, [entry, index, page, signal, cache, client, options]);
+  useEffect(() => onInspect(preview), [preview, onInspect]);
+  const quick = () => {
+    if (preview) onInspect(preview, true);
+  };
   const resolved = page ? { label: page.location, path: page.path } : target;
   const crumbs = breadcrumbs(resolved);
   const all = () =>
@@ -374,9 +429,10 @@ export function NativeDirectory({
     const extension =
       e.kind === 'Directory' ? '' : e.name.lastIndexOf('.') > 0 ? e.name.split('.').at(-1)! : '';
     const date = (t: number | null | undefined) =>
-      t == null ? 'Unknown' : new Date(t * 1000).toLocaleString();
+      t == null || !(Math.abs(t) <= 8.64e12) ? 'Unknown' : fileDateFormatter.format(t * 1000);
     return {
       id: i,
+      ...(page && e.kind !== 'Directory' ? { thumbnailSnapshot: page.snapshot } : {}),
       name: preferences.extensions || !extension ? e.name : e.name.slice(0, -extension.length - 1),
       kind: e.kind,
       bytes: Number(e.bytes ?? 0),
@@ -399,6 +455,7 @@ export function NativeDirectory({
   const open = (item: FileItem) => {
     const e = cache.get(item.id);
     if (e?.kind === 'Directory') navigate({ label: e.name, path: e.path }, 'child');
+    else if (e && item.id === index) quick();
   };
   const sort = (key: string) => {
     if (key === 'tag' || key === 'rating') return;
@@ -410,6 +467,7 @@ export function NativeDirectory({
   return (
     <section
       className="native-directory"
+      data-thumbnail-count={page?.total ?? 0}
       data-cache-entries={[...cache.pages.values()].reduce((n, p) => n + p.length, 0)}
       aria-label={gallery ? 'Gallery files' : 'Directory browser'}
       aria-busy={busy}
@@ -674,12 +732,12 @@ export function NativeDirectory({
           )}
           {preferences.view === 'gallery' && entry && (
             <div className="explorer-gallery-preview">
-              <FileVisual file={file(selection.focus)} thumbnail />
+              <FileVisual file={file(selection.focus)} thumbnail pixels={512} />
               <strong>{entry.name}</strong>
               <span>
                 {entry.kind} · {formatBytes(entry.bytes)}
               </span>
-              <span>Preview decoding is not available.</span>
+              <Button onClick={quick}>Quick preview</Button>
             </div>
           )}
           {page?.total ? (
@@ -694,6 +752,7 @@ export function NativeDirectory({
               selection={selection}
               select={(i, shift, toggle) => setSelection((s) => nextSelection(s, i, shift, toggle))}
               thumbnailSize={preferences.view === 'gallery' ? 220 : 160}
+              onPreview={quick}
               onOpen={open}
               onSort={sort}
               sort={preferences.sort}

@@ -1,5 +1,9 @@
 # Security and privacy architecture
 
+> [Phase 13](PHASE13_VALIDATION.md) limits preview reads to verified regular files in window-owned snapshots. Text, code and package data are inert. Playback is restricted to the local preview scheme. See [ADR 0015](adr/0015-universal-preview.md) for parser and sandbox boundaries.
+
+> [Phase 12](PHASE12_VALIDATION.md) authorizes thumbnail source handles from window-owned browse snapshots. macOS PDF and video use a signed App Sandbox helper. The confinement probe exercises input handles, outside paths, networking and child inheritance.
+
 > [Phase 11](PHASE11_VALIDATION.md) · Monitoring uses validated browse roots. Renderer messages contain opaque IDs and no filenames. Cache eviction excludes user records.
 
 > [Phase 10](PHASE10_VALIDATION.md) · Local main and workspace windows may request operations on their own browse snapshots. Permanent deletion needs typed confirmation. The journal contains sensitive local paths. No automatic replay, Trash fallback or unrestricted write-path IPC is provided. Path-based race limitations remain.

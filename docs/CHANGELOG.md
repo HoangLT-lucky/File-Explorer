@@ -1,5 +1,9 @@
 # Change log
 
+> [Phase 13](PHASE13_VALIDATION.md) · 2026-12-13 · Added Space preview, a live inspector, full screen, file and PDF navigation, text search, syntax highlighting, tables, archive listings and local media playback.
+
+> [Phase 12](PHASE12_VALIDATION.md) · 2026-12-13 · Added native grid and gallery thumbnails, visible priority, cancellation, two cache tiers and scoped local image delivery.
+
 > [Phase 11](PHASE11_VALIDATION.md) · 2026-12-12 · Added bounded native directory watches, reconciliation, derived-cache invalidation and drive-list refresh.
 
 > [Phase 10](PHASE10_VALIDATION.md) · 2026-12-12 · Added planned file operations with staged verification, conflict resolution, progress controls, local journaling and validated restore receipts.

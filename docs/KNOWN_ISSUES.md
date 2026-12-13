@@ -1,5 +1,9 @@
 # Architectural risks, limitations and decision gates
 
+> [Phase 13](PHASE13_VALIDATION.md) adds bounded preview providers. Office fidelity is limited to text and cached cells. PDFs are raster-only. Media and modern image codecs vary by installation. Windows runtime, helper confinement and accessibility qualification remain open.
+
+> [Phase 12](PHASE12_VALIDATION.md) leaves Windows runtime qualification and Windows PDF and video previews open. Some installed codecs use larger working surfaces. The renderer stress test exceeded the p95 frame budget.
+
 > [Phase 11](PHASE11_VALIDATION.md) · Active browse roots now reconcile changes. Mount polling can miss short transitions. Full-text reindexing, physical media and Windows qualification remain open.
 
 > [Phase 10](PHASE10_VALIDATION.md) · In-process clipboard and undo receipts expire with the session. Interrupted siblings require manual reconciliation. Provider metadata fidelity, hostile path races and native Windows behavior need further verification.
