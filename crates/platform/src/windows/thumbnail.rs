@@ -104,7 +104,7 @@ fn limits() -> windows::core::Result<OwnedHandle> {
     }
 }
 
-fn orientation(frame: &IWICBitmapFrameDecode) -> WICBitmapTransformOptions {
+fn orientation(frame: &IWICBitmapFrameDecode) -> u32 {
     // SAFETY: PROPVARIANT values are initialized by WIC and released with the corresponding API.
     let value = unsafe {
         frame.GetMetadataQueryReader().ok().and_then(|reader| {
@@ -121,26 +121,110 @@ fn orientation(frame: &IWICBitmapFrameDecode) -> WICBitmapTransformOptions {
             None
         })
     };
+    value.filter(|n| (1..=8).contains(n)).unwrap_or(1)
+}
+
+fn transform(value: u32) -> WICBitmapTransformOptions {
     match value {
-        Some(2) => WICBitmapTransformFlipHorizontal,
-        Some(3) => WICBitmapTransformRotate180,
-        Some(4) => WICBitmapTransformFlipVertical,
-        Some(5) => WICBitmapTransformOptions(
+        2 => WICBitmapTransformFlipHorizontal,
+        3 => WICBitmapTransformRotate180,
+        4 => WICBitmapTransformFlipVertical,
+        5 => WICBitmapTransformOptions(
             WICBitmapTransformRotate90.0 | WICBitmapTransformFlipHorizontal.0,
         ),
-        Some(6) => WICBitmapTransformRotate90,
-        Some(7) => WICBitmapTransformOptions(
+        6 => WICBitmapTransformRotate90,
+        7 => WICBitmapTransformOptions(
             WICBitmapTransformRotate270.0 | WICBitmapTransformFlipHorizontal.0,
         ),
-        Some(8) => WICBitmapTransformRotate270,
+        8 => WICBitmapTransformRotate270,
         _ => WICBitmapTransformRotate0,
     }
+}
+
+fn fields(frame: &IWICBitmapFrameDecode) -> Vec<(&'static str, &'static str, String)> {
+    use windows::Win32::System::Com::StructuredStorage::PropVariantToString;
+    let mut fields = Vec::new();
+    // SAFETY: bounded output buffer and one cleared PROPVARIANT per query.
+    unsafe {
+        let Ok(reader) = frame.GetMetadataQueryReader() else {
+            return fields;
+        };
+        for (group, label, path) in [
+            ("EXIF", "Make", "/ifd/{ushort=271}"),
+            ("EXIF", "Model", "/ifd/{ushort=272}"),
+            ("EXIF", "Date taken", "/ifd/exif/{ushort=36867}"),
+            ("EXIF", "ISO", "/ifd/exif/{ushort=34855}"),
+            ("EXIF", "Lens", "/ifd/exif/{ushort=42036}"),
+            ("IPTC", "Caption", "/app13/irb/8bimiptc/iptc/Caption"),
+            ("IPTC", "Byline", "/app13/irb/8bimiptc/iptc/ByLine"),
+            ("IPTC", "City", "/app13/irb/8bimiptc/iptc/City"),
+            (
+                "IPTC",
+                "Copyright",
+                "/app13/irb/8bimiptc/iptc/CopyrightNotice",
+            ),
+            ("XMP", "Rating", "/xmp/xmp:Rating"),
+            ("XMP", "Creator tool", "/xmp/xmp:CreatorTool"),
+            ("XMP", "Label", "/xmp/xmp:Label"),
+            ("XMP", "Date created", "/xmp/xmp:CreateDate"),
+            ("XMP", "Headline", "/xmp/photoshop:Headline"),
+        ] {
+            for prefix in ["", "/app1"] {
+                let query: Vec<u16> = format!("{prefix}{path}\0").encode_utf16().collect();
+                let mut val = PROPVARIANT::default();
+                let mut buffer = [0u16; 257];
+                let ok = reader
+                    .GetMetadataByName(PCWSTR(query.as_ptr()), &mut val)
+                    .and_then(|()| PropVariantToString(&val, &mut buffer))
+                    .is_ok();
+                let _ = PropVariantClear(&mut val);
+                if ok {
+                    let end = buffer.iter().position(|&u| u == 0).unwrap_or(256);
+                    fields.push((group, label, String::from_utf16_lossy(&buffer[..end])));
+                    break;
+                }
+            }
+        }
+    }
+    fields
+}
+
+fn histogram(rgba: &[u8]) -> Vec<Vec<u32>> {
+    let mut bins = vec![vec![0; 256]; 4];
+    for p in rgba.as_chunks::<4>().0.iter().filter(|p| p[3] != 0) {
+        for c in 0..3 {
+            bins[c][p[c] as usize] += 1;
+        }
+        bins[3]
+            [(2126 * p[0] as usize + 7152 * p[1] as usize + 722 * p[2] as usize + 5000) / 10000] +=
+            1;
+    }
+    bins
+}
+
+fn image_region(args: &str) -> io::Result<[u32; 4]> {
+    let parts: Vec<u32> = args
+        .split('-')
+        .map(str::parse)
+        .collect::<Result<_, _>>()
+        .map_err(io::Error::other)?;
+    if let [raw, x, y, sample] = parts[..]
+        && raw <= 1
+        && x < 128
+        && y < 128
+        && sample <= 64
+        && (sample == 0 || sample.is_power_of_two())
+    {
+        return Ok([raw, x, y, sample]);
+    }
+    Err(io::ErrorKind::InvalidInput.into())
 }
 
 fn decode(
     side: u32,
     raw: bool,
     embedded: Option<&[u8]>,
+    viewer: Option<[u32; 4]>,
 ) -> windows::core::Result<(u32, u32, Vec<u8>)> {
     // SAFETY: COM is already initialized. The inherited handle and COM interfaces live
     // through decoding. WIC writes only into the bounded RGBA output allocated below.
@@ -150,7 +234,14 @@ fn decode(
         let handle = GetStdHandle(STD_INPUT_HANDLE)?;
         let mut length = 0;
         GetFileSizeEx(handle, &mut length)?;
-        if GetFileType(handle) != FILE_TYPE_DISK || !(1..=512 * 1024 * 1024).contains(&length) {
+        if GetFileType(handle) != FILE_TYPE_DISK
+            || !(1..=if viewer.is_some() {
+                2147483648
+            } else {
+                512 * 1024 * 1024
+            })
+                .contains(&length)
+        {
             return Err(windows::core::Error::from(E_INVALIDARG));
         }
         let decoder = if let Some(bytes) = embedded {
@@ -179,21 +270,57 @@ fn decode(
         {
             return Err(windows::core::Error::from(E_INVALIDARG));
         }
-        let (source, transform): (IWICBitmapSource, _) = if raw {
-            (decoder.GetThumbnail()?, WICBitmapTransformRotate0)
+        let frame = decoder.GetFrame(0)?;
+        let orientation = if raw { 1 } else { orientation(&frame) };
+        let mut source: IWICBitmapSource = if raw {
+            decoder.GetThumbnail()?
         } else {
-            let frame = decoder.GetFrame(0)?;
-            (frame.cast()?, orientation(&frame))
+            frame.cast()?
+        };
+        let transform = if viewer.is_some() {
+            WICBitmapTransformRotate0
+        } else {
+            transform(orientation)
         };
         let (mut w, mut h) = (0u32, 0u32);
         source.GetSize(&mut w, &mut h)?;
-        if !((1..=32000).contains(&w) && (1..=32000).contains(&h))
-            || u64::from(w) * u64::from(h) > 64_000_000
+        let (limit, pixels) = if viewer.is_some() {
+            (131072, 200_000_000)
+        } else {
+            (32000, 64_000_000)
+        };
+        if !((1..=limit).contains(&w) && (1..=limit).contains(&h))
+            || u64::from(w) * u64::from(h) > pixels
         {
             return Err(windows::core::Error::from(E_INVALIDARG));
         }
-        let width = (w * side / w.max(h).max(side)).max(1);
-        let height = (h * side / w.max(h).max(side)).max(1);
+        let (original_width, original_height) = (w, h);
+        let [_, x, y, sample] = viewer.unwrap_or_default();
+        let (width, height) = if sample > 0 {
+            let span = 1024 * sample;
+            let (left, top) = (x * span, y * span);
+            if left >= w || top >= h {
+                return Err(E_INVALIDARG.into());
+            }
+            let (cw, ch) = (span.min(w - left), span.min(h - top));
+            let clip = factory.CreateBitmapClipper()?;
+            clip.Initialize(
+                &source,
+                &WICRect {
+                    X: left as i32,
+                    Y: top as i32,
+                    Width: cw as i32,
+                    Height: ch as i32,
+                },
+            )?;
+            source = clip.cast()?;
+            (cw.div_ceil(sample), ch.div_ceil(sample))
+        } else {
+            (
+                (w * side / w.max(h).max(side)).max(1),
+                (h * side / w.max(h).max(side)).max(1),
+            )
+        };
         let scaler = factory.CreateBitmapScaler()?;
         scaler.Initialize(&source, width, height, WICBitmapInterpolationModeFant)?;
         let rotator = factory.CreateBitmapFlipRotator()?;
@@ -202,9 +329,35 @@ fn decode(
         if w == 0 || h == 0 || w > side || h > side {
             return Err(windows::core::Error::from(E_INVALIDARG));
         }
+        let mut profile = "Unknown or unsupported · codec output";
+        let mut raster: IWICBitmapSource = rotator.cast()?;
+        if viewer.is_some() && !raw {
+            let input = factory.CreateColorContext()?;
+            let mut count = 0;
+            if frame
+                .GetColorContexts(&mut [Some(input.clone())], &mut count)
+                .is_ok()
+                && count > 0
+            {
+                let output = factory.CreateColorContext()?;
+                let managed = factory.CreateColorTransformer()?;
+                if output.InitializeFromExifColorSpace(1).is_ok()
+                    && managed
+                        .Initialize(&raster, &input, &output, &GUID_WICPixelFormat32bppRGBA)
+                        .is_ok()
+                {
+                    profile = match input.GetExifColorSpace() {
+                        Ok(1) => "sRGB",
+                        Ok(2) => "Adobe RGB → sRGB",
+                        _ => "Embedded profile → sRGB",
+                    };
+                    raster = managed.cast()?;
+                }
+            }
+        }
         let converter = factory.CreateFormatConverter()?;
         converter.Initialize(
-            &rotator,
+            &raster,
             &GUID_WICPixelFormat32bppRGBA,
             WICBitmapDitherTypeNone,
             None,
@@ -213,6 +366,13 @@ fn decode(
         )?;
         let mut rgba = vec![0; (w * h * 4) as usize];
         converter.CopyPixels(ptr::null(), w * 4, &mut rgba)?;
+        if viewer.is_some() && sample == 0 {
+            let info = serde_json::json!({"width":original_width,"height":original_height,
+                "raw":raw,"orientation":orientation,"profile":profile,"fields":fields(&frame),
+                "histogram":histogram(&rgba)});
+            writeln!(io::stdout().lock(), "{info}")
+                .map_err(|_| windows::core::Error::from(E_FAIL))?;
+        }
         Ok((w, h, rgba))
     }
 }
@@ -236,7 +396,9 @@ pub fn run(side: u32, mode: i32, extension: &str) -> io::Result<()> {
     } else {
         None
     };
-    let (w, h, rgba) = decode(side, mode == 1, embedded.as_deref()).map_err(io::Error::other)?;
+    let viewer = (mode == 8).then(|| image_region(extension)).transpose()?;
+    let raw = mode == 1 || viewer.is_some_and(|r| r[0] == 1);
+    let (w, h, rgba) = decode(side, raw, embedded.as_deref(), viewer).map_err(io::Error::other)?;
     png(w, h, &rgba)
 }
 

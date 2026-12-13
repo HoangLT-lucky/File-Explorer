@@ -966,6 +966,7 @@ dependencies = [
  "objc2-foundation",
  "png",
  "quick-xml",
+ "serde_json",
  "tempfile",
  "unicode-normalization",
  "windows 0.101.0",

@@ -1,4 +1,5 @@
 //! Snapshot-scoped preview broker. Only PNG and validated media leave via the scheme.
+mod image;
 use crate::{
     api_error,
     browsing::BrowseState,
@@ -7,7 +8,7 @@ use crate::{
 use explorer_application::{
     AppError,
     filesystem::{FileKind, FilesystemEngine},
-    jobs::{JobContext, JobId, JobKind, JobManager, JobSpec, Priority, Step},
+    jobs::{JobContext, JobId, JobKind, JobManager, JobSpec, Priority, ResourceClass, Step},
     platform::Knowledge,
     preview::{Content, Failure, Input, Result as PreviewResult},
     validate_request,
@@ -66,6 +67,7 @@ enum Data {
 
 #[derive(Default)]
 pub struct Previews {
+    decoder: preview::worker::ImageWorker,
     slots: Mutex<HashMap<Key, Slot>>,
     reads: AtomicUsize,
 }
@@ -137,20 +139,38 @@ impl Target {
         &self,
         app: &tauri::AppHandle,
         page: u32,
+        image: Option<&explorer_contracts::ImageRequest>,
         cancelled: &dyn Fn() -> bool,
     ) -> PreviewResult<(PreviewView, Option<Resource>)> {
         let (mut file, extension) = self.open(app)?;
         let observed = version(&file).ok_or(Failure::Unavailable)?;
         let provider = preview::detect(&extension)?;
         let caps = provider.capabilities();
-        let content = provider.generate(&mut Input {
-            file: &mut file,
-            extension: &extension,
-            page,
-            cancelled,
-        })?;
+        let (content, info) = if let Some(request) = image {
+            if caps.kind != "image" || page != 1 {
+                return Err(Failure::Invalid);
+            }
+            image::render(
+                &app.state::<Arc<Previews>>().decoder,
+                file,
+                &extension,
+                request,
+                cancelled,
+            )?
+        } else {
+            (
+                provider.generate(&mut Input {
+                    file: &mut file,
+                    extension: &extension,
+                    page,
+                    cancelled,
+                })?,
+                None,
+            )
+        };
         self.current(app, &observed)?;
         let mut view = PreviewView {
+            image: info,
             kind: caps.kind.into(),
             extension,
             searchable: caps.searchable,
@@ -198,6 +218,7 @@ fn fallback(error: Failure) -> PreviewView {
         }
     };
     PreviewView {
+        image: None,
         kind: "properties".into(),
         extension: String::new(),
         searchable: false,
@@ -235,7 +256,13 @@ pub async fn preview_request(
     let app = window.app_handle().clone();
     let (send, receive) = mpsc::sync_channel(1);
     let mut spec = JobSpec::new(JobKind::Preview);
-    spec.priority = Priority::Interactive;
+    spec.priority = if request.image.as_ref().is_some_and(|r| r.prefetch) {
+        // One speculative decoder leaves a CPU and disk slot for visible work.
+        spec.resources.push(ResourceClass::Memory);
+        Priority::Background
+    } else {
+        Priority::Interactive
+    };
     spec.memory_bytes = preview::worker::DECODER_BUDGET;
     let id = {
         let mut slots = state
@@ -251,8 +278,9 @@ pub async fn preview_request(
         }
         let id = jobs
             .submit(spec, move |context: &JobContext| {
-                let result =
-                    target.generate(&app, request.page, &|| context.cancellation.is_cancelled());
+                let result = target.generate(&app, request.page, request.image.as_ref(), &|| {
+                    context.cancellation.is_cancelled()
+                });
                 let _ = send.send(if context.cancellation.is_cancelled() {
                     Err(Failure::Cancelled)
                 } else {

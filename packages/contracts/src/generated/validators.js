@@ -8700,6 +8700,7 @@ const schema42 = {
   properties: {
     error: { type: ['string', 'null'] },
     extension: { type: 'string' },
+    image: { anyOf: [{ $ref: '#/definitions/ImageInfo' }, { type: 'null' }] },
     kind: { type: 'string' },
     pages: { type: 'integer', format: 'uint32', minimum: 0 },
     playback: { type: 'boolean' },
@@ -8713,6 +8714,85 @@ const schema42 = {
   },
   additionalProperties: false,
   required: ['kind', 'extension', 'searchable', 'zoom', 'playback', 'pages'],
+  definitions: {
+    ImageInfo: {
+      type: 'object',
+      properties: {
+        fields: {
+          type: 'array',
+          items: {
+            type: 'array',
+            items: [{ type: 'string' }, { type: 'string' }, { type: 'string' }],
+            maxItems: 3,
+            minItems: 3,
+          },
+        },
+        height: { type: 'integer', format: 'uint32', minimum: 0 },
+        histogram: {
+          type: 'array',
+          items: {
+            type: 'array',
+            items: { type: 'integer', format: 'uint32', minimum: 0 },
+          },
+        },
+        orientation: {
+          type: 'integer',
+          format: 'uint8',
+          maximum: 255,
+          minimum: 0,
+        },
+        profile: { type: 'string' },
+        raw: { type: 'boolean' },
+        width: { type: 'integer', format: 'uint32', minimum: 0 },
+      },
+      additionalProperties: false,
+      required: [
+        'width',
+        'height',
+        'orientation',
+        'profile',
+        'fields',
+        'histogram',
+        'raw',
+      ],
+    },
+  },
+};
+const schema43 = {
+  type: 'object',
+  properties: {
+    fields: {
+      type: 'array',
+      items: {
+        type: 'array',
+        items: [{ type: 'string' }, { type: 'string' }, { type: 'string' }],
+        maxItems: 3,
+        minItems: 3,
+      },
+    },
+    height: { type: 'integer', format: 'uint32', minimum: 0 },
+    histogram: {
+      type: 'array',
+      items: {
+        type: 'array',
+        items: { type: 'integer', format: 'uint32', minimum: 0 },
+      },
+    },
+    orientation: { type: 'integer', format: 'uint8', maximum: 255, minimum: 0 },
+    profile: { type: 'string' },
+    raw: { type: 'boolean' },
+    width: { type: 'integer', format: 'uint32', minimum: 0 },
+  },
+  additionalProperties: false,
+  required: [
+    'width',
+    'height',
+    'orientation',
+    'profile',
+    'fields',
+    'histogram',
+    'raw',
+  ],
 };
 function validate36(
   data,
@@ -8798,216 +8878,889 @@ function validate36(
               var valid0 = true;
             }
             if (valid0) {
-              if (data.kind !== undefined) {
+              if (data.image !== undefined) {
+                let data2 = data.image;
                 const _errs6 = errors;
-                if (typeof data.kind !== 'string') {
-                  validate36.errors = [
-                    {
-                      instancePath: instancePath + '/kind',
-                      schemaPath: '#/properties/kind/type',
+                const _errs7 = errors;
+                let valid1 = false;
+                const _errs8 = errors;
+                const _errs9 = errors;
+                if (errors === _errs9) {
+                  if (
+                    data2 &&
+                    typeof data2 == 'object' &&
+                    !Array.isArray(data2)
+                  ) {
+                    let missing1;
+                    if (
+                      (data2.width === undefined && (missing1 = 'width')) ||
+                      (data2.height === undefined && (missing1 = 'height')) ||
+                      (data2.orientation === undefined &&
+                        (missing1 = 'orientation')) ||
+                      (data2.profile === undefined && (missing1 = 'profile')) ||
+                      (data2.fields === undefined && (missing1 = 'fields')) ||
+                      (data2.histogram === undefined &&
+                        (missing1 = 'histogram')) ||
+                      (data2.raw === undefined && (missing1 = 'raw'))
+                    ) {
+                      const err0 = {
+                        instancePath: instancePath + '/image',
+                        schemaPath: '#/definitions/ImageInfo/required',
+                        keyword: 'required',
+                        params: { missingProperty: missing1 },
+                        message:
+                          "must have required property '" + missing1 + "'",
+                      };
+                      if (vErrors === null) {
+                        vErrors = [err0];
+                      } else {
+                        vErrors.push(err0);
+                      }
+                      errors++;
+                    } else {
+                      const _errs11 = errors;
+                      for (const key1 in data2) {
+                        if (!(
+                          key1 === 'fields' ||
+                          key1 === 'height' ||
+                          key1 === 'histogram' ||
+                          key1 === 'orientation' ||
+                          key1 === 'profile' ||
+                          key1 === 'raw' ||
+                          key1 === 'width'
+                        )) {
+                          const err1 = {
+                            instancePath: instancePath + '/image',
+                            schemaPath:
+                              '#/definitions/ImageInfo/additionalProperties',
+                            keyword: 'additionalProperties',
+                            params: { additionalProperty: key1 },
+                            message: 'must NOT have additional properties',
+                          };
+                          if (vErrors === null) {
+                            vErrors = [err1];
+                          } else {
+                            vErrors.push(err1);
+                          }
+                          errors++;
+                          break;
+                        }
+                      }
+                      if (_errs11 === errors) {
+                        if (data2.fields !== undefined) {
+                          let data3 = data2.fields;
+                          const _errs12 = errors;
+                          if (errors === _errs12) {
+                            if (Array.isArray(data3)) {
+                              var valid4 = true;
+                              const len0 = data3.length;
+                              for (let i0 = 0; i0 < len0; i0++) {
+                                let data4 = data3[i0];
+                                const _errs14 = errors;
+                                if (errors === _errs14) {
+                                  if (Array.isArray(data4)) {
+                                    if (data4.length > 3) {
+                                      const err2 = {
+                                        instancePath:
+                                          instancePath + '/image/fields/' + i0,
+                                        schemaPath:
+                                          '#/definitions/ImageInfo/properties/fields/items/maxItems',
+                                        keyword: 'maxItems',
+                                        params: { limit: 3 },
+                                        message:
+                                          'must NOT have more than 3 items',
+                                      };
+                                      if (vErrors === null) {
+                                        vErrors = [err2];
+                                      } else {
+                                        vErrors.push(err2);
+                                      }
+                                      errors++;
+                                    } else {
+                                      if (data4.length < 3) {
+                                        const err3 = {
+                                          instancePath:
+                                            instancePath +
+                                            '/image/fields/' +
+                                            i0,
+                                          schemaPath:
+                                            '#/definitions/ImageInfo/properties/fields/items/minItems',
+                                          keyword: 'minItems',
+                                          params: { limit: 3 },
+                                          message:
+                                            'must NOT have fewer than 3 items',
+                                        };
+                                        if (vErrors === null) {
+                                          vErrors = [err3];
+                                        } else {
+                                          vErrors.push(err3);
+                                        }
+                                        errors++;
+                                      } else {
+                                        const len1 = data4.length;
+                                        if (len1 > 0) {
+                                          const _errs16 = errors;
+                                          if (typeof data4[0] !== 'string') {
+                                            const err4 = {
+                                              instancePath:
+                                                instancePath +
+                                                '/image/fields/' +
+                                                i0 +
+                                                '/0',
+                                              schemaPath:
+                                                '#/definitions/ImageInfo/properties/fields/items/items/0/type',
+                                              keyword: 'type',
+                                              params: { type: 'string' },
+                                              message: 'must be string',
+                                            };
+                                            if (vErrors === null) {
+                                              vErrors = [err4];
+                                            } else {
+                                              vErrors.push(err4);
+                                            }
+                                            errors++;
+                                          }
+                                          var valid5 = _errs16 === errors;
+                                        }
+                                        if (valid5) {
+                                          if (len1 > 1) {
+                                            const _errs18 = errors;
+                                            if (typeof data4[1] !== 'string') {
+                                              const err5 = {
+                                                instancePath:
+                                                  instancePath +
+                                                  '/image/fields/' +
+                                                  i0 +
+                                                  '/1',
+                                                schemaPath:
+                                                  '#/definitions/ImageInfo/properties/fields/items/items/1/type',
+                                                keyword: 'type',
+                                                params: { type: 'string' },
+                                                message: 'must be string',
+                                              };
+                                              if (vErrors === null) {
+                                                vErrors = [err5];
+                                              } else {
+                                                vErrors.push(err5);
+                                              }
+                                              errors++;
+                                            }
+                                            var valid5 = _errs18 === errors;
+                                          }
+                                          if (valid5) {
+                                            if (len1 > 2) {
+                                              const _errs20 = errors;
+                                              if (
+                                                typeof data4[2] !== 'string'
+                                              ) {
+                                                const err6 = {
+                                                  instancePath:
+                                                    instancePath +
+                                                    '/image/fields/' +
+                                                    i0 +
+                                                    '/2',
+                                                  schemaPath:
+                                                    '#/definitions/ImageInfo/properties/fields/items/items/2/type',
+                                                  keyword: 'type',
+                                                  params: { type: 'string' },
+                                                  message: 'must be string',
+                                                };
+                                                if (vErrors === null) {
+                                                  vErrors = [err6];
+                                                } else {
+                                                  vErrors.push(err6);
+                                                }
+                                                errors++;
+                                              }
+                                              var valid5 = _errs20 === errors;
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  } else {
+                                    const err7 = {
+                                      instancePath:
+                                        instancePath + '/image/fields/' + i0,
+                                      schemaPath:
+                                        '#/definitions/ImageInfo/properties/fields/items/type',
+                                      keyword: 'type',
+                                      params: { type: 'array' },
+                                      message: 'must be array',
+                                    };
+                                    if (vErrors === null) {
+                                      vErrors = [err7];
+                                    } else {
+                                      vErrors.push(err7);
+                                    }
+                                    errors++;
+                                  }
+                                }
+                                var valid4 = _errs14 === errors;
+                                if (!valid4) {
+                                  break;
+                                }
+                              }
+                            } else {
+                              const err8 = {
+                                instancePath: instancePath + '/image/fields',
+                                schemaPath:
+                                  '#/definitions/ImageInfo/properties/fields/type',
+                                keyword: 'type',
+                                params: { type: 'array' },
+                                message: 'must be array',
+                              };
+                              if (vErrors === null) {
+                                vErrors = [err8];
+                              } else {
+                                vErrors.push(err8);
+                              }
+                              errors++;
+                            }
+                          }
+                          var valid3 = _errs12 === errors;
+                        } else {
+                          var valid3 = true;
+                        }
+                        if (valid3) {
+                          if (data2.height !== undefined) {
+                            let data8 = data2.height;
+                            const _errs22 = errors;
+                            if (!(
+                              typeof data8 == 'number' &&
+                              !(data8 % 1) &&
+                              !isNaN(data8)
+                            )) {
+                              const err9 = {
+                                instancePath: instancePath + '/image/height',
+                                schemaPath:
+                                  '#/definitions/ImageInfo/properties/height/type',
+                                keyword: 'type',
+                                params: { type: 'integer' },
+                                message: 'must be integer',
+                              };
+                              if (vErrors === null) {
+                                vErrors = [err9];
+                              } else {
+                                vErrors.push(err9);
+                              }
+                              errors++;
+                            }
+                            if (errors === _errs22) {
+                              if (typeof data8 == 'number') {
+                                if (data8 < 0 || isNaN(data8)) {
+                                  const err10 = {
+                                    instancePath:
+                                      instancePath + '/image/height',
+                                    schemaPath:
+                                      '#/definitions/ImageInfo/properties/height/minimum',
+                                    keyword: 'minimum',
+                                    params: { comparison: '>=', limit: 0 },
+                                    message: 'must be >= 0',
+                                  };
+                                  if (vErrors === null) {
+                                    vErrors = [err10];
+                                  } else {
+                                    vErrors.push(err10);
+                                  }
+                                  errors++;
+                                }
+                              }
+                            }
+                            var valid3 = _errs22 === errors;
+                          } else {
+                            var valid3 = true;
+                          }
+                          if (valid3) {
+                            if (data2.histogram !== undefined) {
+                              let data9 = data2.histogram;
+                              const _errs24 = errors;
+                              if (errors === _errs24) {
+                                if (Array.isArray(data9)) {
+                                  var valid6 = true;
+                                  const len2 = data9.length;
+                                  for (let i1 = 0; i1 < len2; i1++) {
+                                    let data10 = data9[i1];
+                                    const _errs26 = errors;
+                                    if (errors === _errs26) {
+                                      if (Array.isArray(data10)) {
+                                        var valid7 = true;
+                                        const len3 = data10.length;
+                                        for (let i2 = 0; i2 < len3; i2++) {
+                                          let data11 = data10[i2];
+                                          const _errs28 = errors;
+                                          if (!(
+                                            typeof data11 == 'number' &&
+                                            !(data11 % 1) &&
+                                            !isNaN(data11)
+                                          )) {
+                                            const err11 = {
+                                              instancePath:
+                                                instancePath +
+                                                '/image/histogram/' +
+                                                i1 +
+                                                '/' +
+                                                i2,
+                                              schemaPath:
+                                                '#/definitions/ImageInfo/properties/histogram/items/items/type',
+                                              keyword: 'type',
+                                              params: { type: 'integer' },
+                                              message: 'must be integer',
+                                            };
+                                            if (vErrors === null) {
+                                              vErrors = [err11];
+                                            } else {
+                                              vErrors.push(err11);
+                                            }
+                                            errors++;
+                                          }
+                                          if (errors === _errs28) {
+                                            if (typeof data11 == 'number') {
+                                              if (data11 < 0 || isNaN(data11)) {
+                                                const err12 = {
+                                                  instancePath:
+                                                    instancePath +
+                                                    '/image/histogram/' +
+                                                    i1 +
+                                                    '/' +
+                                                    i2,
+                                                  schemaPath:
+                                                    '#/definitions/ImageInfo/properties/histogram/items/items/minimum',
+                                                  keyword: 'minimum',
+                                                  params: {
+                                                    comparison: '>=',
+                                                    limit: 0,
+                                                  },
+                                                  message: 'must be >= 0',
+                                                };
+                                                if (vErrors === null) {
+                                                  vErrors = [err12];
+                                                } else {
+                                                  vErrors.push(err12);
+                                                }
+                                                errors++;
+                                              }
+                                            }
+                                          }
+                                          var valid7 = _errs28 === errors;
+                                          if (!valid7) {
+                                            break;
+                                          }
+                                        }
+                                      } else {
+                                        const err13 = {
+                                          instancePath:
+                                            instancePath +
+                                            '/image/histogram/' +
+                                            i1,
+                                          schemaPath:
+                                            '#/definitions/ImageInfo/properties/histogram/items/type',
+                                          keyword: 'type',
+                                          params: { type: 'array' },
+                                          message: 'must be array',
+                                        };
+                                        if (vErrors === null) {
+                                          vErrors = [err13];
+                                        } else {
+                                          vErrors.push(err13);
+                                        }
+                                        errors++;
+                                      }
+                                    }
+                                    var valid6 = _errs26 === errors;
+                                    if (!valid6) {
+                                      break;
+                                    }
+                                  }
+                                } else {
+                                  const err14 = {
+                                    instancePath:
+                                      instancePath + '/image/histogram',
+                                    schemaPath:
+                                      '#/definitions/ImageInfo/properties/histogram/type',
+                                    keyword: 'type',
+                                    params: { type: 'array' },
+                                    message: 'must be array',
+                                  };
+                                  if (vErrors === null) {
+                                    vErrors = [err14];
+                                  } else {
+                                    vErrors.push(err14);
+                                  }
+                                  errors++;
+                                }
+                              }
+                              var valid3 = _errs24 === errors;
+                            } else {
+                              var valid3 = true;
+                            }
+                            if (valid3) {
+                              if (data2.orientation !== undefined) {
+                                let data12 = data2.orientation;
+                                const _errs30 = errors;
+                                if (!(
+                                  typeof data12 == 'number' &&
+                                  !(data12 % 1) &&
+                                  !isNaN(data12)
+                                )) {
+                                  const err15 = {
+                                    instancePath:
+                                      instancePath + '/image/orientation',
+                                    schemaPath:
+                                      '#/definitions/ImageInfo/properties/orientation/type',
+                                    keyword: 'type',
+                                    params: { type: 'integer' },
+                                    message: 'must be integer',
+                                  };
+                                  if (vErrors === null) {
+                                    vErrors = [err15];
+                                  } else {
+                                    vErrors.push(err15);
+                                  }
+                                  errors++;
+                                }
+                                if (errors === _errs30) {
+                                  if (typeof data12 == 'number') {
+                                    if (data12 > 255 || isNaN(data12)) {
+                                      const err16 = {
+                                        instancePath:
+                                          instancePath + '/image/orientation',
+                                        schemaPath:
+                                          '#/definitions/ImageInfo/properties/orientation/maximum',
+                                        keyword: 'maximum',
+                                        params: {
+                                          comparison: '<=',
+                                          limit: 255,
+                                        },
+                                        message: 'must be <= 255',
+                                      };
+                                      if (vErrors === null) {
+                                        vErrors = [err16];
+                                      } else {
+                                        vErrors.push(err16);
+                                      }
+                                      errors++;
+                                    } else {
+                                      if (data12 < 0 || isNaN(data12)) {
+                                        const err17 = {
+                                          instancePath:
+                                            instancePath + '/image/orientation',
+                                          schemaPath:
+                                            '#/definitions/ImageInfo/properties/orientation/minimum',
+                                          keyword: 'minimum',
+                                          params: {
+                                            comparison: '>=',
+                                            limit: 0,
+                                          },
+                                          message: 'must be >= 0',
+                                        };
+                                        if (vErrors === null) {
+                                          vErrors = [err17];
+                                        } else {
+                                          vErrors.push(err17);
+                                        }
+                                        errors++;
+                                      }
+                                    }
+                                  }
+                                }
+                                var valid3 = _errs30 === errors;
+                              } else {
+                                var valid3 = true;
+                              }
+                              if (valid3) {
+                                if (data2.profile !== undefined) {
+                                  const _errs32 = errors;
+                                  if (typeof data2.profile !== 'string') {
+                                    const err18 = {
+                                      instancePath:
+                                        instancePath + '/image/profile',
+                                      schemaPath:
+                                        '#/definitions/ImageInfo/properties/profile/type',
+                                      keyword: 'type',
+                                      params: { type: 'string' },
+                                      message: 'must be string',
+                                    };
+                                    if (vErrors === null) {
+                                      vErrors = [err18];
+                                    } else {
+                                      vErrors.push(err18);
+                                    }
+                                    errors++;
+                                  }
+                                  var valid3 = _errs32 === errors;
+                                } else {
+                                  var valid3 = true;
+                                }
+                                if (valid3) {
+                                  if (data2.raw !== undefined) {
+                                    const _errs34 = errors;
+                                    if (typeof data2.raw !== 'boolean') {
+                                      const err19 = {
+                                        instancePath:
+                                          instancePath + '/image/raw',
+                                        schemaPath:
+                                          '#/definitions/ImageInfo/properties/raw/type',
+                                        keyword: 'type',
+                                        params: { type: 'boolean' },
+                                        message: 'must be boolean',
+                                      };
+                                      if (vErrors === null) {
+                                        vErrors = [err19];
+                                      } else {
+                                        vErrors.push(err19);
+                                      }
+                                      errors++;
+                                    }
+                                    var valid3 = _errs34 === errors;
+                                  } else {
+                                    var valid3 = true;
+                                  }
+                                  if (valid3) {
+                                    if (data2.width !== undefined) {
+                                      let data15 = data2.width;
+                                      const _errs36 = errors;
+                                      if (!(
+                                        typeof data15 == 'number' &&
+                                        !(data15 % 1) &&
+                                        !isNaN(data15)
+                                      )) {
+                                        const err20 = {
+                                          instancePath:
+                                            instancePath + '/image/width',
+                                          schemaPath:
+                                            '#/definitions/ImageInfo/properties/width/type',
+                                          keyword: 'type',
+                                          params: { type: 'integer' },
+                                          message: 'must be integer',
+                                        };
+                                        if (vErrors === null) {
+                                          vErrors = [err20];
+                                        } else {
+                                          vErrors.push(err20);
+                                        }
+                                        errors++;
+                                      }
+                                      if (errors === _errs36) {
+                                        if (typeof data15 == 'number') {
+                                          if (data15 < 0 || isNaN(data15)) {
+                                            const err21 = {
+                                              instancePath:
+                                                instancePath + '/image/width',
+                                              schemaPath:
+                                                '#/definitions/ImageInfo/properties/width/minimum',
+                                              keyword: 'minimum',
+                                              params: {
+                                                comparison: '>=',
+                                                limit: 0,
+                                              },
+                                              message: 'must be >= 0',
+                                            };
+                                            if (vErrors === null) {
+                                              vErrors = [err21];
+                                            } else {
+                                              vErrors.push(err21);
+                                            }
+                                            errors++;
+                                          }
+                                        }
+                                      }
+                                      var valid3 = _errs36 === errors;
+                                    } else {
+                                      var valid3 = true;
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  } else {
+                    const err22 = {
+                      instancePath: instancePath + '/image',
+                      schemaPath: '#/definitions/ImageInfo/type',
                       keyword: 'type',
-                      params: { type: 'string' },
-                      message: 'must be string',
-                    },
-                  ];
+                      params: { type: 'object' },
+                      message: 'must be object',
+                    };
+                    if (vErrors === null) {
+                      vErrors = [err22];
+                    } else {
+                      vErrors.push(err22);
+                    }
+                    errors++;
+                  }
+                }
+                var _valid0 = _errs8 === errors;
+                valid1 = valid1 || _valid0;
+                if (!valid1) {
+                  const _errs38 = errors;
+                  if (data2 !== null) {
+                    const err23 = {
+                      instancePath: instancePath + '/image',
+                      schemaPath: '#/properties/image/anyOf/1/type',
+                      keyword: 'type',
+                      params: { type: 'null' },
+                      message: 'must be null',
+                    };
+                    if (vErrors === null) {
+                      vErrors = [err23];
+                    } else {
+                      vErrors.push(err23);
+                    }
+                    errors++;
+                  }
+                  var _valid0 = _errs38 === errors;
+                  valid1 = valid1 || _valid0;
+                }
+                if (!valid1) {
+                  const err24 = {
+                    instancePath: instancePath + '/image',
+                    schemaPath: '#/properties/image/anyOf',
+                    keyword: 'anyOf',
+                    params: {},
+                    message: 'must match a schema in anyOf',
+                  };
+                  if (vErrors === null) {
+                    vErrors = [err24];
+                  } else {
+                    vErrors.push(err24);
+                  }
+                  errors++;
+                  validate36.errors = vErrors;
                   return false;
+                } else {
+                  errors = _errs7;
+                  if (vErrors !== null) {
+                    if (_errs7) {
+                      vErrors.length = _errs7;
+                    } else {
+                      vErrors = null;
+                    }
+                  }
                 }
                 var valid0 = _errs6 === errors;
               } else {
                 var valid0 = true;
               }
               if (valid0) {
-                if (data.pages !== undefined) {
-                  let data3 = data.pages;
-                  const _errs8 = errors;
-                  if (!(
-                    typeof data3 == 'number' &&
-                    !(data3 % 1) &&
-                    !isNaN(data3)
-                  )) {
+                if (data.kind !== undefined) {
+                  const _errs40 = errors;
+                  if (typeof data.kind !== 'string') {
                     validate36.errors = [
                       {
-                        instancePath: instancePath + '/pages',
-                        schemaPath: '#/properties/pages/type',
+                        instancePath: instancePath + '/kind',
+                        schemaPath: '#/properties/kind/type',
                         keyword: 'type',
-                        params: { type: 'integer' },
-                        message: 'must be integer',
+                        params: { type: 'string' },
+                        message: 'must be string',
                       },
                     ];
                     return false;
                   }
-                  if (errors === _errs8) {
-                    if (typeof data3 == 'number') {
-                      if (data3 < 0 || isNaN(data3)) {
-                        validate36.errors = [
-                          {
-                            instancePath: instancePath + '/pages',
-                            schemaPath: '#/properties/pages/minimum',
-                            keyword: 'minimum',
-                            params: { comparison: '>=', limit: 0 },
-                            message: 'must be >= 0',
-                          },
-                        ];
-                        return false;
-                      }
-                    }
-                  }
-                  var valid0 = _errs8 === errors;
+                  var valid0 = _errs40 === errors;
                 } else {
                   var valid0 = true;
                 }
                 if (valid0) {
-                  if (data.playback !== undefined) {
-                    const _errs10 = errors;
-                    if (typeof data.playback !== 'boolean') {
+                  if (data.pages !== undefined) {
+                    let data17 = data.pages;
+                    const _errs42 = errors;
+                    if (!(
+                      typeof data17 == 'number' &&
+                      !(data17 % 1) &&
+                      !isNaN(data17)
+                    )) {
                       validate36.errors = [
                         {
-                          instancePath: instancePath + '/playback',
-                          schemaPath: '#/properties/playback/type',
+                          instancePath: instancePath + '/pages',
+                          schemaPath: '#/properties/pages/type',
                           keyword: 'type',
-                          params: { type: 'boolean' },
-                          message: 'must be boolean',
+                          params: { type: 'integer' },
+                          message: 'must be integer',
                         },
                       ];
                       return false;
                     }
-                    var valid0 = _errs10 === errors;
-                  } else {
-                    var valid0 = true;
-                  }
-                  if (valid0) {
-                    if (data.rows !== undefined) {
-                      let data5 = data.rows;
-                      const _errs12 = errors;
-                      if (!Array.isArray(data5) && data5 !== null) {
-                        validate36.errors = [
-                          {
-                            instancePath: instancePath + '/rows',
-                            schemaPath: '#/properties/rows/type',
-                            keyword: 'type',
-                            params: { type: schema42.properties.rows.type },
-                            message: 'must be array,null',
-                          },
-                        ];
-                        return false;
-                      }
-                      if (errors === _errs12) {
-                        if (Array.isArray(data5)) {
-                          var valid1 = true;
-                          const len0 = data5.length;
-                          for (let i0 = 0; i0 < len0; i0++) {
-                            let data6 = data5[i0];
-                            const _errs14 = errors;
-                            if (errors === _errs14) {
-                              if (Array.isArray(data6)) {
-                                var valid2 = true;
-                                const len1 = data6.length;
-                                for (let i1 = 0; i1 < len1; i1++) {
-                                  const _errs16 = errors;
-                                  if (typeof data6[i1] !== 'string') {
-                                    validate36.errors = [
-                                      {
-                                        instancePath:
-                                          instancePath +
-                                          '/rows/' +
-                                          i0 +
-                                          '/' +
-                                          i1,
-                                        schemaPath:
-                                          '#/properties/rows/items/items/type',
-                                        keyword: 'type',
-                                        params: { type: 'string' },
-                                        message: 'must be string',
-                                      },
-                                    ];
-                                    return false;
-                                  }
-                                  var valid2 = _errs16 === errors;
-                                  if (!valid2) {
-                                    break;
-                                  }
-                                }
-                              } else {
-                                validate36.errors = [
-                                  {
-                                    instancePath: instancePath + '/rows/' + i0,
-                                    schemaPath: '#/properties/rows/items/type',
-                                    keyword: 'type',
-                                    params: { type: 'array' },
-                                    message: 'must be array',
-                                  },
-                                ];
-                                return false;
-                              }
-                            }
-                            var valid1 = _errs14 === errors;
-                            if (!valid1) {
-                              break;
-                            }
-                          }
-                        }
-                      }
-                      var valid0 = _errs12 === errors;
-                    } else {
-                      var valid0 = true;
-                    }
-                    if (valid0) {
-                      if (data.searchable !== undefined) {
-                        const _errs18 = errors;
-                        if (typeof data.searchable !== 'boolean') {
+                    if (errors === _errs42) {
+                      if (typeof data17 == 'number') {
+                        if (data17 < 0 || isNaN(data17)) {
                           validate36.errors = [
                             {
-                              instancePath: instancePath + '/searchable',
-                              schemaPath: '#/properties/searchable/type',
-                              keyword: 'type',
-                              params: { type: 'boolean' },
-                              message: 'must be boolean',
+                              instancePath: instancePath + '/pages',
+                              schemaPath: '#/properties/pages/minimum',
+                              keyword: 'minimum',
+                              params: { comparison: '>=', limit: 0 },
+                              message: 'must be >= 0',
                             },
                           ];
                           return false;
                         }
-                        var valid0 = _errs18 === errors;
+                      }
+                    }
+                    var valid0 = _errs42 === errors;
+                  } else {
+                    var valid0 = true;
+                  }
+                  if (valid0) {
+                    if (data.playback !== undefined) {
+                      const _errs44 = errors;
+                      if (typeof data.playback !== 'boolean') {
+                        validate36.errors = [
+                          {
+                            instancePath: instancePath + '/playback',
+                            schemaPath: '#/properties/playback/type',
+                            keyword: 'type',
+                            params: { type: 'boolean' },
+                            message: 'must be boolean',
+                          },
+                        ];
+                        return false;
+                      }
+                      var valid0 = _errs44 === errors;
+                    } else {
+                      var valid0 = true;
+                    }
+                    if (valid0) {
+                      if (data.rows !== undefined) {
+                        let data19 = data.rows;
+                        const _errs46 = errors;
+                        if (!Array.isArray(data19) && data19 !== null) {
+                          validate36.errors = [
+                            {
+                              instancePath: instancePath + '/rows',
+                              schemaPath: '#/properties/rows/type',
+                              keyword: 'type',
+                              params: { type: schema42.properties.rows.type },
+                              message: 'must be array,null',
+                            },
+                          ];
+                          return false;
+                        }
+                        if (errors === _errs46) {
+                          if (Array.isArray(data19)) {
+                            var valid8 = true;
+                            const len4 = data19.length;
+                            for (let i3 = 0; i3 < len4; i3++) {
+                              let data20 = data19[i3];
+                              const _errs48 = errors;
+                              if (errors === _errs48) {
+                                if (Array.isArray(data20)) {
+                                  var valid9 = true;
+                                  const len5 = data20.length;
+                                  for (let i4 = 0; i4 < len5; i4++) {
+                                    const _errs50 = errors;
+                                    if (typeof data20[i4] !== 'string') {
+                                      validate36.errors = [
+                                        {
+                                          instancePath:
+                                            instancePath +
+                                            '/rows/' +
+                                            i3 +
+                                            '/' +
+                                            i4,
+                                          schemaPath:
+                                            '#/properties/rows/items/items/type',
+                                          keyword: 'type',
+                                          params: { type: 'string' },
+                                          message: 'must be string',
+                                        },
+                                      ];
+                                      return false;
+                                    }
+                                    var valid9 = _errs50 === errors;
+                                    if (!valid9) {
+                                      break;
+                                    }
+                                  }
+                                } else {
+                                  validate36.errors = [
+                                    {
+                                      instancePath:
+                                        instancePath + '/rows/' + i3,
+                                      schemaPath:
+                                        '#/properties/rows/items/type',
+                                      keyword: 'type',
+                                      params: { type: 'array' },
+                                      message: 'must be array',
+                                    },
+                                  ];
+                                  return false;
+                                }
+                              }
+                              var valid8 = _errs48 === errors;
+                              if (!valid8) {
+                                break;
+                              }
+                            }
+                          }
+                        }
+                        var valid0 = _errs46 === errors;
                       } else {
                         var valid0 = true;
                       }
                       if (valid0) {
-                        if (data.text !== undefined) {
-                          let data9 = data.text;
-                          const _errs20 = errors;
-                          if (typeof data9 !== 'string' && data9 !== null) {
+                        if (data.searchable !== undefined) {
+                          const _errs52 = errors;
+                          if (typeof data.searchable !== 'boolean') {
                             validate36.errors = [
                               {
-                                instancePath: instancePath + '/text',
-                                schemaPath: '#/properties/text/type',
+                                instancePath: instancePath + '/searchable',
+                                schemaPath: '#/properties/searchable/type',
                                 keyword: 'type',
-                                params: { type: schema42.properties.text.type },
-                                message: 'must be string,null',
+                                params: { type: 'boolean' },
+                                message: 'must be boolean',
                               },
                             ];
                             return false;
                           }
-                          var valid0 = _errs20 === errors;
+                          var valid0 = _errs52 === errors;
                         } else {
                           var valid0 = true;
                         }
                         if (valid0) {
-                          if (data.zoom !== undefined) {
-                            const _errs22 = errors;
-                            if (typeof data.zoom !== 'boolean') {
+                          if (data.text !== undefined) {
+                            let data23 = data.text;
+                            const _errs54 = errors;
+                            if (typeof data23 !== 'string' && data23 !== null) {
                               validate36.errors = [
                                 {
-                                  instancePath: instancePath + '/zoom',
-                                  schemaPath: '#/properties/zoom/type',
+                                  instancePath: instancePath + '/text',
+                                  schemaPath: '#/properties/text/type',
                                   keyword: 'type',
-                                  params: { type: 'boolean' },
-                                  message: 'must be boolean',
+                                  params: {
+                                    type: schema42.properties.text.type,
+                                  },
+                                  message: 'must be string,null',
                                 },
                               ];
                               return false;
                             }
-                            var valid0 = _errs22 === errors;
+                            var valid0 = _errs54 === errors;
                           } else {
                             var valid0 = true;
+                          }
+                          if (valid0) {
+                            if (data.zoom !== undefined) {
+                              const _errs56 = errors;
+                              if (typeof data.zoom !== 'boolean') {
+                                validate36.errors = [
+                                  {
+                                    instancePath: instancePath + '/zoom',
+                                    schemaPath: '#/properties/zoom/type',
+                                    keyword: 'type',
+                                    params: { type: 'boolean' },
+                                    message: 'must be boolean',
+                                  },
+                                ];
+                                return false;
+                              }
+                              var valid0 = _errs56 === errors;
+                            } else {
+                              var valid0 = true;
+                            }
                           }
                         }
                       }

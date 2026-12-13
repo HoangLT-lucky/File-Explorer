@@ -15,6 +15,12 @@ pub fn matches_snapshot(
         && actual.cloud_placeholder != explorer_application::platform::Knowledge::Yes
 }
 
+pub const RAW: &str = "arw sr2 srf cr2 cr3 crw nef nrw raf dng orf rw2 pef rwl srw 3fr iiq mos raw";
+pub fn is_raw(extension: &str) -> bool {
+    RAW.split_ascii_whitespace()
+        .any(|item| item.eq_ignore_ascii_case(extension))
+}
+
 mod archive;
 mod document;
 mod text;
@@ -83,6 +89,7 @@ const fn visual(mut p: Provider, paged: bool, playback: bool) -> Provider {
 const MIB: u64 = 1024 * 1024;
 const TEXT_LIMIT: usize = 256 * 1024;
 static PROVIDERS: &[Provider] = &[
+    visual(provider("image", RAW, 512 * MIB, bitmap), false, false),
     visual(
         provider(
             "image",
@@ -150,7 +157,11 @@ fn bitmap(input: &mut Input<'_>) -> Result<Content> {
         Some(input.file.try_clone()?),
         1536,
         if pdf { &number } else { input.extension },
-        if pdf { 6 } else { 0 },
+        if pdf {
+            6
+        } else {
+            i32::from(is_raw(input.extension))
+        },
         input.cancelled,
     )
     .ok_or(Failure::Unavailable)?;

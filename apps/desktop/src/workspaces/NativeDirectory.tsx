@@ -1,3 +1,4 @@
+import { neighbors, type Images } from '../viewer/images';
 import { subscribeChanges } from '../monitoring';
 import { FileOperations } from '../features/FileOperations';
 import type { PaneState } from '../shell/session';
@@ -33,6 +34,7 @@ const fileDateFormatter = new Intl.DateTimeFormat(undefined, {
 
 export type NativeEntry = BrowsePage['entries'][number];
 export interface PreviewTarget {
+  images?: Images;
   snapshot: string;
   index: number;
   total: number;
@@ -372,6 +374,24 @@ export function NativeDirectory({
       index,
       total: page.total,
       snapshot: page.snapshot,
+      images: {
+        nearby: (step, abort, exhaustive) =>
+          neighbors(
+            index,
+            page.total,
+            step,
+            abort,
+            (i) => cache.get(i),
+            (offset) =>
+              client.browseDirectory({ ...options, offset, snapshot: page.snapshot }, abort),
+            exhaustive,
+          ),
+        select: (photo) => {
+          if (signal?.aborted) return;
+          cache.put(photo.index, [photo.entry]);
+          setSelection((s) => nextSelection(s, photo.index));
+        },
+      },
       move: async (step, abort) => {
         for (
           let i = index + step;

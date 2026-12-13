@@ -1,5 +1,7 @@
 # Platform compatibility
 
+> [Phase 14](PHASE14_VALIDATION.md) uses ImageIO and bounded TIFF strip reads on macOS, and WIC clipping, scaling and color contexts on Windows. Only the ARM64 Mac runtime has been exercised locally.
+
 > [Phase 13](PHASE13_VALIDATION.md) uses ImageIO, CoreGraphics and system libarchive on macOS, WIC and Windows.Data.Pdf on Windows, and webview playback. Windows x64 platform Clippy passed by cross-compilation. Windows 7Z remains unavailable.
 
 > [Phase 12](PHASE12_VALIDATION.md) exercised ImageIO, RAW, PDF, video and document thumbnail providers on macOS ARM64. The Windows WIC adapter was cross-checked for x64. Runtime validation is pending on Windows.

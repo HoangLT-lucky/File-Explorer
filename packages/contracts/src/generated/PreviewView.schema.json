@@ -5,6 +5,9 @@
   "properties": {
     "error": { "type": ["string", "null"] },
     "extension": { "type": "string" },
+    "image": {
+      "anyOf": [{ "$ref": "#/definitions/ImageInfo" }, { "type": "null" }]
+    },
     "kind": { "type": "string" },
     "pages": { "type": "integer", "format": "uint32", "minimum": 0 },
     "playback": { "type": "boolean" },
@@ -17,5 +20,52 @@
     "zoom": { "type": "boolean" }
   },
   "additionalProperties": false,
-  "required": ["kind", "extension", "searchable", "zoom", "playback", "pages"]
+  "required": ["kind", "extension", "searchable", "zoom", "playback", "pages"],
+  "definitions": {
+    "ImageInfo": {
+      "type": "object",
+      "properties": {
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": [
+              { "type": "string" },
+              { "type": "string" },
+              { "type": "string" }
+            ],
+            "maxItems": 3,
+            "minItems": 3
+          }
+        },
+        "height": { "type": "integer", "format": "uint32", "minimum": 0 },
+        "histogram": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": { "type": "integer", "format": "uint32", "minimum": 0 }
+          }
+        },
+        "orientation": {
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "profile": { "type": "string" },
+        "raw": { "type": "boolean" },
+        "width": { "type": "integer", "format": "uint32", "minimum": 0 }
+      },
+      "additionalProperties": false,
+      "required": [
+        "width",
+        "height",
+        "orientation",
+        "profile",
+        "fields",
+        "histogram",
+        "raw"
+      ]
+    }
+  }
 }

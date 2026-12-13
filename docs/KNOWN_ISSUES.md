@@ -1,5 +1,7 @@
 # Architectural risks, limitations and decision gates
 
+> [Phase 14](PHASE14_VALIDATION.md) uses embedded RAW previews, selected metadata fields and display-referred histograms. Some complex TIFF layouts and other codecs can exhaust a worker. Windows runtime and camera corpus validation remain open.
+
 > [Phase 13](PHASE13_VALIDATION.md) adds bounded preview providers. Office fidelity is limited to text and cached cells. PDFs are raster-only. Media and modern image codecs vary by installation. Windows runtime, helper confinement and accessibility qualification remain open.
 
 > [Phase 12](PHASE12_VALIDATION.md) leaves Windows runtime qualification and Windows PDF and video previews open. Some installed codecs use larger working surfaces. The renderer stress test exceeded the p95 frame budget.

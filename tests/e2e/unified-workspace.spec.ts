@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 // Transport fixtures are test-only. The production gateway never substitutes file data.
 test.beforeEach(async ({ page }, testInfo) => {
+  const withImages = /thumbnail scroll|image workspace/.test(testInfo.title);
   await page.addInitScript((thumbnailFixture) => {
     const host = window as unknown as {
       isTauri: boolean;
@@ -19,7 +20,9 @@ test.beforeEach(async ({ page }, testInfo) => {
       name: thumbnailFixture
         ? `Photo-${index}.${index % 2 ? 'arw' : 'jpeg'}`
         : `Document ${String(index).padStart(3, '0')}.txt`,
-      path: { Unix: [...path.Unix, 47, ...Array.from(String(index)).map((c) => c.charCodeAt(0))] },
+      path: {
+        Unix: [...path.Unix, 47, ...Array.from(String(index)).map((c) => c.charCodeAt(0))],
+      },
       kind: 'File',
       bytes: String(1024 * (index + 1)),
       modified: 1700000000,
@@ -100,6 +103,38 @@ test.beforeEach(async ({ page }, testInfo) => {
         }
         if (command === 'preview_request') {
           const i = Number(request.index);
+          if (thumbnailFixture) {
+            const common = {
+              kind: 'image',
+              extension: i % 2 ? 'arw' : 'jpg',
+              pages: 1,
+              searchable: false,
+              zoom: true,
+              playback: false,
+            };
+            if (i === 6) return { ...common, kind: 'properties', error: 'Corrupt image' };
+            if ((request.image as { tile?: unknown })?.tile) return common;
+            return {
+              ...common,
+              image: {
+                width: 6000,
+                height: 4000,
+                orientation: 1,
+                profile: 'Display P3',
+                raw: !!(i % 2),
+                fields: [
+                  ['EXIF', 'Model', 'Test camera'],
+                  ['IPTC', 'Caption', '<script>'],
+                  ['XMP', 'Rating', '4'],
+                ],
+                histogram: Array.from({ length: 4 }, (_, k) =>
+                  Array.from({ length: 256 }, (_, j) =>
+                    Math.floor(300 * Math.exp(-Math.pow((j - 80 - 24 * k) / 45, 2))),
+                  ),
+                ),
+              },
+            };
+          }
           const common = {
             kind: 'code',
             extension: 'html',
@@ -224,7 +259,7 @@ test.beforeEach(async ({ page }, testInfo) => {
       },
     };
     host.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
-  }, testInfo.title.includes('thumbnail scroll'));
+  }, withImages);
   await page.goto('/');
   await expect(page.getByRole('grid', { name: 'Files' })).toBeVisible();
 });
@@ -536,4 +571,126 @@ test('universal preview uses selection, safe search, paging, full screen and foc
   await page.keyboard.press('ArrowRight');
   await expect(modal.locator('pre')).toContainText('needle 299');
   await expect(modal.getByLabel('Next file')).toBeDisabled();
+});
+
+test('image workspace navigates, compares, synchronizes and recovers', async ({
+  page,
+  browserName,
+}) => {
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1536;
+    canvas.height = 1024;
+    const ctx = canvas.getContext('2d')!;
+    const gradient = ctx.createLinearGradient(0, 0, 1536, 1024);
+    gradient.addColorStop(0, '#172644');
+    gradient.addColorStop(1, '#78bba9');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 1536, 1024);
+    ctx.strokeStyle = '#ffffff22';
+    for (let i = 0; i < 1536; i += 64) {
+      ctx.strokeRect(i, 0, 64, 1024);
+      ctx.strokeRect(0, i, 1536, 64);
+    }
+    return canvas.toDataURL().split(',')[1]!;
+  });
+  const body = Buffer.from(png, 'base64');
+  await page.route('**/thumbnail-fixture/*', (route) =>
+    route.fulfill({ contentType: 'image/png', body }),
+  );
+  const grid = page.getByRole('grid', { name: 'Files' });
+  await grid.focus();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Space');
+  const viewer = page.getByRole('region', { name: 'Image viewer' });
+  const button = (name: string) => viewer.getByRole('button', { name, exact: true });
+  const panes = viewer.locator('.iv-pane:not([hidden])');
+  await expect(panes.locator('.iv-base')).toBeVisible();
+  await expect(viewer.locator('.iv-pane[hidden] .iv-base')).toHaveCount(1);
+  await button('Info').click();
+  await expect(viewer.getByRole('img', { name: 'RGB histogram' })).toBeVisible();
+  await button('Luminance').click();
+  await expect(viewer.getByRole('img', { name: 'Luminance histogram' })).toBeVisible();
+  await expect(viewer.getByText('Test camera')).toBeVisible();
+  await viewer.getByText('IPTC · 1').click();
+  await expect(viewer.getByText('<script>')).toBeVisible();
+  await button('Compare').click();
+  await expect(panes).toHaveCount(2);
+  await button('100%').click();
+  await expect(panes.locator('.iv-tile').first()).toBeVisible();
+  await expect(panes.locator('.iv-caption').getByText('100%')).toHaveCount(2);
+  await page.keyboard.press('Shift+ArrowRight');
+  const transforms = () =>
+    panes
+      .locator('.iv-raster')
+      .evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).style.transform));
+  const [a, b] = await transforms();
+  expect(a).toEqual(b);
+  expect(a).toContain('-64px');
+  await page.screenshot({ path: test.info().outputPath('comparison.png') });
+  await button('Sync zoom & pan').click();
+  await button('Rotate right').click();
+  expect((await transforms())[1]).toContain('90deg');
+  expect((await transforms())[0]).toEqual(a);
+  await button('Compare').click();
+  const canvas = panes.locator('.iv-canvas');
+  const previous = (await transforms())[0];
+  await canvas.hover();
+  await page.mouse.wheel(0, -100);
+  await expect.poll(async () => (await transforms())[0]).not.toEqual(previous);
+  const zoomed = (await transforms())[0];
+  const box = await canvas.boundingBox();
+  await page.mouse.down();
+  await page.mouse.move(box!.x + box!.width / 2 + 36, box!.y + box!.height / 2 + 12, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => (await transforms())[0]).not.toEqual(zoomed);
+  await button('Fit to window').click();
+  await button('Photo-6.jpeg').click();
+  await expect(viewer.getByText('Corrupt image')).toBeVisible();
+  await button('Previous image').click();
+  await expect(panes.locator('.iv-caption')).toContainText('Photo-5.arw');
+  await button('Full screen').click();
+  await expect(page.locator('dialog.preview-full')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await button('Info').click();
+  await button('Photo-2.jpeg').click();
+  await expect(panes.locator('.iv-base')).toBeVisible();
+  await expect(viewer.locator('.iv-pane[hidden] .iv-base')).toHaveCount(2);
+  const metrics = await viewer.evaluate(async (node) => {
+    const sample = async (keys: string[]) => {
+      const times = [];
+      for (const key of keys) {
+        const state = () => node.querySelector('.iv-pane:not([hidden]) .iv-caption')?.textContent;
+        const previous = state();
+        const before = performance.now();
+        node.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+        do {
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          if (performance.now() - before > 2000) throw new Error('Viewer did not update');
+        } while (
+          previous === state() ||
+          !node.querySelector<HTMLImageElement>('.iv-pane:not([hidden]) .iv-base')?.naturalWidth
+        );
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        times.push(performance.now() - before);
+      }
+      return times.sort((a, b) => a - b);
+    };
+    return {
+      switchMs: await sample(
+        Array.from({ length: 20 }, (_, i) => (i % 2 ? 'ArrowLeft' : 'ArrowRight')),
+      ),
+      zoomMs: await sample(Array.from({ length: 20 }, (_, i) => (i % 2 ? '-' : '+'))),
+    };
+  });
+  await writeFile(
+    test.info().outputPath('viewer.json'),
+    JSON.stringify({ browserName, ...metrics }),
+  );
+  await button('Slideshow').click();
+  await expect(panes.locator('.iv-caption')).toContainText('Photo-3.arw', { timeout: 6500 });
+  await button('Pause').click();
+  await page.keyboard.press('Escape');
+  await expect(viewer).toHaveCount(0);
+  await expect(grid).toBeFocused();
 });

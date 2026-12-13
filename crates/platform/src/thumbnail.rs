@@ -81,15 +81,21 @@ pub fn worker_main() -> Option<i32> {
             let mode: i32 = args.next()?.to_str()?.parse().ok()?;
             let ext = args.next()?;
             let pdf = cfg!(windows) && side == 1536 && mode == 6;
+            let viewer = cfg!(windows) && side == 1536 && mode == 8;
             if !(pdf
+                || viewer
                 || matches!(side, 128 | 256 | 512) && (0..=3).contains(&mode)
-                || side == 1536 && mode == 0)
+                || side == 1536 && matches!(mode, 0 | 1))
                 || args.next().is_some()
             {
                 return None;
             }
             let ext = ext.to_str()?;
-            if ext.len() > 24 || !ext.bytes().all(|b| b.is_ascii_alphanumeric()) {
+            if ext.len() > 24
+                || !ext
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || (viewer && b == b'-'))
+            {
                 return None;
             }
             #[cfg(target_os = "macos")]
@@ -142,6 +148,7 @@ pub fn media_helper() -> io::Result<(tempfile::TempDir, std::path::PathBuf)> {
     use std::{io::Write, os::unix::fs::PermissionsExt};
     let dir = tempfile::Builder::new()
         .prefix("explorer-thumbnail-")
+        .permissions(std::fs::Permissions::from_mode(0o700))
         .tempdir()?;
     let path = dir.path().join("media-helper");
     let mut file = std::fs::OpenOptions::new()

@@ -1,5 +1,7 @@
 # Performance requirements and measurement plan
 
+> [Phase 14 measurements](PHASE14_VALIDATION.md) cover cached switching, zoom, overview and tile decode, peak worker footprint and mapped memory. Run `pnpm viewer:bench` on macOS.
+
 > [Phase 13 measurements](PHASE13_VALIDATION.md) include provider latency and process high-water marks for bounded text, tables and PDF pages. Media delivery uses single ranges capped at 2 MiB.
 
 > [Phase 12](PHASE12_VALIDATION.md) measured native thumbnail processing on 2,048 JPEG/RAW entries and browser fixture scrolling separately. The macOS native benchmark is available as `pnpm thumbnail:bench`.

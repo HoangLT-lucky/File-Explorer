@@ -16,6 +16,7 @@ const allowed = {
     'quick-xml',
     'crc32fast',
     'png',
+    'serde_json',
     'criterion',
     'objc2',
     'objc2-foundation',

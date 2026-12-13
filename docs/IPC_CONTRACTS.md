@@ -1,5 +1,7 @@
 # Typed IPC contracts
 
+> [Phase 14](PHASE14_VALIDATION.md) extends version 1 preview requests with optional `image` on page 1. It contains `prefetch` and optionally `tile` with zero-based x and y below 128 and a power-of-two sample from 1 to 64. Tiles cannot be prefetched. Only an overview returns `image` information with source dimensions, orientation, profile, RAW flag, metadata triples and four histogram channels. Each PNG uses its own single-use preview URL.
+
 > [Phase 13](PHASE13_VALIDATION.md) adds preview_request(PreviewRequest) returning PreviewView. Version 1 takes requestId, decimal snapshot, index and one-based page. The response includes format, capabilities, page count, optional text or rows and a safe error. The request ID identifies a window-scoped preview resource for raster or media responses. cancel_preview(FoundationRequest) cancels work and releases that resource. The task manager reports Preview jobs.
 
 > [Phase 12](PHASE12_VALIDATION.md) adds `thumbnail_request` with version, requestId, snapshot, index, pixels and prefetch. A ready response makes the PNG available once from the local `thumbnail` scheme using the request ID. `cancel_thumbnail` reuses the original request ID.

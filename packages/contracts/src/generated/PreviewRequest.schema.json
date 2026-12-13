@@ -3,6 +3,9 @@
   "title": "PreviewRequest",
   "type": "object",
   "properties": {
+    "image": {
+      "anyOf": [{ "$ref": "#/definitions/ImageRequest" }, { "type": "null" }]
+    },
     "index": { "type": "integer", "format": "uint", "minimum": 0 },
     "page": { "type": "integer", "format": "uint32", "minimum": 0 },
     "requestId": { "type": "string" },
@@ -15,5 +18,28 @@
     }
   },
   "additionalProperties": false,
-  "required": ["version", "requestId", "snapshot", "index", "page"]
+  "required": ["version", "requestId", "snapshot", "index", "page"],
+  "definitions": {
+    "ImageRequest": {
+      "type": "object",
+      "properties": {
+        "prefetch": { "type": "boolean" },
+        "tile": {
+          "anyOf": [{ "$ref": "#/definitions/ImageTile" }, { "type": "null" }]
+        }
+      },
+      "additionalProperties": false,
+      "required": ["prefetch"]
+    },
+    "ImageTile": {
+      "type": "object",
+      "properties": {
+        "sample": { "type": "integer", "format": "uint32", "minimum": 0 },
+        "x": { "type": "integer", "format": "uint32", "minimum": 0 },
+        "y": { "type": "integer", "format": "uint32", "minimum": 0 }
+      },
+      "additionalProperties": false,
+      "required": ["x", "y", "sample"]
+    }
+  }
 }

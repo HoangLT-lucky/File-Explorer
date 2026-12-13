@@ -7,6 +7,39 @@ use std::{
 };
 pub const DECODER_BUDGET: usize = 120 * 1024 * 1024;
 
+/// Reuse only the signed executable, never a running decoder or source handle.
+/// Its private directory belongs to the preview broker and is removed on drop.
+#[derive(Default)]
+pub struct ImageWorker {
+    #[cfg(target_os = "macos")]
+    helper: std::sync::Mutex<Option<(tempfile::TempDir, std::path::PathBuf)>>,
+}
+
+impl ImageWorker {
+    pub fn render(&self, file: File, args: &str, cancelled: impl Fn() -> bool) -> Option<Vec<u8>> {
+        if cancelled() {
+            return None;
+        }
+        #[cfg(target_os = "macos")]
+        let command = {
+            let mut helper = self.helper.lock().ok()?;
+            if helper.as_ref().is_none_or(|(_, path)| !path.is_file()) {
+                *helper = Some(thumbnail::media_helper().ok()?);
+            }
+            Command::new(&helper.as_ref()?.1)
+        };
+        #[cfg(windows)]
+        let command = desktop_worker()?;
+        launch(command, Some(file), 1536, args, 8, cancelled)
+    }
+}
+
+fn desktop_worker() -> Option<Command> {
+    let mut command = Command::new(std::env::current_exe().ok()?);
+    command.arg("--thumbnail-worker");
+    Some(command)
+}
+
 pub fn run(
     file: Option<File>,
     side: u16,
@@ -18,14 +51,23 @@ pub fn run(
         return None;
     }
     let helper;
-    let mut command = if matches!(mode, 4 | 5) || (cfg!(target_os = "macos") && mode >= 6) {
+    let command = if matches!(mode, 4 | 5) || (cfg!(target_os = "macos") && mode >= 6) {
         helper = thumbnail::media_helper().ok()?;
         Command::new(&helper.1)
     } else {
-        let mut command = Command::new(std::env::current_exe().ok()?);
-        command.arg("--thumbnail-worker");
-        command
+        desktop_worker()?
     };
+    launch(command, file, side, ext, mode, cancelled)
+}
+
+fn launch(
+    mut command: Command,
+    file: Option<File>,
+    side: u16,
+    ext: &str,
+    mode: i32,
+    cancelled: impl Fn() -> bool,
+) -> Option<Vec<u8>> {
     let mut child = command
         .args([&side.to_string(), &mode.to_string(), ext])
         .env_clear()

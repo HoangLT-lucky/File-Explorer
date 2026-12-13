@@ -18,9 +18,7 @@ static BOOL allowedRaster(NSString *sourceType) {
     return NO;
 }
 
-static NSData *encode(CGImageRef image, size_t side) {
-    size_t w = CGImageGetWidth(image), h = CGImageGetHeight(image);
-    if (!w || !h || w > side || h > side) return nil;
+static NSData *encodePixels(CGImageRef image, size_t w, size_t h, NSMutableArray *histogram) {
     CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
     if (!space) return nil;
     CGContextRef ctx = CGBitmapContextCreate(NULL, w, h, 8, w * 4, space,
@@ -28,6 +26,22 @@ static NSData *encode(CGImageRef image, size_t side) {
     CGColorSpaceRelease(space);
     if (!ctx) return nil;
     CGContextDrawImage(ctx, CGRectMake(0, 0, w, h), image);
+    if (histogram) {
+        const uint8_t *data = CGBitmapContextGetData(ctx);
+        unsigned counts[4][256] = {0};
+        for (size_t i = 0; i < w*h; i++, data += 4) {
+            if (!data[3]) continue;
+            unsigned r = data[0]*255/data[3], g = data[1]*255/data[3], b = data[2]*255/data[3];
+            r = MIN(255,r); g = MIN(255,g); b = MIN(255,b);
+            counts[0][r]++; counts[1][g]++; counts[2][b]++;
+            counts[3][(2126*r+7152*g+722*b+5000)/10000]++;
+        }
+        for (int c = 0; c < 4; c++) {
+            NSMutableArray *bins = [NSMutableArray array];
+            for (int j = 0; j < 256; j++) [bins addObject:@(counts[c][j])];
+            [histogram addObject:bins];
+        }
+    }
     CGImageRef converted = CGBitmapContextCreateImage(ctx);
     CGContextRelease(ctx);
     if (!converted) return nil;
@@ -41,6 +55,12 @@ static NSData *encode(CGImageRef image, size_t side) {
     CFRelease(dest);
     CGImageRelease(converted);
     return ok && png.length <= maxOutput ? png : nil;
+}
+
+static NSData *encode(CGImageRef image, size_t side) {
+    size_t w = CGImageGetWidth(image), h = CGImageGetHeight(image);
+    if (!w || !h || w > side || h > side) return nil;
+    return encodePixels(image, w, h, nil);
 }
 
 static uint32_t unpack(const uint8_t *bytes, size_t width, BOOL little) {
@@ -69,7 +89,7 @@ static BOOL embeddedJPEG(const uint8_t *bytes, size_t length, size_t *start, siz
         if (!offset || offset > length || length - offset < 6) continue;
         uint32_t entries = unpack(bytes + offset, 2, little);
         if (entries > 512 || entries * 12 > length - offset - 6) continue;
-        uint32_t jpegOffset = 0, jpegLength = 0;
+        uint32_t jpegOffset = 0, jpegLength = 0, stripOffset = 0, stripLength = 0, photo = 0;
         for (size_t n = 0; n < entries; n++) {
             const uint8_t *entry = bytes + offset + 2 + n * 12;
             uint32_t tag = unpack(entry, 2, little), type = unpack(entry + 2, 2, little);
@@ -77,6 +97,9 @@ static BOOL embeddedJPEG(const uint8_t *bytes, size_t length, size_t *start, siz
             if ((type != 3 && type != 4 && type != 13) || !elements) continue;
             size_t width = type == 3 ? 2 : 4;
             uint32_t value = unpack(entry + 8, width, little);
+            if (elements == 1 && tag == 273) stripOffset = value;
+            if (elements == 1 && tag == 279) stripLength = value;
+            if (elements == 1 && tag == 262) photo = value;
             if ((tag == 513 || tag == 514) && elements == 1) {
                 if (tag == 513) jpegOffset = value;
                 else jpegLength = value;
@@ -87,6 +110,13 @@ static BOOL embeddedJPEG(const uint8_t *bytes, size_t length, size_t *start, siz
                         offsets[count++] = unpack(bytes + value + j * 4, 4, little);
                 }
             }
+        }
+        // Some DNGs store a reduced RGB or YCbCr preview as a single JPEG strip.
+        if ((photo == 2 || photo == 6) && stripLength > jpegLength &&
+            stripOffset <= length && stripLength >= 3 && stripLength <= length-stripOffset &&
+            !memcmp(bytes+stripOffset,"\xff\xd8\xff",3)) {
+            jpegOffset = stripOffset;
+            jpegLength = stripLength;
         }
         if (jpegOffset <= length && jpegLength > *size && jpegLength >= 3 &&
             jpegLength <= length - jpegOffset && !memcmp(bytes + jpegOffset, "\xff\xd8\xff", 3)) {
@@ -154,6 +184,7 @@ int explorer_thumbnail_raster_bytes(const uint8_t *bytes, size_t length, unsigne
 }
 
 #ifdef EXPLORER_SANDBOX_HELPER
+#include "viewer.h"
 #import <AVFoundation/AVFoundation.h>
 #include <arpa/inet.h>
 
@@ -330,11 +361,12 @@ int explorer_thumbnail_macos(unsigned side, const char *extension, int mode) {
                 return png && fwrite(png.bytes, 1, png.length, stdout) == png.length && !fflush(stdout) ? 0 : 1;
             }
 #endif
-            if ((uint64_t)info.st_size > maxEncoded) return 1;
+            if ((uint64_t)info.st_size > (mode == 8 ? 2147483648ULL : maxEncoded)) return 1;
             size_t length = (size_t)info.st_size;
             void *bytes = mmap(NULL, length, PROT_READ, MAP_PRIVATE, STDIN_FILENO, 0);
             if (bytes == MAP_FAILED) return 1;
 #ifdef EXPLORER_SANDBOX_HELPER
+            if (mode == 8) png = viewer(bytes, length, extension);
             if (mode == 4 || mode == 6)
                 png = renderPDF(bytes, length, side, mode == 6 ? (unsigned)strtoul(extension, NULL, 10) : 0);
 #endif
@@ -350,7 +382,7 @@ int main(int argc, char **argv) {
     if (argc != 4) return 1;
     unsigned side = (unsigned)strtoul(argv[1], NULL, 10);
     int mode = atoi(argv[2]);
-    if (side == 1536 && mode == 6) return explorer_thumbnail_macos(side, argv[3], mode);
+    if (side == 1536 && (mode == 6 || mode == 8)) return explorer_thumbnail_macos(side, argv[3], mode);
     if (side == 1536 && mode == 7) return listSevenZip();
     if ((side != 128 && side != 256 && side != 512) || (mode != 4 && mode != 5)) return 1;
     return explorer_thumbnail_macos(side, argv[3], mode);

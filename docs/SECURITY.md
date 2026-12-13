@@ -1,5 +1,7 @@
 # Security and privacy architecture
 
+> [Phase 14](PHASE14_VALIDATION.md) uses the existing window and snapshot checks for every tile. Decoder output, metadata and prefetch are bounded. RAW viewing opens no external sidecar. The signed macOS executable lives in an owner-only temporary directory.
+
 > [Phase 13](PHASE13_VALIDATION.md) limits preview reads to verified regular files in window-owned snapshots. Text, code and package data are inert. Playback is restricted to the local preview scheme. See [ADR 0015](adr/0015-universal-preview.md) for parser and sandbox boundaries.
 
 > [Phase 12](PHASE12_VALIDATION.md) authorizes thumbnail source handles from window-owned browse snapshots. macOS PDF and video use a signed App Sandbox helper. The confinement probe exercises input handles, outside paths, networking and child inheritance.

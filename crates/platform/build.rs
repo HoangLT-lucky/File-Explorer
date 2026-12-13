@@ -2,6 +2,7 @@ use std::{env, path::PathBuf, process::Command};
 
 fn main() {
     println!("cargo:rerun-if-changed=native/thumbnail.m");
+    println!("cargo:rerun-if-changed=native/viewer.h");
     println!("cargo:rerun-if-changed=native/thumbnail-sandbox.plist");
     println!("cargo:rerun-if-changed=native/thumbnail-info.plist");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("macos") {

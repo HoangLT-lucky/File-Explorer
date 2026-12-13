@@ -1,0 +1,280 @@
+.preview-dialog.image-dialog:not(.preview-full) {
+  width: 96vw;
+  height: 94vh;
+}
+.preview-dialog .file-preview.iv {
+  padding: 0;
+  gap: 0;
+  background: var(--window-bg);
+}
+.iv-bar,
+.iv-caption,
+.iv-strip,
+.iv-segment {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.iv-bar {
+  flex-wrap: wrap;
+  padding: 8px 12px;
+}
+.iv-bar strong,
+.iv-caption b,
+.iv-strip small {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.iv-bar strong,
+.iv-caption b {
+  flex: 1;
+  min-width: 80px;
+  padding-inline: 8px;
+}
+.iv button {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: 1px solid transparent;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  padding: 5px 9px;
+  border-radius: 6px;
+  min-height: 28px;
+}
+.iv button:hover {
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.iv button[aria-pressed='true'] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+}
+.iv button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.iv .ui-icon {
+  width: 16px;
+  height: 16px;
+}
+.iv-stage {
+  --matte: #18191b;
+  flex: 1;
+  min-height: 160px;
+  display: flex;
+  min-width: 0;
+  background: #111215;
+  gap: 2px;
+}
+.iv-pane:not([hidden]) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--matte);
+  color: #e9ebf0;
+}
+.iv-pane.is-active,
+.iv-canvas:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.iv-canvas {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  contain: strict;
+}
+.iv-canvas:active {
+  cursor: grabbing;
+}
+.iv-canvas img {
+  pointer-events: none;
+  max-width: none;
+  max-height: none;
+}
+.iv-raster {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform-origin: center;
+}
+.iv-base,
+.iv-tile {
+  position: absolute;
+  display: block;
+}
+.iv-tile.is-loaded {
+  background: var(--matte);
+}
+.iv-base {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.iv-message,
+.iv-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 14px;
+  text-align: center;
+  padding: 10px;
+}
+.iv-loading span[role='status'] {
+  position: absolute;
+  bottom: 14px;
+  background: #000a;
+  border-radius: 5px;
+  padding: 5px 10px;
+}
+.iv-loading .file-thumbnail {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.iv-message button {
+  border-color: #ffffff60;
+}
+.iv-caption {
+  padding: 8px;
+  gap: 12px;
+  font-size: 11px;
+  color: #c4c6cb;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+.iv-caption b {
+  font-weight: 500;
+  color: white;
+}
+.iv-notice {
+  padding: 4px;
+  text-align: center;
+}
+.iv-tools {
+  justify-content: center;
+  border-bottom: 1px solid var(--separator);
+}
+.iv-tools button[aria-label] {
+  font-size: 18px;
+  line-height: 1;
+}
+.iv-strip {
+  overflow-x: auto;
+  flex: none;
+  gap: 6px;
+  padding: 10px;
+  min-height: 96px;
+}
+.iv-strip button {
+  flex-direction: column;
+  width: 88px;
+  flex: none;
+  padding: 3px;
+  border: 2px solid transparent;
+  gap: 3px;
+}
+.iv-strip button:first-child {
+  margin-left: auto;
+}
+.iv-strip button:last-child {
+  margin-right: auto;
+}
+.iv-strip button[aria-current] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.iv-strip button.iv-pin {
+  border-color: var(--text-secondary);
+}
+.iv-strip .file-thumbnail,
+.iv-strip .file-visual {
+  width: 78px;
+  height: 52px;
+  object-fit: contain;
+  border-radius: 3px;
+}
+.iv-strip small {
+  width: 100%;
+  font-size: 10px;
+}
+.iv-info {
+  order: 3;
+  flex: 0 0 min(264px, 36%);
+  background: var(--content-bg);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 16px;
+  user-select: text;
+}
+.iv-info p,
+.iv-info dt,
+.iv-info small {
+  color: var(--text-secondary);
+}
+.iv-info dl {
+  display: grid;
+  grid-template-columns: minmax(0, 42%) 1fr;
+  gap: 6px;
+  margin: 8px 0;
+}
+.iv-info dd {
+  margin: 0;
+  text-align: right;
+}
+.iv-info details {
+  border-top: 1px solid var(--separator);
+  margin-top: 12px;
+  padding-top: 10px;
+}
+.iv-info summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.iv-segment {
+  margin: 16px 0 8px;
+}
+.iv-plot {
+  width: 100%;
+  height: 100px;
+  background: #191b1f;
+  display: block;
+  margin-bottom: 5px;
+  border-radius: 4px;
+  isolation: isolate;
+}
+.iv-plot path {
+  mix-blend-mode: screen;
+}
+@media (max-width: 740px) {
+  .iv-bar {
+    gap: 1px;
+    padding: 5px;
+  }
+  .iv-bar strong {
+    display: none;
+  }
+  .iv button {
+    padding-inline: 6px;
+  }
+  .iv-stage {
+    position: relative;
+  }
+  .iv-info {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: min(264px, 70%);
+    z-index: 1;
+  }
+}

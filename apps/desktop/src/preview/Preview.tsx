@@ -3,6 +3,8 @@ import { Button, Icon, IconButton } from '@explorer/ui';
 import { loadPreview, enterPreviewFullscreen } from '../gateway';
 import { formatBytes } from '../features/file-format';
 import type { PreviewTarget, NativeEntry } from '../workspaces/NativeDirectory';
+import { ImageViewer } from '../viewer/ImageViewer';
+import { isImage } from '../viewer/images';
 import { DocumentView } from './Document';
 import './preview.css';
 
@@ -278,7 +280,7 @@ function Viewer({
         )}
         {open && (
           <Button onClick={open} title="Space">
-            Quick preview
+            {isImage(entry) ? 'Open image viewer' : 'Quick preview'}
           </Button>
         )}
         {toggle && <Button onClick={toggle}>{full ? 'Exit full screen' : 'Full screen'}</Button>}
@@ -320,6 +322,7 @@ export function PreviewPanel({
 }
 
 export function PreviewDialog({ target, close }: { target: PreviewTarget; close: () => void }) {
+  const image = isImage(target.entry) && target.images;
   const dialog = useRef<HTMLDialogElement>(null);
   const [full, setFull] = useState(false);
   useEffect(() => {
@@ -336,6 +339,11 @@ export function PreviewDialog({ target, close }: { target: PreviewTarget; close:
     };
   }, []);
   useEffect(() => {
+    const node = dialog.current;
+    if (node && !node.contains(document.activeElement))
+      node.querySelector<HTMLElement>('.file-preview')?.focus();
+  }, [image]);
+  useEffect(() => {
     if (!full) return;
     const restore = enterPreviewFullscreen().catch(() => undefined);
     return () => {
@@ -346,14 +354,25 @@ export function PreviewDialog({ target, close }: { target: PreviewTarget; close:
     <dialog
       ref={dialog}
       aria-label="Quick preview"
-      className={'preview-dialog' + (full ? ' preview-full' : '')}
+      className={'preview-dialog' + (image ? ' image-dialog' : '') + (full ? ' preview-full' : '')}
       onCancel={(e) => {
         e.preventDefault();
         if (full) setFull(false);
         else close();
       }}
     >
-      <Viewer target={target} close={close} full={full} toggle={() => setFull(!full)} />
+      {image ? (
+        <ImageViewer
+          key={target.snapshot}
+          target={target}
+          images={image}
+          close={close}
+          full={full}
+          toggle={() => setFull(!full)}
+        />
+      ) : (
+        <Viewer target={target} close={close} full={full} toggle={() => setFull(!full)} />
+      )}
     </dialog>
   );
 }

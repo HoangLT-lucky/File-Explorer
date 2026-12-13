@@ -92,6 +92,28 @@ export async function probeShell(controller: ShellController) {
       rendered.src = bitmap.url;
       await rendered.decode();
       if (rendered.naturalWidth !== 256) throw new Error('Preview size mismatch');
+      const imageIndex = fixture.entries.findIndex((e) => e.name === 'fixture.bmp');
+      const overview = await gateway.loadPreview(fixture.snapshot, imageIndex, 1, preview.signal, {
+        prefetch: false,
+      });
+      if (
+        !overview.url ||
+        overview.image?.width !== 256 ||
+        overview.image.height !== 128 ||
+        overview.image.histogram[3]?.reduce((sum, n) => sum + n, 0) !== 256 * 128
+      )
+        throw new Error('Viewer metadata mismatch');
+      rendered.src = overview.url;
+      await rendered.decode();
+      const tile = await gateway.loadPreview(fixture.snapshot, imageIndex, 1, preview.signal, {
+        prefetch: false,
+        tile: { x: 0, y: 0, sample: 2 },
+      });
+      if (!tile.url) throw new Error('Viewer tile unavailable');
+      rendered.src = tile.url;
+      await rendered.decode();
+      if (Number(rendered.naturalWidth) !== 128 || rendered.naturalHeight !== 64)
+        throw new Error('Viewer sample mismatch');
       const media = await read('wav');
       if (!media.url) throw new Error('Missing media');
       const audio = new Audio();

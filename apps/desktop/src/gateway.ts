@@ -248,13 +248,20 @@ export async function loadPreview(
   index: number,
   page: number,
   signal: AbortSignal,
+  image?: PreviewRequest['image'],
 ) {
   const identity = request();
   const cancel = () => {
     void invoke('cancel_preview', { request: identity }).catch(() => {});
   };
   signal.addEventListener('abort', cancel, { once: true });
-  const payload: PreviewRequest = { ...identity, snapshot, index, page };
+  const payload: PreviewRequest = {
+    ...identity,
+    snapshot,
+    index,
+    page,
+    ...(image ? { image } : {}),
+  };
   const view = parsePreview(
     await withAdmissionRetry(
       () => invoke<unknown>('preview_request', { request: payload }),

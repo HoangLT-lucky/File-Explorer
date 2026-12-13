@@ -1,5 +1,7 @@
 # System architecture
 
+> [Phase 14](PHASE14_VALIDATION.md) shares preview authorization and cancellation across image overviews and visible tiles. See [ADR 0016](adr/0016-image-viewer.md).
+
 > The application preview port connects a platform provider registry to the desktop preview broker and shared job manager. See [ADR 0015](adr/0015-universal-preview.md).
 
 > [Phase 12](PHASE12_VALIDATION.md) connects the virtualized renderer to the shared job manager and the storage worker. The broker verifies snapshot and file identity, dispatches an OS decoder with a read handle, and issues a window-scoped local URL for the generated PNG.

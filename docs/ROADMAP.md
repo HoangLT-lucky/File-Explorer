@@ -1,5 +1,7 @@
 # Development roadmap and acceptance criteria
 
+> [Phase 14 · Professional Image Viewer](PHASE14_VALIDATION.md) adds non-destructive viewing, comparison and photographic inspection. Windows runtime and a representative camera corpus remain release gates.
+
 > [Phase 13 · Universal File Preview](PHASE13_VALIDATION.md) implements the provider registry and native directory viewers. Release qualification still needs Windows runtime, codec corpus and assistive technology checks.
 
 > [Phase 11](PHASE11_VALIDATION.md) · Filesystem monitoring is implemented locally. Physical hot-plug and Windows runtime qualification remain open.

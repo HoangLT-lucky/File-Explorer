@@ -1,5 +1,7 @@
 # Product requirements
 
+> [Phase 14](PHASE14_VALIDATION.md) implements image navigation and comparison under FR-06 and the embedded RAW previews and read-only metadata portion of FR-10. Ratings, collections, sensor processing and sidecar updates remain separate.
+
 > [Phase 13](PHASE13_VALIDATION.md) implements the FR-06 preview entry points, document and media controls and metadata fallback. External Open With handoff remains outside this phase.
 
 > [Phase 11](PHASE11_VALIDATION.md) · Watch retained browse roots, batch external changes, recover lost events and refresh drive lists without recursive per-directory subscriptions.
