@@ -2,8 +2,11 @@ import { test, expect } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 // Transport fixtures are test-only. The production gateway never substitutes file data.
 test.beforeEach(async ({ page }, testInfo) => {
-  const withImages = /thumbnail scroll|image workspace/.test(testInfo.title);
-  await page.addInitScript((thumbnailFixture) => {
+  const photography = testInfo.title.includes('photography workspace');
+  const withImages = photography || /thumbnail scroll|image workspace/.test(testInfo.title);
+  const fixture = { thumbnailFixture: withImages, photography };
+  await page.addInitScript((input) => {
+    const { thumbnailFixture, photography } = input;
     const host = window as unknown as {
       isTauri: boolean;
       __TAURI_INTERNALS__: unknown;
@@ -17,9 +20,12 @@ test.beforeEach(async ({ page }, testInfo) => {
     const path = { Unix: [47, 102, 105, 120, 116, 117, 114, 101] };
     const entries = Array.from({ length: thumbnailFixture ? 2048 : 300 }, (_, index) => ({
       id: `1:${index}`,
-      name: thumbnailFixture
-        ? `Photo-${index}.${index % 2 ? 'arw' : 'jpeg'}`
-        : `Document ${String(index).padStart(3, '0')}.txt`,
+      name:
+        photography && index === 0
+          ? 'Photo-1.jpg'
+          : thumbnailFixture
+            ? `Photo-${index}.${index % 2 ? 'arw' : 'jpeg'}`
+            : `Document ${String(index).padStart(3, '0')}.txt`,
       path: {
         Unix: [...path.Unix, 47, ...Array.from(String(index)).map((c) => c.charCodeAt(0))],
       },
@@ -102,9 +108,26 @@ test.beforeEach(async ({ page }, testInfo) => {
             return { done: true };
           throw new Error('Unexpected operation');
         }
+        if (command === 'export_photo_xmp') {
+          if (
+            request.snapshot === '1' &&
+            request.index === 0 &&
+            request.rating === 4 &&
+            request.color === 'Red' &&
+            request.flag === 'Pick'
+          )
+            return null;
+          throw new Error('Unexpected sidecar export');
+        }
         if (command === 'preview_request') {
           const i = Number(request.index);
           if (thumbnailFixture) {
+            if (
+              photography &&
+              (request.image as { metadataOnly?: boolean })?.metadataOnly &&
+              i > 12
+            )
+              await new Promise((resolve) => setTimeout(resolve, 10));
             const common = {
               kind: 'image',
               extension: i % 2 ? 'arw' : 'jpg',
@@ -125,6 +148,9 @@ test.beforeEach(async ({ page }, testInfo) => {
                 raw: !!(i % 2),
                 fields: [
                   ['EXIF', 'Model', 'Test camera'],
+                  ['EXIF', 'LensModel', '35mm Prime'],
+                  ['EXIF', 'ExposureTime', '0.005'],
+                  ['EXIF', 'DateTimeOriginal', '2026:03:07 15:27:03'],
                   ['IPTC', 'Caption', '<script>'],
                   ['XMP', 'Rating', '4'],
                 ],
@@ -312,7 +338,7 @@ test.beforeEach(async ({ page }, testInfo) => {
       },
     };
     host.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
-  }, withImages);
+  }, fixture);
   await page.goto('/');
   await expect(page.getByRole('grid', { name: 'Files' })).toBeVisible();
 });
@@ -746,6 +772,93 @@ test('image workspace navigates, compares, synchronizes and recovers', async ({
   await page.keyboard.press('Escape');
   await expect(viewer).toHaveCount(0);
   await expect(grid).toBeFocused();
+});
+
+test('photography workspace pairs, batch rates, filters, persists collections and reviews a selection', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('**/thumbnail-fixture/*', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect width="300" height="200" fill="#456677"/></svg>',
+    }),
+  );
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Photography').click();
+  const sheet = page.getByRole('listbox', { name: 'Contact sheet' });
+  const tile = sheet.getByRole('option');
+  await expect(page.getByText('2,047 photos').or(page.getByText('2047 photos'))).toBeVisible();
+  await expect(tile.first()).toContainText('ARW + JPEG');
+  await expect(page.getByText('35mm Prime')).toBeVisible();
+  expect(await tile.count()).toBeLessThan(100);
+  await tile.first().click();
+  await page.keyboard.press('Shift+ArrowRight');
+  await page.keyboard.press('4');
+  await page.keyboard.press('p');
+  await page.keyboard.press('6');
+  await expect(sheet.locator('.ph-dot.Red')).toHaveCount(2);
+  await expect(sheet.getByText('Pick')).toHaveCount(2);
+  await expect(sheet.locator('[aria-label="4 stars Red"]')).toHaveCount(2);
+  await page.screenshot({ path: test.info().outputPath('contact.png') });
+  await button('Collections').click();
+  const name = page.getByLabel('Collection name', { exact: true });
+  await name.fill('Shortlist');
+  await button('Save selection').click();
+  await expect(button('Shortlist')).toBeVisible();
+  await button('Filters').click();
+  await page.getByRole('combobox', { name: 'Rating', exact: true }).selectOption('4+');
+  await expect(tile).toHaveCount(2);
+  await button('Collections').click();
+  await name.fill('Top');
+  await button('Save filters as smart collection').click();
+  await button('Smart · Top').click();
+  await button('Compare').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.locator('.iv-pane:not([hidden])')).toHaveCount(2);
+  await page.keyboard.press('x');
+  await expect(dialog.getByRole('button', { name: 'Reject', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.keyboard.press('2');
+  await expect(dialog.getByRole('button', { name: '4 stars' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await page.keyboard.press('Escape');
+  await expect(tile).toHaveCount(1);
+  await button('Shortlist').click();
+  await expect(tile).toHaveCount(2);
+  await tile.first().click();
+  await page.keyboard.press('f');
+  await expect(dialog).toHaveClass(/preview-full/);
+  await dialog.getByRole('button', { name: 'Decode full RAW' }).click();
+  await expect(dialog.locator('.iv-pane:not([hidden])')).toContainText('Full RAW');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await button('Explorer').click();
+  await button('Photography').click();
+  await expect(tile.first()).toContainText('Pick');
+  await button('RAW + JPEG').click();
+  await expect(sheet.getByText('Pick')).toHaveCount(2);
+  await expect(tile.nth(2)).toContainText('Reject');
+  await tile.first().click();
+  await button('Export XMP').click();
+  await expect(page.getByText('XMP created beside the photo.')).toBeVisible();
+  await page.getByLabel('Choose XMP sidecar').setInputFiles({
+    name: 'Photo-1.xmp',
+    mimeType: 'application/xml',
+    buffer: Buffer.from(
+      '<rdf:Description xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmp:Rating="5"/>',
+    ),
+  });
+  await expect(button('5 stars')).toHaveAttribute('aria-pressed', 'true');
+  await button('Collections').click();
+  await button('Smart · Top').click();
+  await expect(tile).toHaveCount(2);
+  expect(errors).toEqual([]);
 });
 
 test('disk analysis covers exclusions, allocation, age, folder navigation, reveal and comparison', async ({

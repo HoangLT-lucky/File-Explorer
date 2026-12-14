@@ -215,18 +215,20 @@ export function App() {
           <strong>File Explorer</strong>
         </div>
         <nav aria-label="Workspaces">
-          {['Explorer', 'Gallery', 'Storage', 'Search', 'Activity', 'Settings'].map((name) => (
-            <button
-              key={name}
-              aria-current={workspace === name ? 'page' : undefined}
-              onClick={() => {
-                setWorkspace(name);
-                if (name === 'Storage') void controller.refreshVolumes();
-              }}
-            >
-              {name}
-            </button>
-          ))}
+          {['Explorer', 'Gallery', 'Photography', 'Storage', 'Search', 'Activity', 'Settings'].map(
+            (name) => (
+              <button
+                key={name}
+                aria-current={workspace === name ? 'page' : undefined}
+                onClick={() => {
+                  setWorkspace(name);
+                  if (name === 'Storage') void controller.refreshVolumes();
+                }}
+              >
+                {name}
+              </button>
+            ),
+          )}
         </nav>
       </header>
       <header className="tab-strip">
@@ -293,7 +295,7 @@ export function App() {
           onSubmit={(e) => {
             e.preventDefault();
             const data = new FormData(e.currentTarget);
-            setWorkspace('Explorer');
+            if (workspace !== 'Photography') setWorkspace('Explorer');
             if (directoryRef.current)
               directoryRef.current.navigate({ label: String(data.get('location')), path: null });
             else controller.navigate(String(data.get('location')));
@@ -371,7 +373,7 @@ export function App() {
                     setWorkspace('Storage');
                     setStorageSection('Review Queue');
                   } else {
-                    setWorkspace('Explorer');
+                    if (workspace !== 'Photography') setWorkspace('Explorer');
                     if (directoryRef.current)
                       directoryRef.current.navigate({
                         label: name === 'Movies' ? 'Videos' : name,
@@ -538,47 +540,51 @@ export function App() {
               </section>
             ) : (
               <>
-                <div className="native-workspace-tools">
-                  <span>
-                    {workspace === 'Search'
-                      ? 'Search files in the current directory. Indexed global search is not available yet.'
-                      : 'Local files'}
-                  </span>
-                  <button aria-pressed={dual} onClick={() => setDual(!dual)}>
-                    <Icon name="columns" />
-                    Dual pane
-                  </button>
-                  {dual && (
-                    <>
-                      <select
-                        aria-label="Split orientation"
-                        value={active.split}
-                        onChange={(e) =>
-                          controller.patchTab({
-                            split: e.target.value as 'horizontal' | 'vertical',
-                          })
-                        }
-                      >
-                        <option value="vertical">Side by side</option>
-                        <option value="horizontal">Top and bottom</option>
-                      </select>
-                      <button
-                        aria-pressed={active.synchronized}
-                        onClick={() => controller.patchTab({ synchronized: !active.synchronized })}
-                      >
-                        Synchronize browsing
-                      </button>
-                    </>
-                  )}
-                  <button
-                    onClick={() => {
-                      setWorkspace('Storage');
-                      setStorageSection('Disk Analyzer');
-                    }}
-                  >
-                    Analyze folder
-                  </button>
-                </div>
+                {workspace !== 'Photography' && (
+                  <div className="native-workspace-tools">
+                    <span>
+                      {workspace === 'Search'
+                        ? 'Search files in the current directory. Indexed global search is not available yet.'
+                        : 'Local files'}
+                    </span>
+                    <button aria-pressed={dual} onClick={() => setDual(!dual)}>
+                      <Icon name="columns" />
+                      Dual pane
+                    </button>
+                    {dual && (
+                      <>
+                        <select
+                          aria-label="Split orientation"
+                          value={active.split}
+                          onChange={(e) =>
+                            controller.patchTab({
+                              split: e.target.value as 'horizontal' | 'vertical',
+                            })
+                          }
+                        >
+                          <option value="vertical">Side by side</option>
+                          <option value="horizontal">Top and bottom</option>
+                        </select>
+                        <button
+                          aria-pressed={active.synchronized}
+                          onClick={() =>
+                            controller.patchTab({ synchronized: !active.synchronized })
+                          }
+                        >
+                          Synchronize browsing
+                        </button>
+                      </>
+                    )}
+                    <button
+                      onClick={() => {
+                        setWorkspace('Storage');
+                        setStorageSection('Disk Analyzer');
+                      }}
+                    >
+                      Analyze folder
+                    </button>
+                  </div>
+                )}
                 <div
                   className="native-panes"
                   style={{ flexDirection: active.split === 'horizontal' ? 'column' : 'row' }}
@@ -594,11 +600,12 @@ export function App() {
                     location={location}
                     query={state.query}
                     gallery={workspace === 'Gallery'}
+                    photography={workspace === 'Photography'}
                     onInspect={inspect}
                     onRoot={setRoot}
                     onQueue={addToQueue}
                   />
-                  {dual && (
+                  {dual && workspace !== 'Photography' && (
                     <SessionDirectory
                       controller={controller}
                       tabId={active.id}

@@ -279,7 +279,10 @@ export async function loadPreview(
     await withAdmissionRetry(
       () => invoke<unknown>('preview_request', { request: payload }),
       signal,
-    ),
+    ).finally(() => {
+      // Property scans share one signal. Completed scans have no resource to release.
+      if (image?.metadataOnly) signal.removeEventListener('abort', cancel);
+    }),
   );
   if (signal.aborted) {
     cancel();
@@ -298,4 +301,21 @@ export async function enterPreviewFullscreen() {
   if (await window.isFullscreen()) return;
   await window.setFullscreen(true);
   return () => window.setFullscreen(false);
+}
+
+export function exportPhotoXmp(
+  snapshot: string,
+  index: number,
+  mark: import('./photography/model').Mark,
+) {
+  return invoke<void>('export_photo_xmp', {
+    request: {
+      ...request(),
+      snapshot,
+      index,
+      rating: mark.rating,
+      color: mark.color,
+      flag: mark.flag,
+    },
+  });
 }

@@ -5,6 +5,7 @@ use std::{
     process::{Command, Stdio},
     time::{Duration, Instant},
 };
+pub const RAW_BUDGET: usize = 640 * 1024 * 1024;
 pub const DECODER_BUDGET: usize = 120 * 1024 * 1024;
 
 /// Reuse only the signed executable, never a running decoder or source handle.
@@ -90,11 +91,16 @@ fn launch(
             Some(bytes)
         });
     let deadline = Instant::now() + Duration::from_secs(4);
+    let budget = if mode == 8 && ext.starts_with("2-") {
+        RAW_BUDGET
+    } else {
+        DECODER_BUDGET
+    };
     let ok = loop {
         if reader.is_err()
             || cancelled()
             || Instant::now() >= deadline
-            || thumbnail::decoder_over_memory_limit(child.id(), DECODER_BUDGET as u64)
+            || thumbnail::decoder_over_memory_limit(child.id(), budget as u64)
         {
             let _ = child.kill();
             let _ = child.wait();

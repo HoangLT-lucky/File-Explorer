@@ -70,6 +70,8 @@ fn main() {
             "UniformTypeIdentifiers",
             "-larchive",
             "-framework",
+            "CoreImage",
+            "-framework",
             "AVFoundation",
             "-framework",
             "CoreMedia",

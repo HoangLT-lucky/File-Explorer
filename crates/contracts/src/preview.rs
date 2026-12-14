@@ -17,6 +17,10 @@ pub struct PreviewRequest {
 pub struct ImageRequest {
     pub tile: Option<ImageTile>,
     pub prefetch: bool,
+    #[serde(default)]
+    pub metadata_only: bool,
+    #[serde(default)]
+    pub full_raw: bool,
 }
 
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]

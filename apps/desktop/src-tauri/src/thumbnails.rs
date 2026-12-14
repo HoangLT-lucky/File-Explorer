@@ -193,8 +193,7 @@ fn mode(ext: &str) -> i32 {
     match ext {
         "jpg" | "jpeg" | "jpe" | "png" | "webp" | "tif" | "tiff" | "bmp" | "gif" | "heic"
         | "heif" | "avif" => 0,
-        "arw" | "sr2" | "srf" | "cr2" | "cr3" | "crw" | "nef" | "nrw" | "raf" | "dng" | "orf"
-        | "rw2" | "pef" | "rwl" | "srw" | "3fr" | "iiq" | "mos" => 1,
+        ext if explorer_platform::preview::is_raw(ext) => 1,
         "docx" | "xlsx" | "pptx" | "odt" | "ods" | "odp" => 3,
         "pdf" => 4,
         "mov" | "mp4" | "m4v" => 5,
@@ -274,7 +273,8 @@ fn render_image(
     let observed = version(&file)?;
     let mut identity = id.volume.to_be_bytes().to_vec();
     identity.extend(id.file.to_be_bytes());
-    let policy = format!("native-v2-{}-{ext}", std::env::consts::OS);
+    let revision = if mode(ext) == 1 { 3 } else { 2 };
+    let policy = format!("native-v{revision}-{}-{ext}", std::env::consts::OS);
     let key = Arc::new(ThumbnailCacheKey::new(
         &identity,
         &observed,

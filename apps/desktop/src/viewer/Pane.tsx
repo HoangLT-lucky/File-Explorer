@@ -40,6 +40,7 @@ type Props = {
   active: boolean;
   compare: boolean;
   inspect: boolean;
+  fullRaw: boolean;
   camera: Camera;
   change: (next: Camera) => void;
   activate: () => void;
@@ -52,6 +53,7 @@ export function Pane({
   active,
   compare,
   inspect,
+  fullRaw,
   camera,
   change,
   activate,
@@ -83,7 +85,7 @@ export function Pane({
     const timer = setTimeout(
       () => {
         started.current = true;
-        void loadPreview(snapshot, index, 1, abort.signal, { prefetch })
+        void loadPreview(snapshot, index, 1, abort.signal, { prefetch, fullRaw })
           .then((result) => {
             if (abort.signal.aborted) return;
             if (!result.image || !result.url) setError(result.error || 'Image unavailable.');
@@ -100,7 +102,7 @@ export function Pane({
       clearTimeout(timer);
       abort.abort();
     };
-  }, [snapshot, index, attempt, background]);
+  }, [snapshot, index, attempt, background, fullRaw]);
   useEffect(() => {
     if (hidden) return;
     const node = host.current!;
@@ -207,7 +209,13 @@ export function Pane({
                     onError={() => setError('Image could not be displayed.')}
                   />
                   {ready && !hidden && (
-                    <Detail tiles={frame.tiles} snapshot={snapshot} index={index} failed={failed} />
+                    <Detail
+                      fullRaw={fullRaw}
+                      tiles={frame.tiles}
+                      snapshot={snapshot}
+                      index={index}
+                      failed={failed}
+                    />
                   )}
                 </div>
               )}
@@ -219,7 +227,7 @@ export function Pane({
           {info && frame && (
             <>
               <span>
-                {info.raw ? 'RAW preview · ' : ''}
+                {fullRaw ? 'Full RAW · ' : info.raw ? 'RAW preview · ' : ''}
                 {info.width} × {info.height}
               </span>
               <span>{Number(frame.percent.toFixed(1))}%</span>
@@ -228,7 +236,9 @@ export function Pane({
           {partial && <span role="status">Some detail unavailable</span>}
         </div>
       </section>
-      {inspect && active && <Information info={info ?? undefined} photo={photo} />}
+      {inspect && active && (
+        <Information fullRaw={fullRaw} info={info ?? undefined} photo={photo} />
+      )}
     </>
   );
 }

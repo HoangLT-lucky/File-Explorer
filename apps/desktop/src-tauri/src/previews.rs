@@ -1,5 +1,6 @@
 //! Snapshot-scoped preview broker. Only PNG and validated media leave via the scheme.
 mod image;
+pub mod sidecar;
 use crate::{
     api_error,
     browsing::BrowseState,
@@ -171,7 +172,12 @@ impl Target {
         self.current(app, &observed)?;
         let mut view = PreviewView {
             image: info,
-            kind: caps.kind.into(),
+            kind: if image.is_some_and(|r| r.metadata_only) {
+                "properties"
+            } else {
+                caps.kind
+            }
+            .into(),
             extension,
             searchable: caps.searchable,
             zoom: caps.zoom,
@@ -182,6 +188,7 @@ impl Target {
             error: None,
         };
         let data = match content {
+            Content::Properties => None,
             Content::Text(s) => {
                 view.text = Some(s);
                 None
@@ -256,14 +263,24 @@ pub async fn preview_request(
     let app = window.app_handle().clone();
     let (send, receive) = mpsc::sync_channel(1);
     let mut spec = JobSpec::new(JobKind::Preview);
-    spec.priority = if request.image.as_ref().is_some_and(|r| r.prefetch) {
+    spec.priority = if request
+        .image
+        .as_ref()
+        .is_some_and(|r| r.prefetch || r.metadata_only)
+    {
         // One speculative decoder leaves a CPU and disk slot for visible work.
         spec.resources.push(ResourceClass::Memory);
         Priority::Background
     } else {
         Priority::Interactive
     };
-    spec.memory_bytes = preview::worker::DECODER_BUDGET;
+    spec.memory_bytes = if request.image.as_ref().is_some_and(|r| r.full_raw) {
+        // Occupy the entire scheduler pool. The opt-in sensor worker has a
+        // separate higher footprint ceiling and must run alone.
+        explorer_application::jobs::Limits::default().memory_bytes
+    } else {
+        preview::worker::DECODER_BUDGET
+    };
     let id = {
         let mut slots = state
             .slots

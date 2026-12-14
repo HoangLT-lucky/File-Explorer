@@ -8,6 +8,7 @@ fn main() {
             "storage_history",
             "storage_reveal",
             "preview_request",
+            "export_photo_xmp",
             "cancel_preview",
             "thumbnail_request",
             "cancel_thumbnail",

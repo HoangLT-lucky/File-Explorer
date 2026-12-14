@@ -1,8 +1,6 @@
 //! Thumbnail helper isolation and verified source handles at the platform boundary.
-#[cfg(target_os = "macos")]
 use explorer_application::filesystem::ObjectId;
 use std::io;
-#[cfg(target_os = "macos")]
 use std::{fs::File, path::Path};
 
 #[cfg(target_os = "macos")]
@@ -63,6 +61,48 @@ pub fn open_source(
 
 #[cfg(target_os = "windows")]
 pub use crate::windows::thumbnail::open_source;
+
+/// Derive the single permitted output from a broker-resolved photo name.
+pub fn create_sidecar(parent: &Path, photo: &Path, root: ObjectId) -> io::Result<File> {
+    if photo.file_name() != Some(photo.as_os_str()) || photo.extension().is_none() {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let leaf = photo.with_extension("xmp");
+    #[cfg(target_os = "windows")]
+    return crate::windows::thumbnail::create_sidecar(parent, &leaf, root);
+    #[cfg(target_os = "macos")]
+    {
+        use std::{
+            ffi::CString,
+            os::{
+                fd::{AsRawFd, FromRawFd},
+                unix::{ffi::OsStrExt, fs::OpenOptionsExt},
+            },
+        };
+        let directory = std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
+            .open(parent)?;
+        if object_id(&directory.metadata()?) != root {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        let name = CString::new(leaf.as_os_str().as_bytes())?;
+        // SAFETY: the verified directory and single NUL-terminated name remain live.
+        let fd = unsafe {
+            libc::openat(
+                directory.as_raw_fd(),
+                name.as_ptr(),
+                libc::O_WRONLY | libc::O_CLOEXEC | libc::O_NOFOLLOW | libc::O_CREAT | libc::O_EXCL,
+                0o600 as libc::c_int,
+            )
+        };
+        if fd < 0 {
+            return Err(io::Error::last_os_error());
+        }
+        // SAFETY: the successful exclusive open transferred ownership of this descriptor.
+        Ok(unsafe { File::from_raw_fd(fd) })
+    }
+}
 
 #[cfg(target_os = "macos")]
 unsafe extern "C" {

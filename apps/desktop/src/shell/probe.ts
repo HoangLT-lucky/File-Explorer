@@ -108,6 +108,12 @@ export async function probeShell(controller: ShellController) {
       await rendered.decode();
       if (rendered.naturalWidth !== 256) throw new Error('Preview size mismatch');
       const imageIndex = fixture.entries.findIndex((e) => e.name === 'fixture.bmp');
+      const metadata = await gateway.loadPreview(fixture.snapshot, imageIndex, 1, preview.signal, {
+        metadataOnly: true,
+        prefetch: false,
+      });
+      if (metadata.url || metadata.image?.width !== 256 || metadata.image.histogram.length !== 0)
+        throw new Error('Photo metadata failed');
       const overview = await gateway.loadPreview(fixture.snapshot, imageIndex, 1, preview.signal, {
         prefetch: false,
       });
@@ -147,6 +153,11 @@ export async function probeShell(controller: ShellController) {
       });
       audio.removeAttribute('src');
       audio.load();
+      await gateway.exportPhotoXmp(fixture.snapshot, imageIndex, {
+        rating: 5,
+        flag: 'Pick',
+        color: 'Blue',
+      });
     } finally {
       preview.abort();
     }

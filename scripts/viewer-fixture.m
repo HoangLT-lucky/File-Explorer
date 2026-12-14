@@ -24,7 +24,8 @@ int main(int argc, const char **argv) {
             !strcmp(argv[3],"tif") ? CFSTR("public.tiff") : CFSTR("public.jpeg"),1,NULL);
         CGMutableImageMetadataRef metadata = CGImageMetadataCreateMutable();
         CGImageMetadataSetValueWithPath(metadata,NULL,CFSTR("xmp:Rating"),CFSTR("4"));
-        NSDictionary *props = @{(__bridge NSString *)kCGImageDestinationMetadata:(__bridge id)metadata,@"{TIFF}":@{@"Model":@"Fixture"}, @"{Exif}":@{@"FNumber":@4},
+        NSDictionary *props = @{(__bridge NSString *)kCGImageDestinationMetadata:(__bridge id)metadata,@"{TIFF}":@{@"Model":@"Fixture"}, @"{Exif}":@{@"FNumber":@4,@"LensModel":@"Fixture lens", @"ISOSpeedRatings":@[@200], @"ExposureTime":@0.004, @"FocalLength":@35, @"DateTimeOriginal":@"2026:06:15 12:30:00"},
+            @"{GPS}":@{@"Latitude":@12.5,@"LatitudeRef":@"N",@"Longitude":@40.25,@"LongitudeRef":@"E"},
             @"{IPTC}":@{@"Keywords":@[@"mountain"]}};
         CGImageDestinationAddImage(out,image,(__bridge CFDictionaryRef)props);
         CFRelease(metadata);

@@ -2,6 +2,8 @@
 
 > [Phase 16](PHASE16_VALIDATION.md) · StorageScanHistory keeps its existing SQLite schema and 100-summary retention. Optional allocated bytes, folder count, serialized exclusion policy and category totals extend the JSON payload. Earlier rows load with missing facts. Files and error paths remain in memory.
 
+> [Phase 15](PHASE15_VALIDATION.md) stores local culling data in IndexedDB `explorer.photography` version 1. The `folders` store maps native folder keys to a map of versioned leaf marks and up to 100 named member sets or smart filter rules. No SQL migration. See [ADR 0017](adr/0017-photography.md).
+
 > [Phase 11](PHASE11_VALIDATION.md) · No migration. Monitoring invalidates path-matched file_metadata, thumbnail_metadata and search_index_state rows. Loss of event detail clears derived observations.
 
 > [Phase 10](PHASE10_VALIDATION.md) · The local operations.sqlite3 database uses FULL synchronization. Its events table stores seq, operation, item, phase, recorded Unix time, NUL-separated native path bytes and escaped display locations. The by_item index orders each item by sequence. The final event determines completion or interruption.

@@ -3,7 +3,7 @@ import { Button, Icon, IconButton } from '@explorer/ui';
 import { loadPreview, enterPreviewFullscreen } from '../gateway';
 import { formatBytes } from '../features/file-format';
 import type { PreviewTarget, NativeEntry } from '../workspaces/NativeDirectory';
-import { ImageViewer } from '../viewer/ImageViewer';
+import { ImageViewer, type Review } from '../viewer/ImageViewer';
 import { isImage } from '../viewer/images';
 import { DocumentView } from './Document';
 import './preview.css';
@@ -321,10 +321,18 @@ export function PreviewPanel({
   );
 }
 
-export function PreviewDialog({ target, close }: { target: PreviewTarget; close: () => void }) {
+export function PreviewDialog({
+  target,
+  close,
+  review,
+}: {
+  target: PreviewTarget;
+  close: () => void;
+  review?: Review;
+}) {
   const image = isImage(target.entry) && target.images;
   const dialog = useRef<HTMLDialogElement>(null);
-  const [full, setFull] = useState(false);
+  const [full, setFull] = useState(review?.initialFull ?? false);
   useEffect(() => {
     const node = dialog.current!;
     const previous = document.activeElement as HTMLElement | null;
@@ -365,6 +373,7 @@ export function PreviewDialog({ target, close }: { target: PreviewTarget; close:
         <ImageViewer
           key={target.snapshot}
           target={target}
+          review={review}
           images={image}
           close={close}
           full={full}

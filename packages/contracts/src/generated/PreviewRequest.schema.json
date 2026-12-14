@@ -23,6 +23,8 @@
     "ImageRequest": {
       "type": "object",
       "properties": {
+        "fullRaw": { "type": "boolean", "default": false },
+        "metadataOnly": { "type": "boolean", "default": false },
         "prefetch": { "type": "boolean" },
         "tile": {
           "anyOf": [{ "$ref": "#/definitions/ImageTile" }, { "type": "null" }]

@@ -6,17 +6,28 @@ import { fit, type Camera } from './geometry';
 import { Miniature, Pane, type Controls } from './Pane';
 import './viewer.css';
 
+export interface Review {
+  reference?: Photo;
+  initialFull: boolean;
+  first: number;
+  last: number;
+  isRaw: (index: number) => boolean;
+  controls: (index: number) => React.ReactNode;
+  shortcut: (index: number, key: string) => boolean;
+}
 type Props = {
+  review?: Review | undefined;
   target: PreviewTarget;
   images: Images;
   close: () => void;
   full: boolean;
   toggle: () => void;
 };
-export function ImageViewer({ target, images, close, full, toggle }: Props) {
+export function ImageViewer({ review, target, images, close, full, toggle }: Props) {
   const { index, snapshot, entry } = target;
   const [strip, setStrip] = useState<Photo[]>([target]);
-  const [pinned, setPin] = useState<Photo>();
+  const [pinned, setPin] = useState<Photo | undefined>(review?.reference);
+  const [sensor, setSensor] = useState<number>();
   // The grid publishes its new selection one effect after pinning.
   const pin = pinned?.index === index ? undefined : pinned;
   const [left, setLeft] = useState(false);
@@ -155,10 +166,15 @@ export function ImageViewer({ target, images, close, full, toggle }: Props) {
       setNotice('');
     }
   };
+  const current = left && pin ? pin.index : index;
   const key = (event: KeyboardEvent<HTMLElement>) => {
     event.stopPropagation();
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const k = event.key.toLowerCase();
+    if (review?.shortcut(current, k)) {
+      event.preventDefault();
+      return;
+    }
     if (k === ' ' && (event.target as HTMLElement).closest('button,summary')) return;
     if (event.shiftKey && k.startsWith('arrow')) {
       controls.current?.pan(
@@ -233,7 +249,7 @@ export function ImageViewer({ target, images, close, full, toggle }: Props) {
       <header className="iv-bar">
         <IconButton
           label="Previous image"
-          disabled={scanning || !index}
+          disabled={scanning || index === (review?.first ?? 0)}
           onClick={() => {
             setPlaying(false);
             move(-1);
@@ -243,7 +259,7 @@ export function ImageViewer({ target, images, close, full, toggle }: Props) {
         </IconButton>
         <IconButton
           label="Next image"
-          disabled={scanning || index + 1 >= target.total}
+          disabled={scanning || index === (review?.last ?? target.total - 1)}
           onClick={() => {
             setPlaying(false);
             move(1);
@@ -256,6 +272,15 @@ export function ImageViewer({ target, images, close, full, toggle }: Props) {
           <Icon name="compare" />
           Compare
         </button>
+        {review?.isRaw(current) && (
+          <button
+            aria-pressed={sensor === current}
+            title="Use the system RAW decoder for this image"
+            onClick={() => setSensor(sensor === current ? undefined : current)}
+          >
+            {sensor === current ? 'Use embedded preview' : 'Decode full RAW'}
+          </button>
+        )}
         <button aria-pressed={playing} onClick={play} title="Advance every 4 seconds (S)">
           {playing ? 'Pause' : 'Slideshow'}
         </button>
@@ -278,10 +303,12 @@ export function ImageViewer({ target, images, close, full, toggle }: Props) {
         {panes.map((photo) => {
           const reference = photo.index === pin?.index;
           const hidden = !reference && photo.index !== index;
+          const fullRaw = !hidden && sensor === photo.index;
           const active = !hidden && reference === left;
           return (
             <Pane
-              key={photo.index}
+              key={photo.index + String(fullRaw)}
+              fullRaw={fullRaw}
               photo={photo}
               snapshot={snapshot}
               hidden={hidden}
@@ -318,7 +345,7 @@ export function ImageViewer({ target, images, close, full, toggle }: Props) {
         )}
         <button
           aria-pressed={camera.zoom === null}
-          title="Fit to window (0)"
+          title={review ? 'Fit to window' : 'Fit to window (0)'}
           onClick={() => reset(null)}
         >
           Fit to window
@@ -326,7 +353,11 @@ export function ImageViewer({ target, images, close, full, toggle }: Props) {
         <button aria-label="Zoom out" onClick={() => controls.current?.zoom(0.8)}>
           −
         </button>
-        <button aria-pressed={camera.zoom === 1} title="Actual size (1)" onClick={() => reset(1)}>
+        <button
+          aria-pressed={camera.zoom === 1}
+          title={review ? 'Actual size' : 'Actual size (1)'}
+          onClick={() => reset(1)}
+        >
           100%
         </button>
         <button aria-label="Zoom in" onClick={() => controls.current?.zoom(1.25)}>
@@ -339,6 +370,7 @@ export function ImageViewer({ target, images, close, full, toggle }: Props) {
           ↷
         </button>
       </div>
+      {review?.controls(current)}
       <nav className="iv-strip" aria-label="Filmstrip">
         {strip.map((photo) => (
           <button

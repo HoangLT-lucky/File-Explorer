@@ -9,6 +9,8 @@ export interface PreviewRequest {
   version: number;
 }
 export interface ImageRequest {
+  fullRaw?: boolean;
+  metadataOnly?: boolean;
   prefetch: boolean;
   tile?: ImageTile | null;
 }

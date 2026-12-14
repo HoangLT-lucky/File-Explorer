@@ -2,6 +2,8 @@
 
 > [Phase 16](PHASE16_VALIDATION.md) · FR-11 now includes folder and volume walks, identity-aware byte accounting, partial progress, charts, ranked tables, age and type distributions, local summaries, comparison and explicit reveal.
 
+> [Phase 15](PHASE15_VALIDATION.md) adds FR-10 culling, paired captures, camera and exposure filtering, collections, optional sensor views and explicit XMP interchange. Preserve originals and keep edits out of scope.
+
 > [Phase 14](PHASE14_VALIDATION.md) implements image navigation and comparison under FR-06 and the embedded RAW previews and read-only metadata portion of FR-10. Ratings, collections, sensor processing and sidecar updates remain separate.
 
 > [Phase 13](PHASE13_VALIDATION.md) implements the FR-06 preview entry points, document and media controls and metadata fallback. External Open With handoff remains outside this phase.

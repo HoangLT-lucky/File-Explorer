@@ -79,6 +79,35 @@ static BOOL embeddedJPEG(const uint8_t *bytes, size_t length, size_t *start, siz
         return *start <= length && *size >= 3 && *size <= length - *start &&
                !memcmp(bytes + *start, "\xff\xd8\xff", 3);
     }
+    // Canon CR3 embeds JPEG previews in ISO BMFF PRVW or media payloads.
+    // Limit scanning even if the input spoofs a CRX brand. ImageIO must still
+    // accept the selected stream and its dimensions before pixels are read.
+    if (length >= 16 && !memcmp(bytes + 4, "ftypcrx ", 8)) {
+        size_t end = MIN(length, 64U * 1024 * 1024);
+        for (size_t i = 16; i + 3 < end; i++) {
+            if (bytes[i] != 0xff || bytes[i+1] != 0xd8 || bytes[i+2] != 0xff) continue;
+            size_t begin = i;
+            i += 2;
+            // Skip length-delimited JPEG segments, including any nested
+            // EXIF thumbnail, before looking for the outer end marker.
+            while (i + 1 < end) {
+                if (bytes[i] != 0xff) { i++; continue; }
+                uint8_t marker = bytes[i+1];
+                if (marker == 0xd9) break;
+                if (marker == 0xff) { i++; continue; }
+                if (marker == 0 || (marker >= 0xd0 && marker <= 0xd7)) { i += 2; continue; }
+                if (i + 4 > end) { i = end; break; }
+                size_t segment = unpack(bytes+i+2, 2, NO);
+                if (segment < 2 || segment > end-i-2) break;
+                i += 2 + segment;
+            }
+            if (i + 1 < end && bytes[i+1] == 0xd9 && i + 2 - begin > *size) {
+                *start = begin;
+                *size = i + 2 - begin;
+            }
+        }
+        return *size > 0;
+    }
     if (length < 8) return NO;
     BOOL little = !memcmp(bytes, "II", 2);
     if ((!little && memcmp(bytes, "MM", 2)) || unpack(bytes + 2, 2, little) != 42) return NO;

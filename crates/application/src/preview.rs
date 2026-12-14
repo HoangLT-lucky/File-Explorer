@@ -37,6 +37,7 @@ impl Input<'_> {
 
 #[derive(Debug)]
 pub enum Content {
+    Properties,
     Text(String),
     Table(Vec<Vec<String>>),
     Bitmap { png: Vec<u8>, pages: u32 },

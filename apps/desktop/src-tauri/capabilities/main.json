@@ -17,6 +17,7 @@
     "core:window:allow-is-fullscreen",
     "core:window:allow-set-fullscreen",
     "allow-preview-request",
+    "allow-export-photo-xmp",
     "allow-cancel-preview",
     "allow-thumbnail-request",
     "allow-cancel-thumbnail",

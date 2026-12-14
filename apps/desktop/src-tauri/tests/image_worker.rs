@@ -187,3 +187,86 @@ fn viewer_benchmark() {
             .parent_peak_rss
     );
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn raw_containers_extract_only_bounded_embedded_jpegs() {
+    let scratch = tempfile::tempdir().unwrap();
+    let fixture = scratch.path().join("generate");
+    assert!(
+        Command::new("clang")
+            .args([
+                "-fobjc-arc",
+                "../../../scripts/viewer-fixture.m",
+                "-framework",
+                "Foundation",
+                "-framework",
+                "ImageIO",
+                "-framework",
+                "CoreGraphics",
+                "-o"
+            ])
+            .arg(&fixture)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let path = scratch.path().join("synthetic");
+    assert!(
+        Command::new(&fixture)
+            .args(["320", "200", "jpg"])
+            .arg(&path)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let properties = worker_output(&path, "3-0-0-0").unwrap();
+    let info: ImageInfo = serde_json::from_slice(&properties).unwrap();
+    assert!(info.histogram.is_empty());
+    for key in [
+        "FNumber",
+        "Model",
+        "LensModel",
+        "FocalLength",
+        "ExposureTime",
+        "ISOSpeedRatings",
+        "DateTimeOriginal",
+        "GPSLatitude",
+        "GPSLongitude",
+    ] {
+        assert!(info.fields.iter().any(|(_, k, _)| k == key), "{key}");
+    }
+    let jpeg = fs::read(&path).unwrap();
+    let mut raf = vec![0; 92];
+    raf[..16].copy_from_slice(b"FUJIFILMCCD-RAW ");
+    raf[84..88].copy_from_slice(&92u32.to_be_bytes());
+    raf[88..92].copy_from_slice(&(jpeg.len() as u32).to_be_bytes());
+    let cr3 = b"\0\0\0\x10ftypcrx \0\0\0\0".to_vec();
+    let mut tiff = b"II*\0\x08\0\0\0\x02\0".to_vec();
+    for (tag, value) in [(513u16, 38u32), (514, jpeg.len() as u32)] {
+        tiff.extend(tag.to_le_bytes());
+        tiff.extend([4, 0, 1, 0, 0, 0]);
+        tiff.extend(value.to_le_bytes());
+    }
+    tiff.extend([0; 4]);
+    // DNG reduced image as a single YCbCr JPEG strip.
+    let mut strip = b"II*\0\x08\0\0\0\x03\0".to_vec();
+    for (tag, value) in [(262u16, 6u32), (273, 50), (279, jpeg.len() as u32)] {
+        strip.extend(tag.to_le_bytes());
+        strip.extend([4, 0, 1, 0, 0, 0]);
+        strip.extend(value.to_le_bytes());
+    }
+    strip.extend([0; 4]);
+    for mut bytes in [raf, cr3, tiff, strip] {
+        fs::write(&path, &bytes).unwrap();
+        assert!(worker_output(&path, "1-0-0-0").is_none());
+        bytes.extend(&jpeg);
+        fs::write(&path, &bytes).unwrap();
+        let info = overview(&worker_output(&path, "1-0-0-0").unwrap());
+        assert_eq!((info.width, info.height, info.raw), (320, 200, true));
+        let fallback: ImageInfo =
+            serde_json::from_slice(&worker_output(&path, "4-0-0-0").unwrap()).unwrap();
+        assert!(fallback.fields.iter().any(|(_, key, _)| key == "LensModel"));
+        assert_eq!(fs::read(&path).unwrap(), bytes);
+    }
+}

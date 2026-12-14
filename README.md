@@ -2,6 +2,8 @@
 
 > Open **Storage** to analyze a mounted volume or the current folder, drill into the charts and compare saved scans. See the [Phase 16 guide and benchmark results](docs/PHASE16_VALIDATION.md).
 
+> Open **Photography** for the [Phase 15 workspace](docs/PHASE15_VALIDATION.md). Pair RAW and JPEG files, filter the contact sheet, press **F** for full screen, rate with **0–5** and flag with **P**, **X** or **U**. Marks stay local unless you explicitly export an XMP sidecar.
+
 > Select a photo and press **Space** for the [Phase 14 image viewer](docs/PHASE14_VALIDATION.md). Press **1** for actual size, **C** to compare, **I** for metadata and histograms, or **F** for full screen.
 
 > Select a file and press **Space** for quick preview. Use the inspector, full screen, search, zoom and playback controls. See [Phase 13 formats and limitations](docs/PHASE13_VALIDATION.md).

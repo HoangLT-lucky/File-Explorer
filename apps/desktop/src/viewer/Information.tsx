@@ -33,9 +33,11 @@ function Plot({ bins, colors, label }: { bins: number[][]; colors: string[]; lab
   );
 }
 export const Information = memo(function Information({
+  fullRaw,
   info,
   photo,
 }: {
+  fullRaw: boolean;
   info: Info | undefined;
   photo: Photo;
 }) {
@@ -45,7 +47,7 @@ export const Information = memo(function Information({
       <strong>{photo.entry.name}</strong>
       <p>
         {formatBytes(photo.entry.bytes)}
-        {info?.raw && ' · Embedded RAW preview'}
+        {fullRaw ? ' · Full RAW' : info?.raw && ' · Embedded RAW preview'}
       </p>
       {info && (
         <>

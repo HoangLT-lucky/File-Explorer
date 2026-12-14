@@ -18,12 +18,20 @@ static NSArray *fieldsForImage(CGImageSourceRef source, NSDictionary *properties
     NSDictionary *tiff = properties[@"{TIFF}"];
     for (NSString *key in @[@"Make", @"Model", @"Software", @"DateTime", @"Artist", @"Copyright"])
         addField(fields, @"EXIF", key, tiff[key]);
+    // Prioritize capture fields ahead of vendor tags and large arrays.
+    NSDictionary *exif = properties[@"{Exif}"];
+    NSArray *capture = @[@"LensMake", @"LensModel", @"ExposureTime", @"FNumber",
+        @"ISOSpeedRatings", @"FocalLength", @"DateTimeOriginal", @"ExposureBiasValue",
+        @"ExposureProgram", @"OffsetTimeOriginal"];
+    for (NSString *key in capture) addField(fields, @"EXIF", key, exif[key]);
+    for (NSString *key in @[@"Latitude", @"LatitudeRef", @"Longitude", @"LongitudeRef", @"Altitude", @"AltitudeRef"])
+        addField(fields, @"EXIF", [@"GPS" stringByAppendingString:key], properties[@"{GPS}"][key]);
     for (NSString *group in @[@"EXIF", @"IPTC"]) {
         NSDictionary *dict = properties[[group isEqual:@"EXIF"] ? @"{Exif}" : @"{IPTC}"];
         NSUInteger limit = fields.count + 22;
         for (NSString *key in [dict.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
             if (fields.count >= limit) break;
-            addField(fields, group, key, dict[key]);
+            if (![group isEqual:@"EXIF"] || ![capture containsObject:key]) addField(fields, group, key, dict[key]);
         }
     }
     CGImageMetadataRef metadata = CGImageSourceCopyMetadataAtIndex(source, 0, NULL);
@@ -104,28 +112,104 @@ static CGImageRef stripImage(const uint8_t *bytes, size_t length, CGImageRef ful
     return result;
 }
 
-static NSData *viewer(const uint8_t *bytes, size_t length, const char *args) {
-    unsigned raw, x, y, sample;
-    if (sscanf(args, "%u-%u-%u-%u", &raw, &x, &y, &sample) != 4 ||
-        raw > 1 || x >= 128 || y >= 128 || sample > 64 || (sample & (sample-1))) return nil;
-    if (raw) {
-        size_t start, size;
-        if (!embeddedJPEG(bytes, length, &start, &size)) return nil;
-        bytes += start;
-        length = size;
+#import <CoreImage/CoreImage.h>
+#import <CoreImage/CIRAWFilter.h>
+
+// Request sensor pixels only for the viewed region. Core Image coordinates
+// start at the bottom left. The viewer's tile coordinates start at top left.
+static CGImageRef sensorRegion(const uint8_t *bytes, size_t length, NSString *hint,
+                               unsigned w, unsigned h, unsigned x, unsigned y, unsigned sample) {
+    NSData *data = [NSData dataWithBytesNoCopy:(void *)bytes length:length freeWhenDone:NO];
+    CIRAWFilter *filter = [CIRAWFilter filterWithImageData:data identifierHint:hint];
+    if (!filter || !filter.nativeSize.width) return NULL;
+    filter.orientation = kCGImagePropertyOrientationUp;
+    filter.scaleFactor = sample ? 1.0/sample : MIN(1.0, 1536.0/MAX(w,h));
+    CIImage *image = filter.outputImage;
+    CGRect extent = image.extent;
+    if (!image || CGRectIsEmpty(extent) || CGRectIsInfinite(extent)) return NULL;
+    CGFloat scale = filter.scaleFactor;
+    image = [image imageByApplyingTransform:CGAffineTransformMakeTranslation(-extent.origin.x,-extent.origin.y)];
+    image = [image imageByApplyingTransform:CGAffineTransformMakeScale(w*scale/extent.size.width,h*scale/extent.size.height)];
+    CGRect rect = CGRectMake(0,0,floor(w*scale),floor(h*scale));
+    if (sample) {
+        unsigned width = MIN(1024,(w-x*1024*sample+sample-1)/sample);
+        unsigned height = MIN(1024,(h-y*1024*sample+sample-1)/sample);
+        rect = CGRectMake(x*1024,ceil(h*scale)-y*1024-height,width,height);
     }
-    CFDataRef input = CFDataCreateWithBytesNoCopy(NULL, bytes, length, kCFAllocatorNull);
-    if (!input) return nil;
+    CIContext *context = [CIContext contextWithOptions:@{kCIContextUseSoftwareRenderer:@YES,
+                                                         kCIContextCacheIntermediates:@NO}];
+    return [context createCGImage:image fromRect:rect];
+}
+
+static NSString *rawIdentifier(const char *args) {
+    const char *ext = strrchr(args, '-');
+    if (!ext || !ext[1]) return nil;
+    NSString *name = [NSString stringWithUTF8String:ext+1];
+    // UTType registration can be unavailable in a confined helper.
+    NSDictionary *known = @{@"arw":@"com.sony.arw-raw-image", @"raf":@"com.fuji.raw-image",
+        @"cr2":@"com.canon.cr2-raw-image", @"cr3":@"com.canon.cr3-raw-image",
+        @"nef":@"com.nikon.raw-image", @"dng":@"com.adobe.raw-image"};
+    UTType *type = [UTType typeWithFilenameExtension:name];
+    return [type conformsToType:UTTypeRAWImage] ? type.identifier : known[name];
+}
+
+static NSData *viewer(const uint8_t *bytes, size_t length, const char *args) {
+    unsigned mode, x, y, sample;
+    if (sscanf(args, "%u-%u-%u-%u", &mode, &x, &y, &sample) != 4 ||
+        mode > 4 || (mode >= 3 && (sample || x || y)) || x >= 128 || y >= 128 || sample > 64 || (sample & (sample-1))) return nil;
+    BOOL raw = mode == 1 || mode == 2 || mode == 4;
+    BOOL metadata = mode >= 3;
     NSMutableDictionary *options = [@{(__bridge NSString *)kCGImageSourceShouldCache:@NO} mutableCopy];
-    CGImageSourceRef source = CGImageSourceCreateWithData(input, (__bridge CFDictionaryRef)options);
-    CFRelease(input);
-    if (!source) return nil;
+    NSString *hint = raw && (!sample || mode == 2) ? rawIdentifier(args) : nil;
+    NSDictionary *container = nil;
+    CGImageSourceRef source = NULL;
+    // Embedded JPEGs often have no EXIF. Read the container's properties
+    // without requesting any sensor pixels, then retain only its metadata.
+    if (raw && (hint || mode == 2 || mode == 4)) {
+        NSMutableDictionary *settings = [options mutableCopy];
+        if (hint) settings[(__bridge NSString *)kCGImageSourceTypeIdentifierHint] = hint;
+        NSData *data = [NSData dataWithBytesNoCopy:(void *)bytes length:length freeWhenDone:NO];
+        source = CGImageSourceCreateWithData((__bridge CFDataRef)data, (__bridge CFDictionaryRef)settings);
+        NSString *kind = source ? (__bridge NSString *)CGImageSourceGetType(source) : nil;
+        BOOL recognized = kind && ([kind isEqual:hint] || [[UTType typeWithIdentifier:kind] conformsToType:UTTypeRAWImage]);
+        if (recognized || (mode != 2 && [kind isEqual:@"public.tiff"]))
+            container = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, 0, NULL));
+        if (source && (mode == 1 || ![container[@"PixelWidth"] unsignedLongLongValue] ||
+                      ![container[@"PixelHeight"] unsignedLongLongValue])) {
+            CFRelease(source);
+            source = NULL;
+        }
+        if (!source && mode == 2) return nil;
+    }
+    if (!source) {
+        if (raw) {
+            size_t start, size;
+            if (!embeddedJPEG(bytes, length, &start, &size)) return nil;
+            bytes += start;
+            length = size;
+        }
+        NSData *data = [NSData dataWithBytesNoCopy:(void *)bytes length:length freeWhenDone:NO];
+        source = CGImageSourceCreateWithData((__bridge CFDataRef)data, (__bridge CFDictionaryRef)options);
+        if (!source) return nil;
+        if (!allowedRaster((__bridge NSString *)CGImageSourceGetType(source))) {
+            CFRelease(source);
+            return nil;
+        }
+    }
     NSString *type = (__bridge NSString *)CGImageSourceGetType(source);
-    if (!allowedRaster(type)) { CFRelease(source); return nil; }
     NSDictionary *props = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, 0, NULL));
     uint64_t w = [props[@"PixelWidth"] unsignedLongLongValue], h = [props[@"PixelHeight"] unsignedLongLongValue];
     if (!w || !h || w > 131072 || h > 131072 || w*h > 200000000 ||
         x*1024*sample >= w || y*1024*sample >= h) { CFRelease(source); return nil; }
+
+    if (metadata) {
+        NSDictionary *info = @{@"width":@(w), @"height":@(h), @"raw":@(raw),
+            @"orientation":props[@"Orientation"] ?: @1, @"profile":@"",
+            @"fields":fieldsForImage(source, props), @"histogram":@[]};
+        CFRelease(source);
+        NSData *json = [NSJSONSerialization dataWithJSONObject:info options:0 error:nil];
+        return json.length < 65536 ? json : nil;
+    }
 
     // Keep pixels in storage order. The presentation applies EXIF to the entire tile grid once.
     unsigned ratio = sample ?: (unsigned)(MAX(w,h)/1536);
@@ -134,7 +218,9 @@ static NSData *viewer(const uint8_t *bytes, size_t length, const char *args) {
             @(ratio >= 8 ? 8 : ratio >= 4 ? 4 : 2);
     }
     CGImageRef image = NULL;
-    if (!sample) {
+    if (mode == 2) {
+        image = sensorRegion(bytes, length, hint ?: type, (unsigned)w, (unsigned)h, x, y, sample);
+    } else if (!sample) {
         options[(__bridge NSString *)kCGImageSourceThumbnailMaxPixelSize] = @(MIN(MAX(w,h),1536));
         options[(__bridge NSString *)kCGImageSourceCreateThumbnailFromImageAlways] = @YES;
         image = CGImageSourceCreateThumbnailAtIndex(source, 0, (__bridge CFDictionaryRef)options);
@@ -156,13 +242,18 @@ static NSData *viewer(const uint8_t *bytes, size_t length, const char *args) {
         NSMutableArray *bins = sample ? nil : [NSMutableArray array];
         size_t width = sample ? MIN(1024, (w - x*1024*sample + sample-1)/sample) : CGImageGetWidth(image);
         size_t height = sample ? MIN(1024, (h - y*1024*sample + sample-1)/sample) : CGImageGetHeight(image);
+        if (mode == 2 && !sample && MAX(width,height) > 1536) {
+            size_t longest = MAX(width,height);
+            width = MAX(1, width * 1536 / longest);
+            height = MAX(1, height * 1536 / longest);
+        }
         if (width <= 1536 && height <= 1536) png = encodePixels(image, width, height, bins);
         if (png && !sample) {
             NSString *profile = props[@"ProfileName"];
             if (!profile.length || profile.length > 256) profile = @"Unknown or unsupported · sRGB output";
             NSDictionary *info = @{@"width":@(w), @"height":@(h), @"raw":(raw ? @YES : @NO),
-                @"orientation":props[@"Orientation"] ?: @1, @"profile":profile,
-                @"fields":fieldsForImage(source, props), @"histogram":bins};
+                @"orientation":props[@"Orientation"] ?: container[@"Orientation"] ?: @1, @"profile":profile,
+                @"fields":fieldsForImage(source, container[@"{Exif}"] ? container : props), @"histogram":bins};
             NSData *header = [NSJSONSerialization dataWithJSONObject:info options:0 error:nil];
             if (header.length >= 65536) {
                 NSMutableDictionary *brief = [info mutableCopy];

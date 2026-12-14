@@ -2,6 +2,8 @@
 
 > [Phase 16](PHASE16_VALIDATION.md) · The release scanner processed 1.25 million real files in 8.91 seconds on a newly created local APFS tree. See the [raw results](benchmarks/phase16-usage.jsonl) for dataset sizes and process peak RSS.
 
+> [Phase 15](PHASE15_VALIDATION.md) bounds the contact sheet at 4,096 entries per group and prioritizes visible photos. Explicit sensor work requires exclusive scheduler admission and a separate 640 MiB ceiling. See the RAW memory measurements and limits.
+
 > [Phase 14 measurements](PHASE14_VALIDATION.md) cover cached switching, zoom, overview and tile decode, peak worker footprint and mapped memory. Run `pnpm viewer:bench` on macOS.
 
 > [Phase 13 measurements](PHASE13_VALIDATION.md) include provider latency and process high-water marks for bounded text, tables and PDF pages. Media delivery uses single ranges capped at 2 MiB.

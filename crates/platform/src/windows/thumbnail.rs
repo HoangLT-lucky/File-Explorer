@@ -74,6 +74,28 @@ pub fn open_source(
     Ok(file)
 }
 
+pub(crate) fn create_sidecar(parent: &Path, leaf: &Path, root: ObjectId) -> io::Result<File> {
+    use std::os::windows::ffi::OsStrExt;
+    if leaf.as_os_str().encode_wide().any(|c| c == 58) {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let directory = std::fs::OpenOptions::new()
+        .access_mode(FILE_READ_ATTRIBUTES.0)
+        .share_mode((FILE_SHARE_READ | FILE_SHARE_WRITE).0)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0)
+        .open(parent)?;
+    if opened_id(&directory)? != root
+        || directory.metadata()?.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0
+    {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0)
+        .open(parent.join(leaf))
+}
+
 fn png(width: u32, height: u32, pixels: &[u8]) -> io::Result<()> {
     let mut encoder = png::Encoder::new(io::stdout().lock(), width, height);
     encoder.set_color(png::ColorType::Rgba);
@@ -84,7 +106,7 @@ fn png(width: u32, height: u32, pixels: &[u8]) -> io::Result<()> {
     io::stdout().flush()
 }
 
-fn limits() -> windows::core::Result<OwnedHandle> {
+fn limits(full_raw: bool) -> windows::core::Result<OwnedHandle> {
     // SAFETY: the new unnamed job is local to the worker. Size and class match the supplied struct.
     unsafe {
         let job = OwnedHandle(CreateJobObjectW(None, PCWSTR::null())?);
@@ -92,7 +114,11 @@ fn limits() -> windows::core::Result<OwnedHandle> {
         info.BasicLimitInformation.LimitFlags =
             JOB_OBJECT_LIMIT_PROCESS_MEMORY | JOB_OBJECT_LIMIT_ACTIVE_PROCESS;
         info.BasicLimitInformation.ActiveProcessLimit = 1;
-        info.ProcessMemoryLimit = 120 * 1024 * 1024;
+        info.ProcessMemoryLimit = if full_raw {
+            crate::preview::worker::RAW_BUDGET
+        } else {
+            crate::preview::worker::DECODER_BUDGET
+        };
         SetInformationJobObject(
             job.0,
             JobObjectExtendedLimitInformation,
@@ -142,7 +168,11 @@ fn transform(value: u32) -> WICBitmapTransformOptions {
 }
 
 fn fields(frame: &IWICBitmapFrameDecode) -> Vec<(&'static str, &'static str, String)> {
-    use windows::Win32::System::Com::StructuredStorage::PropVariantToString;
+    use windows::Win32::System::Com::StructuredStorage::{
+        PropVariantToString, PropVariantToUInt64, PropVariantToUInt64Vector,
+    };
+    // WIC stores EXIF RATIONAL as a numerator in the low word and a denominator in the high word.
+    let rational = |n: u64| (n >> 32 != 0).then(|| f64::from(n as u32) / (n >> 32) as f64);
     let mut fields = Vec::new();
     // SAFETY: bounded output buffer and one cleared PROPVARIANT per query.
     unsafe {
@@ -155,6 +185,13 @@ fn fields(frame: &IWICBitmapFrameDecode) -> Vec<(&'static str, &'static str, Str
             ("EXIF", "Date taken", "/ifd/exif/{ushort=36867}"),
             ("EXIF", "ISO", "/ifd/exif/{ushort=34855}"),
             ("EXIF", "Lens", "/ifd/exif/{ushort=42036}"),
+            ("EXIF", "ExposureTime", "/ifd/exif/{ushort=33434}"),
+            ("EXIF", "FNumber", "/ifd/exif/{ushort=33437}"),
+            ("EXIF", "FocalLength", "/ifd/exif/{ushort=37386}"),
+            ("EXIF", "GPSLatitudeRef", "/ifd/gps/{ushort=1}"),
+            ("EXIF", "GPSLatitude", "/ifd/gps/{ushort=2}"),
+            ("EXIF", "GPSLongitudeRef", "/ifd/gps/{ushort=3}"),
+            ("EXIF", "GPSLongitude", "/ifd/gps/{ushort=4}"),
             ("IPTC", "Caption", "/app13/irb/8bimiptc/iptc/Caption"),
             ("IPTC", "Byline", "/app13/irb/8bimiptc/iptc/ByLine"),
             ("IPTC", "City", "/app13/irb/8bimiptc/iptc/City"),
@@ -173,14 +210,36 @@ fn fields(frame: &IWICBitmapFrameDecode) -> Vec<(&'static str, &'static str, Str
                 let query: Vec<u16> = format!("{prefix}{path}\0").encode_utf16().collect();
                 let mut val = PROPVARIANT::default();
                 let mut buffer = [0u16; 257];
-                let ok = reader
+                let text = reader
                     .GetMetadataByName(PCWSTR(query.as_ptr()), &mut val)
-                    .and_then(|()| PropVariantToString(&val, &mut buffer))
-                    .is_ok();
+                    .ok()
+                    .and_then(|()| match label {
+                        "ExposureTime" | "FNumber" | "FocalLength" => {
+                            Some(rational(PropVariantToUInt64(&val).ok()?)?.to_string())
+                        }
+                        "GPSLatitude" | "GPSLongitude" => {
+                            let mut parts = [0u64; 3];
+                            let mut n = 0;
+                            PropVariantToUInt64Vector(&val, &mut parts, &mut n).ok()?;
+                            if n != 3 {
+                                return None;
+                            }
+                            Some(
+                                (rational(parts[0])?
+                                    + rational(parts[1])? / 60.0
+                                    + rational(parts[2])? / 3600.0)
+                                    .to_string(),
+                            )
+                        }
+                        _ => {
+                            PropVariantToString(&val, &mut buffer).ok()?;
+                            let end = buffer.iter().position(|&u| u == 0).unwrap_or(256);
+                            Some(String::from_utf16_lossy(&buffer[..end]))
+                        }
+                    });
                 let _ = PropVariantClear(&mut val);
-                if ok {
-                    let end = buffer.iter().position(|&u| u == 0).unwrap_or(256);
-                    fields.push((group, label, String::from_utf16_lossy(&buffer[..end])));
+                if let Some(text) = text {
+                    fields.push((group, label, text));
                     break;
                 }
             }
@@ -209,7 +268,8 @@ fn image_region(args: &str) -> io::Result<[u32; 4]> {
         .collect::<Result<_, _>>()
         .map_err(io::Error::other)?;
     if let [raw, x, y, sample] = parts[..]
-        && raw <= 1
+        && raw <= 4
+        && (raw < 3 || (x == 0 && y == 0 && sample == 0))
         && x < 128
         && y < 128
         && sample <= 64
@@ -271,9 +331,10 @@ fn decode(
             return Err(windows::core::Error::from(E_INVALIDARG));
         }
         let frame = decoder.GetFrame(0)?;
-        let orientation = if raw { 1 } else { orientation(&frame) };
-        let mut source: IWICBitmapSource = if raw {
-            decoder.GetThumbnail()?
+        let preview = raw && viewer.is_none_or(|r| r[0] == 1);
+        let orientation = if preview { 1 } else { orientation(&frame) };
+        let mut source: IWICBitmapSource = if preview {
+            decoder.GetPreview().or_else(|_| decoder.GetThumbnail())?
         } else {
             frame.cast()?
         };
@@ -293,6 +354,13 @@ fn decode(
             || u64::from(w) * u64::from(h) > pixels
         {
             return Err(windows::core::Error::from(E_INVALIDARG));
+        }
+        if viewer.is_some_and(|r| r[0] >= 3) {
+            let info = serde_json::json!({"width":w,"height":h,"raw":raw,"orientation":orientation,
+                "profile":"","fields":fields(&frame),"histogram":[]});
+            writeln!(io::stdout().lock(), "{info}")
+                .map_err(|_| windows::core::Error::from(E_FAIL))?;
+            return Ok((0, 0, Vec::new()));
         }
         let (original_width, original_height) = (w, h);
         let [_, x, y, sample] = viewer.unwrap_or_default();
@@ -378,7 +446,7 @@ fn decode(
 }
 
 pub fn run(side: u32, mode: i32, extension: &str) -> io::Result<()> {
-    let _limits = limits().map_err(io::Error::other)?;
+    let _limits = limits(mode == 8 && extension.starts_with("2-")).map_err(io::Error::other)?;
     if mode == 6 {
         return pdf(side, extension.parse().map_err(io::Error::other)?);
     }
@@ -397,8 +465,11 @@ pub fn run(side: u32, mode: i32, extension: &str) -> io::Result<()> {
         None
     };
     let viewer = (mode == 8).then(|| image_region(extension)).transpose()?;
-    let raw = mode == 1 || viewer.is_some_and(|r| r[0] == 1);
+    let raw = mode == 1 || viewer.is_some_and(|r| matches!(r[0], 1 | 2 | 4));
     let (w, h, rgba) = decode(side, raw, embedded.as_deref(), viewer).map_err(io::Error::other)?;
+    if viewer.is_some_and(|r| r[0] >= 3) {
+        return Ok(());
+    }
     png(w, h, &rgba)
 }
 

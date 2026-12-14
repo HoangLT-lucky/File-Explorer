@@ -182,6 +182,7 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         .invoke_handler(tauri::generate_handler![
             browsing::browse_directory,
             previews::preview_request,
+            previews::sidecar::export_photo_xmp,
             previews::cancel_preview,
             thumbnails::thumbnail_request,
             thumbnails::cancel_thumbnail,

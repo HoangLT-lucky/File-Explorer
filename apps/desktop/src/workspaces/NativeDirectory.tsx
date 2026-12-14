@@ -1,3 +1,4 @@
+import { Photography } from '../photography/Photography';
 import { neighbors, type Images } from '../viewer/images';
 import { subscribeChanges } from '../monitoring';
 import { FileOperations } from '../features/FileOperations';
@@ -69,6 +70,7 @@ export function NativeDirectory({
   location,
   query,
   gallery,
+  photography = false,
   onInspect,
   onQueue,
   onRoot,
@@ -89,6 +91,7 @@ export function NativeDirectory({
   location: string;
   query: string;
   gallery: boolean;
+  photography?: boolean;
   onInspect: (target: PreviewTarget | undefined, quick?: boolean) => void;
   onQueue: (entry: NativeEntry) => void;
   onRoot: (path: BrowsePage['path']) => void;
@@ -420,7 +423,7 @@ export function NativeDirectory({
       },
     };
   }, [entry, index, page, signal, cache, client, options]);
-  useEffect(() => onInspect(preview), [preview, onInspect]);
+  useEffect(() => onInspect(photography ? undefined : preview), [preview, onInspect, photography]);
   const quick = () => {
     if (preview) onInspect(preview, true);
   };
@@ -484,6 +487,32 @@ export function NativeDirectory({
       descending: preferences.sort === key ? !preferences.descending : false,
     });
   };
+
+  if (photography)
+    return (
+      <section className="native-directory" aria-label="Photo browser" aria-busy={busy}>
+        {busy ? (
+          <div className="empty-state" role="status">
+            Reading directory…
+          </div>
+        ) : error || !page ? (
+          <div role="alert">
+            {error}
+            <Button onClick={() => setRevision((n) => n + 1)}>Retry</Button>
+          </div>
+        ) : (
+          <Photography
+            key={page.snapshot}
+            parent={() => page.parent && navigate({ label: 'Parent', path: page.parent })}
+            refresh={() => setRevision((n) => n + 1)}
+            page={page}
+            options={options}
+            browse={client.browseDirectory}
+            navigate={(e) => navigate({ path: e.path, label: e.name })}
+          />
+        )}
+      </section>
+    );
   return (
     <section
       className="native-directory"
@@ -796,7 +825,7 @@ export function NativeDirectory({
         <Button disabled={!entry} onClick={() => entry && onQueue(entry)}>
           Add to review
         </Button>
-        <span>Tags and ratings: unavailable until metadata indexing.</span>
+        <span>Use Photography to rate images.</span>
       </footer>
     </section>
   );

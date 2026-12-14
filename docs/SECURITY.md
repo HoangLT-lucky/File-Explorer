@@ -2,6 +2,8 @@
 
 > [Phase 16](PHASE16_VALIDATION.md) · The analyzer uses metadata-only traversal under native permissions. Active-scan IDs constrain shell reveal. Local summaries include native roots and exclusion rules. The analyzer has no destructive operations.
 
+> [Phase 15](PHASE15_VALIDATION.md) keeps sensor reads inside the worker. Export validates the owning window, snapshot, image identity and enumerated marks, derives a sibling name and requires exclusive creation. The user selects import packets. DTDs and entities are refused. GPS stays local.
+
 > [Phase 14](PHASE14_VALIDATION.md) uses the existing window and snapshot checks for every tile. Decoder output, metadata and prefetch are bounded. RAW viewing opens no external sidecar. The signed macOS executable lives in an owner-only temporary directory.
 
 > [Phase 13](PHASE13_VALIDATION.md) limits preview reads to verified regular files in window-owned snapshots. Text, code and package data are inert. Playback is restricted to the local preview scheme. See [ADR 0015](adr/0015-universal-preview.md) for parser and sandbox boundaries.

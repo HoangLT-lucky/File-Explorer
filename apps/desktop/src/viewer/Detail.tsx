@@ -17,11 +17,13 @@ function TileImage({
   snapshot,
   index,
   tile,
+  fullRaw,
   failed,
 }: {
   snapshot: string;
   index: number;
   tile: Tile;
+  fullRaw: boolean;
   failed: () => void;
 }) {
   const { x, y, sample, ...style } = tile;
@@ -41,6 +43,7 @@ function TileImage({
       active = true;
       void loadPreview(snapshot, index, 1, abort.signal, {
         prefetch: false,
+        fullRaw,
         tile: { x, y, sample },
       })
         .then((view) => {
@@ -64,7 +67,7 @@ function TileImage({
       abort.abort();
       release();
     };
-  }, [snapshot, index, x, y, sample]);
+  }, [snapshot, index, x, y, sample, fullRaw]);
   useEffect(() => {
     if (error) failed();
   }, [error, failed]);
@@ -93,11 +96,13 @@ export function Detail({
   tiles,
   snapshot,
   index,
+  fullRaw,
   failed,
 }: {
   tiles: Tile[];
   snapshot: string;
   index: number;
+  fullRaw: boolean;
   failed: () => void;
 }) {
   return tiles.map((tile) => (
@@ -106,6 +111,7 @@ export function Detail({
       snapshot={snapshot}
       index={index}
       tile={tile}
+      fullRaw={fullRaw}
       failed={failed}
     />
   ));

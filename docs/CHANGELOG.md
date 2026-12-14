@@ -2,6 +2,8 @@
 
 > [Phase 16](PHASE16_VALIDATION.md) · 2026-12-13 · Added parallel volume and folder analysis, allocation and clone accounting, configurable exclusions, age distribution, native reveal and scan comparison.
 
+> [Phase 15](PHASE15_VALIDATION.md) · 2026-12-13 · Added Photography with RAW pairing, optional sensor decoding, contact sheets, batch ratings, flags, labels, collection rules, exposure filters, keyboard review and explicit XMP import and export.
+
 > [Phase 14](PHASE14_VALIDATION.md) · 2026-12-13 · Added the read-only image workspace, tiled detail, adjacent prefetch, filmstrip, slideshow, synchronized comparison, camera metadata and histograms.
 
 > [Phase 13](PHASE13_VALIDATION.md) · 2026-12-13 · Added Space preview, a live inspector, full screen, file and PDF navigation, text search, syntax highlighting, tables, archive listings and local media playback.
