@@ -1,5 +1,7 @@
 # File Explorer
 
+> Open **Search** in a folder and try `name:holiday ext:raf`. Use **Index settings and search syntax** to build a local index or enable document text. See the [Phase 17 guide and benchmarks](docs/PHASE17_VALIDATION.md).
+
 > Open **Storage** to analyze a mounted volume or the current folder, drill into the charts and compare saved scans. See the [Phase 16 guide and benchmark results](docs/PHASE16_VALIDATION.md).
 
 > Open **Photography** for the [Phase 15 workspace](docs/PHASE15_VALIDATION.md). Pair RAW and JPEG files, filter the contact sheet, press **F** for full screen, rate with **0–5** and flag with **P**, **X** or **U**. Marks stay local unless you explicitly export an XMP sidecar.
@@ -63,7 +65,7 @@ Save named panel arrangements or apply a preset. These presets configure existin
 - Shared background job scheduling, cancellation, native platform adapters, SQLite persistence, and bounded cache infrastructure.
 - Rust-generated TypeScript IPC contracts and runtime response validation.
 
-Gallery currently filters media filenames within a directory page. Search currently filters the selected directory. These are not yet full photo-management or indexed global-search implementations. Unavailable storage workflows are labeled in the UI.
+Gallery filters media filenames within a directory page. Search supports direct, native and local indexed providers for one selected folder tree at a time.
 
 ## Development
 

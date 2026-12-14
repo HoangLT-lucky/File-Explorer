@@ -76,3 +76,22 @@ fn missed_events_overflow_and_disconnected_root() {
     fs::create_dir(&root).unwrap();
     assert_eq!(watch.reconcile(false), vec![Change::Rescan]);
 }
+
+#[test]
+fn search_watcher_observes_nested_writes() {
+    let dir = tempfile::tempdir().unwrap();
+    let nested = dir.path().join("nested");
+    fs::create_dir(&nested).unwrap();
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    let _watch = explorer_platform::search::watch(dir.path(), move || {
+        let _ = tx.try_send(());
+    })
+    .unwrap();
+    for i in 0..10 {
+        fs::write(nested.join("changed.txt"), i.to_string()).unwrap();
+        if rx.recv_timeout(Duration::from_millis(500)).is_ok() {
+            return;
+        }
+    }
+    panic!("no recursive search notification");
+}

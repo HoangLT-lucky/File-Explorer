@@ -1,5 +1,7 @@
 # Security and privacy architecture
 
+> Phase 17 limits search to owned browse snapshots and checks identity and residency. Document text requires opt-in. Relative paths, terms and selected metadata remain in the local cache until removal or replacement. Saved and recent queries live in the webview profile. [Search restrictions and residual risks](PHASE17_VALIDATION.md).
+
 > [Phase 16](PHASE16_VALIDATION.md) · The analyzer uses metadata-only traversal under native permissions. Active-scan IDs constrain shell reveal. Local summaries include native roots and exclusion rules. The analyzer has no destructive operations.
 
 > [Phase 15](PHASE15_VALIDATION.md) keeps sensor reads inside the worker. Export validates the owning window, snapshot, image identity and enumerated marks, derives a sibling name and requires exclusive creation. The user selects import packets. DTDs and entities are refused. GPS stays local.

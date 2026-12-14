@@ -47,6 +47,26 @@ test.beforeEach(async ({ context }) => {
           return { labels: [], volumes: [], complete: true, unavailableCount: 0 };
         if (command === 'task_manager_status')
           return { version: 1, latestSequence: '0', resyncRequired: false, jobs: [], events: [] };
+        if (command === 'file_search') {
+          if (r.snapshot !== '1' || r.query !== 'name:holiday') throw Error('Unexpected search');
+          return {
+            hits: [
+              {
+                relative: 'Trips/Holiday.raf',
+                parent: { Unix: [47, 84] },
+                kind: 'image',
+                rating: 4,
+                bytes: '4000',
+              },
+            ],
+            source: 'Direct',
+            visited: 1,
+            changed: 0,
+            skipped: 0,
+            more: false,
+            watching: false,
+          };
+        }
         if (command === 'browse_directory') {
           const label = String(r.location);
           const path = r.path ?? { Unix: Array.from(label).map((c) => c.charCodeAt(0)) };
@@ -290,4 +310,23 @@ test('navigation keeps resolved native paths in both directions after restart', 
   await expect(address).toHaveValue('/one');
   await toolbar.getByRole('button', { name: 'Forward' }).click();
   await expect(address).toHaveValue('/two');
+});
+
+test('search workspace supports keyboard submission, highlighted results and saved queries', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.getByRole('grid')).toBeVisible();
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const input = page.getByRole('searchbox', { name: 'Global search' });
+  await input.fill('name:holiday');
+  await expect(page.getByRole('button', { name: 'Find files' })).toBeEnabled();
+  await input.press('Enter');
+  await expect(page.locator('mark')).toHaveText('Holiday');
+  await page.getByRole('button', { name: 'Save search', exact: true }).click();
+  await input.fill('new');
+  await page.getByLabel('Saved searches and history').selectOption('name:holiday');
+  await expect(input).toHaveValue('name:holiday');
+  await page.getByRole('button', { name: 'Open folder', exact: true }).click();
+  await expect(page.getByRole('grid')).toBeVisible();
 });

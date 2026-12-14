@@ -1,5 +1,7 @@
 # Architectural risks, limitations and decision gates
 
+> Phase 17 supports indexed search for one authorized folder tree. Refresh must compare all stamps. Watcher hints can be missed, direct pages can shift during edits and Spotlight coverage varies. [Measurements and open issues](PHASE17_VALIDATION.md).
+
 > [Phase 16](PHASE16_VALIDATION.md) · Folder and identity budgets can produce partial scans. Shared extents, missing native identity and live changes affect accounting. Native Windows, removable and network media still need qualification.
 
 > [Phase 15](PHASE15_VALIDATION.md) limits pairing and filters to the current group. Collections are folder-scoped, marks can detach after renames and XMP export refuses existing sidecars. Sensor decoding depends on camera support and worker limits.

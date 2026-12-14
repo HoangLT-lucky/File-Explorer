@@ -4,6 +4,7 @@ mod jobs;
 mod monitoring;
 mod operations;
 mod previews;
+mod search;
 mod shell;
 mod thumbnails;
 mod usage;
@@ -181,6 +182,8 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         })
         .invoke_handler(tauri::generate_handler![
             browsing::browse_directory,
+            search::file_search,
+            search::cancel_search,
             previews::preview_request,
             previews::sidecar::export_photo_xmp,
             previews::cancel_preview,
@@ -283,6 +286,9 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                     app.path().app_cache_dir()?,
                 )
             };
+            app.manage(std::sync::Arc::new(search::Service::new(
+                cache_dir.join("search"),
+            )));
             app.manage(std::sync::Arc::new(operations::Operations::new(
                 data_dir.clone(),
             )));

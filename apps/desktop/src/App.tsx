@@ -1,3 +1,5 @@
+import { SearchWorkspace } from './search/SearchWorkspace';
+import { displayPath } from './features/file-format';
 import { SessionDirectory } from './shell/SessionDirectory';
 import { LayoutControls } from './shell/LayoutControls';
 import { layoutPresets, validLayouts, type WorkspaceLayout } from './shell/layouts';
@@ -31,6 +33,7 @@ export function App() {
   const active = controller.active;
   const location = w.tabs[w.activeTab] ?? 'Home';
   const [menu, setMenu] = useState<null | { x: number; y: number } | 'application'>(null);
+  const [advancedQuery, setAdvancedQuery] = useState('');
   const [workspace, changeWorkspace] = useState('Explorer');
   const [layouts, setLayouts] = useStoredState<Record<string, WorkspaceLayout>>(
     'explorer.layouts.v3',
@@ -315,9 +318,24 @@ export function App() {
           id="search"
           type="search"
           aria-label="Global search"
-          placeholder="Search current directory"
-          value={state.query}
-          onChange={(e) => controller.search(e.target.value)}
+          placeholder={
+            workspace === 'Search' ? 'Search files and subfolders' : 'Search current directory'
+          }
+          form={workspace === 'Search' ? 'file-search' : undefined}
+          maxLength={1024}
+          value={workspace === 'Search' ? advancedQuery : state.query}
+          onChange={(e) =>
+            workspace === 'Search'
+              ? setAdvancedQuery(e.target.value)
+              : controller.search(e.target.value)
+          }
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && workspace !== 'Search') {
+              e.preventDefault();
+              setAdvancedQuery(state.query);
+              setWorkspace('Search');
+            }
+          }}
         />
         <button
           aria-label="Toggle sidebar"
@@ -431,6 +449,27 @@ export function App() {
                   Check connection
                 </button>
               </div>
+            ) : workspace === 'Search' ? (
+              <SearchWorkspace
+                key={active.id}
+                location={active.panes[0].history[active.panes[0].cursor]!}
+                query={advancedQuery}
+                edit={setAdvancedQuery}
+                open={(hit) => {
+                  const previous = active.panes[0];
+                  const history = [
+                    ...previous.history.slice(0, previous.cursor + 1),
+                    { label: displayPath(hit.parent), path: hit.parent },
+                  ].slice(-100);
+                  controller.search('');
+                  controller.updatePane(active.id, 0, {
+                    history,
+                    cursor: history.length - 1,
+                    scroll: 0,
+                  });
+                  setWorkspace('Explorer');
+                }}
+              />
             ) : workspace === 'Storage' ? (
               <NativeStorage
                 key={storageSection}
@@ -542,11 +581,7 @@ export function App() {
               <>
                 {workspace !== 'Photography' && (
                   <div className="native-workspace-tools">
-                    <span>
-                      {workspace === 'Search'
-                        ? 'Search files in the current directory. Indexed global search is not available yet.'
-                        : 'Local files'}
-                    </span>
+                    <span>Local files</span>
                     <button aria-pressed={dual} onClick={() => setDual(!dual)}>
                       <Icon name="columns" />
                       Dual pane
@@ -627,43 +662,41 @@ export function App() {
             )}
           </ErrorBoundary>
         </main>
-        {w.previewOpen &&
-          !contentMaximized &&
-          ['Explorer', 'Gallery', 'Search'].includes(workspace) && (
-            <>
-              <PanelHandle
-                label="Resize preview"
-                width={w.previewWidth}
-                min={180}
-                max={400}
-                reverse
-                change={(previewWidth) => controller.workspace({ previewWidth })}
-              />
-              <aside
-                className="preview"
-                aria-label="Preview and properties"
-                style={{ width: w.previewWidth }}
-              >
-                <h2>Preview & properties</h2>
-                {selected ? (
-                  !quick && (
-                    <PreviewPanel
-                      target={selected}
-                      open={() => setQuick(true)}
-                      queue={() => addToQueue(selected.entry)}
-                    />
-                  )
-                ) : (
-                  <div className="empty-state">
-                    <p>No item selected</p>
-                    <small>Select a file to inspect its properties.</small>
-                  </div>
-                )}
-              </aside>
-            </>
-          )}
+        {w.previewOpen && !contentMaximized && ['Explorer', 'Gallery'].includes(workspace) && (
+          <>
+            <PanelHandle
+              label="Resize preview"
+              width={w.previewWidth}
+              min={180}
+              max={400}
+              reverse
+              change={(previewWidth) => controller.workspace({ previewWidth })}
+            />
+            <aside
+              className="preview"
+              aria-label="Preview and properties"
+              style={{ width: w.previewWidth }}
+            >
+              <h2>Preview & properties</h2>
+              {selected ? (
+                !quick && (
+                  <PreviewPanel
+                    target={selected}
+                    open={() => setQuick(true)}
+                    queue={() => addToQueue(selected.entry)}
+                  />
+                )
+              ) : (
+                <div className="empty-state">
+                  <p>No item selected</p>
+                  <small>Select a file to inspect its properties.</small>
+                </div>
+              )}
+            </aside>
+          </>
+        )}
       </div>
-      {quick && selected && ['Explorer', 'Gallery', 'Search'].includes(workspace) && (
+      {quick && selected && ['Explorer', 'Gallery'].includes(workspace) && (
         <PreviewDialog target={selected} close={() => setQuick(false)} />
       )}
       {state.tasksOpen && (

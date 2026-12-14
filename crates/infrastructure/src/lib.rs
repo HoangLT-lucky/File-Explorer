@@ -6,4 +6,5 @@ pub mod cache;
 pub mod journal;
 pub mod storage;
 
+pub mod search;
 pub mod thumbnail_cache;

@@ -3,6 +3,8 @@ fn main() {
         tauri_build::AppManifest::new().commands(&[
             "file_operation",
             "browse_directory",
+            "file_search",
+            "cancel_search",
             "storage_usage",
             "storage_files",
             "storage_history",

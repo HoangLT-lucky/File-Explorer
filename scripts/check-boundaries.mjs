@@ -35,6 +35,8 @@ const allowed = {
     'tracing',
     'tracing-subscriber',
     'rusqlite',
+    'tantivy',
+    'fs4',
     'sha2',
     'tempfile',
   ],

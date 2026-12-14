@@ -1,0 +1,325 @@
+//! No-follow traversal and native candidate discovery. All callers run on blocking workers.
+use crate::{NativePlatform, from_path};
+use explorer_application::{
+    filesystem::{FileKind, FilesystemProvider, FsMetadata, ObjectId},
+    operations::Native,
+    platform::Knowledge,
+    search::{Entry, Policy, Result},
+};
+use std::{
+    fs::{self, File},
+    path::{Component, Path, PathBuf},
+};
+
+const DENIED: &str = "Choose an accessible, local folder outside protected system directories.";
+pub struct Scope {
+    root: PathBuf,
+    id: ObjectId,
+    pub policy: Policy,
+}
+pub struct Candidate {
+    pub entry: Entry,
+    pub stamp: String,
+    path: PathBuf,
+    parent: ObjectId,
+    meta: FsMetadata,
+}
+fn inspect(path: &Path) -> Result<FsMetadata> {
+    let meta = NativePlatform::default()
+        .inspect(&from_path(path))
+        .map_err(|_| DENIED)?;
+    if !matches!(meta.kind, FileKind::Directory | FileKind::File)
+        || meta.cloud_placeholder != Knowledge::No
+        || meta.object_id.is_none()
+    {
+        return Err(DENIED);
+    }
+    Ok(meta)
+}
+impl Candidate {
+    pub fn source(&self) -> Result<File> {
+        let current = inspect(&self.path)?;
+        if current.object_id != self.meta.object_id || current.modified != self.meta.modified {
+            return Err(DENIED);
+        }
+        let file = crate::thumbnail::open_source(
+            self.path.parent().ok_or(DENIED)?,
+            Path::new(self.path.file_name().ok_or(DENIED)?),
+            self.parent,
+            current.object_id.ok_or(DENIED)?,
+        )
+        .map_err(|_| DENIED)?;
+        if !crate::preview::matches_snapshot(
+            &self.path,
+            &file.metadata().map_err(|_| DENIED)?,
+            &self.meta,
+        ) {
+            return Err(DENIED);
+        }
+        Ok(file)
+    }
+}
+impl Scope {
+    pub fn new(path: &Path, id: ObjectId, policy: Policy) -> Result<Self> {
+        if !path.is_absolute() || path.components().any(|c| c == Component::ParentDir) {
+            return Err(DENIED);
+        }
+        if inspect(path)?.object_id != Some(id) {
+            return Err(DENIED);
+        }
+        let root = fs::canonicalize(path).map_err(|_| DENIED)?;
+        let protected = root.components().any(|part| match part {
+            Component::Normal(name) => name.to_str().is_none_or(Policy::protected),
+            _ => false,
+        });
+        if root.parent().is_none() || protected || root.as_os_str().len() > 4096 {
+            return Err(DENIED);
+        }
+        let scope = Self { root, id, policy };
+        scope.check()?;
+        Ok(scope)
+    }
+    pub fn path(&self) -> &Path {
+        &self.root
+    }
+    pub fn check(&self) -> Result<()> {
+        let meta = inspect(&self.root)?;
+        if meta.object_id != Some(self.id) || meta.kind != FileKind::Directory {
+            return Err(DENIED);
+        }
+        Ok(())
+    }
+    // A previously opened ReadDir can outlive a rename. Check the path again
+    // before using a child name obtained from that directory stream.
+    fn verify_parent(path: &Path, expected: ObjectId) -> Result<()> {
+        let parent = path.parent().ok_or(DENIED)?;
+        let stat = fs::symlink_metadata(parent).map_err(|_| DENIED)?;
+        if !stat.is_dir()
+            || NativePlatform::default().identity(parent, &stat).ok() != Some(expected)
+            || crate::filesystem::base_metadata(parent, &stat).cloud_placeholder != Knowledge::No
+        {
+            return Err(DENIED);
+        }
+        Ok(())
+    }
+    fn child(&self, path: &Path) -> Result<FsMetadata> {
+        let name = path.file_name().and_then(|s| s.to_str()).ok_or(DENIED)?;
+        if self.policy.excludes(name)
+            || name.chars().any(char::is_control)
+            || path.as_os_str().len() > 4096
+        {
+            return Err(DENIED);
+        }
+        let m = inspect(path)?;
+        if m.hidden || m.object_id.is_none_or(|k| k.volume != self.id.volume) {
+            return Err(DENIED);
+        }
+        Ok(m)
+    }
+    fn candidate(&self, path: &Path, parent: ObjectId, meta: FsMetadata) -> Result<Candidate> {
+        let relative = path
+            .strip_prefix(&self.root)
+            .map_err(|_| DENIED)?
+            .to_str()
+            .ok_or(DENIED)?;
+        let entry = Entry {
+            path: relative.replace(std::path::MAIN_SEPARATOR, "/"),
+            size: meta.logical_size.unwrap_or(0),
+            modified: meta.modified.and_then(|m| m.seconds.try_into().ok()),
+            metadata: if meta.permissions.read_only {
+                "read-only"
+            } else {
+                "writable"
+            }
+            .into(),
+            ..Default::default()
+        };
+        let stamp = format!(
+            "{:?}/{:?}/{}/{}",
+            meta.object_id, meta.modified, entry.size, entry.metadata
+        );
+        Ok(Candidate {
+            entry,
+            stamp,
+            path: path.into(),
+            parent,
+            meta,
+        })
+    }
+    /// Recheck every ancestor of indexed and native hits before disclosing a path.
+    pub fn resolve(&self, relative: &str) -> Result<Candidate> {
+        self.check()?;
+        let mut path = self.root.clone();
+        let mut parent = self.id;
+        if relative.split('/').count() > 64 {
+            return Err(DENIED);
+        }
+        let mut parts = Path::new(relative).components().peekable();
+        while let Some(Component::Normal(name)) = parts.next() {
+            path.push(name);
+            let m = self.child(&path)?;
+            if parts.peek().is_none() && m.kind == FileKind::File {
+                let candidate = self.candidate(&path, parent, m)?;
+                if candidate.entry.path != relative {
+                    return Err(DENIED);
+                }
+                return Ok(candidate);
+            }
+            if m.kind != FileKind::Directory {
+                return Err(DENIED);
+            }
+            parent = m.object_id.ok_or(DENIED)?;
+        }
+        Err(DENIED)
+    }
+    pub fn walk(
+        &self,
+        cancel: &dyn Fn() -> bool,
+        mut visit: impl FnMut(Candidate) -> Result<bool>,
+    ) -> Result<u64> {
+        self.check()?;
+        let mut stack = vec![(fs::read_dir(&self.root).map_err(|_| DENIED)?, self.id)];
+        let mut skipped = 0;
+        while let Some((dir, parent)) = stack.last_mut() {
+            if cancel() {
+                return Err("Cancelled.");
+            }
+            let Some(next) = dir.next() else {
+                stack.pop();
+                continue;
+            };
+            let Ok(item) = next else {
+                skipped += 1;
+                continue;
+            };
+            let path = item.path();
+            Self::verify_parent(&path, *parent)?;
+            let Ok(m) = self.child(&path) else {
+                skipped += 1;
+                continue;
+            };
+            if m.kind == FileKind::Directory {
+                if stack.len() < 64
+                    && let Ok(sub) = fs::read_dir(&path)
+                    && inspect(&path).is_ok_and(|s| s.object_id == m.object_id)
+                {
+                    stack.push((sub, m.object_id.ok_or(DENIED)?));
+                } else {
+                    skipped += 1
+                }
+            } else if !visit(self.candidate(&path, *parent, m)?)? {
+                break;
+            }
+        }
+        self.check()?;
+        Ok(skipped)
+    }
+}
+
+pub fn watch<F: Fn() + Send + 'static>(path: &Path, changed: F) -> Result<impl Send + use<F>> {
+    use notify::{Event, EventKind, RecursiveMode, Watcher};
+    let mut watcher = notify::recommended_watcher(move |event: notify::Result<Event>| {
+        if !matches!(
+            event,
+            Ok(Event {
+                kind: EventKind::Access(_),
+                ..
+            })
+        ) {
+            changed();
+        }
+    })
+    .map_err(|_| DENIED)?;
+    watcher
+        .watch(path, RecursiveMode::Recursive)
+        .map_err(|_| DENIED)?;
+    Ok(watcher)
+}
+
+#[cfg(target_os = "macos")]
+pub fn spotlight(
+    scope: &Scope,
+    needle: &str,
+    cancel: &dyn Fn() -> bool,
+    mut visit: impl FnMut(Candidate) -> Result<bool>,
+) -> Result<u64> {
+    use std::{
+        io::{BufRead, BufReader, Read},
+        process::{Command, Stdio},
+        sync::mpsc,
+        time::{Duration, Instant},
+    };
+    const ERROR: &str = "Spotlight unavailable or timed out. Try direct search.";
+    if !needle
+        .chars()
+        .all(|c| c.is_alphanumeric() || " ._-".contains(c))
+    {
+        return Err("Use a simple name or extension for Spotlight.");
+    }
+    let mut child = Command::new("/usr/bin/mdfind")
+        .args(["-0", "-onlyin"])
+        .arg(scope.path())
+        .arg(format!("kMDItemFSName == \"*{needle}*\"cd"))
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|_| ERROR)?;
+    let output = child.stdout.take().ok_or(ERROR)?;
+    let (tx, rx) = mpsc::sync_channel(32);
+    let reader = std::thread::spawn(move || {
+        let mut stream = BufReader::new(output);
+        loop {
+            let mut buf = Vec::new();
+            if !matches!(
+                stream.by_ref().take(4097).read_until(0, &mut buf),
+                Ok(1..=4096)
+            ) || buf.pop() != Some(0)
+            {
+                break;
+            }
+            if tx.send(buf).is_err() {
+                break;
+            }
+        }
+    });
+    let start = Instant::now();
+    let mut skipped = 0;
+    let result = loop {
+        if cancel() {
+            break Err("Cancelled.");
+        }
+        if start.elapsed() > Duration::from_secs(30) {
+            break Err(ERROR);
+        }
+        match rx.recv_timeout(Duration::from_millis(50)) {
+            Ok(bytes) => {
+                let hit = std::str::from_utf8(&bytes)
+                    .ok()
+                    .and_then(|s| Path::new(s).strip_prefix(scope.path()).ok())
+                    .and_then(Path::to_str)
+                    .and_then(|s| scope.resolve(s).ok());
+                let Some(file) = hit else {
+                    skipped += 1;
+                    continue;
+                };
+                match visit(file) {
+                    Ok(true) => {}
+                    Ok(false) => break Ok(skipped),
+                    Err(e) => break Err(e),
+                }
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => continue,
+            Err(_) => match child.try_wait() {
+                Ok(Some(status)) if status.success() => break Ok(skipped),
+                Ok(None) => std::thread::sleep(Duration::from_millis(5)),
+                _ => break Err(ERROR),
+            },
+        }
+    };
+    drop(rx);
+    let _ = child.kill();
+    let _ = child.wait();
+    let _ = reader.join();
+    result
+}

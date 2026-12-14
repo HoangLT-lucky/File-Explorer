@@ -4,7 +4,7 @@ use explorer_contracts::{ImageInfo, ImageRequest};
 use explorer_platform::preview::{is_raw, worker};
 use std::fs::File;
 
-pub(super) fn render(
+pub(crate) fn render(
     decoder: &worker::ImageWorker,
     file: File,
     extension: &str,

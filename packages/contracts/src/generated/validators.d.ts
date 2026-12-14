@@ -1,3 +1,4 @@
+export function validateSearch(value: unknown): boolean;
 export function validateUsageFiles(value: unknown): boolean;
 export function validateUsageHistory(value: unknown): boolean;
 export function validateUsage(value: unknown): boolean;

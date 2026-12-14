@@ -1,6 +1,1086 @@
 'use strict';
-export const validateUsage = validate10;
+export const validateSearch = validate10;
 const schema11 = {
+  $schema: 'http://json-schema.org/draft-07/schema#',
+  title: 'SearchPage',
+  type: 'object',
+  properties: {
+    changed: { type: 'integer', format: 'uint64', minimum: 0 },
+    hits: { type: 'array', items: { $ref: '#/definitions/SearchHit' } },
+    more: { type: 'boolean' },
+    skipped: { type: 'integer', format: 'uint64', minimum: 0 },
+    source: { type: 'string' },
+    updated: { type: ['integer', 'null'], format: 'uint64', minimum: 0 },
+    visited: { type: 'integer', format: 'uint64', minimum: 0 },
+    watching: { type: 'boolean' },
+  },
+  additionalProperties: false,
+  required: [
+    'hits',
+    'more',
+    'visited',
+    'skipped',
+    'changed',
+    'source',
+    'watching',
+  ],
+  definitions: {
+    BrowsePath: {
+      description:
+        'Native code units are transported losslessly; labels must never be used as identity.',
+      oneOf: [
+        {
+          type: 'object',
+          properties: {
+            Unix: {
+              type: 'array',
+              items: {
+                type: 'integer',
+                format: 'uint8',
+                maximum: 255,
+                minimum: 0,
+              },
+            },
+          },
+          additionalProperties: false,
+          required: ['Unix'],
+        },
+        {
+          type: 'object',
+          properties: {
+            Windows: {
+              type: 'array',
+              items: {
+                type: 'integer',
+                format: 'uint16',
+                maximum: 65535,
+                minimum: 0,
+              },
+            },
+          },
+          additionalProperties: false,
+          required: ['Windows'],
+        },
+      ],
+    },
+    SearchHit: {
+      type: 'object',
+      properties: {
+        bytes: { type: 'string' },
+        kind: { type: 'string' },
+        modified: { type: ['integer', 'null'], format: 'uint64', minimum: 0 },
+        parent: { $ref: '#/definitions/BrowsePath' },
+        rating: { type: 'integer', format: 'uint8', maximum: 255, minimum: 0 },
+        relative: { type: 'string' },
+      },
+      additionalProperties: false,
+      required: ['relative', 'parent', 'kind', 'bytes', 'rating'],
+    },
+  },
+};
+const schema12 = {
+  type: 'object',
+  properties: {
+    bytes: { type: 'string' },
+    kind: { type: 'string' },
+    modified: { type: ['integer', 'null'], format: 'uint64', minimum: 0 },
+    parent: { $ref: '#/definitions/BrowsePath' },
+    rating: { type: 'integer', format: 'uint8', maximum: 255, minimum: 0 },
+    relative: { type: 'string' },
+  },
+  additionalProperties: false,
+  required: ['relative', 'parent', 'kind', 'bytes', 'rating'],
+};
+const schema13 = {
+  description:
+    'Native code units are transported losslessly; labels must never be used as identity.',
+  oneOf: [
+    {
+      type: 'object',
+      properties: {
+        Unix: {
+          type: 'array',
+          items: { type: 'integer', format: 'uint8', maximum: 255, minimum: 0 },
+        },
+      },
+      additionalProperties: false,
+      required: ['Unix'],
+    },
+    {
+      type: 'object',
+      properties: {
+        Windows: {
+          type: 'array',
+          items: {
+            type: 'integer',
+            format: 'uint16',
+            maximum: 65535,
+            minimum: 0,
+          },
+        },
+      },
+      additionalProperties: false,
+      required: ['Windows'],
+    },
+  ],
+};
+function validate11(
+  data,
+  { instancePath = '', parentData, parentDataProperty, rootData = data } = {},
+) {
+  let vErrors = null;
+  let errors = 0;
+  if (errors === 0) {
+    if (data && typeof data == 'object' && !Array.isArray(data)) {
+      let missing0;
+      if (
+        (data.relative === undefined && (missing0 = 'relative')) ||
+        (data.parent === undefined && (missing0 = 'parent')) ||
+        (data.kind === undefined && (missing0 = 'kind')) ||
+        (data.bytes === undefined && (missing0 = 'bytes')) ||
+        (data.rating === undefined && (missing0 = 'rating'))
+      ) {
+        validate11.errors = [
+          {
+            instancePath,
+            schemaPath: '#/required',
+            keyword: 'required',
+            params: { missingProperty: missing0 },
+            message: "must have required property '" + missing0 + "'",
+          },
+        ];
+        return false;
+      } else {
+        const _errs1 = errors;
+        for (const key0 in data) {
+          if (!(
+            key0 === 'bytes' ||
+            key0 === 'kind' ||
+            key0 === 'modified' ||
+            key0 === 'parent' ||
+            key0 === 'rating' ||
+            key0 === 'relative'
+          )) {
+            validate11.errors = [
+              {
+                instancePath,
+                schemaPath: '#/additionalProperties',
+                keyword: 'additionalProperties',
+                params: { additionalProperty: key0 },
+                message: 'must NOT have additional properties',
+              },
+            ];
+            return false;
+            break;
+          }
+        }
+        if (_errs1 === errors) {
+          if (data.bytes !== undefined) {
+            const _errs2 = errors;
+            if (typeof data.bytes !== 'string') {
+              validate11.errors = [
+                {
+                  instancePath: instancePath + '/bytes',
+                  schemaPath: '#/properties/bytes/type',
+                  keyword: 'type',
+                  params: { type: 'string' },
+                  message: 'must be string',
+                },
+              ];
+              return false;
+            }
+            var valid0 = _errs2 === errors;
+          } else {
+            var valid0 = true;
+          }
+          if (valid0) {
+            if (data.kind !== undefined) {
+              const _errs4 = errors;
+              if (typeof data.kind !== 'string') {
+                validate11.errors = [
+                  {
+                    instancePath: instancePath + '/kind',
+                    schemaPath: '#/properties/kind/type',
+                    keyword: 'type',
+                    params: { type: 'string' },
+                    message: 'must be string',
+                  },
+                ];
+                return false;
+              }
+              var valid0 = _errs4 === errors;
+            } else {
+              var valid0 = true;
+            }
+            if (valid0) {
+              if (data.modified !== undefined) {
+                let data2 = data.modified;
+                const _errs6 = errors;
+                if (
+                  !(
+                    typeof data2 == 'number' &&
+                    !(data2 % 1) &&
+                    !isNaN(data2)
+                  ) &&
+                  data2 !== null
+                ) {
+                  validate11.errors = [
+                    {
+                      instancePath: instancePath + '/modified',
+                      schemaPath: '#/properties/modified/type',
+                      keyword: 'type',
+                      params: { type: schema12.properties.modified.type },
+                      message: 'must be integer,null',
+                    },
+                  ];
+                  return false;
+                }
+                if (errors === _errs6) {
+                  if (typeof data2 == 'number') {
+                    if (data2 < 0 || isNaN(data2)) {
+                      validate11.errors = [
+                        {
+                          instancePath: instancePath + '/modified',
+                          schemaPath: '#/properties/modified/minimum',
+                          keyword: 'minimum',
+                          params: { comparison: '>=', limit: 0 },
+                          message: 'must be >= 0',
+                        },
+                      ];
+                      return false;
+                    }
+                  }
+                }
+                var valid0 = _errs6 === errors;
+              } else {
+                var valid0 = true;
+              }
+              if (valid0) {
+                if (data.parent !== undefined) {
+                  let data3 = data.parent;
+                  const _errs8 = errors;
+                  const _errs10 = errors;
+                  let valid2 = false;
+                  let passing0 = null;
+                  const _errs11 = errors;
+                  if (errors === _errs11) {
+                    if (
+                      data3 &&
+                      typeof data3 == 'object' &&
+                      !Array.isArray(data3)
+                    ) {
+                      let missing1;
+                      if (data3.Unix === undefined && (missing1 = 'Unix')) {
+                        const err0 = {
+                          instancePath: instancePath + '/parent',
+                          schemaPath:
+                            '#/definitions/BrowsePath/oneOf/0/required',
+                          keyword: 'required',
+                          params: { missingProperty: missing1 },
+                          message:
+                            "must have required property '" + missing1 + "'",
+                        };
+                        if (vErrors === null) {
+                          vErrors = [err0];
+                        } else {
+                          vErrors.push(err0);
+                        }
+                        errors++;
+                      } else {
+                        const _errs13 = errors;
+                        for (const key1 in data3) {
+                          if (!(key1 === 'Unix')) {
+                            const err1 = {
+                              instancePath: instancePath + '/parent',
+                              schemaPath:
+                                '#/definitions/BrowsePath/oneOf/0/additionalProperties',
+                              keyword: 'additionalProperties',
+                              params: { additionalProperty: key1 },
+                              message: 'must NOT have additional properties',
+                            };
+                            if (vErrors === null) {
+                              vErrors = [err1];
+                            } else {
+                              vErrors.push(err1);
+                            }
+                            errors++;
+                            break;
+                          }
+                        }
+                        if (_errs13 === errors) {
+                          if (data3.Unix !== undefined) {
+                            let data4 = data3.Unix;
+                            const _errs14 = errors;
+                            if (errors === _errs14) {
+                              if (Array.isArray(data4)) {
+                                var valid4 = true;
+                                const len0 = data4.length;
+                                for (let i0 = 0; i0 < len0; i0++) {
+                                  let data5 = data4[i0];
+                                  const _errs16 = errors;
+                                  if (!(
+                                    typeof data5 == 'number' &&
+                                    !(data5 % 1) &&
+                                    !isNaN(data5)
+                                  )) {
+                                    const err2 = {
+                                      instancePath:
+                                        instancePath + '/parent/Unix/' + i0,
+                                      schemaPath:
+                                        '#/definitions/BrowsePath/oneOf/0/properties/Unix/items/type',
+                                      keyword: 'type',
+                                      params: { type: 'integer' },
+                                      message: 'must be integer',
+                                    };
+                                    if (vErrors === null) {
+                                      vErrors = [err2];
+                                    } else {
+                                      vErrors.push(err2);
+                                    }
+                                    errors++;
+                                  }
+                                  if (errors === _errs16) {
+                                    if (typeof data5 == 'number') {
+                                      if (data5 > 255 || isNaN(data5)) {
+                                        const err3 = {
+                                          instancePath:
+                                            instancePath + '/parent/Unix/' + i0,
+                                          schemaPath:
+                                            '#/definitions/BrowsePath/oneOf/0/properties/Unix/items/maximum',
+                                          keyword: 'maximum',
+                                          params: {
+                                            comparison: '<=',
+                                            limit: 255,
+                                          },
+                                          message: 'must be <= 255',
+                                        };
+                                        if (vErrors === null) {
+                                          vErrors = [err3];
+                                        } else {
+                                          vErrors.push(err3);
+                                        }
+                                        errors++;
+                                      } else {
+                                        if (data5 < 0 || isNaN(data5)) {
+                                          const err4 = {
+                                            instancePath:
+                                              instancePath +
+                                              '/parent/Unix/' +
+                                              i0,
+                                            schemaPath:
+                                              '#/definitions/BrowsePath/oneOf/0/properties/Unix/items/minimum',
+                                            keyword: 'minimum',
+                                            params: {
+                                              comparison: '>=',
+                                              limit: 0,
+                                            },
+                                            message: 'must be >= 0',
+                                          };
+                                          if (vErrors === null) {
+                                            vErrors = [err4];
+                                          } else {
+                                            vErrors.push(err4);
+                                          }
+                                          errors++;
+                                        }
+                                      }
+                                    }
+                                  }
+                                  var valid4 = _errs16 === errors;
+                                  if (!valid4) {
+                                    break;
+                                  }
+                                }
+                              } else {
+                                const err5 = {
+                                  instancePath: instancePath + '/parent/Unix',
+                                  schemaPath:
+                                    '#/definitions/BrowsePath/oneOf/0/properties/Unix/type',
+                                  keyword: 'type',
+                                  params: { type: 'array' },
+                                  message: 'must be array',
+                                };
+                                if (vErrors === null) {
+                                  vErrors = [err5];
+                                } else {
+                                  vErrors.push(err5);
+                                }
+                                errors++;
+                              }
+                            }
+                          }
+                        }
+                      }
+                    } else {
+                      const err6 = {
+                        instancePath: instancePath + '/parent',
+                        schemaPath: '#/definitions/BrowsePath/oneOf/0/type',
+                        keyword: 'type',
+                        params: { type: 'object' },
+                        message: 'must be object',
+                      };
+                      if (vErrors === null) {
+                        vErrors = [err6];
+                      } else {
+                        vErrors.push(err6);
+                      }
+                      errors++;
+                    }
+                  }
+                  var _valid0 = _errs11 === errors;
+                  if (_valid0) {
+                    valid2 = true;
+                    passing0 = 0;
+                  }
+                  const _errs18 = errors;
+                  if (errors === _errs18) {
+                    if (
+                      data3 &&
+                      typeof data3 == 'object' &&
+                      !Array.isArray(data3)
+                    ) {
+                      let missing2;
+                      if (
+                        data3.Windows === undefined &&
+                        (missing2 = 'Windows')
+                      ) {
+                        const err7 = {
+                          instancePath: instancePath + '/parent',
+                          schemaPath:
+                            '#/definitions/BrowsePath/oneOf/1/required',
+                          keyword: 'required',
+                          params: { missingProperty: missing2 },
+                          message:
+                            "must have required property '" + missing2 + "'",
+                        };
+                        if (vErrors === null) {
+                          vErrors = [err7];
+                        } else {
+                          vErrors.push(err7);
+                        }
+                        errors++;
+                      } else {
+                        const _errs20 = errors;
+                        for (const key2 in data3) {
+                          if (!(key2 === 'Windows')) {
+                            const err8 = {
+                              instancePath: instancePath + '/parent',
+                              schemaPath:
+                                '#/definitions/BrowsePath/oneOf/1/additionalProperties',
+                              keyword: 'additionalProperties',
+                              params: { additionalProperty: key2 },
+                              message: 'must NOT have additional properties',
+                            };
+                            if (vErrors === null) {
+                              vErrors = [err8];
+                            } else {
+                              vErrors.push(err8);
+                            }
+                            errors++;
+                            break;
+                          }
+                        }
+                        if (_errs20 === errors) {
+                          if (data3.Windows !== undefined) {
+                            let data6 = data3.Windows;
+                            const _errs21 = errors;
+                            if (errors === _errs21) {
+                              if (Array.isArray(data6)) {
+                                var valid6 = true;
+                                const len1 = data6.length;
+                                for (let i1 = 0; i1 < len1; i1++) {
+                                  let data7 = data6[i1];
+                                  const _errs23 = errors;
+                                  if (!(
+                                    typeof data7 == 'number' &&
+                                    !(data7 % 1) &&
+                                    !isNaN(data7)
+                                  )) {
+                                    const err9 = {
+                                      instancePath:
+                                        instancePath + '/parent/Windows/' + i1,
+                                      schemaPath:
+                                        '#/definitions/BrowsePath/oneOf/1/properties/Windows/items/type',
+                                      keyword: 'type',
+                                      params: { type: 'integer' },
+                                      message: 'must be integer',
+                                    };
+                                    if (vErrors === null) {
+                                      vErrors = [err9];
+                                    } else {
+                                      vErrors.push(err9);
+                                    }
+                                    errors++;
+                                  }
+                                  if (errors === _errs23) {
+                                    if (typeof data7 == 'number') {
+                                      if (data7 > 65535 || isNaN(data7)) {
+                                        const err10 = {
+                                          instancePath:
+                                            instancePath +
+                                            '/parent/Windows/' +
+                                            i1,
+                                          schemaPath:
+                                            '#/definitions/BrowsePath/oneOf/1/properties/Windows/items/maximum',
+                                          keyword: 'maximum',
+                                          params: {
+                                            comparison: '<=',
+                                            limit: 65535,
+                                          },
+                                          message: 'must be <= 65535',
+                                        };
+                                        if (vErrors === null) {
+                                          vErrors = [err10];
+                                        } else {
+                                          vErrors.push(err10);
+                                        }
+                                        errors++;
+                                      } else {
+                                        if (data7 < 0 || isNaN(data7)) {
+                                          const err11 = {
+                                            instancePath:
+                                              instancePath +
+                                              '/parent/Windows/' +
+                                              i1,
+                                            schemaPath:
+                                              '#/definitions/BrowsePath/oneOf/1/properties/Windows/items/minimum',
+                                            keyword: 'minimum',
+                                            params: {
+                                              comparison: '>=',
+                                              limit: 0,
+                                            },
+                                            message: 'must be >= 0',
+                                          };
+                                          if (vErrors === null) {
+                                            vErrors = [err11];
+                                          } else {
+                                            vErrors.push(err11);
+                                          }
+                                          errors++;
+                                        }
+                                      }
+                                    }
+                                  }
+                                  var valid6 = _errs23 === errors;
+                                  if (!valid6) {
+                                    break;
+                                  }
+                                }
+                              } else {
+                                const err12 = {
+                                  instancePath:
+                                    instancePath + '/parent/Windows',
+                                  schemaPath:
+                                    '#/definitions/BrowsePath/oneOf/1/properties/Windows/type',
+                                  keyword: 'type',
+                                  params: { type: 'array' },
+                                  message: 'must be array',
+                                };
+                                if (vErrors === null) {
+                                  vErrors = [err12];
+                                } else {
+                                  vErrors.push(err12);
+                                }
+                                errors++;
+                              }
+                            }
+                          }
+                        }
+                      }
+                    } else {
+                      const err13 = {
+                        instancePath: instancePath + '/parent',
+                        schemaPath: '#/definitions/BrowsePath/oneOf/1/type',
+                        keyword: 'type',
+                        params: { type: 'object' },
+                        message: 'must be object',
+                      };
+                      if (vErrors === null) {
+                        vErrors = [err13];
+                      } else {
+                        vErrors.push(err13);
+                      }
+                      errors++;
+                    }
+                  }
+                  var _valid0 = _errs18 === errors;
+                  if (_valid0 && valid2) {
+                    valid2 = false;
+                    passing0 = [passing0, 1];
+                  } else {
+                    if (_valid0) {
+                      valid2 = true;
+                      passing0 = 1;
+                    }
+                  }
+                  if (!valid2) {
+                    const err14 = {
+                      instancePath: instancePath + '/parent',
+                      schemaPath: '#/definitions/BrowsePath/oneOf',
+                      keyword: 'oneOf',
+                      params: { passingSchemas: passing0 },
+                      message: 'must match exactly one schema in oneOf',
+                    };
+                    if (vErrors === null) {
+                      vErrors = [err14];
+                    } else {
+                      vErrors.push(err14);
+                    }
+                    errors++;
+                    validate11.errors = vErrors;
+                    return false;
+                  } else {
+                    errors = _errs10;
+                    if (vErrors !== null) {
+                      if (_errs10) {
+                        vErrors.length = _errs10;
+                      } else {
+                        vErrors = null;
+                      }
+                    }
+                  }
+                  var valid0 = _errs8 === errors;
+                } else {
+                  var valid0 = true;
+                }
+                if (valid0) {
+                  if (data.rating !== undefined) {
+                    let data8 = data.rating;
+                    const _errs25 = errors;
+                    if (!(
+                      typeof data8 == 'number' &&
+                      !(data8 % 1) &&
+                      !isNaN(data8)
+                    )) {
+                      validate11.errors = [
+                        {
+                          instancePath: instancePath + '/rating',
+                          schemaPath: '#/properties/rating/type',
+                          keyword: 'type',
+                          params: { type: 'integer' },
+                          message: 'must be integer',
+                        },
+                      ];
+                      return false;
+                    }
+                    if (errors === _errs25) {
+                      if (typeof data8 == 'number') {
+                        if (data8 > 255 || isNaN(data8)) {
+                          validate11.errors = [
+                            {
+                              instancePath: instancePath + '/rating',
+                              schemaPath: '#/properties/rating/maximum',
+                              keyword: 'maximum',
+                              params: { comparison: '<=', limit: 255 },
+                              message: 'must be <= 255',
+                            },
+                          ];
+                          return false;
+                        } else {
+                          if (data8 < 0 || isNaN(data8)) {
+                            validate11.errors = [
+                              {
+                                instancePath: instancePath + '/rating',
+                                schemaPath: '#/properties/rating/minimum',
+                                keyword: 'minimum',
+                                params: { comparison: '>=', limit: 0 },
+                                message: 'must be >= 0',
+                              },
+                            ];
+                            return false;
+                          }
+                        }
+                      }
+                    }
+                    var valid0 = _errs25 === errors;
+                  } else {
+                    var valid0 = true;
+                  }
+                  if (valid0) {
+                    if (data.relative !== undefined) {
+                      const _errs27 = errors;
+                      if (typeof data.relative !== 'string') {
+                        validate11.errors = [
+                          {
+                            instancePath: instancePath + '/relative',
+                            schemaPath: '#/properties/relative/type',
+                            keyword: 'type',
+                            params: { type: 'string' },
+                            message: 'must be string',
+                          },
+                        ];
+                        return false;
+                      }
+                      var valid0 = _errs27 === errors;
+                    } else {
+                      var valid0 = true;
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    } else {
+      validate11.errors = [
+        {
+          instancePath,
+          schemaPath: '#/type',
+          keyword: 'type',
+          params: { type: 'object' },
+          message: 'must be object',
+        },
+      ];
+      return false;
+    }
+  }
+  validate11.errors = vErrors;
+  return errors === 0;
+}
+function validate10(
+  data,
+  { instancePath = '', parentData, parentDataProperty, rootData = data } = {},
+) {
+  let vErrors = null;
+  let errors = 0;
+  if (errors === 0) {
+    if (data && typeof data == 'object' && !Array.isArray(data)) {
+      let missing0;
+      if (
+        (data.hits === undefined && (missing0 = 'hits')) ||
+        (data.more === undefined && (missing0 = 'more')) ||
+        (data.visited === undefined && (missing0 = 'visited')) ||
+        (data.skipped === undefined && (missing0 = 'skipped')) ||
+        (data.changed === undefined && (missing0 = 'changed')) ||
+        (data.source === undefined && (missing0 = 'source')) ||
+        (data.watching === undefined && (missing0 = 'watching'))
+      ) {
+        validate10.errors = [
+          {
+            instancePath,
+            schemaPath: '#/required',
+            keyword: 'required',
+            params: { missingProperty: missing0 },
+            message: "must have required property '" + missing0 + "'",
+          },
+        ];
+        return false;
+      } else {
+        const _errs1 = errors;
+        for (const key0 in data) {
+          if (!(
+            key0 === 'changed' ||
+            key0 === 'hits' ||
+            key0 === 'more' ||
+            key0 === 'skipped' ||
+            key0 === 'source' ||
+            key0 === 'updated' ||
+            key0 === 'visited' ||
+            key0 === 'watching'
+          )) {
+            validate10.errors = [
+              {
+                instancePath,
+                schemaPath: '#/additionalProperties',
+                keyword: 'additionalProperties',
+                params: { additionalProperty: key0 },
+                message: 'must NOT have additional properties',
+              },
+            ];
+            return false;
+            break;
+          }
+        }
+        if (_errs1 === errors) {
+          if (data.changed !== undefined) {
+            let data0 = data.changed;
+            const _errs2 = errors;
+            if (!(typeof data0 == 'number' && !(data0 % 1) && !isNaN(data0))) {
+              validate10.errors = [
+                {
+                  instancePath: instancePath + '/changed',
+                  schemaPath: '#/properties/changed/type',
+                  keyword: 'type',
+                  params: { type: 'integer' },
+                  message: 'must be integer',
+                },
+              ];
+              return false;
+            }
+            if (errors === _errs2) {
+              if (typeof data0 == 'number') {
+                if (data0 < 0 || isNaN(data0)) {
+                  validate10.errors = [
+                    {
+                      instancePath: instancePath + '/changed',
+                      schemaPath: '#/properties/changed/minimum',
+                      keyword: 'minimum',
+                      params: { comparison: '>=', limit: 0 },
+                      message: 'must be >= 0',
+                    },
+                  ];
+                  return false;
+                }
+              }
+            }
+            var valid0 = _errs2 === errors;
+          } else {
+            var valid0 = true;
+          }
+          if (valid0) {
+            if (data.hits !== undefined) {
+              let data1 = data.hits;
+              const _errs4 = errors;
+              if (errors === _errs4) {
+                if (Array.isArray(data1)) {
+                  var valid1 = true;
+                  const len0 = data1.length;
+                  for (let i0 = 0; i0 < len0; i0++) {
+                    const _errs6 = errors;
+                    if (
+                      !validate11(data1[i0], {
+                        instancePath: instancePath + '/hits/' + i0,
+                        parentData: data1,
+                        parentDataProperty: i0,
+                        rootData,
+                      })
+                    ) {
+                      vErrors =
+                        vErrors === null
+                          ? validate11.errors
+                          : vErrors.concat(validate11.errors);
+                      errors = vErrors.length;
+                    }
+                    var valid1 = _errs6 === errors;
+                    if (!valid1) {
+                      break;
+                    }
+                  }
+                } else {
+                  validate10.errors = [
+                    {
+                      instancePath: instancePath + '/hits',
+                      schemaPath: '#/properties/hits/type',
+                      keyword: 'type',
+                      params: { type: 'array' },
+                      message: 'must be array',
+                    },
+                  ];
+                  return false;
+                }
+              }
+              var valid0 = _errs4 === errors;
+            } else {
+              var valid0 = true;
+            }
+            if (valid0) {
+              if (data.more !== undefined) {
+                const _errs7 = errors;
+                if (typeof data.more !== 'boolean') {
+                  validate10.errors = [
+                    {
+                      instancePath: instancePath + '/more',
+                      schemaPath: '#/properties/more/type',
+                      keyword: 'type',
+                      params: { type: 'boolean' },
+                      message: 'must be boolean',
+                    },
+                  ];
+                  return false;
+                }
+                var valid0 = _errs7 === errors;
+              } else {
+                var valid0 = true;
+              }
+              if (valid0) {
+                if (data.skipped !== undefined) {
+                  let data4 = data.skipped;
+                  const _errs9 = errors;
+                  if (!(
+                    typeof data4 == 'number' &&
+                    !(data4 % 1) &&
+                    !isNaN(data4)
+                  )) {
+                    validate10.errors = [
+                      {
+                        instancePath: instancePath + '/skipped',
+                        schemaPath: '#/properties/skipped/type',
+                        keyword: 'type',
+                        params: { type: 'integer' },
+                        message: 'must be integer',
+                      },
+                    ];
+                    return false;
+                  }
+                  if (errors === _errs9) {
+                    if (typeof data4 == 'number') {
+                      if (data4 < 0 || isNaN(data4)) {
+                        validate10.errors = [
+                          {
+                            instancePath: instancePath + '/skipped',
+                            schemaPath: '#/properties/skipped/minimum',
+                            keyword: 'minimum',
+                            params: { comparison: '>=', limit: 0 },
+                            message: 'must be >= 0',
+                          },
+                        ];
+                        return false;
+                      }
+                    }
+                  }
+                  var valid0 = _errs9 === errors;
+                } else {
+                  var valid0 = true;
+                }
+                if (valid0) {
+                  if (data.source !== undefined) {
+                    const _errs11 = errors;
+                    if (typeof data.source !== 'string') {
+                      validate10.errors = [
+                        {
+                          instancePath: instancePath + '/source',
+                          schemaPath: '#/properties/source/type',
+                          keyword: 'type',
+                          params: { type: 'string' },
+                          message: 'must be string',
+                        },
+                      ];
+                      return false;
+                    }
+                    var valid0 = _errs11 === errors;
+                  } else {
+                    var valid0 = true;
+                  }
+                  if (valid0) {
+                    if (data.updated !== undefined) {
+                      let data6 = data.updated;
+                      const _errs13 = errors;
+                      if (
+                        !(
+                          typeof data6 == 'number' &&
+                          !(data6 % 1) &&
+                          !isNaN(data6)
+                        ) &&
+                        data6 !== null
+                      ) {
+                        validate10.errors = [
+                          {
+                            instancePath: instancePath + '/updated',
+                            schemaPath: '#/properties/updated/type',
+                            keyword: 'type',
+                            params: { type: schema11.properties.updated.type },
+                            message: 'must be integer,null',
+                          },
+                        ];
+                        return false;
+                      }
+                      if (errors === _errs13) {
+                        if (typeof data6 == 'number') {
+                          if (data6 < 0 || isNaN(data6)) {
+                            validate10.errors = [
+                              {
+                                instancePath: instancePath + '/updated',
+                                schemaPath: '#/properties/updated/minimum',
+                                keyword: 'minimum',
+                                params: { comparison: '>=', limit: 0 },
+                                message: 'must be >= 0',
+                              },
+                            ];
+                            return false;
+                          }
+                        }
+                      }
+                      var valid0 = _errs13 === errors;
+                    } else {
+                      var valid0 = true;
+                    }
+                    if (valid0) {
+                      if (data.visited !== undefined) {
+                        let data7 = data.visited;
+                        const _errs15 = errors;
+                        if (!(
+                          typeof data7 == 'number' &&
+                          !(data7 % 1) &&
+                          !isNaN(data7)
+                        )) {
+                          validate10.errors = [
+                            {
+                              instancePath: instancePath + '/visited',
+                              schemaPath: '#/properties/visited/type',
+                              keyword: 'type',
+                              params: { type: 'integer' },
+                              message: 'must be integer',
+                            },
+                          ];
+                          return false;
+                        }
+                        if (errors === _errs15) {
+                          if (typeof data7 == 'number') {
+                            if (data7 < 0 || isNaN(data7)) {
+                              validate10.errors = [
+                                {
+                                  instancePath: instancePath + '/visited',
+                                  schemaPath: '#/properties/visited/minimum',
+                                  keyword: 'minimum',
+                                  params: { comparison: '>=', limit: 0 },
+                                  message: 'must be >= 0',
+                                },
+                              ];
+                              return false;
+                            }
+                          }
+                        }
+                        var valid0 = _errs15 === errors;
+                      } else {
+                        var valid0 = true;
+                      }
+                      if (valid0) {
+                        if (data.watching !== undefined) {
+                          const _errs17 = errors;
+                          if (typeof data.watching !== 'boolean') {
+                            validate10.errors = [
+                              {
+                                instancePath: instancePath + '/watching',
+                                schemaPath: '#/properties/watching/type',
+                                keyword: 'type',
+                                params: { type: 'boolean' },
+                                message: 'must be boolean',
+                              },
+                            ];
+                            return false;
+                          }
+                          var valid0 = _errs17 === errors;
+                        } else {
+                          var valid0 = true;
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    } else {
+      validate10.errors = [
+        {
+          instancePath,
+          schemaPath: '#/type',
+          keyword: 'type',
+          params: { type: 'object' },
+          message: 'must be object',
+        },
+      ];
+      return false;
+    }
+  }
+  validate10.errors = vErrors;
+  return errors === 0;
+}
+export const validateUsage = validate13;
+const schema14 = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'UsageView',
   type: 'object',
@@ -115,7 +1195,7 @@ const schema11 = {
     },
   },
 };
-const schema12 = {
+const schema15 = {
   type: 'object',
   properties: {
     bytes: { type: 'string' },
@@ -126,7 +1206,7 @@ const schema12 = {
   required: ['name', 'bytes', 'files'],
 };
 const func2 = Object.prototype.hasOwnProperty;
-const schema14 = {
+const schema17 = {
   type: 'object',
   properties: {
     allocated: { type: ['string', 'null'] },
@@ -142,7 +1222,7 @@ const schema14 = {
   additionalProperties: false,
   required: ['name', 'path', 'bytes'],
 };
-const schema15 = {
+const schema18 = {
   description:
     'Native code units are transported losslessly; labels must never be used as identity.',
   oneOf: [
@@ -175,7 +1255,7 @@ const schema15 = {
     },
   ],
 };
-function validate11(
+function validate14(
   data,
   { instancePath = '', parentData, parentDataProperty, rootData = data } = {},
 ) {
@@ -189,7 +1269,7 @@ function validate11(
         (data.path === undefined && (missing0 = 'path')) ||
         (data.bytes === undefined && (missing0 = 'bytes'))
       ) {
-        validate11.errors = [
+        validate14.errors = [
           {
             instancePath,
             schemaPath: '#/required',
@@ -202,8 +1282,8 @@ function validate11(
       } else {
         const _errs1 = errors;
         for (const key0 in data) {
-          if (!func2.call(schema14.properties, key0)) {
-            validate11.errors = [
+          if (!func2.call(schema17.properties, key0)) {
+            validate14.errors = [
               {
                 instancePath,
                 schemaPath: '#/additionalProperties',
@@ -221,12 +1301,12 @@ function validate11(
             let data0 = data.allocated;
             const _errs2 = errors;
             if (typeof data0 !== 'string' && data0 !== null) {
-              validate11.errors = [
+              validate14.errors = [
                 {
                   instancePath: instancePath + '/allocated',
                   schemaPath: '#/properties/allocated/type',
                   keyword: 'type',
-                  params: { type: schema14.properties.allocated.type },
+                  params: { type: schema17.properties.allocated.type },
                   message: 'must be string,null',
                 },
               ];
@@ -240,7 +1320,7 @@ function validate11(
             if (data.bytes !== undefined) {
               const _errs4 = errors;
               if (typeof data.bytes !== 'string') {
-                validate11.errors = [
+                validate14.errors = [
                   {
                     instancePath: instancePath + '/bytes',
                     schemaPath: '#/properties/bytes/type',
@@ -259,7 +1339,7 @@ function validate11(
               if (data.directBytes !== undefined) {
                 const _errs6 = errors;
                 if (typeof data.directBytes !== 'string') {
-                  validate11.errors = [
+                  validate14.errors = [
                     {
                       instancePath: instancePath + '/directBytes',
                       schemaPath: '#/properties/directBytes/type',
@@ -278,7 +1358,7 @@ function validate11(
                 if (data.directories !== undefined) {
                   const _errs8 = errors;
                   if (typeof data.directories !== 'string') {
-                    validate11.errors = [
+                    validate14.errors = [
                       {
                         instancePath: instancePath + '/directories',
                         schemaPath: '#/properties/directories/type',
@@ -297,7 +1377,7 @@ function validate11(
                   if (data.files !== undefined) {
                     const _errs10 = errors;
                     if (typeof data.files !== 'string') {
-                      validate11.errors = [
+                      validate14.errors = [
                         {
                           instancePath: instancePath + '/files',
                           schemaPath: '#/properties/files/type',
@@ -321,7 +1401,7 @@ function validate11(
                         !(data5 % 1) &&
                         !isNaN(data5)
                       )) {
-                        validate11.errors = [
+                        validate14.errors = [
                           {
                             instancePath: instancePath + '/id',
                             schemaPath: '#/properties/id/type',
@@ -335,7 +1415,7 @@ function validate11(
                       if (errors === _errs12) {
                         if (typeof data5 == 'number') {
                           if (data5 < 0 || isNaN(data5)) {
-                            validate11.errors = [
+                            validate14.errors = [
                               {
                                 instancePath: instancePath + '/id',
                                 schemaPath: '#/properties/id/minimum',
@@ -356,7 +1436,7 @@ function validate11(
                       if (data.name !== undefined) {
                         const _errs14 = errors;
                         if (typeof data.name !== 'string') {
-                          validate11.errors = [
+                          validate14.errors = [
                             {
                               instancePath: instancePath + '/name',
                               schemaPath: '#/properties/name/type',
@@ -383,13 +1463,13 @@ function validate11(
                             ) &&
                             data7 !== null
                           ) {
-                            validate11.errors = [
+                            validate14.errors = [
                               {
                                 instancePath: instancePath + '/parent',
                                 schemaPath: '#/properties/parent/type',
                                 keyword: 'type',
                                 params: {
-                                  type: schema14.properties.parent.type,
+                                  type: schema17.properties.parent.type,
                                 },
                                 message: 'must be integer,null',
                               },
@@ -399,7 +1479,7 @@ function validate11(
                           if (errors === _errs16) {
                             if (typeof data7 == 'number') {
                               if (data7 < 0 || isNaN(data7)) {
-                                validate11.errors = [
+                                validate14.errors = [
                                   {
                                     instancePath: instancePath + '/parent',
                                     schemaPath: '#/properties/parent/minimum',
@@ -819,7 +1899,7 @@ function validate11(
                                 vErrors.push(err14);
                               }
                               errors++;
-                              validate11.errors = vErrors;
+                              validate14.errors = vErrors;
                               return false;
                             } else {
                               errors = _errs20;
@@ -846,7 +1926,7 @@ function validate11(
         }
       }
     } else {
-      validate11.errors = [
+      validate14.errors = [
         {
           instancePath,
           schemaPath: '#/type',
@@ -858,10 +1938,10 @@ function validate11(
       return false;
     }
   }
-  validate11.errors = vErrors;
+  validate14.errors = vErrors;
   return errors === 0;
 }
-function validate10(
+function validate13(
   data,
   { instancePath = '', parentData, parentDataProperty, rootData = data } = {},
 ) {
@@ -878,7 +1958,7 @@ function validate10(
         (data.partial === undefined && (missing0 = 'partial')) ||
         (data.finished === undefined && (missing0 = 'finished'))
       ) {
-        validate10.errors = [
+        validate13.errors = [
           {
             instancePath,
             schemaPath: '#/required',
@@ -891,8 +1971,8 @@ function validate10(
       } else {
         const _errs1 = errors;
         for (const key0 in data) {
-          if (!func2.call(schema11.properties, key0)) {
-            validate10.errors = [
+          if (!func2.call(schema14.properties, key0)) {
+            validate13.errors = [
               {
                 instancePath,
                 schemaPath: '#/additionalProperties',
@@ -929,7 +2009,7 @@ function validate10(
                         (data1.bytes === undefined && (missing1 = 'bytes')) ||
                         (data1.files === undefined && (missing1 = 'files'))
                       ) {
-                        validate10.errors = [
+                        validate13.errors = [
                           {
                             instancePath: instancePath + '/ages/' + i0,
                             schemaPath:
@@ -949,7 +2029,7 @@ function validate10(
                             key1 === 'files' ||
                             key1 === 'name'
                           )) {
-                            validate10.errors = [
+                            validate13.errors = [
                               {
                                 instancePath: instancePath + '/ages/' + i0,
                                 schemaPath:
@@ -967,7 +2047,7 @@ function validate10(
                           if (data1.bytes !== undefined) {
                             const _errs8 = errors;
                             if (typeof data1.bytes !== 'string') {
-                              validate10.errors = [
+                              validate13.errors = [
                                 {
                                   instancePath:
                                     instancePath + '/ages/' + i0 + '/bytes',
@@ -988,7 +2068,7 @@ function validate10(
                             if (data1.files !== undefined) {
                               const _errs10 = errors;
                               if (typeof data1.files !== 'string') {
-                                validate10.errors = [
+                                validate13.errors = [
                                   {
                                     instancePath:
                                       instancePath + '/ages/' + i0 + '/files',
@@ -1009,7 +2089,7 @@ function validate10(
                               if (data1.name !== undefined) {
                                 const _errs12 = errors;
                                 if (typeof data1.name !== 'string') {
-                                  validate10.errors = [
+                                  validate13.errors = [
                                     {
                                       instancePath:
                                         instancePath + '/ages/' + i0 + '/name',
@@ -1031,7 +2111,7 @@ function validate10(
                         }
                       }
                     } else {
-                      validate10.errors = [
+                      validate13.errors = [
                         {
                           instancePath: instancePath + '/ages/' + i0,
                           schemaPath: '#/definitions/UsageCategoryView/type',
@@ -1049,7 +2129,7 @@ function validate10(
                   }
                 }
               } else {
-                validate10.errors = [
+                validate13.errors = [
                   {
                     instancePath: instancePath + '/ages',
                     schemaPath: '#/properties/ages/type',
@@ -1074,7 +2154,7 @@ function validate10(
                 !(data5 % 1) &&
                 !isNaN(data5)
               )) {
-                validate10.errors = [
+                validate13.errors = [
                   {
                     instancePath: instancePath + '/catalogCount',
                     schemaPath: '#/properties/catalogCount/type',
@@ -1088,7 +2168,7 @@ function validate10(
               if (errors === _errs14) {
                 if (typeof data5 == 'number') {
                   if (data5 < 0 || isNaN(data5)) {
-                    validate10.errors = [
+                    validate13.errors = [
                       {
                         instancePath: instancePath + '/catalogCount',
                         schemaPath: '#/properties/catalogCount/minimum',
@@ -1109,7 +2189,7 @@ function validate10(
               if (data.catalogPartial !== undefined) {
                 const _errs16 = errors;
                 if (typeof data.catalogPartial !== 'boolean') {
-                  validate10.errors = [
+                  validate13.errors = [
                     {
                       instancePath: instancePath + '/catalogPartial',
                       schemaPath: '#/properties/catalogPartial/type',
@@ -1151,7 +2231,7 @@ function validate10(
                               (data8.files === undefined &&
                                 (missing2 = 'files'))
                             ) {
-                              validate10.errors = [
+                              validate13.errors = [
                                 {
                                   instancePath:
                                     instancePath + '/categories/' + i1,
@@ -1174,7 +2254,7 @@ function validate10(
                                   key2 === 'files' ||
                                   key2 === 'name'
                                 )) {
-                                  validate10.errors = [
+                                  validate13.errors = [
                                     {
                                       instancePath:
                                         instancePath + '/categories/' + i1,
@@ -1194,7 +2274,7 @@ function validate10(
                                 if (data8.bytes !== undefined) {
                                   const _errs24 = errors;
                                   if (typeof data8.bytes !== 'string') {
-                                    validate10.errors = [
+                                    validate13.errors = [
                                       {
                                         instancePath:
                                           instancePath +
@@ -1218,7 +2298,7 @@ function validate10(
                                   if (data8.files !== undefined) {
                                     const _errs26 = errors;
                                     if (typeof data8.files !== 'string') {
-                                      validate10.errors = [
+                                      validate13.errors = [
                                         {
                                           instancePath:
                                             instancePath +
@@ -1242,7 +2322,7 @@ function validate10(
                                     if (data8.name !== undefined) {
                                       const _errs28 = errors;
                                       if (typeof data8.name !== 'string') {
-                                        validate10.errors = [
+                                        validate13.errors = [
                                           {
                                             instancePath:
                                               instancePath +
@@ -1267,7 +2347,7 @@ function validate10(
                               }
                             }
                           } else {
-                            validate10.errors = [
+                            validate13.errors = [
                               {
                                 instancePath:
                                   instancePath + '/categories/' + i1,
@@ -1287,7 +2367,7 @@ function validate10(
                         }
                       }
                     } else {
-                      validate10.errors = [
+                      validate13.errors = [
                         {
                           instancePath: instancePath + '/categories',
                           schemaPath: '#/properties/categories/type',
@@ -1312,7 +2392,7 @@ function validate10(
                       !(data12 % 1) &&
                       !isNaN(data12)
                     )) {
-                      validate10.errors = [
+                      validate13.errors = [
                         {
                           instancePath: instancePath + '/childCount',
                           schemaPath: '#/properties/childCount/type',
@@ -1326,7 +2406,7 @@ function validate10(
                     if (errors === _errs30) {
                       if (typeof data12 == 'number') {
                         if (data12 < 0 || isNaN(data12)) {
-                          validate10.errors = [
+                          validate13.errors = [
                             {
                               instancePath: instancePath + '/childCount',
                               schemaPath: '#/properties/childCount/minimum',
@@ -1347,7 +2427,7 @@ function validate10(
                     if (data.errors !== undefined) {
                       const _errs32 = errors;
                       if (typeof data.errors !== 'string') {
-                        validate10.errors = [
+                        validate13.errors = [
                           {
                             instancePath: instancePath + '/errors',
                             schemaPath: '#/properties/errors/type',
@@ -1367,7 +2447,7 @@ function validate10(
                         let data14 = data.estimatedReclaimable;
                         const _errs34 = errors;
                         if (typeof data14 !== 'string' && data14 !== null) {
-                          validate10.errors = [
+                          validate13.errors = [
                             {
                               instancePath:
                                 instancePath + '/estimatedReclaimable',
@@ -1375,7 +2455,7 @@ function validate10(
                                 '#/properties/estimatedReclaimable/type',
                               keyword: 'type',
                               params: {
-                                type: schema11.properties.estimatedReclaimable
+                                type: schema14.properties.estimatedReclaimable
                                   .type,
                               },
                               message: 'must be string,null',
@@ -1391,7 +2471,7 @@ function validate10(
                         if (data.excluded !== undefined) {
                           const _errs36 = errors;
                           if (typeof data.excluded !== 'string') {
-                            validate10.errors = [
+                            validate13.errors = [
                               {
                                 instancePath: instancePath + '/excluded',
                                 schemaPath: '#/properties/excluded/type',
@@ -1419,7 +2499,7 @@ function validate10(
                                 for (const key3 in data16) {
                                   const _errs41 = errors;
                                   if (typeof data16[key3] !== 'string') {
-                                    validate10.errors = [
+                                    validate13.errors = [
                                       {
                                         instancePath:
                                           instancePath +
@@ -1442,7 +2522,7 @@ function validate10(
                                   }
                                 }
                               } else {
-                                validate10.errors = [
+                                validate13.errors = [
                                   {
                                     instancePath:
                                       instancePath + '/exclusionReasons',
@@ -1464,7 +2544,7 @@ function validate10(
                             if (data.files !== undefined) {
                               const _errs43 = errors;
                               if (typeof data.files !== 'string') {
-                                validate10.errors = [
+                                validate13.errors = [
                                   {
                                     instancePath: instancePath + '/files',
                                     schemaPath: '#/properties/files/type',
@@ -1483,7 +2563,7 @@ function validate10(
                               if (data.finished !== undefined) {
                                 const _errs45 = errors;
                                 if (typeof data.finished !== 'boolean') {
-                                  validate10.errors = [
+                                  validate13.errors = [
                                     {
                                       instancePath: instancePath + '/finished',
                                       schemaPath: '#/properties/finished/type',
@@ -1507,7 +2587,7 @@ function validate10(
                                     !(data20 % 1) &&
                                     !isNaN(data20)
                                   )) {
-                                    validate10.errors = [
+                                    validate13.errors = [
                                       {
                                         instancePath: instancePath + '/focus',
                                         schemaPath: '#/properties/focus/type',
@@ -1521,7 +2601,7 @@ function validate10(
                                   if (errors === _errs47) {
                                     if (typeof data20 == 'number') {
                                       if (data20 < 0 || isNaN(data20)) {
-                                        validate10.errors = [
+                                        validate13.errors = [
                                           {
                                             instancePath:
                                               instancePath + '/focus',
@@ -1547,7 +2627,7 @@ function validate10(
                                   if (data.hardLinks !== undefined) {
                                     const _errs49 = errors;
                                     if (typeof data.hardLinks !== 'string') {
-                                      validate10.errors = [
+                                      validate13.errors = [
                                         {
                                           instancePath:
                                             instancePath + '/hardLinks',
@@ -1577,7 +2657,7 @@ function validate10(
                                             if (
                                               typeof data22[i2] !== 'string'
                                             ) {
-                                              validate10.errors = [
+                                              validate13.errors = [
                                                 {
                                                   instancePath:
                                                     instancePath +
@@ -1598,7 +2678,7 @@ function validate10(
                                             }
                                           }
                                         } else {
-                                          validate10.errors = [
+                                          validate13.errors = [
                                             {
                                               instancePath:
                                                 instancePath + '/issues',
@@ -1624,7 +2704,7 @@ function validate10(
                                           typeof data24 !== 'string' &&
                                           data24 !== null
                                         ) {
-                                          validate10.errors = [
+                                          validate13.errors = [
                                             {
                                               instancePath:
                                                 instancePath + '/jobId',
@@ -1632,7 +2712,7 @@ function validate10(
                                                 '#/properties/jobId/type',
                                               keyword: 'type',
                                               params: {
-                                                type: schema11.properties.jobId
+                                                type: schema14.properties.jobId
                                                   .type,
                                               },
                                               message: 'must be string,null',
@@ -1659,7 +2739,7 @@ function validate10(
                                               ) {
                                                 const _errs59 = errors;
                                                 if (
-                                                  !validate11(data25[i3], {
+                                                  !validate14(data25[i3], {
                                                     instancePath:
                                                       instancePath +
                                                       '/largest/' +
@@ -1671,9 +2751,9 @@ function validate10(
                                                 ) {
                                                   vErrors =
                                                     vErrors === null
-                                                      ? validate11.errors
+                                                      ? validate14.errors
                                                       : vErrors.concat(
-                                                          validate11.errors,
+                                                          validate14.errors,
                                                         );
                                                   errors = vErrors.length;
                                                 }
@@ -1683,7 +2763,7 @@ function validate10(
                                                 }
                                               }
                                             } else {
-                                              validate10.errors = [
+                                              validate13.errors = [
                                                 {
                                                   instancePath:
                                                     instancePath + '/largest',
@@ -1716,7 +2796,7 @@ function validate10(
                                                 ) {
                                                   const _errs62 = errors;
                                                   if (
-                                                    !validate11(data27[i4], {
+                                                    !validate14(data27[i4], {
                                                       instancePath:
                                                         instancePath +
                                                         '/nodes/' +
@@ -1728,9 +2808,9 @@ function validate10(
                                                   ) {
                                                     vErrors =
                                                       vErrors === null
-                                                        ? validate11.errors
+                                                        ? validate14.errors
                                                         : vErrors.concat(
-                                                            validate11.errors,
+                                                            validate14.errors,
                                                           );
                                                     errors = vErrors.length;
                                                   }
@@ -1741,7 +2821,7 @@ function validate10(
                                                   }
                                                 }
                                               } else {
-                                                validate10.errors = [
+                                                validate13.errors = [
                                                   {
                                                     instancePath:
                                                       instancePath + '/nodes',
@@ -1766,7 +2846,7 @@ function validate10(
                                                 typeof data.observed !==
                                                 'string'
                                               ) {
-                                                validate10.errors = [
+                                                validate13.errors = [
                                                   {
                                                     instancePath:
                                                       instancePath +
@@ -1794,7 +2874,7 @@ function validate10(
                                                   typeof data.observedExcludedBytes !==
                                                   'string'
                                                 ) {
-                                                  validate10.errors = [
+                                                  validate13.errors = [
                                                     {
                                                       instancePath:
                                                         instancePath +
@@ -1823,7 +2903,7 @@ function validate10(
                                                     typeof data.partial !==
                                                     'boolean'
                                                   ) {
-                                                    validate10.errors = [
+                                                    validate13.errors = [
                                                       {
                                                         instancePath:
                                                           instancePath +
@@ -1855,7 +2935,7 @@ function validate10(
                                                       typeof data.permissionErrors !==
                                                       'string'
                                                     ) {
-                                                      validate10.errors = [
+                                                      validate13.errors = [
                                                         {
                                                           instancePath:
                                                             instancePath +
@@ -1887,7 +2967,7 @@ function validate10(
                                                         typeof data.sharedClones !==
                                                         'string'
                                                       ) {
-                                                        validate10.errors = [
+                                                        validate13.errors = [
                                                           {
                                                             instancePath:
                                                               instancePath +
@@ -1918,7 +2998,7 @@ function validate10(
                                                           typeof data.state !==
                                                           'string'
                                                         ) {
-                                                          validate10.errors = [
+                                                          validate13.errors = [
                                                             {
                                                               instancePath:
                                                                 instancePath +
@@ -1951,7 +3031,7 @@ function validate10(
                                                             typeof data.unknownIdentity !==
                                                             'string'
                                                           ) {
-                                                            validate10.errors =
+                                                            validate13.errors =
                                                               [
                                                                 {
                                                                   instancePath:
@@ -2001,7 +3081,7 @@ function validate10(
         }
       }
     } else {
-      validate10.errors = [
+      validate13.errors = [
         {
           instancePath,
           schemaPath: '#/type',
@@ -2013,11 +3093,11 @@ function validate10(
       return false;
     }
   }
-  validate10.errors = vErrors;
+  validate13.errors = vErrors;
   return errors === 0;
 }
-export const validateUsageFiles = validate14;
-const schema16 = {
+export const validateUsageFiles = validate17;
+const schema19 = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'UsageFilesPage',
   type: 'object',
@@ -2102,7 +3182,7 @@ const schema16 = {
     },
   },
 };
-const schema17 = {
+const schema20 = {
   type: 'object',
   properties: {
     accessed: { type: ['integer', 'null'], format: 'int64' },
@@ -2116,7 +3196,7 @@ const schema17 = {
   additionalProperties: false,
   required: ['entry', 'parentPath', 'usage', 'category'],
 };
-const schema19 = {
+const schema22 = {
   description:
     'Native code units are transported losslessly; labels must never be used as identity.',
   oneOf: [
@@ -2149,7 +3229,7 @@ const schema19 = {
     },
   ],
 };
-const schema18 = {
+const schema21 = {
   type: 'object',
   properties: {
     bytes: { type: ['string', 'null'] },
@@ -2166,7 +3246,7 @@ const schema18 = {
   additionalProperties: false,
   required: ['id', 'name', 'path', 'kind'],
 };
-function validate16(
+function validate19(
   data,
   { instancePath = '', parentData, parentDataProperty, rootData = data } = {},
 ) {
@@ -2181,7 +3261,7 @@ function validate16(
         (data.path === undefined && (missing0 = 'path')) ||
         (data.kind === undefined && (missing0 = 'kind'))
       ) {
-        validate16.errors = [
+        validate19.errors = [
           {
             instancePath,
             schemaPath: '#/required',
@@ -2194,8 +3274,8 @@ function validate16(
       } else {
         const _errs1 = errors;
         for (const key0 in data) {
-          if (!func2.call(schema18.properties, key0)) {
-            validate16.errors = [
+          if (!func2.call(schema21.properties, key0)) {
+            validate19.errors = [
               {
                 instancePath,
                 schemaPath: '#/additionalProperties',
@@ -2213,12 +3293,12 @@ function validate16(
             let data0 = data.bytes;
             const _errs2 = errors;
             if (typeof data0 !== 'string' && data0 !== null) {
-              validate16.errors = [
+              validate19.errors = [
                 {
                   instancePath: instancePath + '/bytes',
                   schemaPath: '#/properties/bytes/type',
                   keyword: 'type',
-                  params: { type: schema18.properties.bytes.type },
+                  params: { type: schema21.properties.bytes.type },
                   message: 'must be string,null',
                 },
               ];
@@ -2236,12 +3316,12 @@ function validate16(
                 !(typeof data1 == 'number' && !(data1 % 1) && !isNaN(data1)) &&
                 data1 !== null
               ) {
-                validate16.errors = [
+                validate19.errors = [
                   {
                     instancePath: instancePath + '/created',
                     schemaPath: '#/properties/created/type',
                     keyword: 'type',
-                    params: { type: schema18.properties.created.type },
+                    params: { type: schema21.properties.created.type },
                     message: 'must be integer,null',
                   },
                 ];
@@ -2256,12 +3336,12 @@ function validate16(
                 let data2 = data.error;
                 const _errs6 = errors;
                 if (typeof data2 !== 'string' && data2 !== null) {
-                  validate16.errors = [
+                  validate19.errors = [
                     {
                       instancePath: instancePath + '/error',
                       schemaPath: '#/properties/error/type',
                       keyword: 'type',
-                      params: { type: schema18.properties.error.type },
+                      params: { type: schema21.properties.error.type },
                       message: 'must be string,null',
                     },
                   ];
@@ -2275,7 +3355,7 @@ function validate16(
                 if (data.id !== undefined) {
                   const _errs8 = errors;
                   if (typeof data.id !== 'string') {
-                    validate16.errors = [
+                    validate19.errors = [
                       {
                         instancePath: instancePath + '/id',
                         schemaPath: '#/properties/id/type',
@@ -2294,7 +3374,7 @@ function validate16(
                   if (data.kind !== undefined) {
                     const _errs10 = errors;
                     if (typeof data.kind !== 'string') {
-                      validate16.errors = [
+                      validate19.errors = [
                         {
                           instancePath: instancePath + '/kind',
                           schemaPath: '#/properties/kind/type',
@@ -2321,12 +3401,12 @@ function validate16(
                         ) &&
                         data5 !== null
                       ) {
-                        validate16.errors = [
+                        validate19.errors = [
                           {
                             instancePath: instancePath + '/modified',
                             schemaPath: '#/properties/modified/type',
                             keyword: 'type',
-                            params: { type: schema18.properties.modified.type },
+                            params: { type: schema21.properties.modified.type },
                             message: 'must be integer,null',
                           },
                         ];
@@ -2340,7 +3420,7 @@ function validate16(
                       if (data.name !== undefined) {
                         const _errs14 = errors;
                         if (typeof data.name !== 'string') {
-                          validate16.errors = [
+                          validate19.errors = [
                             {
                               instancePath: instancePath + '/name',
                               schemaPath: '#/properties/name/type',
@@ -2751,7 +3831,7 @@ function validate16(
                               vErrors.push(err14);
                             }
                             errors++;
-                            validate16.errors = vErrors;
+                            validate19.errors = vErrors;
                             return false;
                           } else {
                             errors = _errs18;
@@ -2772,13 +3852,13 @@ function validate16(
                             let data12 = data.permissions;
                             const _errs33 = errors;
                             if (typeof data12 !== 'string' && data12 !== null) {
-                              validate16.errors = [
+                              validate19.errors = [
                                 {
                                   instancePath: instancePath + '/permissions',
                                   schemaPath: '#/properties/permissions/type',
                                   keyword: 'type',
                                   params: {
-                                    type: schema18.properties.permissions.type,
+                                    type: schema21.properties.permissions.type,
                                   },
                                   message: 'must be string,null',
                                 },
@@ -2797,13 +3877,13 @@ function validate16(
                                 typeof data13 !== 'boolean' &&
                                 data13 !== null
                               ) {
-                                validate16.errors = [
+                                validate19.errors = [
                                   {
                                     instancePath: instancePath + '/readOnly',
                                     schemaPath: '#/properties/readOnly/type',
                                     keyword: 'type',
                                     params: {
-                                      type: schema18.properties.readOnly.type,
+                                      type: schema21.properties.readOnly.type,
                                     },
                                     message: 'must be boolean,null',
                                   },
@@ -2826,7 +3906,7 @@ function validate16(
         }
       }
     } else {
-      validate16.errors = [
+      validate19.errors = [
         {
           instancePath,
           schemaPath: '#/type',
@@ -2838,10 +3918,10 @@ function validate16(
       return false;
     }
   }
-  validate16.errors = vErrors;
+  validate19.errors = vErrors;
   return errors === 0;
 }
-function validate15(
+function validate18(
   data,
   { instancePath = '', parentData, parentDataProperty, rootData = data } = {},
 ) {
@@ -2856,7 +3936,7 @@ function validate15(
         (data.usage === undefined && (missing0 = 'usage')) ||
         (data.category === undefined && (missing0 = 'category'))
       ) {
-        validate15.errors = [
+        validate18.errors = [
           {
             instancePath,
             schemaPath: '#/required',
@@ -2878,7 +3958,7 @@ function validate15(
             key0 === 'parentPath' ||
             key0 === 'usage'
           )) {
-            validate15.errors = [
+            validate18.errors = [
               {
                 instancePath,
                 schemaPath: '#/additionalProperties',
@@ -2899,12 +3979,12 @@ function validate15(
               !(typeof data0 == 'number' && !(data0 % 1) && !isNaN(data0)) &&
               data0 !== null
             ) {
-              validate15.errors = [
+              validate18.errors = [
                 {
                   instancePath: instancePath + '/accessed',
                   schemaPath: '#/properties/accessed/type',
                   keyword: 'type',
-                  params: { type: schema17.properties.accessed.type },
+                  params: { type: schema20.properties.accessed.type },
                   message: 'must be integer,null',
                 },
               ];
@@ -2919,12 +3999,12 @@ function validate15(
               let data1 = data.allocated;
               const _errs4 = errors;
               if (typeof data1 !== 'string' && data1 !== null) {
-                validate15.errors = [
+                validate18.errors = [
                   {
                     instancePath: instancePath + '/allocated',
                     schemaPath: '#/properties/allocated/type',
                     keyword: 'type',
-                    params: { type: schema17.properties.allocated.type },
+                    params: { type: schema20.properties.allocated.type },
                     message: 'must be string,null',
                   },
                 ];
@@ -2938,7 +4018,7 @@ function validate15(
               if (data.category !== undefined) {
                 const _errs6 = errors;
                 if (typeof data.category !== 'string') {
-                  validate15.errors = [
+                  validate18.errors = [
                     {
                       instancePath: instancePath + '/category',
                       schemaPath: '#/properties/category/type',
@@ -2957,7 +4037,7 @@ function validate15(
                 if (data.entry !== undefined) {
                   const _errs8 = errors;
                   if (
-                    !validate16(data.entry, {
+                    !validate19(data.entry, {
                       instancePath: instancePath + '/entry',
                       parentData: data,
                       parentDataProperty: 'entry',
@@ -2966,8 +4046,8 @@ function validate15(
                   ) {
                     vErrors =
                       vErrors === null
-                        ? validate16.errors
-                        : vErrors.concat(validate16.errors);
+                        ? validate19.errors
+                        : vErrors.concat(validate19.errors);
                     errors = vErrors.length;
                   }
                   var valid0 = _errs8 === errors;
@@ -2979,13 +4059,13 @@ function validate15(
                     let data4 = data.estimatedReclaimable;
                     const _errs9 = errors;
                     if (typeof data4 !== 'string' && data4 !== null) {
-                      validate15.errors = [
+                      validate18.errors = [
                         {
                           instancePath: instancePath + '/estimatedReclaimable',
                           schemaPath: '#/properties/estimatedReclaimable/type',
                           keyword: 'type',
                           params: {
-                            type: schema17.properties.estimatedReclaimable.type,
+                            type: schema20.properties.estimatedReclaimable.type,
                           },
                           message: 'must be string,null',
                         },
@@ -3381,7 +4461,7 @@ function validate15(
                           vErrors.push(err14);
                         }
                         errors++;
-                        validate15.errors = vErrors;
+                        validate18.errors = vErrors;
                         return false;
                       } else {
                         errors = _errs13;
@@ -3401,7 +4481,7 @@ function validate15(
                       if (data.usage !== undefined) {
                         const _errs28 = errors;
                         if (typeof data.usage !== 'string') {
-                          validate15.errors = [
+                          validate18.errors = [
                             {
                               instancePath: instancePath + '/usage',
                               schemaPath: '#/properties/usage/type',
@@ -3425,7 +4505,7 @@ function validate15(
         }
       }
     } else {
-      validate15.errors = [
+      validate18.errors = [
         {
           instancePath,
           schemaPath: '#/type',
@@ -3437,10 +4517,10 @@ function validate15(
       return false;
     }
   }
-  validate15.errors = vErrors;
+  validate18.errors = vErrors;
   return errors === 0;
 }
-function validate14(
+function validate17(
   data,
   { instancePath = '', parentData, parentDataProperty, rootData = data } = {},
 ) {
@@ -3456,7 +4536,7 @@ function validate14(
         (data.total === undefined && (missing0 = 'total')) ||
         (data.partial === undefined && (missing0 = 'partial'))
       ) {
-        validate14.errors = [
+        validate17.errors = [
           {
             instancePath,
             schemaPath: '#/required',
@@ -3476,7 +4556,7 @@ function validate14(
             key0 === 'partial' ||
             key0 === 'total'
           )) {
-            validate14.errors = [
+            validate17.errors = [
               {
                 instancePath,
                 schemaPath: '#/additionalProperties',
@@ -3500,7 +4580,7 @@ function validate14(
                 for (let i0 = 0; i0 < len0; i0++) {
                   const _errs4 = errors;
                   if (
-                    !validate15(data0[i0], {
+                    !validate18(data0[i0], {
                       instancePath: instancePath + '/items/' + i0,
                       parentData: data0,
                       parentDataProperty: i0,
@@ -3509,8 +4589,8 @@ function validate14(
                   ) {
                     vErrors =
                       vErrors === null
-                        ? validate15.errors
-                        : vErrors.concat(validate15.errors);
+                        ? validate18.errors
+                        : vErrors.concat(validate18.errors);
                     errors = vErrors.length;
                   }
                   var valid1 = _errs4 === errors;
@@ -3519,7 +4599,7 @@ function validate14(
                   }
                 }
               } else {
-                validate14.errors = [
+                validate17.errors = [
                   {
                     instancePath: instancePath + '/items',
                     schemaPath: '#/properties/items/type',
@@ -3539,7 +4619,7 @@ function validate14(
             if (data.jobId !== undefined) {
               const _errs5 = errors;
               if (typeof data.jobId !== 'string') {
-                validate14.errors = [
+                validate17.errors = [
                   {
                     instancePath: instancePath + '/jobId',
                     schemaPath: '#/properties/jobId/type',
@@ -3563,7 +4643,7 @@ function validate14(
                   !(data3 % 1) &&
                   !isNaN(data3)
                 )) {
-                  validate14.errors = [
+                  validate17.errors = [
                     {
                       instancePath: instancePath + '/offset',
                       schemaPath: '#/properties/offset/type',
@@ -3577,7 +4657,7 @@ function validate14(
                 if (errors === _errs7) {
                   if (typeof data3 == 'number') {
                     if (data3 < 0 || isNaN(data3)) {
-                      validate14.errors = [
+                      validate17.errors = [
                         {
                           instancePath: instancePath + '/offset',
                           schemaPath: '#/properties/offset/minimum',
@@ -3598,7 +4678,7 @@ function validate14(
                 if (data.partial !== undefined) {
                   const _errs9 = errors;
                   if (typeof data.partial !== 'boolean') {
-                    validate14.errors = [
+                    validate17.errors = [
                       {
                         instancePath: instancePath + '/partial',
                         schemaPath: '#/properties/partial/type',
@@ -3622,7 +4702,7 @@ function validate14(
                       !(data5 % 1) &&
                       !isNaN(data5)
                     )) {
-                      validate14.errors = [
+                      validate17.errors = [
                         {
                           instancePath: instancePath + '/total',
                           schemaPath: '#/properties/total/type',
@@ -3636,7 +4716,7 @@ function validate14(
                     if (errors === _errs11) {
                       if (typeof data5 == 'number') {
                         if (data5 < 0 || isNaN(data5)) {
-                          validate14.errors = [
+                          validate17.errors = [
                             {
                               instancePath: instancePath + '/total',
                               schemaPath: '#/properties/total/minimum',
@@ -3660,7 +4740,7 @@ function validate14(
         }
       }
     } else {
-      validate14.errors = [
+      validate17.errors = [
         {
           instancePath,
           schemaPath: '#/type',
@@ -3672,11 +4752,11 @@ function validate14(
       return false;
     }
   }
-  validate14.errors = vErrors;
+  validate17.errors = vErrors;
   return errors === 0;
 }
-export const validateUsageHistory = validate19;
-const schema21 = {
+export const validateUsageHistory = validate22;
+const schema24 = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'UsageHistory',
   type: 'object',
@@ -3774,7 +4854,7 @@ const schema21 = {
     },
   },
 };
-const schema22 = {
+const schema25 = {
   type: 'object',
   properties: {
     allocated: { type: ['string', 'null'] },
@@ -3809,7 +4889,7 @@ const schema22 = {
     'state',
   ],
 };
-const schema23 = {
+const schema26 = {
   type: 'object',
   properties: {
     bytes: { type: 'string' },
@@ -3819,7 +4899,7 @@ const schema23 = {
   additionalProperties: false,
   required: ['name', 'bytes', 'files'],
 };
-const schema24 = {
+const schema27 = {
   description:
     'Native code units are transported losslessly; labels must never be used as identity.',
   oneOf: [
@@ -3852,7 +4932,7 @@ const schema24 = {
     },
   ],
 };
-function validate20(
+function validate23(
   data,
   { instancePath = '', parentData, parentDataProperty, rootData = data } = {},
 ) {
@@ -3872,7 +4952,7 @@ function validate20(
         (data.partial === undefined && (missing0 = 'partial')) ||
         (data.state === undefined && (missing0 = 'state'))
       ) {
-        validate20.errors = [
+        validate23.errors = [
           {
             instancePath,
             schemaPath: '#/required',
@@ -3885,8 +4965,8 @@ function validate20(
       } else {
         const _errs1 = errors;
         for (const key0 in data) {
-          if (!func2.call(schema22.properties, key0)) {
-            validate20.errors = [
+          if (!func2.call(schema25.properties, key0)) {
+            validate23.errors = [
               {
                 instancePath,
                 schemaPath: '#/additionalProperties',
@@ -3904,12 +4984,12 @@ function validate20(
             let data0 = data.allocated;
             const _errs2 = errors;
             if (typeof data0 !== 'string' && data0 !== null) {
-              validate20.errors = [
+              validate23.errors = [
                 {
                   instancePath: instancePath + '/allocated',
                   schemaPath: '#/properties/allocated/type',
                   keyword: 'type',
-                  params: { type: schema22.properties.allocated.type },
+                  params: { type: schema25.properties.allocated.type },
                   message: 'must be string,null',
                 },
               ];
@@ -3923,7 +5003,7 @@ function validate20(
             if (data.bytes !== undefined) {
               const _errs4 = errors;
               if (typeof data.bytes !== 'string') {
-                validate20.errors = [
+                validate23.errors = [
                   {
                     instancePath: instancePath + '/bytes',
                     schemaPath: '#/properties/bytes/type',
@@ -3963,7 +5043,7 @@ function validate20(
                               (missing1 = 'bytes')) ||
                             (data3.files === undefined && (missing1 = 'files'))
                           ) {
-                            validate20.errors = [
+                            validate23.errors = [
                               {
                                 instancePath:
                                   instancePath + '/categories/' + i0,
@@ -3986,7 +5066,7 @@ function validate20(
                                 key1 === 'files' ||
                                 key1 === 'name'
                               )) {
-                                validate20.errors = [
+                                validate23.errors = [
                                   {
                                     instancePath:
                                       instancePath + '/categories/' + i0,
@@ -4006,7 +5086,7 @@ function validate20(
                               if (data3.bytes !== undefined) {
                                 const _errs12 = errors;
                                 if (typeof data3.bytes !== 'string') {
-                                  validate20.errors = [
+                                  validate23.errors = [
                                     {
                                       instancePath:
                                         instancePath +
@@ -4030,7 +5110,7 @@ function validate20(
                                 if (data3.files !== undefined) {
                                   const _errs14 = errors;
                                   if (typeof data3.files !== 'string') {
-                                    validate20.errors = [
+                                    validate23.errors = [
                                       {
                                         instancePath:
                                           instancePath +
@@ -4054,7 +5134,7 @@ function validate20(
                                   if (data3.name !== undefined) {
                                     const _errs16 = errors;
                                     if (typeof data3.name !== 'string') {
-                                      validate20.errors = [
+                                      validate23.errors = [
                                         {
                                           instancePath:
                                             instancePath +
@@ -4079,7 +5159,7 @@ function validate20(
                             }
                           }
                         } else {
-                          validate20.errors = [
+                          validate23.errors = [
                             {
                               instancePath: instancePath + '/categories/' + i0,
                               schemaPath:
@@ -4098,7 +5178,7 @@ function validate20(
                       }
                     }
                   } else {
-                    validate20.errors = [
+                    validate23.errors = [
                       {
                         instancePath: instancePath + '/categories',
                         schemaPath: '#/properties/categories/type',
@@ -4119,12 +5199,12 @@ function validate20(
                   let data7 = data.directories;
                   const _errs18 = errors;
                   if (typeof data7 !== 'string' && data7 !== null) {
-                    validate20.errors = [
+                    validate23.errors = [
                       {
                         instancePath: instancePath + '/directories',
                         schemaPath: '#/properties/directories/type',
                         keyword: 'type',
-                        params: { type: schema22.properties.directories.type },
+                        params: { type: schema25.properties.directories.type },
                         message: 'must be string,null',
                       },
                     ];
@@ -4138,7 +5218,7 @@ function validate20(
                   if (data.excluded !== undefined) {
                     const _errs20 = errors;
                     if (typeof data.excluded !== 'string') {
-                      validate20.errors = [
+                      validate23.errors = [
                         {
                           instancePath: instancePath + '/excluded',
                           schemaPath: '#/properties/excluded/type',
@@ -4157,7 +5237,7 @@ function validate20(
                     if (data.files !== undefined) {
                       const _errs22 = errors;
                       if (typeof data.files !== 'string') {
-                        validate20.errors = [
+                        validate23.errors = [
                           {
                             instancePath: instancePath + '/files',
                             schemaPath: '#/properties/files/type',
@@ -4184,13 +5264,13 @@ function validate20(
                           ) &&
                           data10 !== null
                         ) {
-                          validate20.errors = [
+                          validate23.errors = [
                             {
                               instancePath: instancePath + '/finishedAt',
                               schemaPath: '#/properties/finishedAt/type',
                               keyword: 'type',
                               params: {
-                                type: schema22.properties.finishedAt.type,
+                                type: schema25.properties.finishedAt.type,
                               },
                               message: 'must be integer,null',
                             },
@@ -4205,7 +5285,7 @@ function validate20(
                         if (data.id !== undefined) {
                           const _errs26 = errors;
                           if (typeof data.id !== 'string') {
-                            validate20.errors = [
+                            validate23.errors = [
                               {
                                 instancePath: instancePath + '/id',
                                 schemaPath: '#/properties/id/type',
@@ -4224,7 +5304,7 @@ function validate20(
                           if (data.label !== undefined) {
                             const _errs28 = errors;
                             if (typeof data.label !== 'string') {
-                              validate20.errors = [
+                              validate23.errors = [
                                 {
                                   instancePath: instancePath + '/label',
                                   schemaPath: '#/properties/label/type',
@@ -4243,7 +5323,7 @@ function validate20(
                             if (data.partial !== undefined) {
                               const _errs30 = errors;
                               if (typeof data.partial !== 'boolean') {
-                                validate20.errors = [
+                                validate23.errors = [
                                   {
                                     instancePath: instancePath + '/partial',
                                     schemaPath: '#/properties/partial/type',
@@ -4266,13 +5346,13 @@ function validate20(
                                   typeof data14 !== 'string' &&
                                   data14 !== null
                                 ) {
-                                  validate20.errors = [
+                                  validate23.errors = [
                                     {
                                       instancePath: instancePath + '/policy',
                                       schemaPath: '#/properties/policy/type',
                                       keyword: 'type',
                                       params: {
-                                        type: schema22.properties.policy.type,
+                                        type: schema25.properties.policy.type,
                                       },
                                       message: 'must be string,null',
                                     },
@@ -4722,7 +5802,7 @@ function validate20(
                                       vErrors.push(err14);
                                     }
                                     errors++;
-                                    validate20.errors = vErrors;
+                                    validate23.errors = vErrors;
                                     return false;
                                   } else {
                                     errors = _errs36;
@@ -4747,7 +5827,7 @@ function validate20(
                                       !(data20 % 1) &&
                                       !isNaN(data20)
                                     )) {
-                                      validate20.errors = [
+                                      validate23.errors = [
                                         {
                                           instancePath:
                                             instancePath + '/startedAt',
@@ -4768,7 +5848,7 @@ function validate20(
                                     if (data.state !== undefined) {
                                       const _errs53 = errors;
                                       if (typeof data.state !== 'string') {
-                                        validate20.errors = [
+                                        validate23.errors = [
                                           {
                                             instancePath:
                                               instancePath + '/state',
@@ -4801,7 +5881,7 @@ function validate20(
         }
       }
     } else {
-      validate20.errors = [
+      validate23.errors = [
         {
           instancePath,
           schemaPath: '#/type',
@@ -4813,10 +5893,10 @@ function validate20(
       return false;
     }
   }
-  validate20.errors = vErrors;
+  validate23.errors = vErrors;
   return errors === 0;
 }
-function validate19(
+function validate22(
   data,
   { instancePath = '', parentData, parentDataProperty, rootData = data } = {},
 ) {
@@ -4826,7 +5906,7 @@ function validate19(
     if (data && typeof data == 'object' && !Array.isArray(data)) {
       let missing0;
       if (data.scans === undefined && (missing0 = 'scans')) {
-        validate19.errors = [
+        validate22.errors = [
           {
             instancePath,
             schemaPath: '#/required',
@@ -4840,7 +5920,7 @@ function validate19(
         const _errs1 = errors;
         for (const key0 in data) {
           if (!(key0 === 'scans')) {
-            validate19.errors = [
+            validate22.errors = [
               {
                 instancePath,
                 schemaPath: '#/additionalProperties',
@@ -4864,7 +5944,7 @@ function validate19(
                 for (let i0 = 0; i0 < len0; i0++) {
                   const _errs4 = errors;
                   if (
-                    !validate20(data0[i0], {
+                    !validate23(data0[i0], {
                       instancePath: instancePath + '/scans/' + i0,
                       parentData: data0,
                       parentDataProperty: i0,
@@ -4873,8 +5953,8 @@ function validate19(
                   ) {
                     vErrors =
                       vErrors === null
-                        ? validate20.errors
-                        : vErrors.concat(validate20.errors);
+                        ? validate23.errors
+                        : vErrors.concat(validate23.errors);
                     errors = vErrors.length;
                   }
                   var valid1 = _errs4 === errors;
@@ -4883,7 +5963,7 @@ function validate19(
                   }
                 }
               } else {
-                validate19.errors = [
+                validate22.errors = [
                   {
                     instancePath: instancePath + '/scans',
                     schemaPath: '#/properties/scans/type',
@@ -4899,7 +5979,7 @@ function validate19(
         }
       }
     } else {
-      validate19.errors = [
+      validate22.errors = [
         {
           instancePath,
           schemaPath: '#/type',
@@ -4911,11 +5991,11 @@ function validate19(
       return false;
     }
   }
-  validate19.errors = vErrors;
+  validate22.errors = vErrors;
   return errors === 0;
 }
-export const validateBrowse = validate22;
-const schema25 = {
+export const validateBrowse = validate25;
+const schema28 = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'BrowsePage',
   type: 'object',
@@ -4999,7 +6079,7 @@ const schema25 = {
     },
   },
 };
-const schema27 = {
+const schema30 = {
   description:
     'Native code units are transported losslessly; labels must never be used as identity.',
   oneOf: [
@@ -5032,7 +6112,7 @@ const schema27 = {
     },
   ],
 };
-const schema26 = {
+const schema29 = {
   type: 'object',
   properties: {
     bytes: { type: ['string', 'null'] },
@@ -5049,7 +6129,7 @@ const schema26 = {
   additionalProperties: false,
   required: ['id', 'name', 'path', 'kind'],
 };
-function validate23(
+function validate26(
   data,
   { instancePath = '', parentData, parentDataProperty, rootData = data } = {},
 ) {
@@ -5064,7 +6144,7 @@ function validate23(
         (data.path === undefined && (missing0 = 'path')) ||
         (data.kind === undefined && (missing0 = 'kind'))
       ) {
-        validate23.errors = [
+        validate26.errors = [
           {
             instancePath,
             schemaPath: '#/required',
@@ -5077,8 +6157,8 @@ function validate23(
       } else {
         const _errs1 = errors;
         for (const key0 in data) {
-          if (!func2.call(schema26.properties, key0)) {
-            validate23.errors = [
+          if (!func2.call(schema29.properties, key0)) {
+            validate26.errors = [
               {
                 instancePath,
                 schemaPath: '#/additionalProperties',
@@ -5096,12 +6176,12 @@ function validate23(
             let data0 = data.bytes;
             const _errs2 = errors;
             if (typeof data0 !== 'string' && data0 !== null) {
-              validate23.errors = [
+              validate26.errors = [
                 {
                   instancePath: instancePath + '/bytes',
                   schemaPath: '#/properties/bytes/type',
                   keyword: 'type',
-                  params: { type: schema26.properties.bytes.type },
+                  params: { type: schema29.properties.bytes.type },
                   message: 'must be string,null',
                 },
               ];
@@ -5119,12 +6199,12 @@ function validate23(
                 !(typeof data1 == 'number' && !(data1 % 1) && !isNaN(data1)) &&
                 data1 !== null
               ) {
-                validate23.errors = [
+                validate26.errors = [
                   {
                     instancePath: instancePath + '/created',
                     schemaPath: '#/properties/created/type',
                     keyword: 'type',
-                    params: { type: schema26.properties.created.type },
+                    params: { type: schema29.properties.created.type },
                     message: 'must be integer,null',
                   },
                 ];
@@ -5139,12 +6219,12 @@ function validate23(
                 let data2 = data.error;
                 const _errs6 = errors;
                 if (typeof data2 !== 'string' && data2 !== null) {
-                  validate23.errors = [
+                  validate26.errors = [
                     {
                       instancePath: instancePath + '/error',
                       schemaPath: '#/properties/error/type',
                       keyword: 'type',
-                      params: { type: schema26.properties.error.type },
+                      params: { type: schema29.properties.error.type },
                       message: 'must be string,null',
                     },
                   ];
@@ -5158,7 +6238,7 @@ function validate23(
                 if (data.id !== undefined) {
                   const _errs8 = errors;
                   if (typeof data.id !== 'string') {
-                    validate23.errors = [
+                    validate26.errors = [
                       {
                         instancePath: instancePath + '/id',
                         schemaPath: '#/properties/id/type',
@@ -5177,7 +6257,7 @@ function validate23(
                   if (data.kind !== undefined) {
                     const _errs10 = errors;
                     if (typeof data.kind !== 'string') {
-                      validate23.errors = [
+                      validate26.errors = [
                         {
                           instancePath: instancePath + '/kind',
                           schemaPath: '#/properties/kind/type',
@@ -5204,12 +6284,12 @@ function validate23(
                         ) &&
                         data5 !== null
                       ) {
-                        validate23.errors = [
+                        validate26.errors = [
                           {
                             instancePath: instancePath + '/modified',
                             schemaPath: '#/properties/modified/type',
                             keyword: 'type',
-                            params: { type: schema26.properties.modified.type },
+                            params: { type: schema29.properties.modified.type },
                             message: 'must be integer,null',
                           },
                         ];
@@ -5223,7 +6303,7 @@ function validate23(
                       if (data.name !== undefined) {
                         const _errs14 = errors;
                         if (typeof data.name !== 'string') {
-                          validate23.errors = [
+                          validate26.errors = [
                             {
                               instancePath: instancePath + '/name',
                               schemaPath: '#/properties/name/type',
@@ -5634,7 +6714,7 @@ function validate23(
                               vErrors.push(err14);
                             }
                             errors++;
-                            validate23.errors = vErrors;
+                            validate26.errors = vErrors;
                             return false;
                           } else {
                             errors = _errs18;
@@ -5655,13 +6735,13 @@ function validate23(
                             let data12 = data.permissions;
                             const _errs33 = errors;
                             if (typeof data12 !== 'string' && data12 !== null) {
-                              validate23.errors = [
+                              validate26.errors = [
                                 {
                                   instancePath: instancePath + '/permissions',
                                   schemaPath: '#/properties/permissions/type',
                                   keyword: 'type',
                                   params: {
-                                    type: schema26.properties.permissions.type,
+                                    type: schema29.properties.permissions.type,
                                   },
                                   message: 'must be string,null',
                                 },
@@ -5680,13 +6760,13 @@ function validate23(
                                 typeof data13 !== 'boolean' &&
                                 data13 !== null
                               ) {
-                                validate23.errors = [
+                                validate26.errors = [
                                   {
                                     instancePath: instancePath + '/readOnly',
                                     schemaPath: '#/properties/readOnly/type',
                                     keyword: 'type',
                                     params: {
-                                      type: schema26.properties.readOnly.type,
+                                      type: schema29.properties.readOnly.type,
                                     },
                                     message: 'must be boolean,null',
                                   },
@@ -5709,7 +6789,7 @@ function validate23(
         }
       }
     } else {
-      validate23.errors = [
+      validate26.errors = [
         {
           instancePath,
           schemaPath: '#/type',
@@ -5721,10 +6801,10 @@ function validate23(
       return false;
     }
   }
-  validate23.errors = vErrors;
+  validate26.errors = vErrors;
   return errors === 0;
 }
-function validate22(
+function validate25(
   data,
   { instancePath = '', parentData, parentDataProperty, rootData = data } = {},
 ) {
@@ -5743,7 +6823,7 @@ function validate22(
         (data.partial === undefined && (missing0 = 'partial')) ||
         (data.errors === undefined && (missing0 = 'errors'))
       ) {
-        validate22.errors = [
+        validate25.errors = [
           {
             instancePath,
             schemaPath: '#/required',
@@ -5756,8 +6836,8 @@ function validate22(
       } else {
         const _errs1 = errors;
         for (const key0 in data) {
-          if (!func2.call(schema25.properties, key0)) {
-            validate22.errors = [
+          if (!func2.call(schema28.properties, key0)) {
+            validate25.errors = [
               {
                 instancePath,
                 schemaPath: '#/additionalProperties',
@@ -5781,7 +6861,7 @@ function validate22(
                 for (let i0 = 0; i0 < len0; i0++) {
                   const _errs4 = errors;
                   if (
-                    !validate23(data0[i0], {
+                    !validate26(data0[i0], {
                       instancePath: instancePath + '/entries/' + i0,
                       parentData: data0,
                       parentDataProperty: i0,
@@ -5790,8 +6870,8 @@ function validate22(
                   ) {
                     vErrors =
                       vErrors === null
-                        ? validate23.errors
-                        : vErrors.concat(validate23.errors);
+                        ? validate26.errors
+                        : vErrors.concat(validate26.errors);
                     errors = vErrors.length;
                   }
                   var valid1 = _errs4 === errors;
@@ -5800,7 +6880,7 @@ function validate22(
                   }
                 }
               } else {
-                validate22.errors = [
+                validate25.errors = [
                   {
                     instancePath: instancePath + '/entries',
                     schemaPath: '#/properties/entries/type',
@@ -5820,7 +6900,7 @@ function validate22(
             if (data.errors !== undefined) {
               const _errs5 = errors;
               if (typeof data.errors !== 'string') {
-                validate22.errors = [
+                validate25.errors = [
                   {
                     instancePath: instancePath + '/errors',
                     schemaPath: '#/properties/errors/type',
@@ -5839,7 +6919,7 @@ function validate22(
               if (data.location !== undefined) {
                 const _errs7 = errors;
                 if (typeof data.location !== 'string') {
-                  validate22.errors = [
+                  validate25.errors = [
                     {
                       instancePath: instancePath + '/location',
                       schemaPath: '#/properties/location/type',
@@ -5863,7 +6943,7 @@ function validate22(
                     !(data4 % 1) &&
                     !isNaN(data4)
                   )) {
-                    validate22.errors = [
+                    validate25.errors = [
                       {
                         instancePath: instancePath + '/offset',
                         schemaPath: '#/properties/offset/type',
@@ -5877,7 +6957,7 @@ function validate22(
                   if (errors === _errs9) {
                     if (typeof data4 == 'number') {
                       if (data4 < 0 || isNaN(data4)) {
-                        validate22.errors = [
+                        validate25.errors = [
                           {
                             instancePath: instancePath + '/offset',
                             schemaPath: '#/properties/offset/minimum',
@@ -6319,7 +7399,7 @@ function validate22(
                         vErrors.push(err16);
                       }
                       errors++;
-                      validate22.errors = vErrors;
+                      validate25.errors = vErrors;
                       return false;
                     } else {
                       errors = _errs12;
@@ -6339,7 +7419,7 @@ function validate22(
                     if (data.partial !== undefined) {
                       const _errs32 = errors;
                       if (typeof data.partial !== 'boolean') {
-                        validate22.errors = [
+                        validate25.errors = [
                           {
                             instancePath: instancePath + '/partial',
                             schemaPath: '#/properties/partial/type',
@@ -6745,7 +7825,7 @@ function validate22(
                             vErrors.push(err31);
                           }
                           errors++;
-                          validate22.errors = vErrors;
+                          validate25.errors = vErrors;
                           return false;
                         } else {
                           errors = _errs36;
@@ -6765,7 +7845,7 @@ function validate22(
                         if (data.snapshot !== undefined) {
                           const _errs51 = errors;
                           if (typeof data.snapshot !== 'string') {
-                            validate22.errors = [
+                            validate25.errors = [
                               {
                                 instancePath: instancePath + '/snapshot',
                                 schemaPath: '#/properties/snapshot/type',
@@ -6789,7 +7869,7 @@ function validate22(
                               !(data17 % 1) &&
                               !isNaN(data17)
                             )) {
-                              validate22.errors = [
+                              validate25.errors = [
                                 {
                                   instancePath: instancePath + '/total',
                                   schemaPath: '#/properties/total/type',
@@ -6803,7 +7883,7 @@ function validate22(
                             if (errors === _errs53) {
                               if (typeof data17 == 'number') {
                                 if (data17 < 0 || isNaN(data17)) {
-                                  validate22.errors = [
+                                  validate25.errors = [
                                     {
                                       instancePath: instancePath + '/total',
                                       schemaPath: '#/properties/total/minimum',
@@ -6831,7 +7911,7 @@ function validate22(
         }
       }
     } else {
-      validate22.errors = [
+      validate25.errors = [
         {
           instancePath,
           schemaPath: '#/type',
@@ -6843,11 +7923,11 @@ function validate22(
       return false;
     }
   }
-  validate22.errors = vErrors;
+  validate25.errors = vErrors;
   return errors === 0;
 }
-export const validateVolumes = validate25;
-const schema30 = {
+export const validateVolumes = validate28;
+const schema33 = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'ShellVolumes',
   type: 'object',
@@ -6919,7 +7999,7 @@ const schema30 = {
     },
   },
 };
-const schema31 = {
+const schema34 = {
   type: 'object',
   properties: {
     available: { type: ['string', 'null'] },
@@ -6934,7 +8014,7 @@ const schema31 = {
   additionalProperties: false,
   required: ['label', 'mount', 'kind', 'capacityError'],
 };
-const schema32 = {
+const schema35 = {
   description:
     'Native code units are transported losslessly; labels must never be used as identity.',
   oneOf: [
@@ -6967,7 +8047,7 @@ const schema32 = {
     },
   ],
 };
-function validate26(
+function validate29(
   data,
   { instancePath = '', parentData, parentDataProperty, rootData = data } = {},
 ) {
@@ -6982,7 +8062,7 @@ function validate26(
         (data.kind === undefined && (missing0 = 'kind')) ||
         (data.capacityError === undefined && (missing0 = 'capacityError'))
       ) {
-        validate26.errors = [
+        validate29.errors = [
           {
             instancePath,
             schemaPath: '#/required',
@@ -7005,7 +8085,7 @@ function validate26(
             key0 === 'total' ||
             key0 === 'used'
           )) {
-            validate26.errors = [
+            validate29.errors = [
               {
                 instancePath,
                 schemaPath: '#/additionalProperties',
@@ -7023,12 +8103,12 @@ function validate26(
             let data0 = data.available;
             const _errs2 = errors;
             if (typeof data0 !== 'string' && data0 !== null) {
-              validate26.errors = [
+              validate29.errors = [
                 {
                   instancePath: instancePath + '/available',
                   schemaPath: '#/properties/available/type',
                   keyword: 'type',
-                  params: { type: schema31.properties.available.type },
+                  params: { type: schema34.properties.available.type },
                   message: 'must be string,null',
                 },
               ];
@@ -7042,7 +8122,7 @@ function validate26(
             if (data.capacityError !== undefined) {
               const _errs4 = errors;
               if (typeof data.capacityError !== 'boolean') {
-                validate26.errors = [
+                validate29.errors = [
                   {
                     instancePath: instancePath + '/capacityError',
                     schemaPath: '#/properties/capacityError/type',
@@ -7062,12 +8142,12 @@ function validate26(
                 let data2 = data.filesystem;
                 const _errs6 = errors;
                 if (typeof data2 !== 'string' && data2 !== null) {
-                  validate26.errors = [
+                  validate29.errors = [
                     {
                       instancePath: instancePath + '/filesystem',
                       schemaPath: '#/properties/filesystem/type',
                       keyword: 'type',
-                      params: { type: schema31.properties.filesystem.type },
+                      params: { type: schema34.properties.filesystem.type },
                       message: 'must be string,null',
                     },
                   ];
@@ -7081,7 +8161,7 @@ function validate26(
                 if (data.kind !== undefined) {
                   const _errs8 = errors;
                   if (typeof data.kind !== 'string') {
-                    validate26.errors = [
+                    validate29.errors = [
                       {
                         instancePath: instancePath + '/kind',
                         schemaPath: '#/properties/kind/type',
@@ -7100,7 +8180,7 @@ function validate26(
                   if (data.label !== undefined) {
                     const _errs10 = errors;
                     if (typeof data.label !== 'string') {
-                      validate26.errors = [
+                      validate29.errors = [
                         {
                           instancePath: instancePath + '/label',
                           schemaPath: '#/properties/label/type',
@@ -7498,7 +8578,7 @@ function validate26(
                           vErrors.push(err14);
                         }
                         errors++;
-                        validate26.errors = vErrors;
+                        validate29.errors = vErrors;
                         return false;
                       } else {
                         errors = _errs14;
@@ -7519,12 +8599,12 @@ function validate26(
                         let data10 = data.total;
                         const _errs29 = errors;
                         if (typeof data10 !== 'string' && data10 !== null) {
-                          validate26.errors = [
+                          validate29.errors = [
                             {
                               instancePath: instancePath + '/total',
                               schemaPath: '#/properties/total/type',
                               keyword: 'type',
-                              params: { type: schema31.properties.total.type },
+                              params: { type: schema34.properties.total.type },
                               message: 'must be string,null',
                             },
                           ];
@@ -7539,12 +8619,12 @@ function validate26(
                           let data11 = data.used;
                           const _errs31 = errors;
                           if (typeof data11 !== 'string' && data11 !== null) {
-                            validate26.errors = [
+                            validate29.errors = [
                               {
                                 instancePath: instancePath + '/used',
                                 schemaPath: '#/properties/used/type',
                                 keyword: 'type',
-                                params: { type: schema31.properties.used.type },
+                                params: { type: schema34.properties.used.type },
                                 message: 'must be string,null',
                               },
                             ];
@@ -7564,7 +8644,7 @@ function validate26(
         }
       }
     } else {
-      validate26.errors = [
+      validate29.errors = [
         {
           instancePath,
           schemaPath: '#/type',
@@ -7576,10 +8656,10 @@ function validate26(
       return false;
     }
   }
-  validate26.errors = vErrors;
+  validate29.errors = vErrors;
   return errors === 0;
 }
-function validate25(
+function validate28(
   data,
   { instancePath = '', parentData, parentDataProperty, rootData = data } = {},
 ) {
@@ -7593,7 +8673,7 @@ function validate25(
         (data.complete === undefined && (missing0 = 'complete')) ||
         (data.unavailableCount === undefined && (missing0 = 'unavailableCount'))
       ) {
-        validate25.errors = [
+        validate28.errors = [
           {
             instancePath,
             schemaPath: '#/required',
@@ -7612,7 +8692,7 @@ function validate25(
             key0 === 'unavailableCount' ||
             key0 === 'volumes'
           )) {
-            validate25.errors = [
+            validate28.errors = [
               {
                 instancePath,
                 schemaPath: '#/additionalProperties',
@@ -7629,7 +8709,7 @@ function validate25(
           if (data.complete !== undefined) {
             const _errs2 = errors;
             if (typeof data.complete !== 'boolean') {
-              validate25.errors = [
+              validate28.errors = [
                 {
                   instancePath: instancePath + '/complete',
                   schemaPath: '#/properties/complete/type',
@@ -7655,7 +8735,7 @@ function validate25(
                   for (let i0 = 0; i0 < len0; i0++) {
                     const _errs6 = errors;
                     if (typeof data1[i0] !== 'string') {
-                      validate25.errors = [
+                      validate28.errors = [
                         {
                           instancePath: instancePath + '/labels/' + i0,
                           schemaPath: '#/properties/labels/items/type',
@@ -7672,7 +8752,7 @@ function validate25(
                     }
                   }
                 } else {
-                  validate25.errors = [
+                  validate28.errors = [
                     {
                       instancePath: instancePath + '/labels',
                       schemaPath: '#/properties/labels/type',
@@ -7697,7 +8777,7 @@ function validate25(
                   !(data3 % 1) &&
                   !isNaN(data3)
                 )) {
-                  validate25.errors = [
+                  validate28.errors = [
                     {
                       instancePath: instancePath + '/unavailableCount',
                       schemaPath: '#/properties/unavailableCount/type',
@@ -7711,7 +8791,7 @@ function validate25(
                 if (errors === _errs8) {
                   if (typeof data3 == 'number') {
                     if (data3 < 0 || isNaN(data3)) {
-                      validate25.errors = [
+                      validate28.errors = [
                         {
                           instancePath: instancePath + '/unavailableCount',
                           schemaPath: '#/properties/unavailableCount/minimum',
@@ -7739,7 +8819,7 @@ function validate25(
                       for (let i1 = 0; i1 < len1; i1++) {
                         const _errs12 = errors;
                         if (
-                          !validate26(data4[i1], {
+                          !validate29(data4[i1], {
                             instancePath: instancePath + '/volumes/' + i1,
                             parentData: data4,
                             parentDataProperty: i1,
@@ -7748,8 +8828,8 @@ function validate25(
                         ) {
                           vErrors =
                             vErrors === null
-                              ? validate26.errors
-                              : vErrors.concat(validate26.errors);
+                              ? validate29.errors
+                              : vErrors.concat(validate29.errors);
                           errors = vErrors.length;
                         }
                         var valid2 = _errs12 === errors;
@@ -7758,7 +8838,7 @@ function validate25(
                         }
                       }
                     } else {
-                      validate25.errors = [
+                      validate28.errors = [
                         {
                           instancePath: instancePath + '/volumes',
                           schemaPath: '#/properties/volumes/type',
@@ -7780,7 +8860,7 @@ function validate25(
         }
       }
     } else {
-      validate25.errors = [
+      validate28.errors = [
         {
           instancePath,
           schemaPath: '#/type',
@@ -7792,11 +8872,11 @@ function validate25(
       return false;
     }
   }
-  validate25.errors = vErrors;
+  validate28.errors = vErrors;
   return errors === 0;
 }
-export const validateShell = validate28;
-const schema33 = {
+export const validateShell = validate31;
+const schema36 = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'ShellState',
   type: 'object',
@@ -7839,7 +8919,7 @@ const schema33 = {
     'maximized',
   ],
 };
-function validate28(
+function validate31(
   data,
   { instancePath = '', parentData, parentDataProperty, rootData = data } = {},
 ) {
@@ -7860,7 +8940,7 @@ function validate28(
         (data.height === undefined && (missing0 = 'height')) ||
         (data.maximized === undefined && (missing0 = 'maximized'))
       ) {
-        validate28.errors = [
+        validate31.errors = [
           {
             instancePath,
             schemaPath: '#/required',
@@ -7873,8 +8953,8 @@ function validate28(
       } else {
         const _errs1 = errors;
         for (const key0 in data) {
-          if (!func2.call(schema33.properties, key0)) {
-            validate28.errors = [
+          if (!func2.call(schema36.properties, key0)) {
+            validate31.errors = [
               {
                 instancePath,
                 schemaPath: '#/additionalProperties',
@@ -7892,7 +8972,7 @@ function validate28(
             let data0 = data.activeTab;
             const _errs2 = errors;
             if (!(typeof data0 == 'number' && !(data0 % 1) && !isNaN(data0))) {
-              validate28.errors = [
+              validate31.errors = [
                 {
                   instancePath: instancePath + '/activeTab',
                   schemaPath: '#/properties/activeTab/type',
@@ -7906,7 +8986,7 @@ function validate28(
             if (errors === _errs2) {
               if (typeof data0 == 'number') {
                 if (data0 < 0 || isNaN(data0)) {
-                  validate28.errors = [
+                  validate31.errors = [
                     {
                       instancePath: instancePath + '/activeTab',
                       schemaPath: '#/properties/activeTab/minimum',
@@ -7932,7 +9012,7 @@ function validate28(
                 !(data1 % 1) &&
                 !isNaN(data1)
               )) {
-                validate28.errors = [
+                validate31.errors = [
                   {
                     instancePath: instancePath + '/height',
                     schemaPath: '#/properties/height/type',
@@ -7946,7 +9026,7 @@ function validate28(
               if (errors === _errs4) {
                 if (typeof data1 == 'number') {
                   if (data1 < 0 || isNaN(data1)) {
-                    validate28.errors = [
+                    validate31.errors = [
                       {
                         instancePath: instancePath + '/height',
                         schemaPath: '#/properties/height/minimum',
@@ -7967,7 +9047,7 @@ function validate28(
               if (data.maximized !== undefined) {
                 const _errs6 = errors;
                 if (typeof data.maximized !== 'boolean') {
-                  validate28.errors = [
+                  validate31.errors = [
                     {
                       instancePath: instancePath + '/maximized',
                       schemaPath: '#/properties/maximized/type',
@@ -7986,7 +9066,7 @@ function validate28(
                 if (data.previewOpen !== undefined) {
                   const _errs8 = errors;
                   if (typeof data.previewOpen !== 'boolean') {
-                    validate28.errors = [
+                    validate31.errors = [
                       {
                         instancePath: instancePath + '/previewOpen',
                         schemaPath: '#/properties/previewOpen/type',
@@ -8010,7 +9090,7 @@ function validate28(
                       !(data4 % 1) &&
                       !isNaN(data4)
                     )) {
-                      validate28.errors = [
+                      validate31.errors = [
                         {
                           instancePath: instancePath + '/previewWidth',
                           schemaPath: '#/properties/previewWidth/type',
@@ -8024,7 +9104,7 @@ function validate28(
                     if (errors === _errs10) {
                       if (typeof data4 == 'number') {
                         if (data4 > 65535 || isNaN(data4)) {
-                          validate28.errors = [
+                          validate31.errors = [
                             {
                               instancePath: instancePath + '/previewWidth',
                               schemaPath: '#/properties/previewWidth/maximum',
@@ -8036,7 +9116,7 @@ function validate28(
                           return false;
                         } else {
                           if (data4 < 0 || isNaN(data4)) {
-                            validate28.errors = [
+                            validate31.errors = [
                               {
                                 instancePath: instancePath + '/previewWidth',
                                 schemaPath: '#/properties/previewWidth/minimum',
@@ -8059,13 +9139,13 @@ function validate28(
                       let data5 = data.sessionData;
                       const _errs12 = errors;
                       if (typeof data5 !== 'string' && data5 !== null) {
-                        validate28.errors = [
+                        validate31.errors = [
                           {
                             instancePath: instancePath + '/sessionData',
                             schemaPath: '#/properties/sessionData/type',
                             keyword: 'type',
                             params: {
-                              type: schema33.properties.sessionData.type,
+                              type: schema36.properties.sessionData.type,
                             },
                             message: 'must be string,null',
                           },
@@ -8080,7 +9160,7 @@ function validate28(
                       if (data.sidebarOpen !== undefined) {
                         const _errs14 = errors;
                         if (typeof data.sidebarOpen !== 'boolean') {
-                          validate28.errors = [
+                          validate31.errors = [
                             {
                               instancePath: instancePath + '/sidebarOpen',
                               schemaPath: '#/properties/sidebarOpen/type',
@@ -8104,7 +9184,7 @@ function validate28(
                             !(data7 % 1) &&
                             !isNaN(data7)
                           )) {
-                            validate28.errors = [
+                            validate31.errors = [
                               {
                                 instancePath: instancePath + '/sidebarWidth',
                                 schemaPath: '#/properties/sidebarWidth/type',
@@ -8118,7 +9198,7 @@ function validate28(
                           if (errors === _errs16) {
                             if (typeof data7 == 'number') {
                               if (data7 > 65535 || isNaN(data7)) {
-                                validate28.errors = [
+                                validate31.errors = [
                                   {
                                     instancePath:
                                       instancePath + '/sidebarWidth',
@@ -8132,7 +9212,7 @@ function validate28(
                                 return false;
                               } else {
                                 if (data7 < 0 || isNaN(data7)) {
-                                  validate28.errors = [
+                                  validate31.errors = [
                                     {
                                       instancePath:
                                         instancePath + '/sidebarWidth',
@@ -8163,7 +9243,7 @@ function validate28(
                                 for (let i0 = 0; i0 < len0; i0++) {
                                   const _errs20 = errors;
                                   if (typeof data8[i0] !== 'string') {
-                                    validate28.errors = [
+                                    validate31.errors = [
                                       {
                                         instancePath:
                                           instancePath + '/tabs/' + i0,
@@ -8182,7 +9262,7 @@ function validate28(
                                   }
                                 }
                               } else {
-                                validate28.errors = [
+                                validate31.errors = [
                                   {
                                     instancePath: instancePath + '/tabs',
                                     schemaPath: '#/properties/tabs/type',
@@ -8207,7 +9287,7 @@ function validate28(
                                 !(data10 % 1) &&
                                 !isNaN(data10)
                               )) {
-                                validate28.errors = [
+                                validate31.errors = [
                                   {
                                     instancePath: instancePath + '/version',
                                     schemaPath: '#/properties/version/type',
@@ -8221,7 +9301,7 @@ function validate28(
                               if (errors === _errs22) {
                                 if (typeof data10 == 'number') {
                                   if (data10 > 255 || isNaN(data10)) {
-                                    validate28.errors = [
+                                    validate31.errors = [
                                       {
                                         instancePath: instancePath + '/version',
                                         schemaPath:
@@ -8237,7 +9317,7 @@ function validate28(
                                     return false;
                                   } else {
                                     if (data10 < 0 || isNaN(data10)) {
-                                      validate28.errors = [
+                                      validate31.errors = [
                                         {
                                           instancePath:
                                             instancePath + '/version',
@@ -8269,7 +9349,7 @@ function validate28(
                                   !(data11 % 1) &&
                                   !isNaN(data11)
                                 )) {
-                                  validate28.errors = [
+                                  validate31.errors = [
                                     {
                                       instancePath: instancePath + '/width',
                                       schemaPath: '#/properties/width/type',
@@ -8283,7 +9363,7 @@ function validate28(
                                 if (errors === _errs24) {
                                   if (typeof data11 == 'number') {
                                     if (data11 < 0 || isNaN(data11)) {
-                                      validate28.errors = [
+                                      validate31.errors = [
                                         {
                                           instancePath: instancePath + '/width',
                                           schemaPath:
@@ -8316,13 +9396,13 @@ function validate28(
                                     ) &&
                                     data12 !== null
                                   ) {
-                                    validate28.errors = [
+                                    validate31.errors = [
                                       {
                                         instancePath: instancePath + '/x',
                                         schemaPath: '#/properties/x/type',
                                         keyword: 'type',
                                         params: {
-                                          type: schema33.properties.x.type,
+                                          type: schema36.properties.x.type,
                                         },
                                         message: 'must be integer,null',
                                       },
@@ -8345,13 +9425,13 @@ function validate28(
                                       ) &&
                                       data13 !== null
                                     ) {
-                                      validate28.errors = [
+                                      validate31.errors = [
                                         {
                                           instancePath: instancePath + '/y',
                                           schemaPath: '#/properties/y/type',
                                           keyword: 'type',
                                           params: {
-                                            type: schema33.properties.y.type,
+                                            type: schema36.properties.y.type,
                                           },
                                           message: 'must be integer,null',
                                         },
@@ -8377,7 +9457,7 @@ function validate28(
         }
       }
     } else {
-      validate28.errors = [
+      validate31.errors = [
         {
           instancePath,
           schemaPath: '#/type',
@@ -8389,11 +9469,11 @@ function validate28(
       return false;
     }
   }
-  validate28.errors = vErrors;
+  validate31.errors = vErrors;
   return errors === 0;
 }
-export const validateStatus = validate29;
-const schema34 = {
+export const validateStatus = validate32;
+const schema37 = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'FoundationStatus',
   type: 'object',
@@ -8420,7 +9500,7 @@ const schema34 = {
     'workerCount',
   ],
 };
-function validate29(
+function validate32(
   data,
   { instancePath = '', parentData, parentDataProperty, rootData = data } = {},
 ) {
@@ -8437,7 +9517,7 @@ function validate29(
         (data.queueCapacity === undefined && (missing0 = 'queueCapacity')) ||
         (data.workerCount === undefined && (missing0 = 'workerCount'))
       ) {
-        validate29.errors = [
+        validate32.errors = [
           {
             instancePath,
             schemaPath: '#/required',
@@ -8458,7 +9538,7 @@ function validate29(
             key0 === 'version' ||
             key0 === 'workerCount'
           )) {
-            validate29.errors = [
+            validate32.errors = [
               {
                 instancePath,
                 schemaPath: '#/additionalProperties',
@@ -8475,7 +9555,7 @@ function validate29(
           if (data.appVersion !== undefined) {
             const _errs2 = errors;
             if (typeof data.appVersion !== 'string') {
-              validate29.errors = [
+              validate32.errors = [
                 {
                   instancePath: instancePath + '/appVersion',
                   schemaPath: '#/properties/appVersion/type',
@@ -8494,7 +9574,7 @@ function validate29(
             if (data.profile !== undefined) {
               const _errs4 = errors;
               if (typeof data.profile !== 'string') {
-                validate29.errors = [
+                validate32.errors = [
                   {
                     instancePath: instancePath + '/profile',
                     schemaPath: '#/properties/profile/type',
@@ -8518,7 +9598,7 @@ function validate29(
                   !(data2 % 1) &&
                   !isNaN(data2)
                 )) {
-                  validate29.errors = [
+                  validate32.errors = [
                     {
                       instancePath: instancePath + '/queueCapacity',
                       schemaPath: '#/properties/queueCapacity/type',
@@ -8532,7 +9612,7 @@ function validate29(
                 if (errors === _errs6) {
                   if (typeof data2 == 'number') {
                     if (data2 > 65535 || isNaN(data2)) {
-                      validate29.errors = [
+                      validate32.errors = [
                         {
                           instancePath: instancePath + '/queueCapacity',
                           schemaPath: '#/properties/queueCapacity/maximum',
@@ -8544,7 +9624,7 @@ function validate29(
                       return false;
                     } else {
                       if (data2 < 0 || isNaN(data2)) {
-                        validate29.errors = [
+                        validate32.errors = [
                           {
                             instancePath: instancePath + '/queueCapacity',
                             schemaPath: '#/properties/queueCapacity/minimum',
@@ -8566,7 +9646,7 @@ function validate29(
                 if (data.requestId !== undefined) {
                   const _errs8 = errors;
                   if (typeof data.requestId !== 'string') {
-                    validate29.errors = [
+                    validate32.errors = [
                       {
                         instancePath: instancePath + '/requestId',
                         schemaPath: '#/properties/requestId/type',
@@ -8590,7 +9670,7 @@ function validate29(
                       !(data4 % 1) &&
                       !isNaN(data4)
                     )) {
-                      validate29.errors = [
+                      validate32.errors = [
                         {
                           instancePath: instancePath + '/version',
                           schemaPath: '#/properties/version/type',
@@ -8604,7 +9684,7 @@ function validate29(
                     if (errors === _errs10) {
                       if (typeof data4 == 'number') {
                         if (data4 > 255 || isNaN(data4)) {
-                          validate29.errors = [
+                          validate32.errors = [
                             {
                               instancePath: instancePath + '/version',
                               schemaPath: '#/properties/version/maximum',
@@ -8616,7 +9696,7 @@ function validate29(
                           return false;
                         } else {
                           if (data4 < 0 || isNaN(data4)) {
-                            validate29.errors = [
+                            validate32.errors = [
                               {
                                 instancePath: instancePath + '/version',
                                 schemaPath: '#/properties/version/minimum',
@@ -8643,7 +9723,7 @@ function validate29(
                         !(data5 % 1) &&
                         !isNaN(data5)
                       )) {
-                        validate29.errors = [
+                        validate32.errors = [
                           {
                             instancePath: instancePath + '/workerCount',
                             schemaPath: '#/properties/workerCount/type',
@@ -8657,7 +9737,7 @@ function validate29(
                       if (errors === _errs12) {
                         if (typeof data5 == 'number') {
                           if (data5 > 255 || isNaN(data5)) {
-                            validate29.errors = [
+                            validate32.errors = [
                               {
                                 instancePath: instancePath + '/workerCount',
                                 schemaPath: '#/properties/workerCount/maximum',
@@ -8669,7 +9749,7 @@ function validate29(
                             return false;
                           } else {
                             if (data5 < 0 || isNaN(data5)) {
-                              validate29.errors = [
+                              validate32.errors = [
                                 {
                                   instancePath: instancePath + '/workerCount',
                                   schemaPath:
@@ -8696,7 +9776,7 @@ function validate29(
         }
       }
     } else {
-      validate29.errors = [
+      validate32.errors = [
         {
           instancePath,
           schemaPath: '#/type',
@@ -8708,11 +9788,11 @@ function validate29(
       return false;
     }
   }
-  validate29.errors = vErrors;
+  validate32.errors = vErrors;
   return errors === 0;
 }
-export const validateError = validate30;
-const schema35 = {
+export const validateError = validate33;
+const schema38 = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'ApiError',
   type: 'object',
@@ -8730,11 +9810,11 @@ const schema35 = {
     },
   },
 };
-const schema36 = {
+const schema39 = {
   type: 'string',
   enum: ['InvalidRequest', 'Forbidden', 'Busy', 'Cancelled', 'Internal'],
 };
-function validate30(
+function validate33(
   data,
   { instancePath = '', parentData, parentDataProperty, rootData = data } = {},
 ) {
@@ -8748,7 +9828,7 @@ function validate30(
         (data.message === undefined && (missing0 = 'message')) ||
         (data.retryable === undefined && (missing0 = 'retryable'))
       ) {
-        validate30.errors = [
+        validate33.errors = [
           {
             instancePath,
             schemaPath: '#/required',
@@ -8766,7 +9846,7 @@ function validate30(
             key0 === 'message' ||
             key0 === 'retryable'
           )) {
-            validate30.errors = [
+            validate33.errors = [
               {
                 instancePath,
                 schemaPath: '#/additionalProperties',
@@ -8784,7 +9864,7 @@ function validate30(
             let data0 = data.code;
             const _errs2 = errors;
             if (typeof data0 !== 'string') {
-              validate30.errors = [
+              validate33.errors = [
                 {
                   instancePath: instancePath + '/code',
                   schemaPath: '#/definitions/ErrorCode/type',
@@ -8802,12 +9882,12 @@ function validate30(
               data0 === 'Cancelled' ||
               data0 === 'Internal'
             )) {
-              validate30.errors = [
+              validate33.errors = [
                 {
                   instancePath: instancePath + '/code',
                   schemaPath: '#/definitions/ErrorCode/enum',
                   keyword: 'enum',
-                  params: { allowedValues: schema36.enum },
+                  params: { allowedValues: schema39.enum },
                   message: 'must be equal to one of the allowed values',
                 },
               ];
@@ -8821,7 +9901,7 @@ function validate30(
             if (data.message !== undefined) {
               const _errs5 = errors;
               if (typeof data.message !== 'string') {
-                validate30.errors = [
+                validate33.errors = [
                   {
                     instancePath: instancePath + '/message',
                     schemaPath: '#/properties/message/type',
@@ -8840,7 +9920,7 @@ function validate30(
               if (data.retryable !== undefined) {
                 const _errs7 = errors;
                 if (typeof data.retryable !== 'boolean') {
-                  validate30.errors = [
+                  validate33.errors = [
                     {
                       instancePath: instancePath + '/retryable',
                       schemaPath: '#/properties/retryable/type',
@@ -8860,7 +9940,7 @@ function validate30(
         }
       }
     } else {
-      validate30.errors = [
+      validate33.errors = [
         {
           instancePath,
           schemaPath: '#/type',
@@ -8872,11 +9952,11 @@ function validate30(
       return false;
     }
   }
-  validate30.errors = vErrors;
+  validate33.errors = vErrors;
   return errors === 0;
 }
-export const validateTaskManager = validate31;
-const schema37 = {
+export const validateTaskManager = validate34;
+const schema40 = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'TaskManagerStatus',
   type: 'object',
@@ -8979,7 +10059,7 @@ const schema37 = {
     },
   },
 };
-const schema38 = {
+const schema41 = {
   type: 'object',
   properties: {
     job: { $ref: '#/definitions/JobView' },
@@ -8989,7 +10069,7 @@ const schema38 = {
   additionalProperties: false,
   required: ['removed', 'sequence', 'job'],
 };
-const schema39 = {
+const schema42 = {
   type: 'object',
   properties: {
     attempt: { type: 'integer', format: 'uint16', maximum: 65535, minimum: 0 },
@@ -9013,7 +10093,7 @@ const schema39 = {
     'pauseSupported',
   ],
 };
-const schema40 = {
+const schema43 = {
   type: 'string',
   enum: [
     'Cancelled',
@@ -9023,7 +10103,7 @@ const schema40 = {
     'DependencyFailed',
   ],
 };
-const schema41 = {
+const schema44 = {
   type: 'string',
   enum: [
     'DirectoryScan',
@@ -9040,11 +10120,11 @@ const schema41 = {
     'ArchiveExtraction',
   ],
 };
-const schema42 = {
+const schema45 = {
   type: 'string',
   enum: ['Background', 'Normal', 'High', 'Interactive'],
 };
-const schema43 = {
+const schema46 = {
   type: 'string',
   enum: [
     'Queued',
@@ -9059,7 +10139,7 @@ const schema43 = {
     'Cancelled',
   ],
 };
-function validate33(
+function validate36(
   data,
   { instancePath = '', parentData, parentDataProperty, rootData = data } = {},
 ) {
@@ -9077,7 +10157,7 @@ function validate33(
         (data.attempt === undefined && (missing0 = 'attempt')) ||
         (data.pauseSupported === undefined && (missing0 = 'pauseSupported'))
       ) {
-        validate33.errors = [
+        validate36.errors = [
           {
             instancePath,
             schemaPath: '#/required',
@@ -9090,8 +10170,8 @@ function validate33(
       } else {
         const _errs1 = errors;
         for (const key0 in data) {
-          if (!func2.call(schema39.properties, key0)) {
-            validate33.errors = [
+          if (!func2.call(schema42.properties, key0)) {
+            validate36.errors = [
               {
                 instancePath,
                 schemaPath: '#/additionalProperties',
@@ -9109,7 +10189,7 @@ function validate33(
             let data0 = data.attempt;
             const _errs2 = errors;
             if (!(typeof data0 == 'number' && !(data0 % 1) && !isNaN(data0))) {
-              validate33.errors = [
+              validate36.errors = [
                 {
                   instancePath: instancePath + '/attempt',
                   schemaPath: '#/properties/attempt/type',
@@ -9123,7 +10203,7 @@ function validate33(
             if (errors === _errs2) {
               if (typeof data0 == 'number') {
                 if (data0 > 65535 || isNaN(data0)) {
-                  validate33.errors = [
+                  validate36.errors = [
                     {
                       instancePath: instancePath + '/attempt',
                       schemaPath: '#/properties/attempt/maximum',
@@ -9135,7 +10215,7 @@ function validate33(
                   return false;
                 } else {
                   if (data0 < 0 || isNaN(data0)) {
-                    validate33.errors = [
+                    validate36.errors = [
                       {
                         instancePath: instancePath + '/attempt',
                         schemaPath: '#/properties/attempt/minimum',
@@ -9157,7 +10237,7 @@ function validate33(
             if (data.completed !== undefined) {
               const _errs4 = errors;
               if (typeof data.completed !== 'string') {
-                validate33.errors = [
+                validate36.errors = [
                   {
                     instancePath: instancePath + '/completed',
                     schemaPath: '#/properties/completed/type',
@@ -9205,7 +10285,7 @@ function validate33(
                     instancePath: instancePath + '/error',
                     schemaPath: '#/definitions/JobFailure/enum',
                     keyword: 'enum',
-                    params: { allowedValues: schema40.enum },
+                    params: { allowedValues: schema43.enum },
                     message: 'must be equal to one of the allowed values',
                   };
                   if (vErrors === null) {
@@ -9251,7 +10331,7 @@ function validate33(
                     vErrors.push(err3);
                   }
                   errors++;
-                  validate33.errors = vErrors;
+                  validate36.errors = vErrors;
                   return false;
                 } else {
                   errors = _errs7;
@@ -9271,7 +10351,7 @@ function validate33(
                 if (data.id !== undefined) {
                   const _errs13 = errors;
                   if (typeof data.id !== 'string') {
-                    validate33.errors = [
+                    validate36.errors = [
                       {
                         instancePath: instancePath + '/id',
                         schemaPath: '#/properties/id/type',
@@ -9291,7 +10371,7 @@ function validate33(
                     let data4 = data.kind;
                     const _errs15 = errors;
                     if (typeof data4 !== 'string') {
-                      validate33.errors = [
+                      validate36.errors = [
                         {
                           instancePath: instancePath + '/kind',
                           schemaPath: '#/definitions/JobKind/type',
@@ -9316,12 +10396,12 @@ function validate33(
                       data4 === 'DuplicateDetection' ||
                       data4 === 'ArchiveExtraction'
                     )) {
-                      validate33.errors = [
+                      validate36.errors = [
                         {
                           instancePath: instancePath + '/kind',
                           schemaPath: '#/definitions/JobKind/enum',
                           keyword: 'enum',
-                          params: { allowedValues: schema41.enum },
+                          params: { allowedValues: schema44.enum },
                           message: 'must be equal to one of the allowed values',
                         },
                       ];
@@ -9335,7 +10415,7 @@ function validate33(
                     if (data.pauseSupported !== undefined) {
                       const _errs18 = errors;
                       if (typeof data.pauseSupported !== 'boolean') {
-                        validate33.errors = [
+                        validate36.errors = [
                           {
                             instancePath: instancePath + '/pauseSupported',
                             schemaPath: '#/properties/pauseSupported/type',
@@ -9355,7 +10435,7 @@ function validate33(
                         let data6 = data.priority;
                         const _errs20 = errors;
                         if (typeof data6 !== 'string') {
-                          validate33.errors = [
+                          validate36.errors = [
                             {
                               instancePath: instancePath + '/priority',
                               schemaPath: '#/definitions/JobPriority/type',
@@ -9372,12 +10452,12 @@ function validate33(
                           data6 === 'High' ||
                           data6 === 'Interactive'
                         )) {
-                          validate33.errors = [
+                          validate36.errors = [
                             {
                               instancePath: instancePath + '/priority',
                               schemaPath: '#/definitions/JobPriority/enum',
                               keyword: 'enum',
-                              params: { allowedValues: schema42.enum },
+                              params: { allowedValues: schema45.enum },
                               message:
                                 'must be equal to one of the allowed values',
                             },
@@ -9393,7 +10473,7 @@ function validate33(
                           let data7 = data.state;
                           const _errs23 = errors;
                           if (typeof data7 !== 'string') {
-                            validate33.errors = [
+                            validate36.errors = [
                               {
                                 instancePath: instancePath + '/state',
                                 schemaPath: '#/definitions/JobState/type',
@@ -9416,12 +10496,12 @@ function validate33(
                             data7 === 'Failed' ||
                             data7 === 'Cancelled'
                           )) {
-                            validate33.errors = [
+                            validate36.errors = [
                               {
                                 instancePath: instancePath + '/state',
                                 schemaPath: '#/definitions/JobState/enum',
                                 keyword: 'enum',
-                                params: { allowedValues: schema43.enum },
+                                params: { allowedValues: schema46.enum },
                                 message:
                                   'must be equal to one of the allowed values',
                               },
@@ -9437,13 +10517,13 @@ function validate33(
                             let data8 = data.total;
                             const _errs26 = errors;
                             if (typeof data8 !== 'string' && data8 !== null) {
-                              validate33.errors = [
+                              validate36.errors = [
                                 {
                                   instancePath: instancePath + '/total',
                                   schemaPath: '#/properties/total/type',
                                   keyword: 'type',
                                   params: {
-                                    type: schema39.properties.total.type,
+                                    type: schema42.properties.total.type,
                                   },
                                   message: 'must be string,null',
                                 },
@@ -9465,7 +10545,7 @@ function validate33(
         }
       }
     } else {
-      validate33.errors = [
+      validate36.errors = [
         {
           instancePath,
           schemaPath: '#/type',
@@ -9477,10 +10557,10 @@ function validate33(
       return false;
     }
   }
-  validate33.errors = vErrors;
+  validate36.errors = vErrors;
   return errors === 0;
 }
-function validate32(
+function validate35(
   data,
   { instancePath = '', parentData, parentDataProperty, rootData = data } = {},
 ) {
@@ -9494,7 +10574,7 @@ function validate32(
         (data.sequence === undefined && (missing0 = 'sequence')) ||
         (data.job === undefined && (missing0 = 'job'))
       ) {
-        validate32.errors = [
+        validate35.errors = [
           {
             instancePath,
             schemaPath: '#/required',
@@ -9508,7 +10588,7 @@ function validate32(
         const _errs1 = errors;
         for (const key0 in data) {
           if (!(key0 === 'job' || key0 === 'removed' || key0 === 'sequence')) {
-            validate32.errors = [
+            validate35.errors = [
               {
                 instancePath,
                 schemaPath: '#/additionalProperties',
@@ -9525,7 +10605,7 @@ function validate32(
           if (data.job !== undefined) {
             const _errs2 = errors;
             if (
-              !validate33(data.job, {
+              !validate36(data.job, {
                 instancePath: instancePath + '/job',
                 parentData: data,
                 parentDataProperty: 'job',
@@ -9534,8 +10614,8 @@ function validate32(
             ) {
               vErrors =
                 vErrors === null
-                  ? validate33.errors
-                  : vErrors.concat(validate33.errors);
+                  ? validate36.errors
+                  : vErrors.concat(validate36.errors);
               errors = vErrors.length;
             }
             var valid0 = _errs2 === errors;
@@ -9546,7 +10626,7 @@ function validate32(
             if (data.removed !== undefined) {
               const _errs3 = errors;
               if (typeof data.removed !== 'boolean') {
-                validate32.errors = [
+                validate35.errors = [
                   {
                     instancePath: instancePath + '/removed',
                     schemaPath: '#/properties/removed/type',
@@ -9565,7 +10645,7 @@ function validate32(
               if (data.sequence !== undefined) {
                 const _errs5 = errors;
                 if (typeof data.sequence !== 'string') {
-                  validate32.errors = [
+                  validate35.errors = [
                     {
                       instancePath: instancePath + '/sequence',
                       schemaPath: '#/properties/sequence/type',
@@ -9585,7 +10665,7 @@ function validate32(
         }
       }
     } else {
-      validate32.errors = [
+      validate35.errors = [
         {
           instancePath,
           schemaPath: '#/type',
@@ -9597,10 +10677,10 @@ function validate32(
       return false;
     }
   }
-  validate32.errors = vErrors;
+  validate35.errors = vErrors;
   return errors === 0;
 }
-function validate31(
+function validate34(
   data,
   { instancePath = '', parentData, parentDataProperty, rootData = data } = {},
 ) {
@@ -9616,7 +10696,7 @@ function validate31(
         (data.jobs === undefined && (missing0 = 'jobs')) ||
         (data.events === undefined && (missing0 = 'events'))
       ) {
-        validate31.errors = [
+        validate34.errors = [
           {
             instancePath,
             schemaPath: '#/required',
@@ -9636,7 +10716,7 @@ function validate31(
             key0 === 'resyncRequired' ||
             key0 === 'version'
           )) {
-            validate31.errors = [
+            validate34.errors = [
               {
                 instancePath,
                 schemaPath: '#/additionalProperties',
@@ -9660,7 +10740,7 @@ function validate31(
                 for (let i0 = 0; i0 < len0; i0++) {
                   const _errs4 = errors;
                   if (
-                    !validate32(data0[i0], {
+                    !validate35(data0[i0], {
                       instancePath: instancePath + '/events/' + i0,
                       parentData: data0,
                       parentDataProperty: i0,
@@ -9669,8 +10749,8 @@ function validate31(
                   ) {
                     vErrors =
                       vErrors === null
-                        ? validate32.errors
-                        : vErrors.concat(validate32.errors);
+                        ? validate35.errors
+                        : vErrors.concat(validate35.errors);
                     errors = vErrors.length;
                   }
                   var valid1 = _errs4 === errors;
@@ -9679,7 +10759,7 @@ function validate31(
                   }
                 }
               } else {
-                validate31.errors = [
+                validate34.errors = [
                   {
                     instancePath: instancePath + '/events',
                     schemaPath: '#/properties/events/type',
@@ -9706,7 +10786,7 @@ function validate31(
                   for (let i1 = 0; i1 < len1; i1++) {
                     const _errs7 = errors;
                     if (
-                      !validate33(data2[i1], {
+                      !validate36(data2[i1], {
                         instancePath: instancePath + '/jobs/' + i1,
                         parentData: data2,
                         parentDataProperty: i1,
@@ -9715,8 +10795,8 @@ function validate31(
                     ) {
                       vErrors =
                         vErrors === null
-                          ? validate33.errors
-                          : vErrors.concat(validate33.errors);
+                          ? validate36.errors
+                          : vErrors.concat(validate36.errors);
                       errors = vErrors.length;
                     }
                     var valid2 = _errs7 === errors;
@@ -9725,7 +10805,7 @@ function validate31(
                     }
                   }
                 } else {
-                  validate31.errors = [
+                  validate34.errors = [
                     {
                       instancePath: instancePath + '/jobs',
                       schemaPath: '#/properties/jobs/type',
@@ -9745,7 +10825,7 @@ function validate31(
               if (data.latestSequence !== undefined) {
                 const _errs8 = errors;
                 if (typeof data.latestSequence !== 'string') {
-                  validate31.errors = [
+                  validate34.errors = [
                     {
                       instancePath: instancePath + '/latestSequence',
                       schemaPath: '#/properties/latestSequence/type',
@@ -9764,7 +10844,7 @@ function validate31(
                 if (data.resyncRequired !== undefined) {
                   const _errs10 = errors;
                   if (typeof data.resyncRequired !== 'boolean') {
-                    validate31.errors = [
+                    validate34.errors = [
                       {
                         instancePath: instancePath + '/resyncRequired',
                         schemaPath: '#/properties/resyncRequired/type',
@@ -9788,7 +10868,7 @@ function validate31(
                       !(data6 % 1) &&
                       !isNaN(data6)
                     )) {
-                      validate31.errors = [
+                      validate34.errors = [
                         {
                           instancePath: instancePath + '/version',
                           schemaPath: '#/properties/version/type',
@@ -9802,7 +10882,7 @@ function validate31(
                     if (errors === _errs12) {
                       if (typeof data6 == 'number') {
                         if (data6 > 255 || isNaN(data6)) {
-                          validate31.errors = [
+                          validate34.errors = [
                             {
                               instancePath: instancePath + '/version',
                               schemaPath: '#/properties/version/maximum',
@@ -9814,7 +10894,7 @@ function validate31(
                           return false;
                         } else {
                           if (data6 < 0 || isNaN(data6)) {
-                            validate31.errors = [
+                            validate34.errors = [
                               {
                                 instancePath: instancePath + '/version',
                                 schemaPath: '#/properties/version/minimum',
@@ -9839,7 +10919,7 @@ function validate31(
         }
       }
     } else {
-      validate31.errors = [
+      validate34.errors = [
         {
           instancePath,
           schemaPath: '#/type',
@@ -9851,11 +10931,11 @@ function validate31(
       return false;
     }
   }
-  validate31.errors = vErrors;
+  validate34.errors = vErrors;
   return errors === 0;
 }
-export const validatePreview = validate37;
-const schema44 = {
+export const validatePreview = validate40;
+const schema47 = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'PreviewView',
   type: 'object',
@@ -9920,7 +11000,7 @@ const schema44 = {
     },
   },
 };
-const schema45 = {
+const schema48 = {
   type: 'object',
   properties: {
     fields: {
@@ -9956,7 +11036,7 @@ const schema45 = {
     'raw',
   ],
 };
-function validate37(
+function validate40(
   data,
   { instancePath = '', parentData, parentDataProperty, rootData = data } = {},
 ) {
@@ -9973,7 +11053,7 @@ function validate37(
         (data.playback === undefined && (missing0 = 'playback')) ||
         (data.pages === undefined && (missing0 = 'pages'))
       ) {
-        validate37.errors = [
+        validate40.errors = [
           {
             instancePath,
             schemaPath: '#/required',
@@ -9986,8 +11066,8 @@ function validate37(
       } else {
         const _errs1 = errors;
         for (const key0 in data) {
-          if (!func2.call(schema44.properties, key0)) {
-            validate37.errors = [
+          if (!func2.call(schema47.properties, key0)) {
+            validate40.errors = [
               {
                 instancePath,
                 schemaPath: '#/additionalProperties',
@@ -10005,12 +11085,12 @@ function validate37(
             let data0 = data.error;
             const _errs2 = errors;
             if (typeof data0 !== 'string' && data0 !== null) {
-              validate37.errors = [
+              validate40.errors = [
                 {
                   instancePath: instancePath + '/error',
                   schemaPath: '#/properties/error/type',
                   keyword: 'type',
-                  params: { type: schema44.properties.error.type },
+                  params: { type: schema47.properties.error.type },
                   message: 'must be string,null',
                 },
               ];
@@ -10024,7 +11104,7 @@ function validate37(
             if (data.extension !== undefined) {
               const _errs4 = errors;
               if (typeof data.extension !== 'string') {
-                validate37.errors = [
+                validate40.errors = [
                   {
                     instancePath: instancePath + '/extension',
                     schemaPath: '#/properties/extension/type',
@@ -10691,7 +11771,7 @@ function validate37(
                     vErrors.push(err24);
                   }
                   errors++;
-                  validate37.errors = vErrors;
+                  validate40.errors = vErrors;
                   return false;
                 } else {
                   errors = _errs7;
@@ -10711,7 +11791,7 @@ function validate37(
                 if (data.kind !== undefined) {
                   const _errs40 = errors;
                   if (typeof data.kind !== 'string') {
-                    validate37.errors = [
+                    validate40.errors = [
                       {
                         instancePath: instancePath + '/kind',
                         schemaPath: '#/properties/kind/type',
@@ -10735,7 +11815,7 @@ function validate37(
                       !(data17 % 1) &&
                       !isNaN(data17)
                     )) {
-                      validate37.errors = [
+                      validate40.errors = [
                         {
                           instancePath: instancePath + '/pages',
                           schemaPath: '#/properties/pages/type',
@@ -10749,7 +11829,7 @@ function validate37(
                     if (errors === _errs42) {
                       if (typeof data17 == 'number') {
                         if (data17 < 0 || isNaN(data17)) {
-                          validate37.errors = [
+                          validate40.errors = [
                             {
                               instancePath: instancePath + '/pages',
                               schemaPath: '#/properties/pages/minimum',
@@ -10770,7 +11850,7 @@ function validate37(
                     if (data.playback !== undefined) {
                       const _errs44 = errors;
                       if (typeof data.playback !== 'boolean') {
-                        validate37.errors = [
+                        validate40.errors = [
                           {
                             instancePath: instancePath + '/playback',
                             schemaPath: '#/properties/playback/type',
@@ -10790,12 +11870,12 @@ function validate37(
                         let data19 = data.rows;
                         const _errs46 = errors;
                         if (!Array.isArray(data19) && data19 !== null) {
-                          validate37.errors = [
+                          validate40.errors = [
                             {
                               instancePath: instancePath + '/rows',
                               schemaPath: '#/properties/rows/type',
                               keyword: 'type',
-                              params: { type: schema44.properties.rows.type },
+                              params: { type: schema47.properties.rows.type },
                               message: 'must be array,null',
                             },
                           ];
@@ -10815,7 +11895,7 @@ function validate37(
                                   for (let i4 = 0; i4 < len5; i4++) {
                                     const _errs50 = errors;
                                     if (typeof data20[i4] !== 'string') {
-                                      validate37.errors = [
+                                      validate40.errors = [
                                         {
                                           instancePath:
                                             instancePath +
@@ -10838,7 +11918,7 @@ function validate37(
                                     }
                                   }
                                 } else {
-                                  validate37.errors = [
+                                  validate40.errors = [
                                     {
                                       instancePath:
                                         instancePath + '/rows/' + i3,
@@ -10867,7 +11947,7 @@ function validate37(
                         if (data.searchable !== undefined) {
                           const _errs52 = errors;
                           if (typeof data.searchable !== 'boolean') {
-                            validate37.errors = [
+                            validate40.errors = [
                               {
                                 instancePath: instancePath + '/searchable',
                                 schemaPath: '#/properties/searchable/type',
@@ -10887,13 +11967,13 @@ function validate37(
                             let data23 = data.text;
                             const _errs54 = errors;
                             if (typeof data23 !== 'string' && data23 !== null) {
-                              validate37.errors = [
+                              validate40.errors = [
                                 {
                                   instancePath: instancePath + '/text',
                                   schemaPath: '#/properties/text/type',
                                   keyword: 'type',
                                   params: {
-                                    type: schema44.properties.text.type,
+                                    type: schema47.properties.text.type,
                                   },
                                   message: 'must be string,null',
                                 },
@@ -10908,7 +11988,7 @@ function validate37(
                             if (data.zoom !== undefined) {
                               const _errs56 = errors;
                               if (typeof data.zoom !== 'boolean') {
-                                validate37.errors = [
+                                validate40.errors = [
                                   {
                                     instancePath: instancePath + '/zoom',
                                     schemaPath: '#/properties/zoom/type',
@@ -10935,7 +12015,7 @@ function validate37(
         }
       }
     } else {
-      validate37.errors = [
+      validate40.errors = [
         {
           instancePath,
           schemaPath: '#/type',
@@ -10947,6 +12027,6 @@ function validate37(
       return false;
     }
   }
-  validate37.errors = vErrors;
+  validate40.errors = vErrors;
   return errors === 0;
 }

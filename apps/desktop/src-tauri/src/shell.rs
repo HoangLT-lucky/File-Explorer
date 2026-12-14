@@ -309,6 +309,7 @@ pub fn menu(app: &tauri::App) -> tauri::Result<()> {
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SmokeFixture {
+    search: bool,
     path: explorer_contracts::BrowsePath,
     scroll_directory: Option<String>,
 }
@@ -353,6 +354,7 @@ pub fn shell_probe(
             let _ = window.set_focus();
         }
         Ok(SmokeFixture {
+            search: std::env::var_os("EXPLORER_SEARCH_PROBE").is_some(),
             path,
             scroll_directory: state.smoke_scroll_directory.clone(),
         })

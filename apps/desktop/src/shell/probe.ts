@@ -41,7 +41,7 @@ export async function probeShell(controller: ShellController) {
   };
   await gateway.saveShell(workspace);
   const restored = await gateway.restoreShell();
-  const { path, scrollDirectory } = await gateway.reportProbe({
+  const { path, scrollDirectory, search } = await gateway.reportProbe({
     frames,
     maxFrameMs,
     interactions,
@@ -77,6 +77,33 @@ export async function probeShell(controller: ShellController) {
     descending: false,
   });
   try {
+    if (search) {
+      const request = {
+        snapshot: fixture.snapshot,
+        query: 'content:safe ext:txt',
+        offset: 0,
+        content: true,
+        marks: [],
+        exclusions: [],
+      };
+      for (const mode of ['direct', 'refresh', 'indexed'] as const) {
+        const response = await gateway.searchFiles(
+          { ...request, mode },
+          new AbortController().signal,
+          () => {},
+        );
+        if (
+          mode === 'refresh' ? response.changed < 3 : response.hits[0]?.relative !== 'fixture.txt'
+        )
+          throw new Error('Search fixture failed');
+      }
+      const metadata = await gateway.searchFiles(
+        { ...request, mode: 'indexed', query: 'meta:256x128' },
+        new AbortController().signal,
+        () => {},
+      );
+      if (metadata.hits[0]?.relative !== 'fixture.bmp') throw new Error('Search metadata failed');
+    }
     const url = await gateway.loadThumbnail(
       fixture.snapshot,
       0,

@@ -1,5 +1,7 @@
 # Performance requirements and measurement plan
 
+> Run `pnpm search:bench` for independently timed 100k, 1M and 10M projections and catalog-backed refreshes. [Phase 17 results and methodology](PHASE17_VALIDATION.md).
+
 > [Phase 16](PHASE16_VALIDATION.md) · The release scanner processed 1.25 million real files in 8.91 seconds on a newly created local APFS tree. See the [raw results](benchmarks/phase16-usage.jsonl) for dataset sizes and process peak RSS.
 
 > [Phase 15](PHASE15_VALIDATION.md) bounds the contact sheet at 4,096 entries per group and prioritizes visible photos. Explicit sensor work requires exclusive scheduler admission and a separate 640 MiB ceiling. See the RAW memory measurements and limits.

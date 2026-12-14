@@ -1,5 +1,7 @@
 # Typed IPC contracts
 
+> Phase 17 adds `file_search` with generated SearchRequest and SearchPage contracts, a progressive SearchPage channel and a final page. `cancel_search` uses FoundationRequest with the original request ID. The local main or workspace window must own the snapshot and cancellation token. Modes are direct, native, indexed, refresh, rebuild and clear. Pages contain at most 50 hits. [Search behavior](PHASE17_VALIDATION.md).
+
 > [Phase 16](PHASE16_VALIDATION.md) · The local window capability permits storage_usage, storage_files, storage_history and storage_reveal. Usage requests carry optional scope rules, scan ID, focus and page offset. Views return up to 64 children, 96 grandchildren and 128 ranked folders. Reveal takes job and file IDs only. Byte totals are decimal strings with missing allocation and reclaim estimates represented by null.
 
 > [Phase 15](PHASE15_VALIDATION.md) adds optional `metadataOnly` and `fullRaw` image flags, both defaulting to false. Metadata requests return properties with an empty histogram and no PNG. They reject tiles. Full RAW requests require a RAW extension and reject metadata-only and prefetch modes. The local `export_photo_xmp` command accepts version, requestId, snapshot, index, integer rating, color and flag. It returns unit or an API error. The renderer supplies no path or XML.

@@ -1,5 +1,7 @@
 # Platform compatibility
 
+> Phase 17 uses Spotlight on macOS for eligible queries and a direct fallback on Windows. Tantivy is shared. Native Windows search results and cloud providers still require runtime validation. [Platform evidence](PHASE17_VALIDATION.md).
+
 > [Phase 16](PHASE16_VALIDATION.md) · APFS allocation, sparse files and full-clone signals were exercised on Apple Silicon. Windows x64 platform Clippy passed. Windows runtime, physical removable drives and mounted network shares remain unverified.
 
 > [Phase 15](PHASE15_VALIDATION.md) uses ImageIO and Core Image on macOS and installed WIC codecs on Windows. A Sony ARW was verified on Apple Silicon. Camera support depends on model and system codec availability.

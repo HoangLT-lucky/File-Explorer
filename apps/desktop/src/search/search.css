@@ -1,0 +1,112 @@
+.file-search {
+  overflow: auto;
+  flex: 1;
+  font-size: 13px;
+  background: var(--content-bg);
+}
+.search-head {
+  padding: 18px 20px 8px;
+  border-bottom: 1px solid var(--separator);
+}
+.file-search h1 {
+  font-size: 18px;
+  margin: 5px 0 14px;
+  overflow-wrap: anywhere;
+}
+.file-search form,
+.search-actions,
+.search-examples,
+.search-hits li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.file-search select,
+.file-search input:not([type='checkbox']) {
+  font: inherit;
+  padding: 5px 8px;
+  max-width: min(200px, 100%);
+  color: inherit;
+  background: var(--window-bg);
+  border: 1px solid var(--separator);
+  border-radius: 6px;
+}
+.file-search button.search-submit {
+  background: var(--accent);
+  color: white;
+  padding: 6px 14px;
+}
+.search-examples {
+  margin: 10px 0;
+  gap: 4px;
+}
+.search-examples button {
+  font:
+    12px ui-monospace,
+    monospace;
+  background: var(--window-bg);
+  border: 1px solid var(--separator);
+}
+.file-search details {
+  margin: 12px 0;
+}
+.file-search summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.file-search label {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  margin: 0 12px 8px 0;
+}
+.file-search p,
+.search-actions,
+.search-hits small {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.file-search [role='alert'] {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.search-empty {
+  text-align: center;
+  padding: 42px 20px;
+}
+.search-pages {
+  position: sticky;
+  top: 0;
+  padding: 8px 20px;
+  background: var(--window-bg);
+  border-bottom: 1px solid var(--separator);
+}
+.search-pages strong,
+.search-hits li div {
+  flex: 1;
+  min-width: 100px;
+  overflow-wrap: anywhere;
+}
+.search-hits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.search-hits li {
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--separator);
+}
+.search-hits li:hover {
+  background: var(--state-selected);
+}
+.search-hits small {
+  display: block;
+  margin-top: 4px;
+}
+.search-hits mark {
+  background: #fad679;
+  color: #2a2112;
+  border-radius: 2px;
+}

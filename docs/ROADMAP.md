@@ -1,5 +1,7 @@
 # Development roadmap and acceptance criteria
 
+> Phase 17 delivers scoped search and indexing. See the implementation, measured costs and remaining native qualification in the [Phase 17 report](PHASE17_VALIDATION.md).
+
 > [Phase 16](PHASE16_VALIDATION.md) · Disk Usage Analyzer implemented and benchmarked on Apple Silicon. Physical storage and Windows runtime qualification remain open.
 
 > [Phase 15 · Photography](PHASE15_VALIDATION.md) adds browsing, culling and organization. Camera corpus and native Windows qualification remain open.

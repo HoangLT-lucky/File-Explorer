@@ -1,5 +1,7 @@
 # Product requirements
 
+> Phase 17 covers one authorized tree at a time for FR-07 and FR-09 and the macOS candidate provider for FR-17. [Scope, opt-in rules and validation](PHASE17_VALIDATION.md).
+
 > [Phase 16](PHASE16_VALIDATION.md) · FR-11 now includes folder and volume walks, identity-aware byte accounting, partial progress, charts, ranked tables, age and type distributions, local summaries, comparison and explicit reveal.
 
 > [Phase 15](PHASE15_VALIDATION.md) adds FR-10 culling, paired captures, camera and exposure filtering, collections, optional sensor views and explicit XMP interchange. Preserve originals and keep edits out of scope.

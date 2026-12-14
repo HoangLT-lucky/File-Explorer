@@ -1,5 +1,7 @@
 # Database and cache architecture — Phase 05
 
+> Phase 17 uses a separate disposable SQLite catalog per search generation under the profile cache. `stamps(path, stamp)` tracks relative identities and observations. `checkpoint(policy, nonce, updated, skipped, entries)` pairs the schema and policy version with Tantivy commit metadata. [Publication and recovery](adr/0019-scoped-search.md).
+
 > [Phase 16](PHASE16_VALIDATION.md) · StorageScanHistory keeps its existing SQLite schema and 100-summary retention. Optional allocated bytes, folder count, serialized exclusion policy and category totals extend the JSON payload. Earlier rows load with missing facts. Files and error paths remain in memory.
 
 > [Phase 15](PHASE15_VALIDATION.md) stores local culling data in IndexedDB `explorer.photography` version 1. The `folders` store maps native folder keys to a map of versioned leaf marks and up to 100 named member sets or smart filter rules. No SQL migration. See [ADR 0017](adr/0017-photography.md).

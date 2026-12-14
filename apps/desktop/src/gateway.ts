@@ -80,9 +80,12 @@ export async function shellEvents(command: (id: string) => void, changed: () => 
 export async function reportProbe(
   metrics: Omit<import('@explorer/contracts').ShellProbeRequest, 'version' | 'requestId'>,
 ) {
-  return invoke<{ path: BrowsePage['path']; scrollDirectory: string | null }>('shell_probe', {
-    request: { ...request(), ...metrics },
-  });
+  return invoke<{ path: BrowsePage['path']; scrollDirectory: string | null; search: boolean }>(
+    'shell_probe',
+    {
+      request: { ...request(), ...metrics },
+    },
+  );
 }
 
 // A mount event may wake several windows while the native provider is busy.
@@ -318,4 +321,33 @@ export function exportPhotoXmp(
       flag: mark.flag,
     },
   });
+}
+
+import { Channel } from '@tauri-apps/api/core';
+import { parseSearch, type SearchRequest, type SearchPage } from '@explorer/contracts';
+
+export async function searchFiles(
+  options: Omit<SearchRequest, 'version' | 'requestId'>,
+  signal: AbortSignal,
+  receive: (page: SearchPage) => void,
+) {
+  const identity = request();
+  const progress = new Channel<unknown>();
+  let live = true;
+  progress.onmessage = (data) => {
+    if (live && !signal.aborted) receive(parseSearch(data));
+  };
+  const cancel = () => {
+    void invoke('cancel_search', { request: identity }).catch(() => {});
+  };
+  if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+  signal.addEventListener('abort', cancel, { once: true });
+  try {
+    return parseSearch(
+      await invoke<unknown>('file_search', { request: { ...identity, ...options }, progress }),
+    );
+  } finally {
+    live = false;
+    signal.removeEventListener('abort', cancel);
+  }
 }

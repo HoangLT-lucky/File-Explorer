@@ -16,6 +16,7 @@ use std::{
 };
 use tauri::{State, WebviewWindow};
 pub struct BrowseRoot {
+    pub search_watch: crate::search::WatchSlot,
     pub lease: crate::monitoring::Lease,
     pub id: u64,
     pub owner: String,
@@ -228,6 +229,7 @@ pub async fn browse_directory(
                 }
             }
             entries.push_back(BrowseRoot {
+                search_watch: Default::default(),
                 lease,
                 id,
                 owner,

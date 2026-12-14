@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { environment, root } from './tooling.mjs';
 const binary = resolve(
@@ -11,10 +11,14 @@ const binary = resolve(
     ),
 );
 mkdirSync(join(root, 'artifacts'), { recursive: true });
+// Search policy excludes system temp trees. Only use the isolated, generated profile.
+const profile = mkdtempSync(join(root, 'artifacts', 'search-smoke-'));
 const started = performance.now();
 const child = spawn(binary, ['--smoke-test'], {
   env: {
     ...environment(),
+    EXPLORER_SMOKE_DIRECTORY: profile,
+    EXPLORER_SEARCH_PROBE: '1',
     ...(process.argv[3] ? { EXPLORER_THUMBNAIL_SMOKE_DIRECTORY: resolve(process.argv[3]) } : {}),
   },
   stdio: ['ignore', 'pipe', 'pipe'],
@@ -35,6 +39,7 @@ child.on('error', (error) => {
   process.exitCode = 1;
 });
 child.on('close', (code) => {
+  rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
   clearTimeout(timer);
   const events = output.split('\n').flatMap((line) => {
     try {

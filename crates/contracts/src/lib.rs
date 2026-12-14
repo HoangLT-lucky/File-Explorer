@@ -65,3 +65,5 @@ pub mod browsing;
 pub use browsing::*;
 mod preview;
 pub use preview::*;
+mod search;
+pub use search::*;

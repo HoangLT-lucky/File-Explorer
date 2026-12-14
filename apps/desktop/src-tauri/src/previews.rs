@@ -1,5 +1,5 @@
 //! Snapshot-scoped preview broker. Only PNG and validated media leave via the scheme.
-mod image;
+pub(crate) mod image;
 pub mod sidecar;
 use crate::{
     api_error,

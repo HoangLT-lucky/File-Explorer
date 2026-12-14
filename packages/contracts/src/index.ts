@@ -86,3 +86,11 @@ export function parsePreview(value: unknown): PreviewView {
 
 export type { UsageRequest } from './generated/UsageRequest';
 export type { UsageRevealRequest } from './generated/UsageRevealRequest';
+import type { SearchPage } from './generated/SearchPage';
+import { validateSearch } from './generated/validators.js';
+export type { SearchPage };
+export type { SearchRequest } from './generated/SearchRequest';
+export function parseSearch(value: unknown): SearchPage {
+  if (!validateSearch(value)) throw new Error('Invalid search response.');
+  return value as SearchPage;
+}

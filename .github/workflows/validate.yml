@@ -53,6 +53,7 @@ jobs:
           mkdir -p artifacts
           pnpm storage:bench > artifacts/storage-benchmark.jsonl
       - run: pnpm usage:bench -- --quick
+      - run: pnpm search:bench --quick
       - run: pnpm platform:probe -- --disposable-session
       - name: Filesystem corpus and enumeration benchmark
         shell: bash

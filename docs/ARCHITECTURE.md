@@ -1,5 +1,7 @@
 # System architecture
 
+> The Search workspace has direct, native and Tantivy adapters. The disposable SQLite stamp catalog uses paired commit checkpoints and authorized rebuilds. [ADR 0019](adr/0019-scoped-search.md) supersedes the initial outbox proposal for these observations.
+
 > [Phase 16](PHASE16_VALIDATION.md) · A background job merges four bounded directory readers into a Rust tree and a largest-file heap. Stable IDs support paged drill-down. See [ADR 0018](adr/0018-disk-usage.md).
 
 > [Phase 15](PHASE15_VALIDATION.md) shares the snapshot broker with the contact sheet and adds a local catalog and explicit sensor rendering. See [ADR 0017](adr/0017-photography.md).
