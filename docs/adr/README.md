@@ -1,5 +1,7 @@
 # Architecture decision records
 
+> [0020 — Verify duplicate content independently of the digest](0020-duplicate-detection.md) records the scan, photo comparison and Trash boundaries.
+
 > [0019 — Folder-scoped hybrid search](0019-scoped-search.md) updates the disposable observation and recovery strategy from ADR 0003.
 
 > [0015 — Snapshot-scoped file previews](0015-universal-preview.md) extends [0014 — Native thumbnail workers](0014-native-thumbnail-delivery.md).

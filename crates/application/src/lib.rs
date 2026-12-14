@@ -84,6 +84,7 @@ pub mod filesystem;
 pub mod jobs;
 
 pub mod disk_usage;
+pub mod duplicates;
 pub mod operations;
 pub mod preview;
 pub mod search;

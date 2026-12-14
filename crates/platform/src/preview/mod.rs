@@ -208,3 +208,48 @@ fn clean_name(name: &str) -> String {
 
 #[cfg(test)]
 mod tests;
+
+/// Decode only the bounded, rasterized output of the isolated preview worker.
+pub fn perceptual_hash(
+    bytes: &[u8],
+    width: u32,
+    height: u32,
+) -> Option<explorer_application::duplicates::Photo> {
+    if !worker::valid_png(bytes, 1536) {
+        return None;
+    }
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+    decoder.set_ignore_text_chunk(true);
+    decoder.set_ignore_iccp_chunk(true);
+    decoder.set_limits(png::Limits {
+        bytes: 16 * 1024 * 1024,
+    });
+    decoder.set_transformations(png::Transformations::normalize_to_color8());
+    let mut reader = decoder.read_info().ok()?;
+    let size = reader.output_buffer_size()?;
+    if size > 1536 * 1536 * 4 {
+        return None;
+    }
+    let mut buf = vec![0; size];
+    let info = reader.next_frame(&mut buf).ok()?;
+    let channels = info.color_type.samples();
+    let pixels = buf[..info.buffer_size()].chunks_exact(channels).map(|p| {
+        let rgb = if channels < 3 {
+            [p[0]; 3]
+        } else {
+            [p[0], p[1], p[2]]
+        };
+        if channels == 2 || channels == 4 {
+            rgb.map(|v| (u16::from(v) * u16::from(p[channels - 1]) / 255) as u8)
+        } else {
+            rgb
+        }
+    });
+    explorer_application::duplicates::Photo::from_pixels(
+        width,
+        height,
+        info.width as usize,
+        info.height as usize,
+        pixels,
+    )
+}

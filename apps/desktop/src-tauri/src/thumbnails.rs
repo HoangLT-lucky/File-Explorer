@@ -74,6 +74,22 @@ struct Resource {
 pub struct ThumbnailResources(Mutex<VecDeque<Resource>>);
 
 impl ThumbnailResources {
+    pub(crate) fn publish(
+        &self,
+        owner: &str,
+        snapshot: u64,
+        key: String,
+        png: Vec<u8>,
+    ) -> Option<String> {
+        self.insert(Resource {
+            owner: owner.into(),
+            key: key.clone(),
+            snapshot,
+            png: png.into(),
+            created: Instant::now(),
+        })
+        .then_some(key)
+    }
     fn insert(&self, resource: Resource) -> bool {
         let Ok(mut slots) = self.0.lock() else {
             return false;
@@ -476,6 +492,7 @@ pub fn smoke_fixture(scratch: &std::path::Path) -> std::io::Result<std::path::Pa
         .open(directory.join("fixture.bmp"))?
         .write_all(&bmp)?;
     std::fs::write(directory.join("fixture.txt"), "Safe <script>test</script>")?;
+    std::fs::copy(directory.join("fixture.txt"), directory.join("second.bin"))?;
     // A seek near the end crosses the 2 MiB delivery boundary.
     let rate = 44100u32;
     let frames = rate * 60;

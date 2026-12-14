@@ -1,5 +1,7 @@
 # Development roadmap and acceptance criteria
 
+> [Phase 18](PHASE18_VALIDATION.md) implements duplicate detection and explicit review. Native Windows, removable-media and large photo-library qualification remain open.
+
 > Phase 17 delivers scoped search and indexing. See the implementation, measured costs and remaining native qualification in the [Phase 17 report](PHASE17_VALIDATION.md).
 
 > [Phase 16](PHASE16_VALIDATION.md) · Disk Usage Analyzer implemented and benchmarked on Apple Silicon. Physical storage and Windows runtime qualification remain open.

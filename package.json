@@ -34,6 +34,7 @@
     "viewer:bench": "node scripts/run.mjs cargo test --locked -p explorer-desktop --test image_worker viewer_benchmark -- --ignored --nocapture",
     "thumbnail:bench": "node scripts/thumbnail-bench.mjs",
     "thumbnail:sandbox-probe": "node scripts/thumbnail-sandbox-probe.mjs",
+    "duplicates:bench": "node scripts/run.mjs cargo test --locked --release -p explorer-desktop --bin explorer-desktop duplicate_benchmark -- --ignored --nocapture",
     "search:bench": "node scripts/search-bench.mjs",
     "usage:bench": "node scripts/run.mjs cargo run --release --locked -p explorer-platform --example usage-bench",
     "storage:bench": "node scripts/run.mjs cargo run --release --locked -p explorer-infrastructure --example storage-bench",

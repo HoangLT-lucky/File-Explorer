@@ -78,6 +78,38 @@ export async function probeShell(controller: ShellController) {
   });
   try {
     if (search) {
+      const signal = new AbortController().signal;
+      const duplicates = await gateway.duplicateFiles(
+        fixture.snapshot,
+        {
+          type: 'scan',
+          exclusions: [],
+          threshold: 6,
+          folder: '',
+          format: 'txt',
+          resolution: true,
+          oldest: false,
+        },
+        signal,
+        () => {},
+      );
+      if (
+        duplicates.exact !== 1 ||
+        !duplicates.proposal ||
+        duplicates.pair[0]?.path !== 'fixture.txt'
+      )
+        throw new Error('Duplicate scan failed');
+      const comparison = await gateway.duplicateFiles(
+        fixture.snapshot,
+        { type: 'compare', scan: duplicates.scan, group: 0, left: 0, right: 1, preview: true },
+        signal,
+        () => {},
+      );
+      if (
+        comparison.pair.length !== 2 ||
+        comparison.pair.some((item) => item.excerpt !== 'Safe <script>test</script>')
+      )
+        throw new Error('Duplicate comparison failed');
       const request = {
         snapshot: fixture.snapshot,
         query: 'content:safe ext:txt',

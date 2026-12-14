@@ -254,6 +254,41 @@ test.beforeEach(async ({ page }, testInfo) => {
                 ]
               : [],
           };
+        if (command === 'duplicates') {
+          const action = request.action as {
+            type: string;
+            proposal?: string;
+            confirmation?: string;
+            preview?: boolean;
+          };
+          if (action.type === 'trash') {
+            if (action.confirmation !== 'TRASH' || action.proposal !== 'proposal')
+              throw new Error('Missing confirmation');
+            document.body.dataset.trashed = 'confirmed';
+          }
+          return {
+            scan: 'test',
+            visited: 2,
+            sampled: 2,
+            hashed: 2,
+            skipped: 0,
+            exact: 1,
+            similar: 0,
+            name: 0,
+            links: 0,
+            group: 0,
+            members: 2,
+            proposal: 'proposal',
+            trashed: action.type === 'trash',
+            pair: ['original.txt', 'copy.txt'].map((path, index) => ({
+              index,
+              path,
+              modified: 1700000000,
+              bytes: '5',
+              excerpt: action.preview ? 'hello' : null,
+            })),
+          };
+        }
         if (command === 'storage_files') {
           const offset = Number(request.offset ?? 0);
           const matching =
@@ -890,4 +925,25 @@ test('disk analysis covers exclusions, allocation, age, folder navigation, revea
   const comparison = page.getByRole('region', { name: 'Scan comparison' });
   await expect(comparison).toContainText('+250 KB');
   await expect(comparison).toContainText('−100 KB');
+});
+
+test('duplicate review previews both files and requires a separate confirmation', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Duplicates', exact: true }).click();
+  await page.getByRole('button', { name: 'Scan folder' }).click();
+  await page.getByRole('button', { name: 'Show previews' }).click();
+  await expect(page.getByText('hello', { exact: true })).toHaveCount(2);
+  const review = page.getByRole('button', { name: 'Review for Trash' });
+  await review.click();
+  const dialog = page.getByRole('dialog', { name: 'Move this copy to Trash?' });
+  await expect(dialog).toContainText('copy.txt');
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+  await expect(page.locator('body')).not.toHaveAttribute('data-trashed', 'confirmed');
+  await review.click();
+  await dialog.getByRole('button', { name: 'Move to Trash' }).click();
+  await expect(page.getByText(/Copy moved to Trash/)).toBeVisible();
+  await expect(page.locator('body')).toHaveAttribute('data-trashed', 'confirmed');
+  await expect(review).not.toBeVisible();
 });

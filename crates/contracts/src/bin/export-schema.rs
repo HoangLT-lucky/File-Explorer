@@ -41,5 +41,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     write::<explorer_contracts::SaveShellRequest>(&dir, "SaveShellRequest")?;
     write::<explorer_contracts::ShellProbeRequest>(&dir, "ShellProbeRequest")?;
     write::<explorer_contracts::ShellVolumes>(&dir, "ShellVolumes")?;
+    write::<explorer_contracts::DuplicateRequest>(&dir, "DuplicateRequest")?;
+    write::<explorer_contracts::DuplicatePage>(&dir, "DuplicatePage")?;
     write::<explorer_contracts::ApiError>(&dir, "ApiError")
 }

@@ -10,6 +10,8 @@
     "allow-task-manager-control",
     "allow-file-operation",
     "allow-browse-directory",
+    "allow-duplicates",
+    "allow-cancel-duplicates",
     "allow-file-search",
     "allow-cancel-search",
     "allow-storage-usage",

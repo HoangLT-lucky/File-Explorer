@@ -1,5 +1,7 @@
 # Platform compatibility
 
+> [Phase 18](PHASE18_VALIDATION.md) uses native object IDs, the preview helper and Trash or Recycle Bin. macOS ARM64 tests passed. Windows library cross-checks used pure Rust BLAKE3. Windows runtime qualification remains open.
+
 > Phase 17 uses Spotlight on macOS for eligible queries and a direct fallback on Windows. Tantivy is shared. Native Windows search results and cloud providers still require runtime validation. [Platform evidence](PHASE17_VALIDATION.md).
 
 > [Phase 16](PHASE16_VALIDATION.md) · APFS allocation, sparse files and full-clone signals were exercised on Apple Silicon. Windows x64 platform Clippy passed. Windows runtime, physical removable drives and mounted network shares remain unverified.

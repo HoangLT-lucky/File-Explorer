@@ -1,5 +1,7 @@
 # Product requirements
 
+> [Phase 18](PHASE18_VALIDATION.md) covers FR-12 and the perceptual detection portion of FR-17. Review distinguishes exact contents, similar images, conflicting names and hard links. Only exact copies qualify for confirmed Trash.
+
 > Phase 17 covers one authorized tree at a time for FR-07 and FR-09 and the macOS candidate provider for FR-17. [Scope, opt-in rules and validation](PHASE17_VALIDATION.md).
 
 > [Phase 16](PHASE16_VALIDATION.md) · FR-11 now includes folder and volume walks, identity-aware byte accounting, partial progress, charts, ranked tables, age and type distributions, local summaries, comparison and explicit reveal.

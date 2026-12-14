@@ -24,7 +24,7 @@ const allowed = {
     'libc',
     'windows',
   ],
-  'explorer-application': ['explorer-domain', 'criterion'],
+  'explorer-application': ['explorer-domain', 'criterion', 'blake3'],
   'explorer-contracts': ['serde', 'serde_json', 'schemars'],
   'explorer-infrastructure': [
     'explorer-application',

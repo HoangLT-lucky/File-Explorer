@@ -1,5 +1,7 @@
 # Testing strategy and validation workflow
 
+> [Phase 18](PHASE18_VALIDATION.md) adds collision, mutation, disconnection, image similarity and confirmation fixtures. Run `pnpm rust:test`, `pnpm check`, `pnpm exec playwright test -g "duplicate review"` and `pnpm duplicates:bench`.
+
 > Phase 17 adds search parser, recovery, native filesystem, image metadata, watcher and UI tests. Run `pnpm rust:test`, `pnpm check`, `pnpm exec playwright test tests/e2e/sessions.spec.ts` and `pnpm search:bench --quick`. The desktop smoke test checks real search IPC. [Validation details](PHASE17_VALIDATION.md).
 
 > [Phase 16](PHASE16_VALIDATION.md) · Run pnpm usage:bench for the disposable 100k, 1M and 1.25M trees. The desktop smoke probe verifies native scan, paging and history. Browser tests cover comparisons, navigation and reveal requests.

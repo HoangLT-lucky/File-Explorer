@@ -378,3 +378,27 @@ fn deleting_link_does_not_traverse_or_remove_target() {
         .unwrap();
     assert_eq!(fs::read(f.p("other/a")).unwrap(), b"abc");
 }
+
+#[test]
+fn duplicate_trash_rechecks_the_target_after_verification_and_preserves_the_keeper() {
+    let f = Fixture::new();
+    fs::write(f.p("keep"), b"copy").unwrap();
+    fs::write(f.p("copy"), b"copy").unwrap();
+    let execute = |verify: &dyn Fn() -> Result<()>| {
+        f.plan(Action::Trash, &[("copy", "")])?
+            .execute_verified_trash(&f, &mut Log, "duplicates", &Control::default(), verify)
+    };
+    assert!(execute(&|| Err(ErrorKind::NotConnected.into())).is_err());
+    assert!(execute(&|| fs::write(f.p("copy"), b"changed")).is_err());
+    assert_eq!(fs::read(f.p("copy")).unwrap(), b"changed");
+    assert!(!f.p("bin").exists());
+    fs::write(f.p("copy"), b"copy").unwrap();
+    let receipts = execute(&|| {
+        assert_eq!(fs::read(f.p("keep"))?, fs::read(f.p("copy"))?);
+        Ok(())
+    })
+    .unwrap();
+    assert!(receipts[0].trashed());
+    assert_eq!(fs::read(f.p("bin")).unwrap(), b"copy");
+    assert_eq!(fs::read(f.p("keep")).unwrap(), b"copy");
+}

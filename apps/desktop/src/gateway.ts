@@ -351,3 +351,34 @@ export async function searchFiles(
     signal.removeEventListener('abort', cancel);
   }
 }
+
+import { parseDuplicates, type DuplicateRequest } from '@explorer/contracts';
+export async function duplicateFiles(
+  snapshot: string,
+  action: DuplicateRequest['action'],
+  signal: AbortSignal,
+  notify: (stage: string) => void,
+) {
+  const identity = request();
+  const progress = new Channel<string>();
+  let live = true;
+  progress.onmessage = (message) => {
+    if (live && !signal.aborted && typeof message === 'string') notify(message);
+  };
+  const cancel = () => {
+    void invoke('cancel_duplicates', { request: identity }).catch(() => {});
+  };
+  signal.throwIfAborted();
+  signal.addEventListener('abort', cancel, { once: true });
+  try {
+    const page = parseDuplicates(
+      await invoke<unknown>('duplicates', { request: { ...identity, snapshot, action }, progress }),
+    );
+    for (const item of page.pair)
+      if (item.picture) item.picture = convertFileSrc(item.picture, 'thumbnail');
+    return page;
+  } finally {
+    live = false;
+    signal.removeEventListener('abort', cancel);
+  }
+}

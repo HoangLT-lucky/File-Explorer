@@ -1,3 +1,4 @@
+import { DuplicateWorkspace } from './duplicates/DuplicateWorkspace';
 import { SearchWorkspace } from './search/SearchWorkspace';
 import { displayPath } from './features/file-format';
 import { SessionDirectory } from './shell/SessionDirectory';
@@ -218,20 +219,27 @@ export function App() {
           <strong>File Explorer</strong>
         </div>
         <nav aria-label="Workspaces">
-          {['Explorer', 'Gallery', 'Photography', 'Storage', 'Search', 'Activity', 'Settings'].map(
-            (name) => (
-              <button
-                key={name}
-                aria-current={workspace === name ? 'page' : undefined}
-                onClick={() => {
-                  setWorkspace(name);
-                  if (name === 'Storage') void controller.refreshVolumes();
-                }}
-              >
-                {name}
-              </button>
-            ),
-          )}
+          {[
+            'Explorer',
+            'Gallery',
+            'Photography',
+            'Storage',
+            'Duplicates',
+            'Search',
+            'Activity',
+            'Settings',
+          ].map((name) => (
+            <button
+              key={name}
+              aria-current={workspace === name ? 'page' : undefined}
+              onClick={() => {
+                setWorkspace(name);
+                if (name === 'Storage') void controller.refreshVolumes();
+              }}
+            >
+              {name}
+            </button>
+          ))}
         </nav>
       </header>
       <header className="tab-strip">
@@ -449,6 +457,11 @@ export function App() {
                   Check connection
                 </button>
               </div>
+            ) : workspace === 'Duplicates' ? (
+              <DuplicateWorkspace
+                key={JSON.stringify([active.id, active.panes[0].history[active.panes[0].cursor]])}
+                location={active.panes[0].history[active.panes[0].cursor]!}
+              />
             ) : workspace === 'Search' ? (
               <SearchWorkspace
                 key={active.id}

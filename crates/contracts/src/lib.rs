@@ -67,3 +67,5 @@ mod preview;
 pub use preview::*;
 mod search;
 pub use search::*;
+mod duplicates;
+pub use duplicates::*;

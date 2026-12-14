@@ -37,6 +37,18 @@ fn inspect(path: &Path) -> Result<FsMetadata> {
     Ok(meta)
 }
 impl Candidate {
+    pub fn snapshot(&self) -> Result<explorer_application::duplicates::File> {
+        Ok(explorer_application::duplicates::File {
+            path: self.entry.path.clone(),
+            id: self.meta.object_id.ok_or(DENIED)?,
+            parent: self.parent,
+            size: self.meta.logical_size.ok_or(DENIED)?,
+            modified: self.meta.modified.ok_or(DENIED)?,
+            created: self.meta.created,
+            links: self.meta.link_count,
+            read_only: self.meta.permissions.read_only,
+        })
+    }
     pub fn source(&self) -> Result<File> {
         let current = inspect(&self.path)?;
         if current.object_id != self.meta.object_id || current.modified != self.meta.modified {

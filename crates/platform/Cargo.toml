@@ -13,6 +13,7 @@ all = { level = "warn", priority = -1 }
 undocumented_unsafe_blocks = "deny"
 
 [dependencies]
+png = "=0.18.1"
 explorer-application.workspace = true
 unicode-normalization = "=0.1.26"
 notify = "=8.2.0"
@@ -29,7 +30,6 @@ libc = "=0.2.191"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 serde_json.workspace = true
-png = "=0.18.1"
 windows = { version = "=0.101.0", features = ["Data_Pdf", "Storage_Streams", "Graphics_Imaging", "Win32_Foundation", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging", "Win32_UI_Controls", "Win32_UI_Accessibility", "Win32_System_Com", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_Ole", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Registry", "Win32_System_SystemServices", "Win32_Storage_FileSystem", "Win32_Security", "Win32_Security_Authorization", "Win32_Graphics_Gdi", "Win32_Graphics_Imaging", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_Console"] }
 
 [[bin]]

@@ -1,5 +1,7 @@
 # File Explorer
 
+> Open **Duplicates** to compare copies in the current folder, review similar photographs and distinguish filename conflicts from hard links. Only a confirmed, revalidated exact copy can move to Trash. [Phase 18 guide and results](docs/PHASE18_VALIDATION.md).
+
 > Open **Search** in a folder and try `name:holiday ext:raf`. Use **Index settings and search syntax** to build a local index or enable document text. See the [Phase 17 guide and benchmarks](docs/PHASE17_VALIDATION.md).
 
 > Open **Storage** to analyze a mounted volume or the current folder, drill into the charts and compare saved scans. See the [Phase 16 guide and benchmark results](docs/PHASE16_VALIDATION.md).

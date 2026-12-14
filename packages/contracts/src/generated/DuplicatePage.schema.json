@@ -1,0 +1,66 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "DuplicatePage",
+  "type": "object",
+  "properties": {
+    "distance": {
+      "type": ["integer", "null"],
+      "format": "uint32",
+      "minimum": 0
+    },
+    "exact": { "type": "integer", "format": "uint", "minimum": 0 },
+    "group": { "type": "integer", "format": "uint", "minimum": 0 },
+    "hashed": { "type": "integer", "format": "uint", "minimum": 0 },
+    "links": { "type": "integer", "format": "uint", "minimum": 0 },
+    "members": { "type": "integer", "format": "uint", "minimum": 0 },
+    "name": { "type": "integer", "format": "uint", "minimum": 0 },
+    "pair": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/DuplicateItem" }
+    },
+    "proposal": { "type": ["string", "null"] },
+    "sampled": { "type": "integer", "format": "uint", "minimum": 0 },
+    "scan": { "type": "string" },
+    "similar": { "type": "integer", "format": "uint", "minimum": 0 },
+    "skipped": { "type": "integer", "format": "uint64", "minimum": 0 },
+    "trashed": { "type": "boolean" },
+    "visited": { "type": "integer", "format": "uint", "minimum": 0 }
+  },
+  "additionalProperties": false,
+  "required": [
+    "scan",
+    "visited",
+    "sampled",
+    "hashed",
+    "skipped",
+    "exact",
+    "similar",
+    "name",
+    "links",
+    "group",
+    "members",
+    "pair",
+    "trashed"
+  ],
+  "definitions": {
+    "DuplicateItem": {
+      "type": "object",
+      "properties": {
+        "bytes": { "type": "string" },
+        "dimensions": { "type": ["string", "null"] },
+        "excerpt": { "type": ["string", "null"] },
+        "index": { "type": "integer", "format": "uint", "minimum": 0 },
+        "links": {
+          "type": ["integer", "null"],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "modified": { "type": "integer", "format": "int64" },
+        "path": { "type": "string" },
+        "picture": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false,
+      "required": ["index", "path", "bytes", "modified"]
+    }
+  }
+}

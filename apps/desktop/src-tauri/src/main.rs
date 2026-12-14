@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod browsing;
+mod duplicates;
 mod jobs;
 mod monitoring;
 mod operations;
@@ -154,6 +155,7 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             );
         })
         .manage(std::sync::Arc::new(previews::Previews::default()))
+        .manage(std::sync::Arc::new(duplicates::Service::default()))
         .manage(shell::QuitBarrier::default())
         .manage(jobs)
         .manage(usage::UsageState::default())
@@ -182,6 +184,8 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         })
         .invoke_handler(tauri::generate_handler![
             browsing::browse_directory,
+            duplicates::duplicates,
+            duplicates::cancel_duplicates,
             search::file_search,
             search::cancel_search,
             previews::preview_request,

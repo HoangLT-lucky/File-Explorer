@@ -1,5 +1,7 @@
 # Security and privacy architecture
 
+> [Phase 18](PHASE18_VALIDATION.md) restricts Trash to an explicit single-copy proposal. It checks both identities and contents after confirmation. The final path-based native call retains a race against external changes. Photo hashes and matching names confer no write authority.
+
 > Phase 17 limits search to owned browse snapshots and checks identity and residency. Document text requires opt-in. Relative paths, terms and selected metadata remain in the local cache until removal or replacement. Saved and recent queries live in the webview profile. [Search restrictions and residual risks](PHASE17_VALIDATION.md).
 
 > [Phase 16](PHASE16_VALIDATION.md) · The analyzer uses metadata-only traversal under native permissions. Active-scan IDs constrain shell reveal. Local summaries include native roots and exclusion rules. The analyzer has no destructive operations.

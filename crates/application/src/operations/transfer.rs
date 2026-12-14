@@ -129,6 +129,7 @@ struct Transaction<'a> {
     id: &'a str,
     index: usize,
     links: Links,
+    before_trash: &'a dyn Fn() -> Result<()>,
 }
 impl Transaction<'_> {
     fn record(&mut self, phase: &str, paths: &[&Path]) -> Result<()> {
@@ -186,6 +187,7 @@ impl Transaction<'_> {
         if action == Action::Trash {
             let p = src.unwrap();
             self.record("trashing", &[p])?;
+            (self.before_trash)()?;
             item.check(n, c)?;
             if let Some(path) = n.trash(p)? {
                 self.record("trashed", &[p, &path])?;
@@ -291,13 +293,39 @@ impl Transaction<'_> {
 }
 impl Plan {
     pub fn execute(
-        mut self,
+        self,
         n: &dyn Native,
         j: &mut dyn Journal,
         id: &str,
         decisions: &[Decision],
         confirmed: bool,
         c: &Control,
+    ) -> Result<Vec<Receipt>> {
+        self.execute_inner(n, j, id, (decisions, confirmed), c, &|| Ok(()))
+    }
+    /// Run the comparison after journal writes, immediately before the final
+    /// plan stamp check and native Trash call.
+    pub fn execute_verified_trash(
+        self,
+        n: &dyn Native,
+        j: &mut dyn Journal,
+        id: &str,
+        c: &Control,
+        verify: &dyn Fn() -> Result<()>,
+    ) -> Result<Vec<Receipt>> {
+        if self.action != Action::Trash || self.items.len() != 1 {
+            return Err(changed());
+        }
+        self.execute_inner(n, j, id, (&[], false), c, verify)
+    }
+    fn execute_inner(
+        mut self,
+        n: &dyn Native,
+        j: &mut dyn Journal,
+        id: &str,
+        (decisions, confirmed): (&[Decision], bool),
+        c: &Control,
+        before_trash: &dyn Fn() -> Result<()>,
     ) -> Result<Vec<Receipt>> {
         if id.is_empty()
             || id.len() > 64
@@ -322,6 +350,7 @@ impl Plan {
         }
         c.start(total, self.items.len());
         let mut tx = Transaction {
+            before_trash,
             n,
             c,
             j,

@@ -1,5 +1,7 @@
 # Performance requirements and measurement plan
 
+> [Phase 18](PHASE18_VALIDATION.md) samples file ends before full hashing. Run `pnpm duplicates:bench` for the 128 MiB disposable corpus. One comparison pair crosses IPC at a time.
+
 > Run `pnpm search:bench` for independently timed 100k, 1M and 10M projections and catalog-backed refreshes. [Phase 17 results and methodology](PHASE17_VALIDATION.md).
 
 > [Phase 16](PHASE16_VALIDATION.md) · The release scanner processed 1.25 million real files in 8.91 seconds on a newly created local APFS tree. See the [raw results](benchmarks/phase16-usage.jsonl) for dataset sizes and process peak RSS.

@@ -1,5 +1,7 @@
 # Typed IPC contracts
 
+> [Phase 18](PHASE18_VALIDATION.md) adds `duplicates` with DuplicateRequest, stage updates and a DuplicatePage. Scan uses an owned snapshot. Compare selects two group indices. Trash consumes a single proposal with explicit TRASH confirmation. The thumbnail scheme serves PNGs. `cancel_duplicates` uses the window and original FoundationRequest ID.
+
 > Phase 17 adds `file_search` with generated SearchRequest and SearchPage contracts, a progressive SearchPage channel and a final page. `cancel_search` uses FoundationRequest with the original request ID. The local main or workspace window must own the snapshot and cancellation token. Modes are direct, native, indexed, refresh, rebuild and clear. Pages contain at most 50 hits. [Search behavior](PHASE17_VALIDATION.md).
 
 > [Phase 16](PHASE16_VALIDATION.md) · The local window capability permits storage_usage, storage_files, storage_history and storage_reveal. Usage requests carry optional scope rules, scan ID, focus and page offset. Views return up to 64 children, 96 grandchildren and 128 ranked folders. Reveal takes job and file IDs only. Byte totals are decimal strings with missing allocation and reclaim estimates represented by null.

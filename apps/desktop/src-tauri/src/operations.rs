@@ -86,6 +86,42 @@ impl Operations {
             state.windows.remove(owner);
         }
     }
+    pub(crate) fn trash_duplicate(
+        &self,
+        owner: &str,
+        path: PathBuf,
+        expected: ObjectId,
+        verify: &dyn Fn() -> Result<()>,
+    ) -> Result<()> {
+        let mut state = self.writer.try_lock().map_err(|_| invalid())?;
+        let mut journal = OperationJournal::open(&self.dir)?;
+        let protected = fs::canonicalize(&self.dir)?;
+        let native = NativePlatform::default();
+        let stat = fs::symlink_metadata(&path)?;
+        if !stat.is_file()
+            || native.identity(&path, &stat)? != expected
+            || path.starts_with(&protected)
+            || protected.starts_with(&path)
+        {
+            return Err(invalid());
+        }
+        let control = Control::default();
+        let plan = Plan::new(&native, Action::Trash, vec![(Some(path), None)], &control)?;
+        if !plan.matches_selection(&[expected], expected) {
+            return Err(invalid());
+        }
+        let token = format!(
+            "dup-{:x}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_err(Error::other)?
+                .as_nanos()
+        );
+        let receipts =
+            plan.execute_verified_trash(&native, &mut journal, &token, &control, verify)?;
+        state.windows.entry(owner.into()).or_default().undo = receipts;
+        Ok(())
+    }
     fn work(
         &self,
         owner: String,

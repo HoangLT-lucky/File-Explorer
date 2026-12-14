@@ -94,3 +94,12 @@ export function parseSearch(value: unknown): SearchPage {
   if (!validateSearch(value)) throw new Error('Invalid search response.');
   return value as SearchPage;
 }
+
+import type { DuplicatePage } from './generated/DuplicatePage';
+import { validateDuplicates } from './generated/validators.js';
+export type { DuplicatePage };
+export type { DuplicateRequest } from './generated/DuplicateRequest';
+export function parseDuplicates(value: unknown): DuplicatePage {
+  if (!validateDuplicates(value)) throw new Error('Invalid duplicate scan response.');
+  return value as DuplicatePage;
+}
