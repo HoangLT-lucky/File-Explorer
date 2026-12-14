@@ -18,12 +18,14 @@ const actions = [
   ['delete', 'Delete permanently'],
 ] as const;
 export function FileOperations({
+  provider,
   snapshot,
   total,
   selection,
   cache,
   refresh,
 }: {
+  provider?: import('@explorer/contracts').BrowsePage['provider'];
   snapshot: string;
   total: number;
   selection: Selection;
@@ -40,6 +42,13 @@ export function FileOperations({
   const [choices, setChoices] = useState<Record<number, ConflictDecision>>({});
   const [confirmation, setConfirmation] = useState('');
   const [dirty, setDirty] = useState(false);
+  function supported(key: string) {
+    if (!provider) return true;
+    if (key === 'copy') return provider.read;
+    if (key === 'cut' || key === 'rename') return provider.rename;
+    if (key === 'trash' || key === 'delete') return provider.delete;
+    return provider.write;
+  }
   const selected = indices.length > 0 && indices.length <= 256;
   async function run(action: string, selection = indices) {
     setBusy(action);
@@ -112,7 +121,7 @@ export function FileOperations({
         ref={dialog}
         onKeyDown={(e) => e.stopPropagation()}
         onCancel={(e) => {
-          if (busy) e.preventDefault();
+          if (busy === 'execute') e.preventDefault();
         }}
         onClose={() => {
           if (dirty) {
@@ -153,6 +162,7 @@ export function FileOperations({
               {response.paused ? 'Resume' : 'Pause'}
             </Button>
             <Button onClick={() => void fileOperation('cancel')}>Cancel operation</Button>
+            {busy !== 'execute' && <Button onClick={() => dialog.current?.close()}>Close</Button>}
           </div>
         ) : (
           <>
@@ -281,12 +291,18 @@ export function FileOperations({
                     ? 'Select at most 256 items.'
                     : indices.length + ' selected'}
                 </p>
+                {provider?.write === false && (
+                  <p>Read-only location. Copy files to a writable folder to edit them.</p>
+                )}
                 <div className="operation-actions">
                   {actions.map(([key, label], i) => (
                     <Button
                       key={key}
                       disabled={
-                        (i > 2 && !selected) || (key === 'link' && indices.length !== 1) || dirty
+                        !supported(key) ||
+                        (i > 2 && !selected) ||
+                        (key === 'link' && indices.length !== 1) ||
+                        dirty
                       }
                       onClick={() => begin(key)}
                     >

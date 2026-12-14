@@ -48,6 +48,7 @@ export function parseVolumes(value: unknown): ShellVolumes {
 import type { BrowsePage } from './generated/BrowsePage';
 import { validateBrowse } from './generated/validators.js';
 export type { BrowsePage };
+export type { DownloadRequest } from './generated/DownloadRequest';
 export type { BrowseRequest } from './generated/BrowseRequest';
 export function parseBrowse(value: unknown): BrowsePage {
   if (!validateBrowse(value)) throw new Error('Invalid directory response.');

@@ -422,3 +422,14 @@ export async function manageArchive(
   if (page.picture) page.picture = convertFileSrc(page.picture, 'thumbnail');
   return page;
 }
+
+export function downloadItem(snapshot: string, index: number, entryId: string) {
+  const payload: import('@explorer/contracts').DownloadRequest = {
+    ...request(),
+    snapshot,
+    index,
+    entryId,
+    confirmed: true,
+  };
+  return invoke<void>('download_item', { request: payload });
+}

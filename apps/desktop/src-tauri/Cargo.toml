@@ -12,6 +12,7 @@ workspace = true
 tauri-build.workspace = true
 
 [dependencies]
+tokio = { version = "=1.54.1", features = ["time"] }
 serde.workspace = true
 explorer-application.workspace = true
 explorer-contracts.workspace = true

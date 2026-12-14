@@ -91,6 +91,7 @@ pub async fn file_search(
         .map_err(|_| invalid())?
         .iter()
         .find(|r| r.owner == window.label() && r.id == id)
+        .filter(|r| r.provider.as_ref().is_none_or(|p| p.search))
         .and_then(|r| Some((r.path.clone(), r.identity?, Arc::downgrade(&r.search_watch))))
         .ok_or_else(|| api_error(AppError::Forbidden))?;
     let stop = Arc::new(AtomicBool::new(false));

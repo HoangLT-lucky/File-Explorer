@@ -13,7 +13,7 @@ fn object_id(metadata: &std::fs::Metadata) -> ObjectId {
 }
 
 #[cfg(target_os = "macos")]
-pub fn open_source(
+pub(crate) fn open_verified(
     parent: &Path,
     leaf: &Path,
     root: ObjectId,
@@ -60,7 +60,25 @@ pub fn open_source(
 }
 
 #[cfg(target_os = "windows")]
-pub use crate::windows::thumbnail::open_source;
+use crate::windows::thumbnail::open_source as open_verified;
+
+pub fn open_source(
+    parent: &Path,
+    leaf: &Path,
+    root: ObjectId,
+    expected: ObjectId,
+) -> io::Result<File> {
+    if leaf.file_name() != Some(leaf.as_os_str()) {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let path = parent.join(leaf);
+    crate::providers::require_local(&path)?;
+    let file = open_verified(parent, leaf, root, expected)?;
+    if !crate::filesystem::base_metadata(&path, &file.metadata()?).resident() {
+        return Err(io::ErrorKind::PermissionDenied.into());
+    }
+    Ok(file)
+}
 
 /// Derive the single permitted output from a broker-resolved photo name.
 pub fn create_sidecar(parent: &Path, photo: &Path, root: ObjectId) -> io::Result<File> {

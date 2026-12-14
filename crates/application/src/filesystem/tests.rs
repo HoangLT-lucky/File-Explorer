@@ -13,6 +13,7 @@ fn path(s: &str) -> NativePath {
 fn meta(kind: FileKind, size: u64) -> FsMetadata {
     FsMetadata {
         accessed: None,
+        syncing: false,
         cloud_placeholder: Knowledge::No,
         kind,
         logical_size: (kind != FileKind::Directory).then_some(size),
@@ -611,4 +612,49 @@ fn hundred_thousand_entry_navigation_sort_filter_and_release() {
         engine.release(scan.id);
         assert_eq!(engine.stats().reserved_bytes, 0);
     }
+}
+
+#[test]
+fn background_access_requires_positive_residency_and_stable_sync() {
+    let mut item = meta(FileKind::File, 4096);
+    assert!(item.resident());
+    item.syncing = true;
+    assert!(!item.resident());
+    item.syncing = false;
+    for value in [Knowledge::Yes, Knowledge::Unknown] {
+        item.cloud_placeholder = value;
+        assert!(!item.resident());
+    }
+    let provider = mock();
+    let info = provider.provider_info(&path("/root")).unwrap();
+    assert!(info.capabilities.list);
+    assert!(
+        !info.capabilities.preview && !info.capabilities.write && !info.capabilities.offline_access
+    );
+}
+
+#[test]
+fn root_lost_mid_scan_cannot_publish_a_snapshot_and_retry_recovers() {
+    struct Mount(AtomicUsize);
+    impl FilesystemProvider for Mount {
+        fn inspect(&self, _: &NativePath) -> PlatformResult<FsMetadata> {
+            match self.0.fetch_add(1, Ordering::AcqRel) {
+                1 => Err(error(PlatformErrorKind::Unavailable, "disconnect")),
+                _ => Ok(meta(FileKind::Directory, 0)),
+            }
+        }
+        fn read_directory(&self, _: &NativePath) -> PlatformResult<DirectoryStream> {
+            Ok(Box::new(std::iter::empty()))
+        }
+    }
+    let engine = FilesystemEngine::new(Arc::new(Mount(0.into())), Default::default()).unwrap();
+    let first = engine.start(path("/mount"), Default::default()).unwrap();
+    assert_eq!(
+        collect(&first).unwrap_err().kind,
+        PlatformErrorKind::Unavailable
+    );
+    assert!(engine.first_page(first.id, 1).is_err());
+    let retry = engine.start(path("/mount"), Default::default()).unwrap();
+    assert!(collect(&retry).is_ok());
+    assert!(engine.first_page(retry.id, 1).is_ok());
 }

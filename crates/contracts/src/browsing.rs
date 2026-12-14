@@ -40,10 +40,45 @@ pub struct BrowseEntry {
     #[serde(default)]
     pub permissions: Option<String>,
     pub error: Option<String>,
+    pub availability: Option<Availability>,
+}
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+pub enum Availability {
+    Local,
+    CloudOnly,
+    Syncing,
+    Unknown,
+}
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct StorageProvider {
+    pub label: String,
+    pub available: Option<String>,
+    pub read: bool,
+    pub write: bool,
+    pub rename: bool,
+    pub delete: bool,
+    pub list: bool,
+    pub watch: bool,
+    pub search: bool,
+    pub preview: bool,
+    pub available_space: bool,
+    pub offline_access: bool,
+}
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DownloadRequest {
+    pub version: u8,
+    pub request_id: String,
+    pub snapshot: String,
+    pub index: usize,
+    pub entry_id: String,
+    pub confirmed: bool,
 }
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BrowsePage {
+    pub provider: Option<StorageProvider>,
     pub snapshot: String,
     pub location: String,
     pub path: BrowsePath,

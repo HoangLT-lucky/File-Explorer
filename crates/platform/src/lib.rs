@@ -21,3 +21,5 @@ pub mod archives;
 pub mod preview;
 pub mod search;
 mod thumbnail_archive;
+
+pub mod providers;

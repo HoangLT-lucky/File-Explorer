@@ -15,9 +15,19 @@
   "additionalProperties": false,
   "required": ["jobId", "items", "offset", "total", "partial"],
   "definitions": {
+    "Availability": {
+      "type": "string",
+      "enum": ["Local", "CloudOnly", "Syncing", "Unknown"]
+    },
     "BrowseEntry": {
       "type": "object",
       "properties": {
+        "availability": {
+          "anyOf": [
+            { "$ref": "#/definitions/Availability" },
+            { "type": "null" }
+          ]
+        },
         "bytes": { "type": ["string", "null"] },
         "created": { "type": ["integer", "null"], "format": "int64" },
         "error": { "type": ["string", "null"] },

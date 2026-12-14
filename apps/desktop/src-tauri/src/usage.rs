@@ -301,6 +301,7 @@ pub async fn storage_files(
                         .filter(|_| meta.link_count == Some(1))
                         .map(|n| n.to_string()),
                     entry: BrowseEntry {
+                        availability: None,
                         id: format!("{}:{}", request.job_id, file.serial),
                         name: name.clone(),
                         path: super::browsing::encode(path),
@@ -402,7 +403,7 @@ pub async fn storage_reveal(
         let current = platform.inspect(&path).map_err(|_| invalid())?;
         if current.kind != explorer_application::filesystem::FileKind::File
             || current.object_id != expected
-            || current.cloud_placeholder != explorer_application::platform::Knowledge::No
+            || !current.resident()
         {
             return Err(invalid());
         }

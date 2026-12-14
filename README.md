@@ -1,5 +1,7 @@
 # File Explorer
 
+> Choose **Mounted drives** in Explorer for disks, shares and cloud providers. Select an online-only file and choose **Download…** to review it before downloading. [Phase 21 guide and validation](docs/PHASE21_VALIDATION.md).
+
 > Select a ZIP, TAR, TAR.GZ, GZIP or 7Z file in Explorer and choose **Archives** to browse, preview or extract. Select files and folders to create an archive. [Phase 20 guide, limits and results](docs/PHASE20_VALIDATION.md).
 
 > Open **Storage → Storage Overview** and choose **Scan for cleanup**. Review exact copies, filter by age or category, and preview an explicit selection before moving files to Trash. [Phase 19 guide and results](docs/PHASE19_VALIDATION.md).

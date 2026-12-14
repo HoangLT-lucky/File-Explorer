@@ -38,6 +38,9 @@ pub struct Decision {
     pub remaining: bool,
 }
 pub trait Native {
+    fn check_residency(&self, _path: &Path, _metadata: &fs::Metadata) -> Result<()> {
+        Ok(())
+    }
     fn identity(&self, path: &Path, metadata: &fs::Metadata) -> Result<ObjectId>;
     fn exclusive(&self, from: &Path, to: &Path) -> Result<()>;
     fn trash(&self, path: &Path) -> Result<Option<PathBuf>>;
@@ -109,6 +112,7 @@ fn stamp(n: &dyn Native, path: &Path) -> Result<Stamp> {
     if !(m.is_symlink() || m.is_file() || m.is_dir()) {
         return Err(invalid("Unsupported special file"));
     }
+    n.check_residency(path, &m)?;
     Ok(Stamp {
         id: n.identity(path, &m)?,
         kind: m.file_type(),

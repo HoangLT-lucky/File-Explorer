@@ -14,8 +14,13 @@ export type BrowsePath =
 export interface ShellVolumes {
   complete: boolean;
   labels: string[];
+  managed?: ManagedLocation[];
   unavailableCount: number;
   volumes?: VolumeView[];
+}
+export interface ManagedLocation {
+  label: string;
+  path: BrowsePath;
 }
 export interface VolumeView {
   available?: string | null;

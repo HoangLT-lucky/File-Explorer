@@ -48,12 +48,14 @@ function valid(v: unknown): v is ArchiveLimits {
 const suffix = /\.(tar\.gz|zip|tar|tgz|gz|gzip|7z)$/i;
 
 export function ArchiveDialog({
+  readOnly = false,
   snapshot,
   selection,
   total,
   cache,
   refresh,
 }: {
+  readOnly?: boolean;
   snapshot: string;
   selection: Selection;
   total: number;
@@ -89,7 +91,7 @@ export function ArchiveDialog({
     const file = list.length === 1 ? (cache.get(list[0]!)?.name ?? '') : '';
     setIndices(list);
     setSource(file);
-    setCreate(!suffix.test(file));
+    setCreate(!readOnly && !suffix.test(file));
     setName('Archive');
     setBoth(false);
     setError('');
@@ -195,6 +197,7 @@ export function ArchiveDialog({
                 </Button>
                 <Button
                   aria-pressed={create}
+                  disabled={readOnly}
                   onClick={() => {
                     setCreate(true);
                     setPassword('');
@@ -413,12 +416,12 @@ export function ArchiveDialog({
             <footer>
               {page ? (
                 <>
-                  <Button disabled={!name.trim()} onClick={() => extract(true)}>
+                  <Button disabled={readOnly || !name.trim()} onClick={() => extract(true)}>
                     Extract all
                   </Button>
                   <Button
                     variant="primary"
-                    disabled={!name.trim() || !paths.length}
+                    disabled={readOnly || !name.trim() || !paths.length}
                     onClick={() => extract(false)}
                   >
                     Extract selected
@@ -428,7 +431,10 @@ export function ArchiveDialog({
                 <Button
                   variant="primary"
                   disabled={
-                    !valid(limits) || !name.trim() || (format === 'Gzip' && indices.length !== 1)
+                    readOnly ||
+                    !valid(limits) ||
+                    !name.trim() ||
+                    (format === 'Gzip' && indices.length !== 1)
                   }
                   onClick={() =>
                     void run({

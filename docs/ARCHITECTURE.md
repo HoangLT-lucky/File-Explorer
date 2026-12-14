@@ -1,5 +1,7 @@
 # System architecture
 
+> [Phase 21](PHASE21_VALIDATION.md) extends the filesystem provider with location capabilities, managed roots and single-file download. See [ADR 0023](adr/0023-mounted-storage.md).
+
 > [Phase 20](PHASE20_VALIDATION.md) uses an application-owned read-only tree with implicit directories. Native streaming adapters and exclusive publication are described in [ADR 0022](adr/0022-archive-management.md).
 
 > [Phase 19](PHASE19_VALIDATION.md) combines disk summaries and cleanup review. A blocking folder scan shares admission with duplicate comparison. Rust owns classification, keeper and plan rules. [ADR 0021](adr/0021-storage-cleanup.md) explains the write boundary.

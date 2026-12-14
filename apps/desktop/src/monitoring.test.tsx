@@ -56,3 +56,96 @@ it('refreshes matching panes, ignores malformed and stale batches, and releases 
   expect(client.releaseDirectory).toHaveBeenCalledWith('2');
   expect(client.releaseDirectory).toHaveBeenCalledTimes(2);
 });
+
+it('shows a disconnected share and opens a fresh snapshot on reconnection', async () => {
+  let connected = true;
+  let id = 0;
+  const client = {
+    browseDirectory: vi.fn(async () => {
+      if (!connected)
+        throw { code: 'StorageUnavailable', message: 'Reconnect the share.', retryable: false };
+      return {
+        snapshot: String(++id),
+        location: '/Volumes/share',
+        path: { Unix: [47, 65] },
+        total: 0,
+        entries: [],
+        partial: false,
+        offset: 0,
+        errors: '0',
+      };
+    }),
+    loadVolumes: vi.fn(async () => ({
+      labels: [],
+      complete: connected,
+      unavailableCount: connected ? 0 : 1,
+    })),
+    releaseDirectory: vi.fn(async (_id: string) => {}),
+  };
+  const noop = () => {};
+  const view = render(
+    <NativeDirectory
+      location="/Volumes/share"
+      query=""
+      gallery={false}
+      client={client}
+      onRoot={noop}
+      onInspect={noop}
+      onQueue={noop}
+    />,
+  );
+  await view.findByText('This folder is empty');
+  connected = false;
+  act(() => directoryChanged(['1']));
+  await view.findByText('Reconnect the share.');
+  expect(client.releaseDirectory).toHaveBeenCalledWith('1');
+  connected = true;
+  act(() => volumesChanged());
+  await view.findByText('This folder is empty');
+  expect(id).toBe(2);
+  view.unmount();
+});
+
+it('lets navigation leave a stalled share and discards its late page', async () => {
+  const result = (snapshot: string) => ({
+    snapshot,
+    location: '/local',
+    path: { Unix: [47] },
+    total: 0,
+    entries: [],
+    offset: 0,
+    partial: false,
+    errors: '0',
+  });
+  let finish!: (page: ReturnType<typeof result>) => void;
+  const late = new Promise<ReturnType<typeof result>>((resolve) => {
+    finish = resolve;
+  });
+  const client = {
+    browseDirectory: vi.fn(async () => result('2')).mockReturnValueOnce(late),
+    loadVolumes: vi.fn(async () => ({ labels: [], complete: true, unavailableCount: 0 })),
+    releaseDirectory: vi.fn(async (_id: string) => {}),
+  };
+  const noop = () => {};
+  const view = render(
+    <NativeDirectory
+      location="/share"
+      query=""
+      gallery={false}
+      client={client}
+      onRoot={noop}
+      onInspect={noop}
+      onQueue={noop}
+    />,
+  );
+  await waitFor(() => expect(client.browseDirectory).toHaveBeenCalledTimes(1));
+  act(() => view.getByRole('button', { name: 'Home' }).click());
+  await view.findByText('This folder is empty');
+  await act(async () => {
+    finish(result('1'));
+    await late;
+  });
+  expect(client.releaseDirectory).toHaveBeenCalledWith('1');
+  expect(client.releaseDirectory).not.toHaveBeenCalledWith('2');
+  view.unmount();
+});

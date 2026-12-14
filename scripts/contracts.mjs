@@ -40,6 +40,7 @@ try {
     'UsageRequest',
     'UsageRevealRequest',
     'UsageView',
+    'DownloadRequest',
     'BrowseRequest',
     'BrowsePage',
     'ShellProbeRequest',

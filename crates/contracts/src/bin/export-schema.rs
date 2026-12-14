@@ -42,6 +42,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     write::<explorer_contracts::ShellState>(&dir, "ShellState")?;
     write::<explorer_contracts::SaveShellRequest>(&dir, "SaveShellRequest")?;
     write::<explorer_contracts::ShellProbeRequest>(&dir, "ShellProbeRequest")?;
+    write::<explorer_contracts::DownloadRequest>(&dir, "DownloadRequest")?;
     write::<explorer_contracts::ShellVolumes>(&dir, "ShellVolumes")?;
     write::<explorer_contracts::CleanupRequest>(&dir, "CleanupRequest")?;
     write::<explorer_contracts::CleanupPage>(&dir, "CleanupPage")?;

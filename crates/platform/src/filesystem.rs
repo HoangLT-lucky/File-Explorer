@@ -74,6 +74,7 @@ pub(crate) fn base_metadata(path: &Path, m: &Metadata) -> FsMetadata {
         created: timestamp(m.created()),
         modified: timestamp(m.modified()),
         accessed: timestamp(m.accessed()),
+        syncing: false,
         cloud_placeholder: cloud_placeholder(m),
         permissions: FilePermissions {
             read_only: m.permissions().readonly(),
@@ -90,9 +91,30 @@ pub(crate) fn base_metadata(path: &Path, m: &Metadata) -> FsMetadata {
     }
 }
 impl FilesystemProvider for NativePlatform {
+    fn provider_info(&self, root: &NativePath) -> PlatformResult<ProviderInfo> {
+        crate::providers::info(self, root)
+    }
+    fn managed_roots(&self) -> Vec<ManagedRoot> {
+        crate::providers::roots()
+    }
+    fn download(
+        &self,
+        root: &NativePath,
+        parent: ObjectId,
+        entry: &DirectoryEntry,
+    ) -> PlatformResult<()> {
+        crate::providers::download(self, root, parent, entry)
+    }
     fn read_directory(&self, root: &NativePath) -> PlatformResult<DirectoryStream> {
         let path = absolute(root)?;
-        if self.inspect(root)?.kind != FileKind::Directory {
+        let directory = self.inspect(root)?;
+        if !directory.resident() {
+            return Err(PlatformError::new(
+                PlatformErrorKind::Syncing,
+                "read_directory",
+            ));
+        }
+        if directory.kind != FileKind::Directory {
             return Err(PlatformError::new(
                 PlatformErrorKind::InvalidPath,
                 "read_directory",
@@ -114,7 +136,7 @@ impl FilesystemProvider for NativePlatform {
             let mut entry = item?;
             if let Ok(m) = &mut entry.metadata
                 && m.kind == FileKind::File
-                && m.cloud_placeholder == Knowledge::No
+                && m.resident()
                 && let Ok(name) = crate::to_path(&entry.name)
             {
                 super::macos::allocation_facts(&base.join(name), m);

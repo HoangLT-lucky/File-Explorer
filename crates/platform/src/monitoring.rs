@@ -56,7 +56,7 @@ fn scan(root: &Path) -> std::io::Result<Snapshot> {
     let meta = native
         .inspect(&crate::from_path(root))
         .map_err(std::io::Error::other)?;
-    if meta.kind != FileKind::Directory {
+    if meta.kind != FileKind::Directory || !meta.resident() {
         return Err(std::io::ErrorKind::NotADirectory.into());
     }
     let mut snapshot = Snapshot {

@@ -1,5 +1,6 @@
 /* Generated from Rust. Run pnpm contracts:generate. */
 
+export type Availability = "Local" | "CloudOnly" | "Syncing" | "Unknown";
 /**
  * Native code units are transported losslessly; labels must never be used as identity.
  */
@@ -28,6 +29,7 @@ export interface UsageFileView {
   usage: string;
 }
 export interface BrowseEntry {
+  availability?: Availability | null;
   bytes?: string | null;
   created?: number | null;
   error?: string | null;

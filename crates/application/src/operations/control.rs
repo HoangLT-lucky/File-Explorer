@@ -18,6 +18,7 @@ pub struct Progress {
 #[derive(Default)]
 struct State {
     progress: Progress,
+    activity: u64,
     started: Option<Instant>,
     paused_at: Option<Instant>,
 }
@@ -46,12 +47,18 @@ impl Control {
     pub fn progress(&self) -> Progress {
         self.0.lock().unwrap().progress
     }
+    /// Includes planning and verification, where transferred byte counts do not change.
+    pub fn activity(&self) -> (u64, bool) {
+        let state = self.0.lock().unwrap();
+        (state.activity, state.paused_at.is_some())
+    }
     pub fn checkpoint(&self) -> io::Result<()> {
         let mut s = self.0.lock().unwrap();
         while s.paused_at.is_some() && !s.progress.cancelled {
             s.progress.paused = true;
             s = self.1.wait(s).unwrap();
         }
+        s.activity = s.activity.wrapping_add(1);
         if s.progress.cancelled {
             return Err(io::Error::new(io::ErrorKind::Interrupted, "Cancelled"));
         }

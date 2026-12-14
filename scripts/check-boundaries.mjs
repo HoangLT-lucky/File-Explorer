@@ -44,6 +44,7 @@ const allowed = {
     'tempfile',
   ],
   'explorer-desktop': [
+    'tokio',
     'tempfile',
     'serde',
     'serde_json',

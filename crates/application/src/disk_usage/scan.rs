@@ -4,7 +4,7 @@ use crate::{
         DirectoryStream, FileKind, FilesystemProvider, ObjectId, Observation, path_bytes,
     },
     jobs::{JobContext, JobError, JobTask, Progress, Step},
-    platform::{Knowledge, PlatformError, PlatformErrorKind, PlatformResult},
+    platform::{PlatformError, PlatformErrorKind, PlatformResult},
 };
 use std::{
     cmp::Reverse,
@@ -101,7 +101,7 @@ impl Cursor {
             // Recheck queued directories before descending, including the selected root.
             let m = provider.inspect(path)?;
             if m.kind != FileKind::Directory
-                || m.cloud_placeholder != Knowledge::No
+                || !m.resident()
                 || (expected.is_some() && m.object_id != expected)
                 || (volume.is_some() && m.volume_id != volume)
             {
@@ -205,7 +205,7 @@ impl UsageScan {
         let name = display_name(&entry.name);
         let reason = if r.options.excludes(&name) {
             Some("Excluded names or protected content")
-        } else if meta.cloud_placeholder != Knowledge::No {
+        } else if !meta.resident() {
             Some("Cloud-only or unknown residency")
         } else if !matches!(meta.kind, FileKind::Directory | FileKind::File) {
             Some("Link, reparse point or special file")

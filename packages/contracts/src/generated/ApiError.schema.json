@@ -12,7 +12,19 @@
   "definitions": {
     "ErrorCode": {
       "type": "string",
-      "enum": ["InvalidRequest", "Forbidden", "Busy", "Cancelled", "Internal"]
+      "enum": [
+        "InvalidRequest",
+        "Forbidden",
+        "Busy",
+        "Cancelled",
+        "Internal",
+        "StorageUnavailable",
+        "TimedOut",
+        "ReadOnly",
+        "AuthenticationRequired",
+        "Unsupported",
+        "Syncing"
+      ]
     }
   }
 }

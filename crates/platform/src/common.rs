@@ -49,6 +49,33 @@ pub(crate) fn absolute(path: &NativePath) -> PlatformResult<PathBuf> {
 }
 pub(crate) fn io_error(error: std::io::Error, operation: &'static str) -> PlatformError {
     let kind = match error.kind() {
+        #[cfg(windows)]
+        _ if matches!(error.raw_os_error(), Some(86 | 1219 | 1244 | 1326 | 1909)) => {
+            PlatformErrorKind::AuthenticationRequired
+        }
+        #[cfg(windows)]
+        _ if matches!(
+            error.raw_os_error(),
+            Some(21 | 53 | 55 | 64 | 67 | 1167 | 1201 | 2250)
+        ) =>
+        {
+            PlatformErrorKind::Unavailable
+        }
+        #[cfg(windows)]
+        _ if matches!(error.raw_os_error(), Some(121 | 1460)) => PlatformErrorKind::TimedOut,
+        #[cfg(target_os = "macos")]
+        _ if matches!(error.raw_os_error(), Some(libc::EAUTH | libc::ENEEDAUTH)) => {
+            PlatformErrorKind::AuthenticationRequired
+        }
+        std::io::ErrorKind::TimedOut => PlatformErrorKind::TimedOut,
+        std::io::ErrorKind::ReadOnlyFilesystem => PlatformErrorKind::ReadOnly,
+        std::io::ErrorKind::Unsupported => PlatformErrorKind::Unsupported,
+        std::io::ErrorKind::NetworkDown
+        | std::io::ErrorKind::NetworkUnreachable
+        | std::io::ErrorKind::NotConnected
+        | std::io::ErrorKind::ConnectionReset
+        | std::io::ErrorKind::HostUnreachable
+        | std::io::ErrorKind::StaleNetworkFileHandle => PlatformErrorKind::Unavailable,
         std::io::ErrorKind::NotFound => PlatformErrorKind::NotFound,
         std::io::ErrorKind::PermissionDenied => PlatformErrorKind::PermissionDenied,
         _ => PlatformErrorKind::OsError,

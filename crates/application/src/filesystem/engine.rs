@@ -182,6 +182,9 @@ fn prune(state: &mut State) {
     state.snapshots.retain(|_, s| s.expires > now);
 }
 impl FilesystemEngine {
+    pub fn provider(&self) -> &dyn FilesystemProvider {
+        self.provider.as_ref()
+    }
     pub fn new(
         provider: Arc<dyn FilesystemProvider>,
         limits: EngineLimits,
@@ -713,16 +716,13 @@ fn scan(
     }
     send(job, batch)?;
     check_cancel(job)?;
-    match provider.inspect(&job.root) {
-        Ok(after) => {
-            summary.changed_during_scan =
-                if after.object_id != root.object_id || after.modified != root.modified {
-                    Knowledge::Yes
-                } else {
-                    Knowledge::Unknown
-                };
-        }
-        Err(e) => issue(&mut summary, e),
+    // Never hand out a new snapshot of a vanished or replaced mount.
+    let after = provider.inspect(&job.root)?;
+    if after.object_id != root.object_id || after.volume_id != root.volume_id {
+        return Err(error(PlatformErrorKind::Unavailable, "directory_changed"));
+    }
+    if after.modified != root.modified {
+        summary.changed_during_scan = Knowledge::Yes;
     }
     rows.sort_unstable_by(|a, b| compare(a, b, &job.options));
     check_cancel(job)?;

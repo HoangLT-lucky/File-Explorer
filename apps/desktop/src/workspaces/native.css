@@ -841,3 +841,26 @@
     margin-bottom: 6px;
   }
 }
+
+.storage-info {
+  max-width: min(420px, 90vw);
+  overflow-wrap: anywhere;
+}
+.storage-info dl > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--separator);
+}
+.storage-info dd {
+  color: var(--text-muted);
+}
+.storage-info button + button {
+  margin-inline-start: 8px;
+}
+.directory-pagination > button {
+  max-width: 100%;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}

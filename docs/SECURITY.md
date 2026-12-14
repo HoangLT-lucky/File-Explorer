@@ -1,5 +1,7 @@
 # Security and privacy architecture
 
+> [Phase 21](PHASE21_VALIDATION.md) checks residency before content opens and requires confirmation for one live snapshot entry. The OS manages credentials and cloud state. See [ADR 0023](adr/0023-mounted-storage.md).
+
 > [Phase 20](PHASE20_VALIDATION.md) checks portable names, link types, aliases, actual and declared bytes, ratio, nesting, count, time and member hashes. Each extraction publishes a new folder exclusively. See [ADR 0022](adr/0022-archive-management.md) for remaining risks.
 
 > [Phase 19](PHASE19_VALIDATION.md) limits cleanup to user-selected indices in an owned scan. Caches, directories and exact keepers are locked. The operation checks current metadata and stream contents before each native Trash call. The path-based race remains. No automatic removal or permanent fallback is available.

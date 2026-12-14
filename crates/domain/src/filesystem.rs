@@ -34,6 +34,7 @@ pub struct FsMetadata {
     pub modified: Option<Timestamp>,
     pub accessed: Option<Timestamp>,
     /// Cloud-only content must not be hydrated by background analysis.
+    pub syncing: bool,
     pub cloud_placeholder: Knowledge,
     pub permissions: FilePermissions,
     pub hidden: bool,
@@ -41,4 +42,39 @@ pub struct FsMetadata {
     pub application_bundle: Knowledge,
     pub object_id: Option<ObjectId>,
     pub volume_id: Option<u64>,
+}
+
+impl FsMetadata {
+    pub fn resident(&self) -> bool {
+        self.cloud_placeholder == Knowledge::No && !self.syncing
+    }
+}
+
+/// Support at a location. Effective access is always decided by the OS at use time.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ProviderCapabilities {
+    pub read: bool,
+    pub write: bool,
+    pub rename: bool,
+    pub delete: bool,
+    pub list: bool,
+    pub watch: bool,
+    pub search: bool,
+    pub preview: bool,
+    pub available_space: bool,
+    /// Can work with resident items without a network connection.
+    pub offline_access: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct ProviderInfo {
+    pub label: String,
+    pub capabilities: ProviderCapabilities,
+    pub available: Option<u64>,
+}
+
+#[derive(Clone, Debug)]
+pub struct ManagedRoot {
+    pub label: String,
+    pub path: crate::platform::NativePath,
 }

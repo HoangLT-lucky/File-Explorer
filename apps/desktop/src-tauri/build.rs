@@ -20,6 +20,7 @@ fn main() {
             "cancel_thumbnail",
             "cancel_browse",
             "release_browse",
+            "download_item",
             "shell_volumes",
             "shell_probe",
             "shell_restore",

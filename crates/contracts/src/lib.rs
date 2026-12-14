@@ -26,6 +26,12 @@ pub enum ErrorCode {
     Busy,
     Cancelled,
     Internal,
+    StorageUnavailable,
+    TimedOut,
+    ReadOnly,
+    AuthenticationRequired,
+    Unsupported,
+    Syncing,
 }
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

@@ -229,6 +229,22 @@ impl Operations {
                 .find(|r| r.id == id && r.owner == owner)
                 .map(|r| (r.path.clone(), r.identity))
                 .ok_or_else(invalid)?;
+            let info = engine
+                .provider()
+                .provider_info(&root)
+                .map_err(Error::other)?;
+            let caps = info.capabilities;
+            let allowed = match r.action.as_str() {
+                "copy" => caps.read,
+                "cut" | "rename" => caps.rename,
+                "delete" | "trash" => caps.delete,
+                _ => caps.write,
+            };
+            if !allowed {
+                return Err(Error::other(
+                    "Read-only volume or unsupported operation. Choose another destination.",
+                ));
+            }
             let root = fs::canonicalize(to_path(&root).map_err(|_| invalid())?)?;
             if Some(n.identity(&root, &fs::symlink_metadata(&root)?)?) != root_id {
                 return Err(invalid());
@@ -401,7 +417,8 @@ pub async fn file_operation(
         cache.inner().clone(),
         engine.inner().clone(),
     );
-    tauri::async_runtime::spawn_blocking(move || {
+    let monitor = c.clone();
+    let mut worker = tauri::async_runtime::spawn_blocking(move || {
         struct Reset(Arc<Operations>);
         impl Drop for Reset {
             fn drop(&mut self) {
@@ -411,9 +428,21 @@ pub async fn file_operation(
         let _reset = Reset(ops.clone());
         ops.work(owner, request, &cache, &engine, &c)
             .map_err(|e| format!("{:?} · {e}", e.kind()))
-    })
-    .await
-    .map_err(|_| "File worker stopped".to_owned())?
+    });
+    let mut last = 0;
+    loop {
+        match tokio::time::timeout(std::time::Duration::from_secs(60), &mut worker).await {
+            Ok(result) => return result.map_err(|_| "File worker stopped".to_owned())?,
+            Err(_) => {
+                let (activity, paused) = monitor.activity();
+                if activity == last && !paused {
+                    monitor.cancel();
+                    return Err("Storage stopped responding. Cancellation requested. Check the journal before retrying.".into());
+                }
+                last = activity;
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -443,6 +472,7 @@ mod tests {
             }
             scan.completion().unwrap().unwrap();
             cache.0.lock().unwrap().push_back(BrowseRoot {
+                provider: None,
                 search_watch: Default::default(),
                 lease: Default::default(),
                 id: scan.id,

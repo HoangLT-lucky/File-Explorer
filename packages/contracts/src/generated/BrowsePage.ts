@@ -1,5 +1,6 @@
 /* Generated from Rust. Run pnpm contracts:generate. */
 
+export type Availability = "Local" | "CloudOnly" | "Syncing" | "Unknown";
 /**
  * Native code units are transported losslessly; labels must never be used as identity.
  */
@@ -19,10 +20,12 @@ export interface BrowsePage {
   parent?: BrowsePath | null;
   partial: boolean;
   path: BrowsePath;
+  provider?: StorageProvider | null;
   snapshot: string;
   total: number;
 }
 export interface BrowseEntry {
+  availability?: Availability | null;
   bytes?: string | null;
   created?: number | null;
   error?: string | null;
@@ -33,4 +36,18 @@ export interface BrowseEntry {
   path: BrowsePath;
   permissions?: string | null;
   readOnly?: boolean | null;
+}
+export interface StorageProvider {
+  available?: string | null;
+  availableSpace: boolean;
+  delete: boolean;
+  label: string;
+  list: boolean;
+  offlineAccess: boolean;
+  preview: boolean;
+  read: boolean;
+  rename: boolean;
+  search: boolean;
+  watch: boolean;
+  write: boolean;
 }

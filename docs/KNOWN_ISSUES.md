@@ -1,5 +1,7 @@
 # Architectural risks, limitations and decision gates
 
+> [Phase 21](PHASE21_VALIDATION.md) depends on provider residency signals. Slow OS calls can outlast deadlines. Live cloud accounts, physical removal, network outages and native Windows still need qualification.
+
 > [Phase 20](PHASE20_VALIDATION.md) reads all members for each preview or extraction. Classic ZIP, single-stream GZIP and a restricted TAR and 7Z subset are supported. Recovery of interrupted staging and native Windows qualification remain open.
 
 > [Phase 19](PHASE19_VALIDATION.md) limits each cleanup scan to one folder and 100,000 records. Cleanup skips protected cache stores. Batch moves can partially succeed. Recheck Trash after interruption. Allocation estimates cannot predict retained blocks or snapshots.

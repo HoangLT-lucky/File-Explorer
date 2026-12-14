@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "DownloadRequest",
+  "type": "object",
+  "properties": {
+    "confirmed": { "type": "boolean" },
+    "entryId": { "type": "string" },
+    "index": { "type": "integer", "format": "uint", "minimum": 0 },
+    "requestId": { "type": "string" },
+    "snapshot": { "type": "string" },
+    "version": {
+      "type": "integer",
+      "format": "uint8",
+      "maximum": 255,
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "requestId",
+    "snapshot",
+    "index",
+    "entryId",
+    "confirmed"
+  ]
+}

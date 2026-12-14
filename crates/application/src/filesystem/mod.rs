@@ -11,6 +11,29 @@ pub struct Observation {
 }
 pub type DirectoryStream = Box<dyn Iterator<Item = PlatformResult<Observation>> + Send>;
 pub trait FilesystemProvider: Send + Sync + 'static {
+    /// Conservative defaults for a metadata-only backend.
+    fn provider_info(&self, _root: &NativePath) -> PlatformResult<ProviderInfo> {
+        Ok(ProviderInfo {
+            label: "Filesystem".into(),
+            capabilities: ProviderCapabilities {
+                list: true,
+                ..Default::default()
+            },
+            available: None,
+        })
+    }
+    fn managed_roots(&self) -> Vec<ManagedRoot> {
+        vec![]
+    }
+    /// Explicit single-item consent only. Never called by a scanner.
+    fn download(
+        &self,
+        _root: &NativePath,
+        _parent: ObjectId,
+        _entry: &DirectoryEntry,
+    ) -> PlatformResult<()> {
+        Err(error(PlatformErrorKind::Unsupported, "download"))
+    }
     /// Must not recursively follow links or open child directories.
     fn read_directory(&self, root: &NativePath) -> PlatformResult<DirectoryStream>;
     /// Optional additional allocation facts only needed by disk analysis.

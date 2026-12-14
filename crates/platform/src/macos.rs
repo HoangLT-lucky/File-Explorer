@@ -203,20 +203,7 @@ impl VolumeProvider for MacPlatform {
                     continue;
                 }
             };
-            // SAFETY: immutable Foundation resource-key constants.
-            let kind = unsafe {
-                if property(&url, NSURLVolumeIsLocalKey) == Knowledge::No {
-                    VolumeKind::Network
-                } else if property(&url, NSURLVolumeIsRemovableKey) == Knowledge::Yes {
-                    VolumeKind::Removable
-                } else {
-                    match property(&url, NSURLVolumeIsInternalKey) {
-                        Knowledge::Yes => VolumeKind::Internal,
-                        Knowledge::No => VolumeKind::External,
-                        _ => VolumeKind::Unknown,
-                    }
-                }
-            };
+            let kind = volume_kind(&url);
             snapshot.volumes.push(Volume {
                 mount: path,
                 label: url.lastPathComponent().map(|s| s.to_string()),
@@ -490,7 +477,29 @@ pub(super) fn filesystem_metadata(
     });
     info.volume_id = Some(m.dev());
     info.hidden |= std::os::macos::fs::MetadataExt::st_flags(m) & libc::UF_HIDDEN != 0;
-    if info.kind == FileKind::Directory {
+    if info.kind == FileKind::File && managed(local).is_some() {
+        objc2::rc::autoreleasepool(|_| {
+            if let Ok(url) = file_url(path) {
+                // SAFETY: metadata-only Foundation resource keys.
+                unsafe {
+                    info.syncing = property(&url, NSURLUbiquitousItemIsDownloadingKey)
+                        == Knowledge::Yes
+                        || property(&url, NSURLUbiquitousItemIsUploadingKey) == Knowledge::Yes;
+                    let key = NSURLUbiquitousItemDownloadingStatusKey;
+                    if url
+                        .resourceValuesForKeys_error(&NSArray::from_slice(&[key]))
+                        .ok()
+                        .and_then(|d| d.objectForKey(key))
+                        .and_then(|v| v.downcast::<NSString>().ok())
+                        .is_some_and(|v| &*v == NSURLUbiquitousItemDownloadingStatusNotDownloaded)
+                    {
+                        info.cloud_placeholder = Knowledge::Yes;
+                    }
+                }
+            }
+        });
+    }
+    if info.kind == FileKind::Directory && info.resident() {
         // Keep Foundation autoreleased resource-query objects bounded during long worker scans.
         objc2::rc::autoreleasepool(|_| {
             if let Ok(url) = file_url(path) {
@@ -512,8 +521,24 @@ fn operation_path(p: &std::path::Path) -> std::io::Result<CString> {
     Ok(CString::new(p.as_os_str().as_bytes())?)
 }
 impl explorer_application::operations::Native for MacPlatform {
+    fn check_residency(
+        &self,
+        path: &std::path::Path,
+        metadata: &std::fs::Metadata,
+    ) -> std::io::Result<()> {
+        if !filesystem_metadata(&from_path(path), path, metadata)
+            .map_err(std::io::Error::other)?
+            .resident()
+        {
+            return Err(std::io::Error::other(
+                "Download cloud-only items in Explorer or wait for sync, then refresh.",
+            ));
+        }
+        Ok(())
+    }
     fn open_read(&self, p: &std::path::Path) -> std::io::Result<std::fs::File> {
         use std::os::unix::fs::OpenOptionsExt;
+        crate::providers::require_local(p)?;
         std::fs::OpenOptions::new()
             .read(true)
             .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
@@ -642,5 +667,82 @@ pub(super) fn allocation_facts(
     // EF_SHARES_ALL_BLOCKS (sys/stat.h). Possible sharing alone is insufficient.
     if read(ATTR_CMNEXT_EXT_FLAGS).is_some_and(|flags| flags & 0x40 != 0) {
         info.clone_id = id.filter(|v| *v != 0);
+    }
+}
+
+// Darwin sys/resource.h. Default deny applies to all workers and their decoders.
+// Only an isolated, short-lived download thread opts in. Never reuse it for a scan.
+pub(super) fn materialization_policy(authorized_thread: bool) -> std::io::Result<()> {
+    unsafe extern "C" {
+        fn setiopolicy_np(iotype: i32, scope: i32, policy: i32) -> i32;
+    }
+    let (scope, policy) = if authorized_thread { (1, 2) } else { (0, 1) };
+    // SAFETY: integer constants for VFS_MATERIALIZE_DATALESS_FILES and process/thread policy.
+    if unsafe { setiopolicy_np(3, scope, policy) } != 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+pub(super) fn download(
+    parent: &std::path::Path,
+    leaf: &std::path::Path,
+    root: explorer_application::filesystem::ObjectId,
+    id: explorer_application::filesystem::ObjectId,
+) -> std::io::Result<()> {
+    std::thread::scope(|scope| {
+        std::thread::Builder::new()
+            .name("authorized-download".into())
+            .spawn_scoped(scope, || {
+                materialization_policy(true)?;
+                let mut file = crate::thumbnail::open_verified(parent, leaf, root, id)?;
+                std::io::copy(&mut file, &mut std::io::sink())?;
+                Ok(())
+            })?
+            .join()
+            .map_err(|_| std::io::Error::other("Download worker stopped"))?
+    })
+}
+
+fn managed(path: &std::path::Path) -> Option<String> {
+    static LIBRARY: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+    let library = LIBRARY.get_or_init(|| std::env::home_dir().unwrap_or_default().join("Library"));
+    let rel = path.strip_prefix(library).ok()?;
+    if rel.starts_with("Mobile Documents") {
+        return Some("iCloud Drive".into());
+    }
+    Some(
+        rel.strip_prefix("CloudStorage")
+            .ok()?
+            .components()
+            .next()?
+            .as_os_str()
+            .to_string_lossy()
+            .into_owned(),
+    )
+}
+
+pub(super) fn location(path: &NativePath, local: &std::path::Path) -> (VolumeKind, Option<String>) {
+    let managed = managed(local);
+    let Ok(url) = file_url(path) else {
+        return (VolumeKind::Unknown, managed);
+    };
+    (volume_kind(&url), managed)
+}
+
+fn volume_kind(url: &NSURL) -> VolumeKind {
+    // SAFETY: immutable Foundation resource-key constants.
+    unsafe {
+        if property(url, NSURLVolumeIsLocalKey) == Knowledge::No {
+            VolumeKind::Network
+        } else if property(url, NSURLVolumeIsRemovableKey) == Knowledge::Yes {
+            VolumeKind::Removable
+        } else {
+            match property(url, NSURLVolumeIsInternalKey) {
+                Knowledge::Yes => VolumeKind::Internal,
+                Knowledge::No => VolumeKind::External,
+                _ => VolumeKind::Unknown,
+            }
+        }
     }
 }

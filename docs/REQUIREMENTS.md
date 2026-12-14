@@ -1,5 +1,7 @@
 # Product requirements
 
+> [Phase 21](PHASE21_VALIDATION.md) covers native storage, mounted shares and OS-managed sync roots. Content download requires per-file consent. Credentials and sync remain under OS control.
+
 > [Phase 20](PHASE20_VALIDATION.md) extends FR-14 with read-only ZIP, TAR, TAR.GZ, GZIP and supported 7Z workflows. New formats require licensing review. No archive member is executed.
 
 > [Phase 19](PHASE19_VALIDATION.md) implements FR-13 with 13 overlapping categories, file age filters, cautious estimates, explicit selection previews and journaled Trash. Protected locations stay outside the cleanup scan.

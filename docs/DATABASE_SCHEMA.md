@@ -1,5 +1,7 @@
 # Database and cache architecture — Phase 05
 
+> [Phase 21](PHASE21_VALIDATION.md) adds no tables or migrations. Snapshot capabilities, residency and confirmation are transient. Existing navigation history can retain mounted and cloud paths.
+
 > [Phase 20](PHASE20_VALIDATION.md) adds no database tables or migrations. The webview stores numeric archive limits locally. The native catalog is ephemeral. Archive output has no journal replay or undo.
 
 > [Phase 19](PHASE19_VALIDATION.md) reuses the operation journal. Transactions prefixed with `cleanup-` record one file each. The history view joins the initial path and latest phase for 100 attempts. Existing retention applies. Scans, plans and hashes stay in native memory. The existing `storage:excluded` setting supplies exclusions.

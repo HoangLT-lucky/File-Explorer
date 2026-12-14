@@ -1,4 +1,5 @@
 //! Bounded snapshot bridge to the existing filesystem engine. No synthetic fallback.
+use crate::providers::{bounded, describe, failure};
 use explorer_application::{
     AppError,
     filesystem::{DirectoryOptions, FilesystemEngine, SortField},
@@ -10,7 +11,7 @@ use std::{
     collections::{HashMap, VecDeque},
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, AtomicUsize, Ordering},
+        atomic::{AtomicBool, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -21,13 +22,47 @@ pub struct BrowseRoot {
     pub id: u64,
     pub owner: String,
     pub path: NativePath,
+    pub provider: Option<explorer_contracts::StorageProvider>,
     pub identity: Option<explorer_application::filesystem::ObjectId>,
 }
 #[derive(Default)]
 pub struct BrowseState(
     pub Mutex<VecDeque<BrowseRoot>>,
-    Mutex<HashMap<String, Arc<AtomicBool>>>,
+    Mutex<HashMap<(String, String), Pending>>,
 );
+
+struct Pending {
+    cancelled: Arc<AtomicBool>,
+    paging: bool,
+}
+
+impl BrowseState {
+    fn admit(&self, key: (String, String), paging: bool) -> Result<Arc<AtomicBool>, ApiError> {
+        let mut jobs = self.1.lock().map_err(|_| invalid())?;
+        let class = jobs.values().filter(|job| job.paging == paging);
+        // Keep two slots for returning to healthy storage while cancelled syscalls drain.
+        // In-memory page requests have a separate bound and never wait for filesystem slots.
+        if jobs.contains_key(&key)
+            || class.clone().count() >= 4
+            || (!paging
+                && class
+                    .filter(|job| !job.cancelled.load(Ordering::Acquire))
+                    .count()
+                    >= 2)
+        {
+            return Err(super::api_error(AppError::Busy));
+        }
+        let cancelled = Arc::new(AtomicBool::new(false));
+        jobs.insert(
+            key,
+            Pending {
+                cancelled: cancelled.clone(),
+                paging,
+            },
+        );
+        Ok(cancelled)
+    }
+}
 
 #[tauri::command]
 pub fn cancel_browse(
@@ -41,14 +76,14 @@ pub fn cancel_browse(
         .1
         .lock()
         .map_err(|_| invalid())?
-        .get(&request.request_id)
+        .get(&(window.label().to_owned(), request.request_id))
     {
-        token.store(true, Ordering::Release);
+        token.cancelled.store(true, Ordering::Release);
     }
     Ok(())
 }
 #[tauri::command]
-pub fn release_browse(
+pub async fn release_browse(
     window: WebviewWindow,
     engine: State<'_, Arc<FilesystemEngine>>,
     cache: State<'_, Arc<BrowseState>>,
@@ -57,13 +92,21 @@ pub fn release_browse(
     validate_request(window.label(), request.version, &request.request_id)
         .map_err(super::api_error)?;
     let id = request.request_id.parse::<u64>().map_err(|_| invalid())?;
-    let mut roots = cache.0.lock().map_err(|_| invalid())?;
-    if let Some(index) = roots
-        .iter()
-        .position(|r| r.id == id && r.owner == window.label())
-    {
-        roots.remove(index);
-        engine.release(id);
+    let removed = {
+        let mut roots = cache.0.lock().map_err(|_| invalid())?;
+        roots
+            .iter()
+            .position(|r| r.id == id && r.owner == window.label())
+            .and_then(|i| roots.remove(i))
+    };
+    if let Some(root) = removed {
+        let engine = engine.inner().clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            engine.release(id);
+            drop(root);
+        })
+        .await
+        .map_err(|_| super::api_error(AppError::Internal))?;
     }
     Ok(())
 }
@@ -111,47 +154,33 @@ pub async fn browse_directory(
         "extension" => Some(SortField::Extension),
         _ => return Err(invalid()),
     };
-    static ACTIVE: AtomicUsize = AtomicUsize::new(0);
-    if ACTIVE
-        .try_update(Ordering::AcqRel, Ordering::Acquire, |n| {
-            (n < 2).then_some(n + 1)
-        })
-        .is_err()
-    {
-        return Err(super::api_error(AppError::Busy));
-    }
     let registry = registry.inner().clone();
     let owner = window.label().to_owned();
     let engine = engine.inner().clone();
     let cache = cache.inner().clone();
-    let token = Arc::new(AtomicBool::new(false));
-    cache
-        .1
-        .lock()
-        .map_err(|_| invalid())?
-        .insert(request.request_id.clone(), token.clone());
-    tauri::async_runtime::spawn_blocking(move || {
-        struct Guard(Arc<BrowseState>, String);
+    let key = (owner.clone(), request.request_id.clone());
+    let token = cache.admit(key.clone(), request.snapshot.is_some())?;
+    bounded(Duration::from_secs(30), token.clone(), move || {
+        struct Guard(Arc<BrowseState>, (String, String));
         impl Drop for Guard {
             fn drop(&mut self) {
                 if let Ok(mut requests) = self.0.1.lock() {
                     requests.remove(&self.1);
                 }
-                ACTIVE.fetch_sub(1, Ordering::AcqRel);
             }
         }
-        let _guard = Guard(cache.clone(), request.request_id.clone());
-        let (id, root) = if let Some(snapshot) = request.snapshot {
+        let _guard = Guard(cache.clone(), key);
+        let (id, root, provider) = if let Some(snapshot) = request.snapshot {
             let id = snapshot.parse::<u64>().map_err(|_| invalid())?;
-            let root = cache
+            let (root, provider) = cache
                 .0
                 .lock()
                 .map_err(|_| invalid())?
                 .iter()
                 .find(|r| r.id == id && r.owner == owner)
-                .map(|r| r.path.clone())
+                .map(|r| (r.path.clone(), r.provider.clone()))
                 .ok_or_else(invalid)?;
-            (id, root)
+            (id, root, provider)
         } else {
             let root = if let Some(path) = request.path {
                 decode(path)
@@ -178,22 +207,32 @@ pub async fn browse_directory(
             if !native.is_absolute() || native.as_os_str().len() > 65536 {
                 return Err(invalid());
             }
-            use explorer_application::operations::Native;
-            let identity = std::fs::symlink_metadata(&native)
-                .and_then(|m| explorer_platform::NativePlatform::default().identity(&native, &m))
-                .ok();
-            use explorer_application::filesystem::{FileKind, FilesystemProvider};
-            if explorer_platform::NativePlatform::default()
-                .inspect(&root)
-                .map_err(|_| invalid())?
-                .kind
-                != FileKind::Directory
-            {
-                return Err(invalid());
+            use explorer_application::platform::{PlatformError, PlatformErrorKind};
+            let backend = engine.provider();
+            let info = backend.provider_info(&root).map_err(failure)?;
+            if !info.capabilities.list {
+                let kind = if !backend.inspect(&root).map_err(failure)?.resident() {
+                    PlatformErrorKind::Syncing
+                } else {
+                    PlatformErrorKind::Unsupported
+                };
+                return Err(failure(PlatformError::new(kind, "list")));
             }
-            let lease = registry
-                .register(&native)
-                .ok_or_else(|| super::api_error(AppError::Busy))?;
+            let identity = backend.inspect(&root).map_err(failure)?.object_id;
+            if token.load(Ordering::Acquire) {
+                return Err(super::api_error(AppError::Cancelled));
+            }
+            let lease = if info.capabilities.watch {
+                registry
+                    .register(&native)
+                    .ok_or_else(|| super::api_error(AppError::Busy))?
+            } else {
+                Default::default()
+            };
+            let provider = Some(describe(info));
+            if token.load(Ordering::Acquire) {
+                return Err(super::api_error(AppError::Cancelled));
+            }
             let scan = engine
                 .start(
                     root.clone(),
@@ -213,7 +252,15 @@ pub async fn browse_directory(
             loop {
                 let _ = scan.recv_timeout(Duration::from_millis(50));
                 if let Some(result) = scan.completion() {
-                    result.map_err(|_| super::api_error(AppError::Internal))?;
+                    let summary = result.map_err(failure)?;
+                    if summary.root_metadata.object_id != identity || token.load(Ordering::Acquire)
+                    {
+                        engine.release(scan.id);
+                        return Err(failure(PlatformError::new(
+                            PlatformErrorKind::Unavailable,
+                            "list",
+                        )));
+                    }
                     break;
                 }
                 if token.load(Ordering::Acquire) || Instant::now() > deadline {
@@ -223,12 +270,13 @@ pub async fn browse_directory(
             }
             let id = scan.id;
             let mut entries = cache.0.lock().map_err(|_| invalid())?;
-            while entries.len() >= 4 {
-                if let Some(old) = entries.pop_front() {
-                    engine.release(old.id);
-                }
-            }
+            let retired = if entries.len() >= 4 {
+                entries.pop_front()
+            } else {
+                None
+            };
             entries.push_back(BrowseRoot {
+                provider: provider.clone(),
                 search_watch: Default::default(),
                 lease,
                 id,
@@ -236,7 +284,13 @@ pub async fn browse_directory(
                 path: root.clone(),
                 identity,
             });
-            (id, root)
+            drop(entries);
+            if let Some(old) = retired {
+                engine.release(old.id);
+                // Watcher teardown may wait for a provider. Never hold the roots lock here.
+                drop(old);
+            }
+            (id, root, provider)
         };
         let page = engine
             .page_at(id, request.offset, 256)
@@ -254,6 +308,16 @@ pub async fn browse_directory(
                     .unwrap_or_else(|_| encode(root.clone()));
                 let meta = entry.metadata.as_ref().ok();
                 BrowseEntry {
+                    availability: Some({
+                        use explorer_application::platform::Knowledge;
+                        use explorer_contracts::Availability::*;
+                        match meta {
+                            Some(m) if m.syncing => Syncing,
+                            Some(m) if m.cloud_placeholder == Knowledge::Yes => CloudOnly,
+                            Some(m) if m.resident() => Local,
+                            _ => Unknown,
+                        }
+                    }),
                     id: format!("{}:{}", id, entry.id.ordinal),
                     name,
                     path: child,
@@ -272,6 +336,7 @@ pub async fn browse_directory(
             })
             .collect();
         Ok(BrowsePage {
+            provider,
             snapshot: id.to_string(),
             location: native.to_string_lossy().into_owned(),
             path: encode(root),
@@ -287,5 +352,25 @@ pub async fn browse_directory(
         })
     })
     .await
-    .map_err(|_| super::api_error(AppError::Internal))?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn timed_out_mounts_leave_room_for_home_and_cached_pages() {
+        let cache = BrowseState::default();
+        let key = |name: &str| ("main".to_owned(), name.to_owned());
+        let a = cache.admit(key("a"), false).unwrap();
+        let b = cache.admit(key("b"), false).unwrap();
+        assert!(cache.admit(key("home"), false).is_err());
+        assert!(cache.admit(key("page"), true).is_ok());
+        a.store(true, Ordering::Release);
+        b.store(true, Ordering::Release);
+        assert!(cache.admit(key("home"), false).is_ok());
+        let c = cache.admit(key("c"), false).unwrap();
+        c.store(true, Ordering::Release);
+        assert!(cache.admit(key("d"), false).is_err());
+    }
 }

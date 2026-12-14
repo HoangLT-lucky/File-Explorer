@@ -376,53 +376,68 @@ pub async fn shell_volumes(
     if BUSY.swap(true, Ordering::AcqRel) {
         return Err(super::api_error(AppError::Busy));
     }
-    tauri::async_runtime::spawn_blocking(move || {
-        struct Guard;
-        impl Drop for Guard {
-            fn drop(&mut self) {
-                BUSY.store(false, Ordering::Release);
-            }
-        }
-        let _guard = Guard;
-        let snapshot = explorer_platform::NativePlatform::default()
-            .volumes()
-            .map_err(|_| super::api_error(AppError::Internal))?;
-        let complete = snapshot.complete && snapshot.volumes.len() <= 256;
-        let provider = explorer_platform::NativePlatform::default();
-        let volumes: Vec<_> = snapshot
-            .volumes
-            .into_iter()
-            .take(256)
-            .map(|v| {
-                let space = provider.volume_space(&v.mount).ok();
-                explorer_contracts::VolumeView {
-                    label: v
-                        .label
-                        .unwrap_or_else(|| "Unnamed volume".into())
-                        .chars()
-                        .take(256)
-                        .collect(),
-                    mount: super::browsing::encode(v.mount),
-                    kind: format!("{:?}", v.kind),
-                    filesystem: space.as_ref().map(|s| s.filesystem.clone()),
-                    total: space.as_ref().map(|s| s.total.to_string()),
-                    used: space
-                        .as_ref()
-                        .map(|s| s.total.saturating_sub(s.free).to_string()),
-                    available: space.as_ref().map(|s| s.available.to_string()),
-                    capacity_error: space.is_none(),
+    crate::providers::bounded(
+        std::time::Duration::from_secs(12),
+        std::sync::Arc::default(),
+        move || {
+            struct Guard;
+            impl Drop for Guard {
+                fn drop(&mut self) {
+                    BUSY.store(false, Ordering::Release);
                 }
+            }
+            let _guard = Guard;
+            use explorer_application::filesystem::FilesystemProvider;
+            let snapshot = explorer_platform::NativePlatform::default()
+                .volumes()
+                .map_err(|_| super::api_error(AppError::Internal))?;
+            let complete = snapshot.complete && snapshot.volumes.len() <= 256;
+            let provider = explorer_platform::NativePlatform::default();
+            let volumes: Vec<_> = snapshot
+                .volumes
+                .into_iter()
+                .take(256)
+                .map(|v| {
+                    let space = provider.volume_space(&v.mount).ok();
+                    explorer_contracts::VolumeView {
+                        label: v
+                            .label
+                            .filter(|s| !s.is_empty())
+                            .unwrap_or_else(|| {
+                                explorer_application::filesystem::display_name(&v.mount)
+                            })
+                            .chars()
+                            .take(256)
+                            .collect(),
+                        mount: super::browsing::encode(v.mount),
+                        kind: format!("{:?}", v.kind),
+                        filesystem: space.as_ref().map(|s| s.filesystem.clone()),
+                        total: space.as_ref().map(|s| s.total.to_string()),
+                        used: space
+                            .as_ref()
+                            .map(|s| s.total.saturating_sub(s.free).to_string()),
+                        available: space.as_ref().map(|s| s.available.to_string()),
+                        capacity_error: space.is_none(),
+                    }
+                })
+                .collect();
+            Ok(explorer_contracts::ShellVolumes {
+                managed: provider
+                    .managed_roots()
+                    .into_iter()
+                    .map(|m| explorer_contracts::ManagedLocation {
+                        label: m.label,
+                        path: super::browsing::encode(m.path),
+                    })
+                    .collect(),
+                labels: volumes.iter().map(|v| v.label.clone()).collect(),
+                volumes,
+                complete,
+                unavailable_count: snapshot.unavailable_count,
             })
-            .collect();
-        Ok(explorer_contracts::ShellVolumes {
-            labels: volumes.iter().map(|v| v.label.clone()).collect(),
-            volumes,
-            complete,
-            unavailable_count: snapshot.unavailable_count,
-        })
-    })
+        },
+    )
     .await
-    .map_err(|_| super::api_error(AppError::Internal))?
 }
 
 #[cfg(test)]

@@ -190,6 +190,9 @@ pub(crate) fn resolve(
         let root = roots
             .iter()
             .find(|root| root.id == snapshot && root.owner == owner)?;
+        if root.provider.as_ref().is_some_and(|p| !p.read) {
+            return None;
+        }
         (explorer_platform::to_path(&root.path).ok()?, root.identity?)
     };
     let entry = engine
@@ -279,9 +282,7 @@ fn render_image(
     cancelled: &impl Fn() -> bool,
 ) -> Option<(Arc<[u8]>, bool)> {
     let metadata = source.entry.metadata.as_ref().ok()?;
-    if metadata.kind != FileKind::File
-        || metadata.cloud_placeholder == explorer_application::platform::Knowledge::Yes
-    {
+    if metadata.kind != FileKind::File || !metadata.resident() {
         return None;
     }
     let id = metadata.object_id?;

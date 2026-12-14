@@ -12,7 +12,8 @@ pub fn matches_snapshot(
     let actual = crate::filesystem::base_metadata(leaf, stat);
     actual.logical_size == expected.logical_size
         && actual.modified == expected.modified
-        && actual.cloud_placeholder != explorer_application::platform::Knowledge::Yes
+        && actual.resident()
+        && expected.resident()
 }
 
 pub const RAW: &str = "arw sr2 srf cr2 cr3 crw nef nrw raf dng orf rw2 pef rwl srw 3fr iiq mos raw";

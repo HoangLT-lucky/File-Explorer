@@ -29,6 +29,7 @@
     "allow-cancel-thumbnail",
     "allow-cancel-browse",
     "allow-release-browse",
+    "allow-download-item",
     "allow-shell-volumes",
     "allow-shell-probe",
     "allow-shell-restore",

@@ -1,5 +1,7 @@
 # Performance requirements and measurement plan
 
+> [Phase 21](PHASE21_VALIDATION.md) bounds drive discovery, browsing and download wait times. The local 100,000-entry benchmark completed in 555–571 ms warm with peak RSS below 60 MB.
+
 > [Phase 20](PHASE20_VALIDATION.md) streams and hashes payloads on a single blocking worker, pages by 64 and throttles byte updates. Run `pnpm archive:bench` for a 32 MiB ZIP round trip with 512 files.
 
 > [Phase 19](PHASE19_VALIDATION.md) returns 32 cleanup items per page. Run `pnpm cleanup:bench` for a release scan and preview benchmark on 1,024 disposable files.

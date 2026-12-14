@@ -1,5 +1,7 @@
 # Platform compatibility
 
+> [Phase 21](PHASE21_VALIDATION.md) supports OS-mounted devices and shares, macOS iCloud Drive and CloudStorage, and Windows sync roots and OneDrive. Windows library cross-checks and native macOS tests have different coverage.
+
 > [Phase 20](PHASE20_VALIDATION.md) uses Rust archive codecs on both targets and platform-specific creation and exclusive rename. macOS ARM64 runtime checks passed. Native Windows testing remains open.
 
 > [Phase 19](PHASE19_VALIDATION.md) uses native file IDs, allocation facts and the platform Trash adapter. macOS ARM64 validated locally. Windows x64 libraries cross-checked. Native Windows and real Recycle Bin behavior remain unverified.

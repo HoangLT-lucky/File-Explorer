@@ -8,6 +8,7 @@ test.beforeEach(async ({ page }, testInfo) => {
     thumbnailFixture: withImages,
     photography,
     archive: testInfo.title.includes('archive browser'),
+    cloud: testInfo.title.includes('cloud consent'),
   };
   await page.addInitScript((input) => {
     const { thumbnailFixture, photography } = input;
@@ -42,6 +43,10 @@ test.beforeEach(async ({ page }, testInfo) => {
       readOnly: false,
       error: null,
     }));
+    let hydrated = false;
+    let disconnected = input.cloud;
+    const calls: string[] = [];
+    Object.assign(window, { storageCalls: calls });
     let scanned = false;
     let scans = 0;
     host.__TAURI_INTERNALS__ = {
@@ -50,6 +55,18 @@ test.beforeEach(async ({ page }, testInfo) => {
       unregisterCallback: () => {},
       invoke: async (command: string, args: { request?: Record<string, unknown> } = {}) => {
         const request = args.request ?? {};
+        if (
+          input.cloud &&
+          request.index === 0 &&
+          ['thumbnail_request', 'preview_request', 'download_item'].includes(command)
+        )
+          calls.push(command);
+        if (command === 'download_item' && input.cloud) {
+          if (request.confirmed !== true || request.entryId !== '1:0' || request.snapshot !== '1')
+            throw Error('invalid consent');
+          hydrated = true;
+          return null;
+        }
         if (command === 'shell_restore')
           return {
             version: 1,
@@ -79,6 +96,7 @@ test.beforeEach(async ({ page }, testInfo) => {
         if (command === 'shell_volumes')
           return {
             labels: ['Test volume'],
+            managed: input.cloud ? [{ label: 'OneDrive', path: { Unix: [47, 65] } }] : [],
             volumes: [
               {
                 label: 'Test volume',
@@ -235,6 +253,14 @@ test.beforeEach(async ({ page }, testInfo) => {
           return null;
         }
         if (command === 'browse_directory') {
+          if (request.location === 'OneDrive' && disconnected) {
+            disconnected = false;
+            throw {
+              code: 'StorageUnavailable',
+              message: 'Reconnect the share and retry.',
+              retryable: false,
+            };
+          }
           const filtered = entries.filter((e) =>
             e.name.toLowerCase().includes(String(request.query ?? '').toLowerCase()),
           );
@@ -244,7 +270,35 @@ test.beforeEach(async ({ page }, testInfo) => {
             location: '/fixture',
             path,
             parent: { Unix: [47] },
-            entries: filtered.slice(offset, offset + 256),
+            provider: input.cloud
+              ? {
+                  label: 'OneDrive',
+                  available: '8000000',
+                  read: true,
+                  write: false,
+                  rename: false,
+                  delete: false,
+                  list: true,
+                  watch: true,
+                  search: true,
+                  preview: true,
+                  availableSpace: true,
+                  offlineAccess: true,
+                }
+              : null,
+            entries: filtered.slice(offset, offset + 256).map((e) =>
+              input.cloud
+                ? {
+                    ...e,
+                    availability:
+                      e.id === '1:0' && !hydrated
+                        ? 'CloudOnly'
+                        : e.id === '1:1'
+                          ? 'Syncing'
+                          : 'Local',
+                  }
+                : e,
+            ),
             offset,
             total: filtered.length,
             partial: false,
@@ -1096,4 +1150,37 @@ test('archive browser previews inert text and extracts checked members', async (
   await expect(dialog.getByRole('status')).toContainText('Saved Sample');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
+});
+
+test('cloud consent, read-only controls and recovery from a disconnected provider', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const calls = () =>
+    page.evaluate(() => (window as unknown as { storageCalls: string[] }).storageCalls);
+  await page.getByLabel('Mounted drives').selectOption({ label: 'OneDrive' });
+  await expect(page.getByText('Reconnect the share and retry.')).toBeVisible();
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  const status = page.getByRole('button', { name: 'Storage capabilities' });
+  await expect(status).toContainText('Read only');
+  await status.click();
+  await expect(page.getByRole('dialog').getByText('Offline access to local files')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'File operations', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'New folder' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await page.getByLabel('View mode').selectOption('grid');
+  const tile = page.locator('[data-file-index="0"]').first();
+  await expect(tile).toContainText('Online only');
+  await tile.dblclick();
+  const dialog = page.getByRole('dialog', { name: 'Download online-only file' });
+  await expect(dialog).toContainText('Document 000.txt');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  expect(await calls()).toEqual([]);
+  await page.getByRole('button', { name: 'Download…' }).click();
+  await dialog.getByRole('button', { name: 'Download file' }).click();
+  await expect(tile).not.toContainText('Online only');
+  await expect(page.locator('[data-file-index="1"]').first()).toContainText('Syncing');
+  expect((await calls())[0]).toBe('download_item');
+  expect((await calls()).filter((c) => c === 'download_item')).toHaveLength(1);
 });

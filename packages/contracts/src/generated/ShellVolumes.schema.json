@@ -5,6 +5,11 @@
   "properties": {
     "complete": { "type": "boolean" },
     "labels": { "type": "array", "items": { "type": "string" } },
+    "managed": {
+      "type": "array",
+      "default": [],
+      "items": { "$ref": "#/definitions/ManagedLocation" }
+    },
     "unavailableCount": { "type": "integer", "format": "uint", "minimum": 0 },
     "volumes": {
       "type": "array",
@@ -51,6 +56,15 @@
           "required": ["Windows"]
         }
       ]
+    },
+    "ManagedLocation": {
+      "type": "object",
+      "properties": {
+        "label": { "type": "string" },
+        "path": { "$ref": "#/definitions/BrowsePath" }
+      },
+      "additionalProperties": false,
+      "required": ["label", "path"]
     },
     "VolumeView": {
       "type": "object",

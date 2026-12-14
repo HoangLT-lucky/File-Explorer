@@ -9,7 +9,9 @@ import { DirectoryColumn } from './DirectoryColumn';
 import { useDirectoryPages } from '../features/use-directory-pages';
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Button } from '@explorer/ui';
-import type { BrowsePage, ShellVolumes } from '@explorer/contracts';
+import { DownloadItem, ProviderStatus } from './ProviderStatus';
+import { availabilityLabel, isResident } from '../features/availability';
+import { errorMessage, type BrowsePage, type ShellVolumes } from '@explorer/contracts';
 import { browseDirectory, loadVolumes, releaseDirectory } from '../gateway';
 import { FileCanvas, type FileView } from '../features/FileCanvas';
 import type { FileItem } from '../features/demo-data';
@@ -108,6 +110,7 @@ export function NativeDirectory({
     ...(savedState?.preferences ?? readPreferences(preferenceKey)),
     ...(gallery ? { view: 'gallery' as const } : {}),
   }));
+  const downloadDialog = useRef<HTMLDialogElement>(null);
   const [page, setPage] = useState<BrowsePage>();
   const [cache, setCache] = useState(new PageCache());
   const [revision, setRevision] = useState(0);
@@ -283,11 +286,9 @@ export function NativeDirectory({
             ].slice(0, 30),
           );
         })
-        .catch(() => {
+        .catch((reason: unknown) => {
           if (id === generation.current && !abort.signal.aborted) {
-            setError(
-              'This location could not be read. It may be disconnected, restricted, busy, or expired.',
-            );
+            setError(errorMessage(reason));
             setBusy(false);
           }
         });
@@ -372,7 +373,7 @@ export function NativeDirectory({
   const index = selection.focus;
   const entry = busy || error || !isSelected(selection, index) ? undefined : cache.get(index);
   const preview = useMemo<PreviewTarget | undefined>(() => {
-    if (!entry || !page) return;
+    if (!entry || !page || !isResident(entry) || page.provider?.preview === false) return;
     return {
       entry,
       index,
@@ -415,7 +416,7 @@ export function NativeDirectory({
             candidate = cache.get(i);
             if (!candidate) throw new Error('Expired snapshot');
           }
-          if (candidate.kind === 'File') {
+          if (candidate.kind === 'File' && isResident(candidate)) {
             setSelection((s) => nextSelection(s, i));
             return true;
           }
@@ -426,7 +427,8 @@ export function NativeDirectory({
   }, [entry, index, page, signal, cache, client, options]);
   useEffect(() => onInspect(photography ? undefined : preview), [preview, onInspect, photography]);
   const quick = () => {
-    if (preview) onInspect(preview, true);
+    if (downloadDialog.current) downloadDialog.current.showModal();
+    else if (preview) onInspect(preview, true);
   };
   const resolved = page ? { label: page.location, path: page.path } : target;
   const crumbs = breadcrumbs(resolved);
@@ -456,15 +458,25 @@ export function NativeDirectory({
       t == null || !(Math.abs(t) <= 8.64e12) ? 'Unknown' : fileDateFormatter.format(t * 1000);
     return {
       id: i,
-      ...(page && e.kind !== 'Directory' ? { thumbnailSnapshot: page.snapshot } : {}),
+      ...(availabilityLabel(e) ? { tag: availabilityLabel(e) } : {}),
+      ...(page && e.kind !== 'Directory' && isResident(e) && page.provider?.preview !== false
+        ? { thumbnailSnapshot: page.snapshot }
+        : {}),
       name: preferences.extensions || !extension ? e.name : e.name.slice(0, -extension.length - 1),
-      kind: e.kind,
+      kind: availabilityLabel(e) || e.kind,
       bytes: Number(e.bytes ?? 0),
       size: formatBytes(e.bytes),
       modified: date(e.modified),
       created: date(e.created),
       extension,
-      permissions: e.readOnly == null ? 'Unknown' : e.readOnly ? 'Read only' : 'Writable',
+      permissions:
+        page?.provider?.write === false
+          ? 'Read only'
+          : e.readOnly == null
+            ? 'Unknown'
+            : e.readOnly
+              ? 'Read only'
+              : 'Writable',
       icon:
         e.kind === 'Directory'
           ? 'folder'
@@ -478,7 +490,8 @@ export function NativeDirectory({
   };
   const open = (item: FileItem) => {
     const e = cache.get(item.id);
-    if (e?.kind === 'Directory') navigate({ label: e.name, path: e.path }, 'child');
+    if (e?.kind === 'Directory' && isResident(e))
+      navigate({ label: e.name, path: e.path }, 'child');
     else if (e && item.id === index) quick();
   };
   const sort = (key: string) => {
@@ -565,6 +578,7 @@ export function NativeDirectory({
         {page && !busy && !error && (
           <>
             <ArchiveDialog
+              readOnly={page.provider?.write === false}
               key={page.snapshot}
               snapshot={page.snapshot}
               selection={selection}
@@ -573,6 +587,7 @@ export function NativeDirectory({
               refresh={() => setRevision((n) => n + 1)}
             />
             <FileOperations
+              provider={page.provider}
               snapshot={page.snapshot}
               selection={selection}
               cache={cache}
@@ -661,6 +676,11 @@ export function NativeDirectory({
           aria-label="Mounted drives"
           value=""
           onChange={(e) => {
+            if (e.target.value.startsWith('cloud-')) {
+              const root = volumes?.managed?.[Number(e.target.value.slice(6))];
+              if (root) navigate(root);
+              return;
+            }
             const v = volumes?.volumes?.[Number(e.target.value)];
             if (v) navigate({ label: v.label, path: v.mount });
           }}
@@ -668,9 +688,19 @@ export function NativeDirectory({
           <option value="">{volumeError ? 'Drives unavailable' : 'Mounted drives'}</option>
           {volumes?.volumes?.map((v, i) => (
             <option key={i} value={i}>
-              {v.label}
+              {v.label} · {v.kind}
+              {v.filesystem ? ' · ' + v.filesystem : ''}
             </option>
           ))}
+          {!!volumes?.managed?.length && (
+            <optgroup label="Cloud storage">
+              {volumes.managed.map((v, i) => (
+                <option key={i} value={'cloud-' + i}>
+                  {v.label}
+                </option>
+              ))}
+            </optgroup>
+          )}
         </select>
         <select
           aria-label="Recent locations"
@@ -836,7 +866,26 @@ export function NativeDirectory({
         <Button disabled={!entry} onClick={() => entry && onQueue(entry)}>
           Add to review
         </Button>
-        <span>Use Photography to rate images.</span>
+        {page?.provider && <ProviderStatus provider={page.provider} />}
+        {page && entry?.availability === 'CloudOnly' && entry.kind === 'File' ? (
+          <DownloadItem
+            key={entry.id}
+            dialog={downloadDialog}
+            snapshot={page.snapshot}
+            entry={entry}
+            index={index}
+            refresh={() => setRevision((n) => n + 1)}
+          />
+        ) : (
+          entry &&
+          !isResident(entry) && (
+            <span role="status">
+              {entry.availability === 'Syncing'
+                ? 'Sync in progress. Refresh when finished.'
+                : 'Make this item available in your storage provider and refresh.'}
+            </span>
+          )
+        )}
       </footer>
     </section>
   );

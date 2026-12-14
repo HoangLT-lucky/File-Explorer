@@ -25,16 +25,25 @@ use windows::{
 
 fn opened_id(file: &File) -> io::Result<ObjectId> {
     let mut id = FILE_ID_INFO::default();
-    // SAFETY: the file owns a live handle, and the output is the precise structure for FileIdInfo.
+    // SAFETY: both identity queries borrow the same live handle and exact output types.
     unsafe {
-        GetFileInformationByHandleEx(
-            HANDLE(file.as_raw_handle()),
+        let handle = HANDLE(file.as_raw_handle());
+        if GetFileInformationByHandleEx(
+            handle,
             FileIdInfo,
             ptr::from_mut(&mut id).cast(),
             size_of::<FILE_ID_INFO>() as u32,
         )
+        .is_err()
+        {
+            let mut basic = BY_HANDLE_FILE_INFORMATION::default();
+            GetFileInformationByHandle(handle, &mut basic).map_err(io::Error::other)?;
+            return Ok(ObjectId {
+                volume: u64::from(basic.dwVolumeSerialNumber),
+                file: (u128::from(basic.nFileIndexHigh) << 32) | u128::from(basic.nFileIndexLow),
+            });
+        }
     }
-    .map_err(io::Error::other)?;
     Ok(ObjectId {
         volume: id.VolumeSerialNumber,
         file: u128::from_le_bytes(id.FileId.Identifier),
@@ -47,6 +56,48 @@ pub fn open_source(
     root: ObjectId,
     expected: ObjectId,
 ) -> io::Result<File> {
+    open_verified(parent, leaf, root, expected, false)
+}
+
+fn safe_handle(file: &File, download: bool) -> io::Result<bool> {
+    use windows::Win32::Storage::CloudFilters::*;
+    let metadata = file.metadata()?;
+    if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 == 0 {
+        return Ok(!download && metadata.file_attributes() & (0x1000 | 0x40000 | 0x400000) == 0);
+    }
+    let mut tag = FILE_ATTRIBUTE_TAG_INFO::default();
+    // SAFETY: file owns the handle, the tag buffer matches FileAttributeTagInfo exactly.
+    unsafe {
+        GetFileInformationByHandleEx(
+            HANDLE(file.as_raw_handle()),
+            FileAttributeTagInfo,
+            ptr::from_mut(&mut tag).cast(),
+            size_of::<FILE_ATTRIBUTE_TAG_INFO>() as u32,
+        )
+        .map_err(io::Error::other)?;
+    }
+    if tag.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT.0 == 0 {
+        return Ok(!download);
+    }
+    // SAFETY: pure classification of attribute/tag scalars.
+    let state =
+        unsafe { CfGetPlaceholderStateFromAttributeTag(tag.FileAttributes, tag.ReparseTag) };
+    Ok(tag.ReparseTag & 0x20000000 == 0
+        && state != CF_PLACEHOLDER_STATE_INVALID
+        && (state & (CF_PLACEHOLDER_STATE_PLACEHOLDER | CF_PLACEHOLDER_STATE_SYNC_ROOT)).0 != 0
+        && (metadata.is_dir()
+            || download
+            || (state & (CF_PLACEHOLDER_STATE_PARTIAL | CF_PLACEHOLDER_STATE_PARTIALLY_ON_DISK)).0
+                == 0))
+}
+
+pub(super) fn open_verified(
+    parent: &Path,
+    leaf: &Path,
+    root: ObjectId,
+    expected: ObjectId,
+    download: bool,
+) -> io::Result<File> {
     let mut components = leaf.components();
     if !matches!(components.next(), Some(Component::Normal(_))) || components.next().is_some() {
         return Err(io::Error::other("Invalid thumbnail source"));
@@ -55,20 +106,15 @@ pub fn open_source(
         .access_mode(FILE_READ_ATTRIBUTES.0)
         .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0)
         .open(parent)?;
-    if opened_id(&root_handle)? != root
-        || root_handle.metadata()?.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0
-    {
+    if opened_id(&root_handle)? != root || !safe_handle(&root_handle, false)? {
         return Err(io::Error::other("Directory identity changed"));
     }
     let file = std::fs::OpenOptions::new()
         .read(true)
-        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0 | FILE_FLAG_OPEN_NO_RECALL.0)
         .open(parent.join(leaf))?;
     let metadata = file.metadata()?;
-    if !metadata.is_file()
-        || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0
-        || opened_id(&file)? != expected
-    {
+    if !metadata.is_file() || !safe_handle(&file, download)? || opened_id(&file)? != expected {
         return Err(io::Error::other("File identity changed"));
     }
     Ok(file)

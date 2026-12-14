@@ -6,6 +6,7 @@ mod jobs;
 mod monitoring;
 mod operations;
 mod previews;
+mod providers;
 mod search;
 mod shell;
 mod thumbnails;
@@ -123,6 +124,7 @@ fn frontend_ready(
     Ok(())
 }
 fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    explorer_platform::providers::prevent_implicit_downloads()?;
     let config = AppConfig::load(
         cfg!(debug_assertions),
         std::env::var("EXPLORER_LOG_LEVEL").ok().as_deref(),
@@ -203,6 +205,7 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             usage::storage_files,
             usage::storage_reveal,
             usage::storage_history,
+            providers::download_item,
             shell::shell_volumes,
             shell::shell_probe,
             shell::shell_restore,

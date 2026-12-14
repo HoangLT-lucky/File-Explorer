@@ -585,6 +585,7 @@ pub(super) fn filesystem_metadata(
     info.hidden = m.file_attributes() & FILE_ATTRIBUTE_HIDDEN.0 != 0;
     info.package = Knowledge::No;
     info.application_bundle = Knowledge::No;
+    let ordinary_kind = info.kind;
     if m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 {
         info.kind = FileKind::Other;
     }
@@ -659,6 +660,34 @@ pub(super) fn filesystem_metadata(
             )
             .is_ok()
             {
+                use windows::Win32::Storage::CloudFilters::*;
+                let state =
+                    CfGetPlaceholderStateFromAttributeTag(tag.FileAttributes, tag.ReparseTag);
+                if state != CF_PLACEHOLDER_STATE_INVALID
+                    && (state & (CF_PLACEHOLDER_STATE_PLACEHOLDER | CF_PLACEHOLDER_STATE_SYNC_ROOT))
+                        .0
+                        != 0
+                {
+                    // Cloud reparse points are not junctions. Never follow name surrogates.
+                    if tag.ReparseTag & 0x20000000 == 0 {
+                        info.kind = ordinary_kind;
+                        if info.kind == FileKind::Directory {
+                            // Listing names can populate directory metadata without recalling file payloads.
+                            info.cloud_placeholder = Knowledge::No;
+                        } else if info.kind == FileKind::File {
+                            if (state
+                                & (CF_PLACEHOLDER_STATE_PARTIAL
+                                    | CF_PLACEHOLDER_STATE_PARTIALLY_ON_DISK))
+                                .0
+                                != 0
+                            {
+                                info.cloud_placeholder = Knowledge::Yes;
+                            }
+                            info.syncing = info.cloud_placeholder == Knowledge::No
+                                && !state.contains(CF_PLACEHOLDER_STATE_IN_SYNC);
+                        }
+                    }
+                }
                 info.kind = match tag.ReparseTag {
                     0xA000000C => FileKind::SymbolicLink,
                     0xA0000003 => FileKind::Junction,
@@ -673,3 +702,65 @@ pub(super) fn filesystem_metadata(
 mod operations;
 
 pub(crate) mod thumbnail;
+
+pub(super) fn sync_roots() -> Vec<std::path::PathBuf> {
+    use std::os::windows::ffi::OsStringExt;
+    use windows::Storage::Provider::StorageProviderSyncRootManager;
+    let _com = ComApartment::enter().ok();
+    let Ok(items) = StorageProviderSyncRootManager::GetCurrentSyncRoots() else {
+        return vec![];
+    };
+    (0..items.Size().unwrap_or(0).min(128))
+        .filter_map(|i| {
+            let path = items.GetAt(i).ok()?.Path().ok()?.Path().ok()?;
+            Some(std::ffi::OsString::from_wide(&path).into())
+        })
+        .collect()
+}
+
+pub(super) fn location(path: &NativePath, local: &std::path::Path) -> (VolumeKind, Option<String>) {
+    let kind = volume_root(path)
+        .map(|root| {
+            // SAFETY: volume_root supplies a terminated native root.
+            match unsafe { GetDriveTypeW(PCWSTR(root.as_ptr())) } {
+                2 => VolumeKind::Removable,
+                3 => storage_kind(path),
+                4 => VolumeKind::Network,
+                _ => VolumeKind::Unknown,
+            }
+        })
+        .unwrap_or(VolumeKind::Unknown);
+    let managed = sync_roots()
+        .into_iter()
+        .chain(
+            ["OneDrive", "OneDriveCommercial", "OneDriveConsumer"]
+                .into_iter()
+                .filter_map(std::env::var_os)
+                .map(std::path::PathBuf::from),
+        )
+        .find(|root| local.starts_with(root))
+        .and_then(|root| root.file_name().map(|s| s.to_string_lossy().into_owned()));
+    (kind, managed)
+}
+
+pub(super) fn download(
+    parent: &std::path::Path,
+    leaf: &std::path::Path,
+    root: explorer_application::filesystem::ObjectId,
+    id: explorer_application::filesystem::ObjectId,
+) -> std::io::Result<()> {
+    use std::os::windows::io::AsRawHandle;
+    use windows::Win32::Storage::CloudFilters::{CF_HYDRATE_FLAG_NONE, CfHydratePlaceholder};
+    let file = thumbnail::open_verified(parent, leaf, root, id, true)?;
+    // SAFETY: the validated file stays open for the synchronous full-range request.
+    unsafe {
+        CfHydratePlaceholder(
+            HANDLE(file.as_raw_handle()),
+            0,
+            -1,
+            CF_HYDRATE_FLAG_NONE,
+            None,
+        )
+    }
+    .map_err(|e| std::io::Error::from_raw_os_error(e.code().0 & 0xffff))
+}

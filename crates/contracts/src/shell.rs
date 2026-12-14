@@ -77,7 +77,15 @@ pub struct ShellProbeRequest {
 
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ManagedLocation {
+    pub label: String,
+    pub path: crate::BrowsePath,
+}
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ShellVolumes {
+    #[serde(default)]
+    pub managed: Vec<ManagedLocation>,
     #[serde(default)]
     pub volumes: Vec<VolumeView>,
     pub labels: Vec<String>,

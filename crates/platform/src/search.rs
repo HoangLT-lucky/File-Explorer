@@ -30,7 +30,7 @@ fn inspect(path: &Path) -> Result<FsMetadata> {
         .inspect(&from_path(path))
         .map_err(|_| DENIED)?;
     if !matches!(meta.kind, FileKind::Directory | FileKind::File)
-        || meta.cloud_placeholder != Knowledge::No
+        || !meta.resident()
         || meta.object_id.is_none()
     {
         return Err(DENIED);

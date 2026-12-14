@@ -1,5 +1,7 @@
 # Development roadmap and acceptance criteria
 
+> [Phase 21](PHASE21_VALIDATION.md) adds mounted and OS-managed storage. Live provider and device qualification remains open.
+
 > [Phase 20](PHASE20_VALIDATION.md) implements archive management. Windows runtime, interruption and removable-volume qualification remain open.
 
 > [Phase 19](PHASE19_VALIDATION.md) delivers storage recommendations and confirmed cleanup. Native Windows, real Trash recovery and removable-volume tests remain open.

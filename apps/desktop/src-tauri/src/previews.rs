@@ -10,7 +10,6 @@ use explorer_application::{
     AppError,
     filesystem::{FileKind, FilesystemEngine},
     jobs::{JobContext, JobId, JobKind, JobManager, JobSpec, Priority, ResourceClass, Step},
-    platform::Knowledge,
     preview::{Content, Failure, Input, Result as PreviewResult},
     validate_request,
 };
@@ -105,7 +104,7 @@ impl Target {
         )
         .ok_or(Failure::Changed)?;
         let meta = source.entry.metadata.map_err(|_| Failure::Unavailable)?;
-        if meta.kind != FileKind::File || meta.cloud_placeholder == Knowledge::Yes {
+        if meta.kind != FileKind::File || !meta.resident() {
             return Err(Failure::Unavailable);
         }
         let leaf = explorer_platform::to_path(&source.entry.name).map_err(|_| Failure::Invalid)?;

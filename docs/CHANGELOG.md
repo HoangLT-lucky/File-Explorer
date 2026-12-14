@@ -1,5 +1,7 @@
 # Change log
 
+> [Phase 21](PHASE21_VALIDATION.md) · 2026-12-14 · Added OS-managed cloud shortcuts, storage capabilities, sync and availability indicators, confirmed downloads and recovery from unavailable storage.
+
 > [Phase 20](PHASE20_VALIDATION.md) · 2026-12-14 · Added archive browsing, static previews, checked or full extraction, creation, compression levels, ZIP and 7Z passwords, progress, cancellation, configurable limits and destination conflicts.
 
 > [Phase 19](PHASE19_VALIDATION.md) · 2026-12-14 · Added a storage dashboard with scoped recommendations, verified duplicate keepers, age and category filters, cleanup plan previews, caution acknowledgment and Trash history.

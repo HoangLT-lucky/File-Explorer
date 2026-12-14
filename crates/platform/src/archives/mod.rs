@@ -10,7 +10,6 @@ use explorer_application::{
     archives::*,
     filesystem::{FileKind, FilesystemProvider, FsMetadata, ObjectId},
     operations::Native,
-    platform::Knowledge,
 };
 use stage::Stage;
 use std::{
@@ -91,7 +90,7 @@ fn inspect(p: &Path) -> Result<FsMetadata> {
         .inspect(&from_path(p))
         .map_err(|_| CHANGED)?;
     if !matches!(m.kind, FileKind::Directory | FileKind::File)
-        || m.cloud_placeholder != Knowledge::No
+        || !m.resident()
         || m.object_id.is_none()
     {
         return Err(UNSAFE);

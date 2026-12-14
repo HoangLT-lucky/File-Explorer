@@ -15,6 +15,9 @@
     },
     "partial": { "type": "boolean" },
     "path": { "$ref": "#/definitions/BrowsePath" },
+    "provider": {
+      "anyOf": [{ "$ref": "#/definitions/StorageProvider" }, { "type": "null" }]
+    },
     "snapshot": { "type": "string" },
     "total": { "type": "integer", "format": "uint", "minimum": 0 }
   },
@@ -30,9 +33,19 @@
     "errors"
   ],
   "definitions": {
+    "Availability": {
+      "type": "string",
+      "enum": ["Local", "CloudOnly", "Syncing", "Unknown"]
+    },
     "BrowseEntry": {
       "type": "object",
       "properties": {
+        "availability": {
+          "anyOf": [
+            { "$ref": "#/definitions/Availability" },
+            { "type": "null" }
+          ]
+        },
         "bytes": { "type": ["string", "null"] },
         "created": { "type": ["integer", "null"], "format": "int64" },
         "error": { "type": ["string", "null"] },
@@ -82,6 +95,37 @@
           "additionalProperties": false,
           "required": ["Windows"]
         }
+      ]
+    },
+    "StorageProvider": {
+      "type": "object",
+      "properties": {
+        "available": { "type": ["string", "null"] },
+        "availableSpace": { "type": "boolean" },
+        "delete": { "type": "boolean" },
+        "label": { "type": "string" },
+        "list": { "type": "boolean" },
+        "offlineAccess": { "type": "boolean" },
+        "preview": { "type": "boolean" },
+        "read": { "type": "boolean" },
+        "rename": { "type": "boolean" },
+        "search": { "type": "boolean" },
+        "watch": { "type": "boolean" },
+        "write": { "type": "boolean" }
+      },
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "read",
+        "write",
+        "rename",
+        "delete",
+        "list",
+        "watch",
+        "search",
+        "preview",
+        "availableSpace",
+        "offlineAccess"
       ]
     }
   }

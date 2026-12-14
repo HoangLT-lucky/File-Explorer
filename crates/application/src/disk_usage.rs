@@ -275,6 +275,7 @@ mod scan_tests {
                 nanos: 0,
             }),
             accessed: None,
+            syncing: false,
             cloud_placeholder: Knowledge::No,
             permissions: FilePermissions {
                 read_only: false,

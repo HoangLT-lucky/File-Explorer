@@ -46,12 +46,12 @@ unsafe extern "system" fn progress(
 }
 impl Native for WindowsPlatform {
     fn identity(&self, p: &Path, m: &std::fs::Metadata) -> Result<ObjectId> {
-        if m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 && !m.is_symlink() {
+        let info = filesystem_metadata(&from_path(p), p, m).map_err(Error::other)?;
+        use explorer_application::filesystem::FileKind;
+        if matches!(info.kind, FileKind::Other | FileKind::Junction) {
             return Err(Error::other("Unsupported reparse point"));
         }
-        filesystem_metadata(&from_path(p), p, m)
-            .map_err(Error::other)?
-            .object_id
+        info.object_id
             .ok_or_else(|| Error::other("File identity unavailable"))
     }
     fn directory_link(&self, kind: std::fs::FileType) -> bool {
@@ -87,7 +87,31 @@ impl Native for WindowsPlatform {
         }
         Ok(())
     }
+    fn check_residency(
+        &self,
+        path: &std::path::Path,
+        metadata: &std::fs::Metadata,
+    ) -> std::io::Result<()> {
+        if !filesystem_metadata(&from_path(path), path, metadata)
+            .map_err(std::io::Error::other)?
+            .resident()
+        {
+            return Err(std::io::Error::other(
+                "Download cloud-only items in Explorer or wait for sync, then refresh.",
+            ));
+        }
+        Ok(())
+    }
+    fn open_read(&self, p: &Path) -> Result<std::fs::File> {
+        use std::os::windows::fs::OpenOptionsExt;
+        crate::providers::require_local(p)?;
+        std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(FILE_FLAG_OPEN_NO_RECALL.0 | FILE_FLAG_OPEN_REPARSE_POINT.0)
+            .open(p)
+    }
     fn copy(&self, from: &Path, to: &Path, bytes: u64, c: &Control) -> Result<()> {
+        crate::providers::require_local(from)?;
         let (a, b) = (path(from)?, path(to)?);
         let transfer = Transfer {
             control: c,
