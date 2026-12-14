@@ -4,7 +4,11 @@ import { writeFile } from 'node:fs/promises';
 test.beforeEach(async ({ page }, testInfo) => {
   const photography = testInfo.title.includes('photography workspace');
   const withImages = photography || /thumbnail scroll|image workspace/.test(testInfo.title);
-  const fixture = { thumbnailFixture: withImages, photography };
+  const fixture = {
+    thumbnailFixture: withImages,
+    photography,
+    archive: testInfo.title.includes('archive browser'),
+  };
   await page.addInitScript((input) => {
     const { thumbnailFixture, photography } = input;
     const host = window as unknown as {
@@ -21,11 +25,13 @@ test.beforeEach(async ({ page }, testInfo) => {
     const entries = Array.from({ length: thumbnailFixture ? 2048 : 300 }, (_, index) => ({
       id: `1:${index}`,
       name:
-        photography && index === 0
-          ? 'Photo-1.jpg'
-          : thumbnailFixture
-            ? `Photo-${index}.${index % 2 ? 'arw' : 'jpeg'}`
-            : `Document ${String(index).padStart(3, '0')}.txt`,
+        input.archive && index === 0
+          ? 'Sample.zip'
+          : photography && index === 0
+            ? 'Photo-1.jpg'
+            : thumbnailFixture
+              ? `Photo-${index}.${index % 2 ? 'arw' : 'jpeg'}`
+              : `Document ${String(index).padStart(3, '0')}.txt`,
       path: {
         Unix: [...path.Unix, 47, ...Array.from(String(index)).map((c) => c.charCodeAt(0))],
       },
@@ -88,6 +94,36 @@ test.beforeEach(async ({ page }, testInfo) => {
             complete: true,
             unavailableCount: 0,
           };
+        if (command === 'archive_management' && request.snapshot === '1') {
+          const action = request.action as Record<string, unknown>;
+          const result = {
+            scan: 'archive',
+            count: 1,
+            total: '12',
+            parent: '',
+            offset: 0,
+            entries: [],
+          };
+          if (action.type === 'open' && action.index === 0)
+            return { ...result, entries: [{ path: 'folder', directory: true, bytes: '0' }] };
+          if (action.scan !== 'archive') throw new Error('Unknown session');
+          if (action.type === 'list' && action.parent === 'folder')
+            return {
+              ...result,
+              parent: 'folder',
+              entries: [{ path: 'folder/note.txt', directory: false, bytes: '12' }],
+            };
+          if (action.type === 'preview' && action.path === 'folder/note.txt')
+            return { ...result, excerpt: '<script>inert</script>' };
+          if (
+            action.type === 'extract' &&
+            action.name === 'Sample' &&
+            action.all === false &&
+            JSON.stringify(action.paths) === '["folder/note.txt"]'
+          )
+            return { ...result, output: 'Sample' };
+          throw new Error('Unexpected archive request');
+        }
         if (command === 'file_operation') {
           if (request.action === 'cleanupHistory')
             return { history: document.body.dataset.cleaned ? ['Moved to Trash · work.tmp'] : [] };
@@ -1041,4 +1077,23 @@ test('storage cleanup dashboard filters, previews and requires acknowledged conf
   await expect(page.getByRole('region', { name: 'Cleanup journal' })).toContainText(
     'Moved to Trash · work.tmp',
   );
+});
+
+test('archive browser previews inert text and extracts checked members', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.locator('[data-file-index="0"]').first().click();
+  await page.getByRole('button', { name: 'Archives', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Archives' });
+  await dialog.getByRole('button', { name: 'Open archive' }).click();
+  await dialog.getByRole('button', { name: 'folder/' }).click();
+  await dialog.getByRole('button', { name: 'note.txt' }).click();
+  await expect(dialog.getByText('<script>inert</script>')).toBeVisible();
+  const extract = dialog.getByRole('button', { name: 'Extract selected' });
+  await expect(extract).toBeDisabled();
+  await dialog.getByLabel('Select folder/note.txt').check();
+  await expect(extract).toBeInViewport();
+  await extract.click();
+  await expect(dialog.getByRole('status')).toContainText('Saved Sample');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
 });

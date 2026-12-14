@@ -79,6 +79,16 @@ pub(crate) fn create_sidecar(parent: &Path, leaf: &Path, root: ObjectId) -> io::
     if leaf.as_os_str().encode_wide().any(|c| c == 58) {
         return Err(io::ErrorKind::InvalidInput.into());
     }
+    let _directory = pin_directory(parent, root)?;
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0)
+        .open(parent.join(leaf))
+}
+
+// Deny rename/delete sharing while creating a direct child by path.
+pub(crate) fn pin_directory(parent: &Path, root: ObjectId) -> io::Result<File> {
     let directory = std::fs::OpenOptions::new()
         .access_mode(FILE_READ_ATTRIBUTES.0)
         .share_mode((FILE_SHARE_READ | FILE_SHARE_WRITE).0)
@@ -89,11 +99,7 @@ pub(crate) fn create_sidecar(parent: &Path, leaf: &Path, root: ObjectId) -> io::
     {
         return Err(io::ErrorKind::InvalidInput.into());
     }
-    std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0)
-        .open(parent.join(leaf))
+    Ok(directory)
 }
 
 fn png(width: u32, height: u32, pixels: &[u8]) -> io::Result<()> {

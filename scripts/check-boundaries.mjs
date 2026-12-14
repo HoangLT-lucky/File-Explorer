@@ -12,6 +12,9 @@ const allowed = {
     'explorer-application',
     'unicode-normalization',
     'notify',
+    'zip',
+    'tar',
+    'sevenz-rust2',
     'flate2',
     'quick-xml',
     'crc32fast',
@@ -24,7 +27,7 @@ const allowed = {
     'libc',
     'windows',
   ],
-  'explorer-application': ['explorer-domain', 'criterion', 'blake3'],
+  'explorer-application': ['explorer-domain', 'criterion', 'blake3', 'unicode-normalization'],
   'explorer-contracts': ['serde', 'serde_json', 'schemars'],
   'explorer-infrastructure': [
     'explorer-application',

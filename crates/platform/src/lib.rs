@@ -17,6 +17,7 @@ pub mod monitoring;
 
 pub mod thumbnail;
 
+pub mod archives;
 pub mod preview;
 pub mod search;
 mod thumbnail_archive;

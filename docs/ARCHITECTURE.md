@@ -1,5 +1,7 @@
 # System architecture
 
+> [Phase 20](PHASE20_VALIDATION.md) uses an application-owned read-only tree with implicit directories. Native streaming adapters and exclusive publication are described in [ADR 0022](adr/0022-archive-management.md).
+
 > [Phase 19](PHASE19_VALIDATION.md) combines disk summaries and cleanup review. A blocking folder scan shares admission with duplicate comparison. Rust owns classification, keeper and plan rules. [ADR 0021](adr/0021-storage-cleanup.md) explains the write boundary.
 
 > [Phase 18](PHASE18_VALIDATION.md) combines a Rust stream comparison engine, a native folder adapter, isolated image rendering and a single active desktop scan. See [ADR 0020](adr/0020-duplicate-detection.md).

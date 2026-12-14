@@ -1,5 +1,7 @@
 # Performance requirements and measurement plan
 
+> [Phase 20](PHASE20_VALIDATION.md) streams and hashes payloads on a single blocking worker, pages by 64 and throttles byte updates. Run `pnpm archive:bench` for a 32 MiB ZIP round trip with 512 files.
+
 > [Phase 19](PHASE19_VALIDATION.md) returns 32 cleanup items per page. Run `pnpm cleanup:bench` for a release scan and preview benchmark on 1,024 disposable files.
 
 > [Phase 18](PHASE18_VALIDATION.md) samples file ends before full hashing. Run `pnpm duplicates:bench` for the 128 MiB disposable corpus. One comparison pair crosses IPC at a time.

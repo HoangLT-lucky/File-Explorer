@@ -1,5 +1,7 @@
 # File Explorer
 
+> Select a ZIP, TAR, TAR.GZ, GZIP or 7Z file in Explorer and choose **Archives** to browse, preview or extract. Select files and folders to create an archive. [Phase 20 guide, limits and results](docs/PHASE20_VALIDATION.md).
+
 > Open **Storage → Storage Overview** and choose **Scan for cleanup**. Review exact copies, filter by age or category, and preview an explicit selection before moving files to Trash. [Phase 19 guide and results](docs/PHASE19_VALIDATION.md).
 
 > Open **Duplicates** to compare copies in the current folder, review similar photographs and distinguish filename conflicts from hard links. Only a confirmed, revalidated exact copy can move to Trash. [Phase 18 guide and results](docs/PHASE18_VALIDATION.md).

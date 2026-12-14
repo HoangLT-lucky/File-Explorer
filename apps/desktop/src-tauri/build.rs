@@ -3,6 +3,7 @@ fn main() {
         tauri_build::AppManifest::new().commands(&[
             "file_operation",
             "browse_directory",
+            "archive_management",
             "duplicates",
             "storage_cleanup",
             "cancel_duplicates",

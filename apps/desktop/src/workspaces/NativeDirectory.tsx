@@ -1,6 +1,7 @@
 import { Photography } from '../photography/Photography';
 import { neighbors, type Images } from '../viewer/images';
 import { subscribeChanges } from '../monitoring';
+import { ArchiveDialog } from '../archives/ArchiveDialog';
 import { FileOperations } from '../features/FileOperations';
 import type { PaneState } from '../shell/session';
 import { FileVisual } from '../features/FileVisual';
@@ -562,13 +563,23 @@ export function NativeDirectory({
           Refresh
         </Button>
         {page && !busy && !error && (
-          <FileOperations
-            snapshot={page.snapshot}
-            selection={selection}
-            cache={cache}
-            total={page.total}
-            refresh={() => setRevision((n) => n + 1)}
-          />
+          <>
+            <ArchiveDialog
+              key={page.snapshot}
+              snapshot={page.snapshot}
+              selection={selection}
+              total={page.total}
+              cache={cache}
+              refresh={() => setRevision((n) => n + 1)}
+            />
+            <FileOperations
+              snapshot={page.snapshot}
+              selection={selection}
+              cache={cache}
+              total={page.total}
+              refresh={() => setRevision((n) => n + 1)}
+            />
+          </>
         )}
         {busy && (
           <Button

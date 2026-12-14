@@ -1,5 +1,7 @@
 # Testing strategy and validation workflow
 
+> [Phase 20](PHASE20_VALIDATION.md) covers hostile archive fixtures, encrypted round trips, stale content, cancellation and conflicts. The native smoke fixture creates an encrypted ZIP, previews text and an image and extracts one file. The CI matrix runs it on macOS and Windows.
+
 > [Phase 19](PHASE19_VALIDATION.md) adds protection, estimation, plan, replay and mutation tests. Run `pnpm rust:test`, `pnpm check`, `pnpm exec playwright test -g "storage cleanup dashboard"` and `pnpm cleanup:bench`. The desktop smoke probe previews a plan without confirming it.
 
 > [Phase 18](PHASE18_VALIDATION.md) adds collision, mutation, disconnection, image similarity and confirmation fixtures. Run `pnpm rust:test`, `pnpm check`, `pnpm exec playwright test -g "duplicate review"` and `pnpm duplicates:bench`.

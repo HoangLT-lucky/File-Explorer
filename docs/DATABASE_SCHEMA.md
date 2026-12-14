@@ -1,5 +1,7 @@
 # Database and cache architecture — Phase 05
 
+> [Phase 20](PHASE20_VALIDATION.md) adds no database tables or migrations. The webview stores numeric archive limits locally. The native catalog is ephemeral. Archive output has no journal replay or undo.
+
 > [Phase 19](PHASE19_VALIDATION.md) reuses the operation journal. Transactions prefixed with `cleanup-` record one file each. The history view joins the initial path and latest phase for 100 attempts. Existing retention applies. Scans, plans and hashes stay in native memory. The existing `storage:excluded` setting supplies exclusions.
 
 > [Phase 18](PHASE18_VALIDATION.md) stores options and 20 summary strings under `duplicates.options` and `duplicates.history` in local webview storage. The current report lives in memory. Trash uses the existing operation journal.

@@ -86,6 +86,23 @@ impl Operations {
             state.windows.remove(owner);
         }
     }
+    pub(crate) fn archive_access<T>(
+        &self,
+        root: &std::path::Path,
+        work: impl FnOnce() -> std::result::Result<T, &'static str>,
+    ) -> std::result::Result<T, &'static str> {
+        let _writer = self
+            .writer
+            .try_lock()
+            .map_err(|_| "File operations are busy.")?;
+        let protected =
+            fs::canonicalize(&self.dir).map_err(|_| "Cannot verify application storage.")?;
+        let current = fs::canonicalize(root).map_err(|_| "Directory changed.")?;
+        if current.starts_with(&protected) {
+            return Err("Application data is protected.");
+        }
+        work()
+    }
     pub(crate) fn trash_verified(
         &self,
         owner: &str,

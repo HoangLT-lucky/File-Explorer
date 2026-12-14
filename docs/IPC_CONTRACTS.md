@@ -1,5 +1,7 @@
 # Typed IPC contracts
 
+> [Phase 20](PHASE20_VALIDATION.md) adds `archive_management` with generated ArchiveRequest and ArchivePage schemas. Open and create use snapshot indices. List, preview and extract require the active window-bound scan. Extract requires explicit `all` and `paths` fields. Each operation accepts a progress channel and shares request cancellation via `cancel_duplicates`. Never log password-bearing requests.
+
 > [Phase 19](PHASE19_VALIDATION.md) adds `storage_cleanup` with generated CleanupRequest and CleanupPage types. Scan takes exclusions, list filters by category and age, preview takes one index, plan takes up to 32 indices and trash consumes a proposal with explicit TRASH confirmation and a caution flag. All require an owned snapshot. Progress and `cancel_duplicates` share the comparison service. The `cleanupHistory` file operation returns the latest 100 attempts.
 
 > [Phase 18](PHASE18_VALIDATION.md) adds `duplicates` with DuplicateRequest, stage updates and a DuplicatePage. Scan uses an owned snapshot. Compare selects two group indices. Trash consumes a single proposal with explicit TRASH confirmation. The thumbnail scheme serves PNGs. `cancel_duplicates` uses the window and original FoundationRequest ID.

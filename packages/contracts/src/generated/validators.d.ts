@@ -1,3 +1,4 @@
+export function validateArchive(value: unknown): boolean;
 export function validateCleanup(value: unknown): boolean;
 export function validateDuplicates(value: unknown): boolean;
 export function validateSearch(value: unknown): boolean;

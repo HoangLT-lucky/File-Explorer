@@ -35,10 +35,18 @@ pub struct Member {
     method: usize,
     crc: u32,
 }
-pub fn members(mut input: impl Read + Seek) -> Option<Vec<Member>> {
+pub fn members(input: impl Read + Seek) -> Option<Vec<Member>> {
+    bounded_members(input, 512 * 1024 * 1024, 8192, false)
+}
+pub(crate) fn bounded_members(
+    mut input: impl Read + Seek,
+    max_size: u64,
+    max_entries: usize,
+    strict: bool,
+) -> Option<Vec<Member>> {
     let mut result = Vec::new();
     let length = input.seek(SeekFrom::End(0)).ok()?;
-    if !(22..=512 * 1024 * 1024).contains(&length) {
+    if !(22..=max_size).contains(&length) {
         return None;
     }
     let tail_len = length.min(22 + u64::from(u16::MAX)) as usize;
@@ -52,9 +60,13 @@ pub fn members(mut input: impl Read + Seek) -> Option<Vec<Member>> {
     let central = number(&tail, end + 16, 4) as u64;
     if number(&tail, end + 4, 4) != 0
         || number(&tail, end + 8, 2) != entries
-        || entries > 8192
+        || entries > max_entries
         || central_size > PREVIEW_LIMIT
         || central + central_size as u64 > tail_start + end as u64
+        || (strict
+            && (central + central_size as u64 != tail_start + end as u64
+                || tail[end + 4..].windows(4).any(|v| v == b"PK\x05\x06")
+                || (end >= 20 && &tail[end - 20..end - 16] == b"PK\x06\x07")))
     {
         return None;
     }
@@ -81,6 +93,9 @@ pub fn members(mut input: impl Read + Seek) -> Option<Vec<Member>> {
             method: number(header, 10, 2),
             crc: number(header, 16, 4) as u32,
         });
+    }
+    if strict && offset != directory.len() {
+        return None;
     }
     Some(result)
 }

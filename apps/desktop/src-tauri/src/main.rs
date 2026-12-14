@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod archives;
 mod browsing;
 mod duplicates;
 mod jobs;
@@ -184,6 +185,7 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         })
         .invoke_handler(tauri::generate_handler![
             browsing::browse_directory,
+            archives::archive_management,
             duplicates::duplicates,
             duplicates::cleanup::storage_cleanup,
             duplicates::cancel_duplicates,

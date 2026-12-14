@@ -1,0 +1,135 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ArchiveRequest",
+  "type": "object",
+  "properties": {
+    "action": { "$ref": "#/definitions/ArchiveAction" },
+    "requestId": { "type": "string" },
+    "snapshot": { "type": "string" },
+    "version": {
+      "type": "integer",
+      "format": "uint8",
+      "maximum": 255,
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false,
+  "required": ["version", "requestId", "snapshot", "action"],
+  "definitions": {
+    "ArchiveAction": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "index": { "type": "integer", "format": "uint", "minimum": 0 },
+            "limits": { "$ref": "#/definitions/ArchiveLimits" },
+            "password": { "type": "string" },
+            "type": { "type": "string", "const": "open" }
+          },
+          "additionalProperties": false,
+          "required": ["type", "index", "password", "limits"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "offset": { "type": "integer", "format": "uint", "minimum": 0 },
+            "parent": { "type": "string" },
+            "scan": { "type": "string" },
+            "type": { "type": "string", "const": "list" }
+          },
+          "additionalProperties": false,
+          "required": ["type", "scan", "parent", "offset"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "password": { "type": "string" },
+            "path": { "type": "string" },
+            "scan": { "type": "string" },
+            "type": { "type": "string", "const": "preview" }
+          },
+          "additionalProperties": false,
+          "required": ["type", "scan", "path", "password"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "all": { "type": "boolean" },
+            "both": { "type": "boolean" },
+            "name": { "type": "string" },
+            "password": { "type": "string" },
+            "paths": { "type": "array", "items": { "type": "string" } },
+            "scan": { "type": "string" },
+            "type": { "type": "string", "const": "extract" }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "scan",
+            "all",
+            "paths",
+            "name",
+            "both",
+            "password"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "both": { "type": "boolean" },
+            "format": { "$ref": "#/definitions/ArchiveFormat" },
+            "indices": {
+              "type": "array",
+              "items": { "type": "integer", "format": "uint", "minimum": 0 }
+            },
+            "level": {
+              "type": "integer",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0
+            },
+            "limits": { "$ref": "#/definitions/ArchiveLimits" },
+            "name": { "type": "string" },
+            "password": { "type": "string" },
+            "type": { "type": "string", "const": "create" }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "indices",
+            "name",
+            "format",
+            "level",
+            "both",
+            "password",
+            "limits"
+          ]
+        }
+      ]
+    },
+    "ArchiveFormat": {
+      "type": "string",
+      "enum": ["Zip", "Tar", "TarGz", "Gzip", "Seven"]
+    },
+    "ArchiveLimits": {
+      "type": "object",
+      "properties": {
+        "depth": { "type": "integer", "format": "uint", "minimum": 0 },
+        "entries": { "type": "integer", "format": "uint", "minimum": 0 },
+        "memberMib": { "type": "integer", "format": "uint32", "minimum": 0 },
+        "ratio": { "type": "integer", "format": "uint32", "minimum": 0 },
+        "seconds": { "type": "integer", "format": "uint32", "minimum": 0 },
+        "totalMib": { "type": "integer", "format": "uint32", "minimum": 0 }
+      },
+      "additionalProperties": false,
+      "required": [
+        "entries",
+        "depth",
+        "memberMib",
+        "totalMib",
+        "ratio",
+        "seconds"
+      ]
+    }
+  }
+}

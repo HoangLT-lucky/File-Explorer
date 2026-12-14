@@ -20,6 +20,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .ok_or("output directory required")?,
     );
     fs::create_dir_all(&dir)?;
+    write::<explorer_contracts::ArchiveRequest>(&dir, "ArchiveRequest")?;
+    write::<explorer_contracts::ArchivePage>(&dir, "ArchivePage")?;
     write::<explorer_contracts::SearchRequest>(&dir, "SearchRequest")?;
     write::<explorer_contracts::SearchPage>(&dir, "SearchPage")?;
     write::<explorer_contracts::PreviewRequest>(&dir, "PreviewRequest")?;

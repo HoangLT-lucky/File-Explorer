@@ -151,6 +151,7 @@ export async function probeShell(controller: ShellController) {
         () => {},
       );
       if (metadata.hits[0]?.relative !== 'fixture.bmp') throw new Error('Search metadata failed');
+      await probeArchive(fixture, signal);
     }
     const url = await gateway.loadThumbnail(
       fixture.snapshot,
@@ -294,4 +295,70 @@ async function scrollThumbnails(
     firstImageMs,
     items: Number(canvas.closest<HTMLElement>('.native-directory')?.dataset.thumbnailCount) || 0,
   };
+}
+
+async function probeArchive(
+  fixture: import('@explorer/contracts').BrowsePage,
+  signal: AbortSignal,
+) {
+  const limits = { entries: 10, depth: 3, memberMib: 1, totalMib: 2, ratio: 200, seconds: 20 };
+  const password = 'disposable';
+  const created = await gateway.manageArchive(
+    fixture.snapshot,
+    {
+      type: 'create',
+      format: 'Zip',
+      name: 'sample',
+      level: 0,
+      both: false,
+      limits,
+      password,
+      indices: ['fixture.txt', 'fixture.bmp'].map((name) =>
+        fixture.entries.findIndex((e) => e.name === name),
+      ),
+    },
+    signal,
+    () => {},
+  );
+  if (created.output !== 'sample.zip') throw new Error('Archive creation failed');
+  const fresh = await gateway.browseDirectory({
+    location: 'Archive fixture',
+    path: fixture.path,
+    snapshot: null,
+    offset: 0,
+    query: '',
+    sort: 'name',
+    descending: false,
+  });
+  try {
+    const run = (action: import('@explorer/contracts').ArchiveRequest['action']) =>
+      gateway.manageArchive(fresh.snapshot, action, signal, () => {});
+    const { scan, count } = await run({
+      type: 'open',
+      index: fresh.entries.findIndex((e) => e.name === created.output),
+      limits,
+      password,
+    });
+    if (count !== 2) throw new Error('Archive listing failed');
+    const text = await run({ type: 'preview', scan, password, path: 'fixture.txt' });
+    if (text.excerpt !== 'Safe <script>test</script>') throw new Error('Archive text failed');
+    const image = await run({ type: 'preview', scan, password, path: 'fixture.bmp' });
+    if (!image.picture) throw new Error('Archive image failed');
+    const bitmap = new Image();
+    bitmap.src = image.picture;
+    await bitmap.decode();
+    if (bitmap.naturalWidth !== 256) throw new Error('Archive image dimensions failed');
+    const extracted = await run({
+      type: 'extract',
+      scan,
+      password,
+      all: false,
+      paths: ['fixture.txt'],
+      name: 'unpacked',
+      both: false,
+    });
+    if (extracted.output !== 'unpacked') throw new Error('Extraction failed');
+  } finally {
+    await gateway.releaseDirectory(fresh.snapshot);
+  }
 }

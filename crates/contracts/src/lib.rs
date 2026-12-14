@@ -71,3 +71,5 @@ mod duplicates;
 pub use duplicates::*;
 mod cleanup;
 pub use cleanup::*;
+mod archive;
+pub use archive::*;

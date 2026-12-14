@@ -51,6 +51,7 @@ struct Running {
 }
 #[derive(Default)]
 pub struct Service {
+    pub(crate) archive: Mutex<Option<crate::archives::Session>>,
     active: Mutex<Option<Running>>,
     session: Mutex<Option<Session>>,
     cleanup: Mutex<Option<cleanup::Review>>,
@@ -198,18 +199,18 @@ impl Session {
         })
     }
 }
-struct Context<'a> {
-    owner: String,
-    snapshot: u64,
-    path: explorer_application::platform::NativePath,
-    identity: explorer_application::filesystem::ObjectId,
-    service: &'a Service,
-    cancel: &'a dyn Fn() -> bool,
-    stage: &'a dyn Fn(&str),
+pub(crate) struct Context<'a> {
+    pub(crate) owner: String,
+    pub(crate) snapshot: u64,
+    pub(crate) path: explorer_application::platform::NativePath,
+    pub(crate) identity: explorer_application::filesystem::ObjectId,
+    pub(crate) service: &'a Service,
+    pub(crate) cancel: &'a dyn Fn() -> bool,
+    pub(crate) stage: &'a dyn Fn(&str),
 }
 
-// Keep one expensive folder comparison running across both workspaces.
-async fn scoped<T: Send + 'static>(
+// Keep one expensive folder or archive job running across workspaces.
+pub(crate) async fn scoped<T: Send + 'static>(
     owner: String,
     browse: State<'_, Arc<BrowseState>>,
     service: State<'_, Arc<Service>>,

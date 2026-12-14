@@ -112,3 +112,12 @@ export function parseCleanup(value: unknown): CleanupPage {
   if (!validateCleanup(value)) throw new Error('Invalid cleanup response.');
   return value as CleanupPage;
 }
+
+import type { ArchivePage } from './generated/ArchivePage';
+import { validateArchive } from './generated/validators.js';
+export type { ArchivePage };
+export type { ArchiveRequest, ArchiveLimits, ArchiveFormat } from './generated/ArchiveRequest';
+export function parseArchive(value: unknown): ArchivePage {
+  if (!validateArchive(value)) throw new Error('Invalid archive response.');
+  return value as ArchivePage;
+}

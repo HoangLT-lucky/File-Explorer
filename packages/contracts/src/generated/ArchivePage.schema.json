@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ArchivePage",
+  "type": "object",
+  "properties": {
+    "count": { "type": "integer", "format": "uint", "minimum": 0 },
+    "entries": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/ArchiveEntry" }
+    },
+    "excerpt": { "type": ["string", "null"] },
+    "offset": { "type": "integer", "format": "uint", "minimum": 0 },
+    "output": { "type": ["string", "null"] },
+    "parent": { "type": "string" },
+    "picture": { "type": ["string", "null"] },
+    "scan": { "type": "string" },
+    "total": { "type": "string" }
+  },
+  "additionalProperties": false,
+  "required": ["scan", "parent", "count", "offset", "total", "entries"],
+  "definitions": {
+    "ArchiveEntry": {
+      "type": "object",
+      "properties": {
+        "bytes": { "type": "string" },
+        "directory": { "type": "boolean" },
+        "path": { "type": "string" }
+      },
+      "additionalProperties": false,
+      "required": ["path", "directory", "bytes"]
+    }
+  }
+}

@@ -1,5 +1,7 @@
 # Product requirements
 
+> [Phase 20](PHASE20_VALIDATION.md) extends FR-14 with read-only ZIP, TAR, TAR.GZ, GZIP and supported 7Z workflows. New formats require licensing review. No archive member is executed.
+
 > [Phase 19](PHASE19_VALIDATION.md) implements FR-13 with 13 overlapping categories, file age filters, cautious estimates, explicit selection previews and journaled Trash. Protected locations stay outside the cleanup scan.
 
 > [Phase 18](PHASE18_VALIDATION.md) covers FR-12 and the perceptual detection portion of FR-17. Review distinguishes exact contents, similar images, conflicting names and hard links. Only exact copies qualify for confirmed Trash.

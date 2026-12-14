@@ -354,6 +354,8 @@ export async function searchFiles(
 
 import {
   parseCleanup,
+  parseArchive,
+  type ArchiveRequest,
   type CleanupRequest,
   parseDuplicates,
   type DuplicateRequest,
@@ -383,9 +385,9 @@ export async function storageCleanup(
   return page;
 }
 async function folderRequest(
-  command: 'duplicates' | 'storage_cleanup',
+  command: 'duplicates' | 'storage_cleanup' | 'archive_management',
   snapshot: string,
-  action: DuplicateRequest['action'] | CleanupRequest['action'],
+  action: DuplicateRequest['action'] | CleanupRequest['action'] | ArchiveRequest['action'],
   signal: AbortSignal,
   notify: (stage: string) => void,
 ) {
@@ -406,4 +408,17 @@ async function folderRequest(
     live = false;
     signal.removeEventListener('abort', cancel);
   }
+}
+
+export async function manageArchive(
+  snapshot: string,
+  action: ArchiveRequest['action'],
+  signal: AbortSignal,
+  notify: (stage: string) => void,
+) {
+  const page = parseArchive(
+    await folderRequest('archive_management', snapshot, action, signal, notify),
+  );
+  if (page.picture) page.picture = convertFileSrc(page.picture, 'thumbnail');
+  return page;
 }
