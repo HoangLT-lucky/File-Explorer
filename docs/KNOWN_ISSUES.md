@@ -1,5 +1,7 @@
 # Architectural risks, limitations and decision gates
 
+> [Phase 16](PHASE16_VALIDATION.md) · Folder and identity budgets can produce partial scans. Shared extents, missing native identity and live changes affect accounting. Native Windows, removable and network media still need qualification.
+
 > [Phase 14](PHASE14_VALIDATION.md) uses embedded RAW previews, selected metadata fields and display-referred histograms. Some complex TIFF layouts and other codecs can exhaust a worker. Windows runtime and camera corpus validation remain open.
 
 > [Phase 13](PHASE13_VALIDATION.md) adds bounded preview providers. Office fidelity is limited to text and cached cells. PDFs are raster-only. Media and modern image codecs vary by installation. Windows runtime, helper confinement and accessibility qualification remain open.

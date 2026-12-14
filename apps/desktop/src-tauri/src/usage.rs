@@ -1,7 +1,9 @@
 use explorer_application::{
     AppError,
     disk_usage::{self, Collection, Record, RecordStore, UsageResult, UsageScan},
+    filesystem::FilesystemProvider,
     jobs::{JobError, JobId, JobKind, JobManager, JobSpec, JobTask, Priority, Step},
+    platform::ShellProvider,
     validate_request,
 };
 use explorer_contracts::*;
@@ -25,117 +27,223 @@ pub async fn storage_usage(
 ) -> Result<UsageView, ApiError> {
     validate_request(window.label(), request.version, &request.request_id)
         .map_err(super::api_error)?;
-    let mut active = state.active.lock().map_err(|_| internal())?;
-    if let Some(root) = request.root {
-        if active
-            .as_ref()
-            .is_some_and(|(id, _)| manager.snapshot(*id).is_some_and(|s| !s.state.terminal()))
-        {
-            return Err(super::api_error(AppError::Busy));
-        }
-        let root = super::browsing::decode(root);
-        let path = explorer_platform::to_path(&root)
-            .map_err(|_| super::api_error(AppError::InvalidRequest))?;
-        if !path.is_absolute() || path.as_os_str().len() > 4096 {
-            return Err(super::api_error(AppError::InvalidRequest));
-        }
-        let mut scan = UsageScan::new(Arc::new(explorer_platform::NativePlatform::default()), root);
-        let result = scan.result.clone();
-        let saved_result = result.clone();
-        let store = storage.handle().map_err(|_| internal())?;
-        let history_id = format!(
-            "{:020}-{}",
-            u64::MAX - u64::try_from(disk_usage::now()).unwrap_or(0),
-            request.request_id
-        );
-        let mut spec = JobSpec::new(JobKind::DiskUsage);
-        spec.priority = Priority::Background;
-        spec.memory_bytes = 64 * 1024 * 1024;
-        spec.pause_supported = true;
-        let id = manager
-            .submit(
-                spec,
-                move |context: &explorer_application::jobs::JobContext| {
-                    let step = scan.step(context)?;
-                    if matches!(step, Step::Complete) {
-                        let value = saved_result.lock().map_err(|_| JobError::Permanent)?;
-                        let root = &value.nodes[0];
-                        let history = UsageHistoryEntry {
-                            id: history_id.clone(),
-                            root: super::browsing::encode(root.path.clone()),
-                            label: root.name.clone(),
-                            started_at: value.started_at,
-                            finished_at: value.finished_at,
-                            bytes: root.bytes.to_string(),
-                            files: value.files.to_string(),
-                            excluded: value.excluded.to_string(),
-                            partial: value.partial,
-                            state: "Completed".into(),
-                        };
-                        let json =
-                            serde_json::to_string(&history).map_err(|_| JobError::Permanent)?;
-                        let record = Record {
-                            key: history_id.clone(),
-                            payload_version: 1,
-                            json,
-                            path: Some(root.path.clone()),
-                            revision: 0,
-                            updated_at: 0,
-                        };
-                        drop(value);
-                        store
-                            .submit(move |s| s.database.record_scan_history(record))
-                            .map_err(|_| JobError::Permanent)?
-                            .recv()
-                            .map_err(|_| JobError::Permanent)?
-                            .map_err(|_| JobError::Permanent)?;
-                    }
-                    Ok(step)
+    let current = {
+        let mut active = state.active.lock().map_err(|_| internal())?;
+        if let Some(root) = request.root {
+            if active
+                .as_ref()
+                .is_some_and(|(id, _)| manager.snapshot(*id).is_some_and(|s| !s.state.terminal()))
+            {
+                return Err(super::api_error(AppError::Busy));
+            }
+            let root = super::browsing::decode(root);
+            let path = explorer_platform::to_path(&root)
+                .map_err(|_| super::api_error(AppError::InvalidRequest))?;
+            if !path.is_absolute() || path.as_os_str().len() > 4096 {
+                return Err(super::api_error(AppError::InvalidRequest));
+            }
+            if path
+                .components()
+                .any(|part| matches!(part, std::path::Component::ParentDir))
+                || request.exclusions.len() > 64
+                || request.exclusions.iter().any(|s| {
+                    s.is_empty()
+                        || s.len() > 255
+                        || s.contains(['/', '\\', '\0'])
+                        || matches!(s.as_str(), "." | "..")
+                })
+            {
+                return Err(super::api_error(AppError::InvalidRequest));
+            }
+            let mut exclusions = request.exclusions;
+            exclusions.sort_unstable();
+            exclusions.dedup();
+            let mut scan = UsageScan::with_options(
+                Arc::new(explorer_platform::NativePlatform::default()),
+                root,
+                disk_usage::UsageOptions {
+                    conservative: request.conservative,
+                    exclusions,
                 },
-            )
-            .map_err(super::api_error)?;
-        *active = Some((id, result));
-    }
-    let Some((id, shared)) = active.as_ref() else {
-        return Ok(view(None, "Idle".into(), &UsageResult::default()));
+            );
+            let result = scan.result.clone();
+            let saved_result = result.clone();
+            let store = storage.handle().map_err(|_| internal())?;
+            let history_id = format!(
+                "{:020}-{}",
+                u64::MAX - u64::try_from(disk_usage::now()).unwrap_or(0),
+                request.request_id
+            );
+            let mut spec = JobSpec::new(JobKind::DiskUsage);
+            spec.priority = Priority::Background;
+            spec.memory_bytes = 160 * 1024 * 1024;
+            spec.pause_supported = true;
+            let id = manager
+                .submit(
+                    spec,
+                    move |context: &explorer_application::jobs::JobContext| {
+                        let step = scan.step(context)?;
+                        if matches!(step, Step::Complete) {
+                            let value = saved_result.lock().map_err(|_| JobError::Permanent)?;
+                            let root = &value.nodes[0];
+                            let history = UsageHistoryEntry {
+                                allocated: allocation(root),
+                                directories: Some(root.directories.to_string()),
+                                policy: Some(
+                                    serde_json::to_string(&(
+                                        value.options.conservative,
+                                        &value.options.exclusions,
+                                    ))
+                                    .map_err(|_| JobError::Permanent)?,
+                                ),
+                                categories: distribution(&value.categories),
+                                id: history_id.clone(),
+                                root: super::browsing::encode(root.path.clone()),
+                                label: root.name.clone(),
+                                started_at: value.started_at,
+                                finished_at: value.finished_at,
+                                bytes: root.bytes.to_string(),
+                                files: value.files.to_string(),
+                                excluded: value.excluded.to_string(),
+                                partial: value.partial,
+                                state: "Completed".into(),
+                            };
+                            let json =
+                                serde_json::to_string(&history).map_err(|_| JobError::Permanent)?;
+                            let record = Record {
+                                key: history_id.clone(),
+                                payload_version: 1,
+                                json,
+                                path: Some(root.path.clone()),
+                                revision: 0,
+                                updated_at: 0,
+                            };
+                            drop(value);
+                            store
+                                .submit(move |s| s.database.record_scan_history(record))
+                                .map_err(|_| JobError::Permanent)?
+                                .recv()
+                                .map_err(|_| JobError::Permanent)?
+                                .map_err(|_| JobError::Permanent)?;
+                        }
+                        Ok(step)
+                    },
+                )
+                .map_err(super::api_error)?;
+            *active = Some((id, result));
+        }
+        active.clone()
+    };
+    let Some((id, shared)) = current else {
+        return Ok(view(None, "Idle".into(), &UsageResult::default(), 0, 0));
     };
     let status = manager
-        .snapshot(*id)
+        .snapshot(id)
         .map(|s| format!("{:?}", s.state))
         .unwrap_or_else(|| "Unknown".into());
-    let result = shared.lock().map_err(|_| internal())?;
-    Ok(view(Some(id.0.to_string()), status, &result))
+    let job_id = id.0.to_string();
+    let (focus, offset) = if request.scan_id.as_ref() == Some(&job_id) {
+        (request.focus, request.offset)
+    } else {
+        (0, 0)
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let result = shared.lock().map_err(|_| internal())?;
+        Ok(view(Some(job_id), status, &result, focus, offset))
+    })
+    .await
+    .map_err(|_| internal())?
 }
-fn view(job_id: Option<String>, state: String, result: &UsageResult) -> UsageView {
+
+fn distribution(totals: &std::collections::BTreeMap<String, (u64, u64)>) -> Vec<UsageCategoryView> {
+    totals
+        .iter()
+        .map(|(name, (bytes, files))| UsageCategoryView {
+            name: name.clone(),
+            bytes: bytes.to_string(),
+            files: files.to_string(),
+        })
+        .collect()
+}
+fn allocation(node: &disk_usage::UsageNode) -> Option<String> {
+    (node.unknown_allocation == 0).then(|| node.allocated.to_string())
+}
+fn view(
+    job_id: Option<String>,
+    state: String,
+    result: &UsageResult,
+    focus: usize,
+    offset: usize,
+) -> UsageView {
+    let focus = if focus < result.nodes.len() { focus } else { 0 };
+    let encode = |id: usize| {
+        let node = &result.nodes[id];
+        UsageNodeView {
+            id,
+            name: node.name.clone(),
+            path: super::browsing::encode(node.path.clone()),
+            parent: node.parent,
+            bytes: node.bytes.to_string(),
+            allocated: allocation(node),
+            files: node.files.to_string(),
+            directories: node.directories.to_string(),
+            direct_bytes: node.direct_bytes.to_string(),
+        }
+    };
+    let by_size = |&id: &usize| (std::cmp::Reverse(result.nodes[id].bytes), id);
+    let mut nodes = Vec::new();
+    let mut child_count = 0;
+    if let Some(node) = result.nodes.get(focus) {
+        nodes.push(encode(0));
+        if focus != 0 {
+            nodes.push(encode(focus));
+        }
+        let mut children = node.children.clone();
+        children.sort_unstable_by_key(by_size);
+        child_count = children.len();
+        let page: Vec<_> = children.into_iter().skip(offset).take(64).collect();
+        nodes.extend(page.iter().copied().map(encode));
+        let mut outer: Vec<_> = page
+            .iter()
+            .flat_map(|&i| result.nodes[i].children.iter().copied())
+            .collect();
+        outer.sort_unstable_by_key(by_size);
+        nodes.extend(outer.into_iter().take(96).map(encode));
+    }
+    let mut largest: Vec<_> = (1..result.nodes.len()).collect();
+    if largest.len() > 128 {
+        largest.select_nth_unstable_by_key(128, by_size);
+        largest.truncate(128);
+    }
+    largest.sort_unstable_by_key(by_size);
+    let interrupted = matches!(state.as_str(), "Cancelled" | "Failed" | "Cancelling");
     UsageView {
         job_id,
         state,
-        nodes: result
-            .nodes
-            .iter()
-            .map(|node| UsageNodeView {
-                name: node.name.clone(),
-                path: super::browsing::encode(node.path.clone()),
-                parent: node.parent,
-                bytes: node.bytes.to_string(),
-            })
-            .collect(),
+        nodes,
+        focus,
+        child_count,
+        largest: largest.into_iter().map(encode).collect(),
+        observed: result.observed.to_string(),
+        hard_links: result.hard_links.to_string(),
+        shared_clones: result.shared_clones.to_string(),
+        unknown_identity: result.unknown_identity.to_string(),
+        estimated_reclaimable: (result.finished
+            && !result.partial
+            && result.private_unknown == 0
+            && result.files > 0)
+            .then(|| result.private_bytes.to_string()),
+        ages: distribution(&result.ages),
+        permission_errors: result.permission_errors.to_string(),
+        issues: result.issues.clone(),
         files: result.files.to_string(),
         errors: result.errors.to_string(),
         excluded: result.excluded.to_string(),
-        partial: result.partial,
+        partial: result.partial || interrupted,
         finished: result.finished,
         catalog_count: result.catalog.len(),
         catalog_partial: result.catalog_partial,
-        categories: result
-            .categories
-            .iter()
-            .map(|(name, (bytes, files))| UsageCategoryView {
-                name: name.clone(),
-                bytes: bytes.to_string(),
-                files: files.to_string(),
-            })
-            .collect(),
+        categories: distribution(&result.categories),
         exclusion_reasons: result
             .exclusion_reasons
             .iter()
@@ -187,8 +295,13 @@ pub async fn storage_files(
                 let meta = &file.metadata;
                 let name = explorer_application::filesystem::display_name(&file.name);
                 Some(UsageFileView {
+                    allocated: meta.allocated_size.map(|n| n.to_string()),
+                    estimated_reclaimable: meta
+                        .private_size
+                        .filter(|_| meta.link_count == Some(1))
+                        .map(|n| n.to_string()),
                     entry: BrowseEntry {
-                        id: format!("{}:{index}", request.job_id),
+                        id: format!("{}:{}", request.job_id, file.serial),
                         name: name.clone(),
                         path: super::browsing::encode(path),
                         kind: "File".into(),
@@ -217,7 +330,9 @@ pub async fn storage_files(
             items,
             offset: request.offset,
             total,
-            partial: result.partial || result.catalog_partial || !result.finished,
+            partial: result.partial
+                || (result.catalog_partial && request.mode != "large")
+                || !result.finished,
         })
     })
     .await
@@ -244,4 +359,113 @@ pub async fn storage_history(
         .map(|r| serde_json::from_str(&r.json).map_err(|_| internal()))
         .collect::<Result<Vec<_>, _>>()?;
     Ok(UsageHistory { scans })
+}
+
+/// Never accept a renderer-provided reveal path. A rolling catalog slot can be reused.
+#[tauri::command]
+pub async fn storage_reveal(
+    window: WebviewWindow,
+    state: State<'_, UsageState>,
+    request: UsageRevealRequest,
+) -> Result<(), ApiError> {
+    validate_request(window.label(), request.version, &request.request_id)
+        .map_err(super::api_error)?;
+    let invalid = || super::api_error(AppError::InvalidRequest);
+    let (id, shared) = state
+        .active
+        .lock()
+        .map_err(|_| internal())?
+        .clone()
+        .ok_or_else(invalid)?;
+    if request.job_id != id.0.to_string() {
+        return Err(invalid());
+    }
+    let serial = request
+        .entry_id
+        .strip_prefix(&format!("{}:", request.job_id))
+        .and_then(|s| s.parse::<u64>().ok())
+        .ok_or_else(invalid)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (path, expected) = {
+            let r = shared.lock().map_err(|_| internal())?;
+            let file = r
+                .catalog
+                .iter()
+                .find(|file| file.serial == serial)
+                .ok_or_else(invalid)?;
+            (
+                disk_usage::join(&r.nodes[file.parent].path, &file.name).ok_or_else(invalid)?,
+                file.metadata.object_id,
+            )
+        };
+        let platform = explorer_platform::NativePlatform::default();
+        let current = platform.inspect(&path).map_err(|_| invalid())?;
+        if current.kind != explorer_application::filesystem::FileKind::File
+            || current.object_id != expected
+            || current.cloud_placeholder != explorer_application::platform::Knowledge::No
+        {
+            return Err(invalid());
+        }
+        platform.reveal_file(&path).map_err(|_| internal())
+    })
+    .await
+    .map_err(|_| internal())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use explorer_application::{disk_usage::UsageNode, platform::NativePath};
+
+    #[test]
+    fn pages_keep_global_folder_ids_and_rank_beyond_first_page() {
+        let nodes = (0..501)
+            .map(|id| UsageNode {
+                name: id.to_string(),
+                path: NativePath::Unix(format!("/root/{id}").into_bytes()),
+                parent: if id == 0 {
+                    None
+                } else if id == 1 {
+                    Some(500)
+                } else {
+                    Some(0)
+                },
+                children: match id {
+                    0 => (2..501).collect(),
+                    500 => vec![1],
+                    _ => vec![],
+                },
+                identity: None,
+                bytes: id as u64,
+                allocated: 0,
+                unknown_allocation: 1,
+                files: 1,
+                directories: 0,
+                direct_bytes: 0,
+            })
+            .collect();
+        let r = UsageResult {
+            nodes,
+            ..Default::default()
+        };
+        let page = view(Some("5".into()), "Running".into(), &r, 0, 64);
+        assert_eq!(page.child_count, 499);
+        assert_eq!(page.nodes.len(), 65);
+        assert_eq!(page.nodes[1].id, 436);
+        assert_eq!(page.largest.len(), 128);
+        assert_eq!(page.largest[0].id, 500);
+        let focused = view(Some("5".into()), "Cancelled".into(), &r, 500, 0);
+        assert_eq!(focused.nodes[2].id, 1);
+        assert!(focused.partial);
+        assert!(focused.nodes[0].allocated.is_none() && focused.estimated_reclaimable.is_none());
+    }
+    #[test]
+    fn old_summary_still_loads_with_unknown_allocation() {
+        let summary:UsageHistoryEntry=serde_json::from_str(r#"{"id":"1","root":{"Unix":[47]},"label":"/","startedAt":1,"finishedAt":2,"bytes":"12","files":"2","excluded":"0","partial":false,"state":"Completed"}"#).unwrap();
+        assert!(
+            summary.allocated.is_none()
+                && summary.policy.is_none()
+                && summary.categories.is_empty()
+        );
+    }
 }

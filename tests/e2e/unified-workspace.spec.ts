@@ -31,6 +31,7 @@ test.beforeEach(async ({ page }, testInfo) => {
       error: null,
     }));
     let scanned = false;
+    let scans = 0;
     host.__TAURI_INTERNALS__ = {
       convertFileSrc: (token: string) => `/thumbnail-fixture/${token}`,
       transformCallback: () => 1,
@@ -192,6 +193,9 @@ test.beforeEach(async ({ page }, testInfo) => {
               ? [
                   {
                     id: 'history-1',
+                    allocated: '800000',
+                    directories: '3',
+                    policy: 'full',
                     root: path,
                     label: '/fixture',
                     startedAt: 1700000000,
@@ -202,6 +206,25 @@ test.beforeEach(async ({ page }, testInfo) => {
                     partial: false,
                     state: 'Completed',
                   },
+                  ...(scans > 1
+                    ? [
+                        {
+                          id: 'history-2',
+                          root: path,
+                          label: '/fixture',
+                          startedAt: 1700000002,
+                          finishedAt: 1700000003,
+                          bytes: '1250000',
+                          allocated: '700000',
+                          files: '302',
+                          directories: '4',
+                          state: 'Completed',
+                          excluded: '0',
+                          partial: false,
+                          policy: 'full',
+                        },
+                      ]
+                    : []),
                 ]
               : [],
           };
@@ -225,13 +248,29 @@ test.beforeEach(async ({ page }, testInfo) => {
             })),
           };
         }
+        if (command === 'storage_reveal') {
+          document.body.dataset.revealed = String(request.entryId);
+          return null;
+        }
         if (command === 'storage_usage') {
-          if (request.root) scanned = true;
+          if (request.root) {
+            scanned = true;
+            scans++;
+            document.body.dataset.scanExclusions = JSON.stringify(request.exclusions);
+          }
           return {
             jobId: scanned ? '2' : null,
             nodes: scanned
               ? [
-                  { name: '/fixture', path, parent: null, bytes: '1000000' },
+                  {
+                    id: 0,
+                    name: '/fixture',
+                    path,
+                    parent: null,
+                    bytes: '1000000',
+                    allocated: '800000',
+                    directories: '3',
+                  },
                   { name: 'Photographs', path: { Unix: [47, 112] }, parent: 0, bytes: '600000' },
                   { name: 'Documents', path: { Unix: [47, 100] }, parent: 0, bytes: '400000' },
                   {
@@ -243,6 +282,20 @@ test.beforeEach(async ({ page }, testInfo) => {
                 ]
               : [],
             state: scanned ? 'Succeeded' : 'Idle',
+            focus: Number(request.focus ?? 0),
+            ages: [{ name: 'Under 30 days', bytes: '1000000', files: '300' }],
+            largest: [
+              {
+                id: 1,
+                name: 'Photographs',
+                path: { Unix: [47, 112] },
+                parent: 0,
+                bytes: '600000',
+                allocated: '500000',
+                files: '15',
+                directories: '1',
+              },
+            ],
             catalogCount: scanned ? 300 : 0,
             catalogPartial: false,
             categories: scanned ? [{ name: 'Documents', bytes: '1000000', files: '300' }] : [],
@@ -322,7 +375,7 @@ test('storage file pages, inactivity thresholds, evidence, categories and saved 
   await expect(page.getByRole('region', { name: 'File category distribution' })).toBeVisible();
   await page.getByRole('button', { name: 'Large Files', exact: true }).click();
   await expect(
-    page.getByRole('list', { name: 'Observed files' }).getByRole('listitem'),
+    page.getByRole('table', { name: 'Largest files' }).getByRole('rowheader'),
   ).toHaveCount(128);
   await page.getByRole('button', { name: 'Next files' }).click();
   await expect(page.getByText('129–256 of 300')).toBeVisible();
@@ -693,4 +746,35 @@ test('image workspace navigates, compares, synchronizes and recovers', async ({
   await page.keyboard.press('Escape');
   await expect(viewer).toHaveCount(0);
   await expect(grid).toBeFocused();
+});
+
+test('disk analysis covers exclusions, allocation, age, folder navigation, reveal and comparison', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Analyze folder', exact: true }).click();
+  await page.getByRole('button', { name: 'Exclusions and Protected Files' }).click();
+  await page.getByRole('textbox', { name: /Additional file/ }).fill('cache\nlogs');
+  await page.getByRole('button', { name: 'Analyze current folder' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-scan-exclusions', '["cache","logs"]');
+  await expect(page.getByRole('region', { name: 'Scan totals' })).toContainText('800 KB');
+  await expect(page.getByLabel('Directory storage sunburst')).toBeInViewport({ ratio: 0.98 });
+  await page.screenshot({ path: test.info().outputPath('analyzer.png') });
+  await page.getByRole('button', { name: 'File Types and Age' }).click();
+  await expect(page.getByRole('region', { name: 'File age distribution' })).toContainText(
+    'Under 30 days',
+  );
+  await page.getByRole('button', { name: 'Largest Folders' }).click();
+  await page
+    .getByRole('table', { name: 'Largest folders' })
+    .getByRole('button', { name: 'Photographs' })
+    .click();
+  await expect(page.getByRole('button', { name: /Open Travel:/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Large Files', exact: true }).click();
+  await page.getByRole('button', { name: 'Reveal in Explorer' }).first().click();
+  await expect(page.locator('body')).toHaveAttribute('data-revealed', '1:0');
+  await page.getByRole('button', { name: 'Analyze current folder' }).click();
+  await page.getByRole('button', { name: 'Storage History', exact: true }).click();
+  const comparison = page.getByRole('region', { name: 'Scan comparison' });
+  await expect(comparison).toContainText('+250 KB');
+  await expect(comparison).toContainText('−100 KB');
 });

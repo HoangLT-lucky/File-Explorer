@@ -3,6 +3,11 @@
   "title": "UsageView",
   "type": "object",
   "properties": {
+    "ages": {
+      "type": "array",
+      "default": [],
+      "items": { "$ref": "#/definitions/UsageCategoryView" }
+    },
     "catalogCount": {
       "type": "integer",
       "format": "uint",
@@ -15,7 +20,14 @@
       "default": [],
       "items": { "$ref": "#/definitions/UsageCategoryView" }
     },
+    "childCount": {
+      "type": "integer",
+      "format": "uint",
+      "default": 0,
+      "minimum": 0
+    },
     "errors": { "type": "string" },
+    "estimatedReclaimable": { "type": ["string", "null"] },
     "excluded": { "type": "string" },
     "exclusionReasons": {
       "type": "object",
@@ -24,14 +36,31 @@
     },
     "files": { "type": "string" },
     "finished": { "type": "boolean" },
+    "focus": {
+      "type": "integer",
+      "format": "uint",
+      "default": 0,
+      "minimum": 0
+    },
+    "hardLinks": { "type": "string", "default": "" },
+    "issues": { "type": "array", "default": [], "items": { "type": "string" } },
     "jobId": { "type": ["string", "null"] },
+    "largest": {
+      "type": "array",
+      "default": [],
+      "items": { "$ref": "#/definitions/UsageNodeView" }
+    },
     "nodes": {
       "type": "array",
       "items": { "$ref": "#/definitions/UsageNodeView" }
     },
+    "observed": { "type": "string", "default": "" },
     "observedExcludedBytes": { "type": "string", "default": "" },
     "partial": { "type": "boolean" },
-    "state": { "type": "string", "default": "" }
+    "permissionErrors": { "type": "string", "default": "" },
+    "sharedClones": { "type": "string", "default": "" },
+    "state": { "type": "string", "default": "" },
+    "unknownIdentity": { "type": "string", "default": "" }
   },
   "additionalProperties": false,
   "required": ["nodes", "files", "errors", "excluded", "partial", "finished"],
@@ -86,7 +115,17 @@
     "UsageNodeView": {
       "type": "object",
       "properties": {
+        "allocated": { "type": ["string", "null"] },
         "bytes": { "type": "string" },
+        "directBytes": { "type": "string", "default": "" },
+        "directories": { "type": "string", "default": "" },
+        "files": { "type": "string", "default": "" },
+        "id": {
+          "type": "integer",
+          "format": "uint",
+          "default": 0,
+          "minimum": 0
+        },
         "name": { "type": "string" },
         "parent": {
           "type": ["integer", "null"],

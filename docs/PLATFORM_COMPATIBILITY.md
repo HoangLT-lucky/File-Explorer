@@ -1,5 +1,7 @@
 # Platform compatibility
 
+> [Phase 16](PHASE16_VALIDATION.md) · APFS allocation, sparse files and full-clone signals were exercised on Apple Silicon. Windows x64 platform Clippy passed. Windows runtime, physical removable drives and mounted network shares remain unverified.
+
 > [Phase 14](PHASE14_VALIDATION.md) uses ImageIO and bounded TIFF strip reads on macOS, and WIC clipping, scaling and color contexts on Windows. Only the ARM64 Mac runtime has been exercised locally.
 
 > [Phase 13](PHASE13_VALIDATION.md) uses ImageIO, CoreGraphics and system libarchive on macOS, WIC and Windows.Data.Pdf on Windows, and webview playback. Windows x64 platform Clippy passed by cross-compilation. Windows 7Z remains unavailable.

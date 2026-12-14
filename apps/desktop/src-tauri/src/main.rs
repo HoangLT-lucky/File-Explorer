@@ -190,6 +190,7 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             browsing::release_browse,
             usage::storage_usage,
             usage::storage_files,
+            usage::storage_reveal,
             usage::storage_history,
             shell::shell_volumes,
             shell::shell_probe,

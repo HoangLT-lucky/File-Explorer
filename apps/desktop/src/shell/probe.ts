@@ -52,6 +52,21 @@ export async function probeShell(controller: ShellController) {
       restored.activeTab === workspace.activeTab &&
       restored.sessionData === workspace.sessionData,
   });
+  // The native smoke fixture and its history database are both disposable.
+  let scan = await gateway.storageUsage(path);
+  for (let attempt = 0; attempt < 100 && scan.state !== 'Succeeded'; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    scan = await gateway.storageUsage();
+  }
+  if (!scan.jobId || !scan.finished || scan.partial || !Number(scan.files))
+    throw new Error('Storage scan failed');
+  const files = await gateway.storageFiles(scan.jobId, 'large', 180, 0);
+  const history = await gateway.storageHistory();
+  if (
+    !files.items.length ||
+    !history.scans.some((s) => s.bytes === scan.nodes[0]?.bytes && s.files === scan.files)
+  )
+    throw new Error('Storage results unavailable');
   const fixture = await gateway.browseDirectory({
     location: 'Thumbnail fixture',
     path,

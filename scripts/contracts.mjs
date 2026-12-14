@@ -30,6 +30,7 @@ try {
     'UsageFilesPage',
     'UsageHistory',
     'UsageRequest',
+    'UsageRevealRequest',
     'UsageView',
     'BrowseRequest',
     'BrowsePage',

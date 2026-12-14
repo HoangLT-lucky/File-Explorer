@@ -48,16 +48,34 @@
         }
       ]
     },
-    "UsageHistoryEntry": {
+    "UsageCategoryView": {
       "type": "object",
       "properties": {
         "bytes": { "type": "string" },
+        "files": { "type": "string" },
+        "name": { "type": "string" }
+      },
+      "additionalProperties": false,
+      "required": ["name", "bytes", "files"]
+    },
+    "UsageHistoryEntry": {
+      "type": "object",
+      "properties": {
+        "allocated": { "type": ["string", "null"] },
+        "bytes": { "type": "string" },
+        "categories": {
+          "type": "array",
+          "default": [],
+          "items": { "$ref": "#/definitions/UsageCategoryView" }
+        },
+        "directories": { "type": ["string", "null"] },
         "excluded": { "type": "string" },
         "files": { "type": "string" },
         "finishedAt": { "type": ["integer", "null"], "format": "int64" },
         "id": { "type": "string" },
         "label": { "type": "string" },
         "partial": { "type": "boolean" },
+        "policy": { "type": ["string", "null"] },
         "root": { "$ref": "#/definitions/BrowsePath" },
         "startedAt": { "type": "integer", "format": "int64" },
         "state": { "type": "string" }

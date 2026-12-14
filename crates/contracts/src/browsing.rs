@@ -61,12 +61,50 @@ pub struct UsageRequest {
     pub version: u8,
     pub request_id: String,
     pub root: Option<BrowsePath>,
+    #[serde(default)]
+    pub focus: usize,
+    #[serde(default)]
+    pub offset: usize,
+    pub scan_id: Option<String>,
+    #[serde(default)]
+    pub conservative: bool,
+    #[serde(default)]
+    pub exclusions: Vec<String>,
+}
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UsageRevealRequest {
+    pub version: u8,
+    pub request_id: String,
+    pub job_id: String,
+    pub entry_id: String,
 }
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct UsageView {
     pub job_id: Option<String>,
     pub nodes: Vec<UsageNodeView>,
+    #[serde(default)]
+    pub largest: Vec<UsageNodeView>,
+    #[serde(default)]
+    pub child_count: usize,
+    #[serde(default)]
+    pub focus: usize,
+    #[serde(default)]
+    pub observed: String,
+    #[serde(default)]
+    pub ages: Vec<UsageCategoryView>,
+    #[serde(default)]
+    pub hard_links: String,
+    #[serde(default)]
+    pub shared_clones: String,
+    #[serde(default)]
+    pub unknown_identity: String,
+    #[serde(default)]
+    pub permission_errors: String,
+    #[serde(default)]
+    pub issues: Vec<String>,
+    pub estimated_reclaimable: Option<String>,
     pub files: String,
     pub errors: String,
     pub excluded: String,
@@ -88,6 +126,15 @@ pub struct UsageView {
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct UsageNodeView {
+    #[serde(default)]
+    pub id: usize,
+    #[serde(default)]
+    pub direct_bytes: String,
+    #[serde(default)]
+    pub files: String,
+    #[serde(default)]
+    pub directories: String,
+    pub allocated: Option<String>,
     pub name: String,
     pub path: BrowsePath,
     pub parent: Option<usize>,
@@ -115,6 +162,8 @@ pub struct UsageFilesRequest {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct UsageFileView {
     pub entry: BrowseEntry,
+    pub allocated: Option<String>,
+    pub estimated_reclaimable: Option<String>,
     pub parent_path: BrowsePath,
     pub accessed: Option<i64>,
     pub usage: String,
@@ -132,6 +181,11 @@ pub struct UsageFilesPage {
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct UsageHistoryEntry {
+    pub allocated: Option<String>,
+    pub directories: Option<String>,
+    pub policy: Option<String>,
+    #[serde(default)]
+    pub categories: Vec<UsageCategoryView>,
     pub id: String,
     pub root: BrowsePath,
     pub label: String,

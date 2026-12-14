@@ -140,9 +140,22 @@ export async function browseDirectory(
   }
 }
 
-import { parseUsage, type BrowsePage } from '@explorer/contracts';
-export async function storageUsage(root: BrowsePage['path'] | null = null) {
-  return parseUsage(await invoke<unknown>('storage_usage', { request: { ...request(), root } }));
+import {
+  parseUsage,
+  type BrowsePage,
+  type UsageRequest,
+  type UsageRevealRequest,
+} from '@explorer/contracts';
+export async function storageUsage(
+  root: BrowsePage['path'] | null = null,
+  options: Omit<UsageRequest, 'version' | 'requestId' | 'root'> = {},
+) {
+  const payload: UsageRequest = { ...request(), root, ...options };
+  return parseUsage(await invoke<unknown>('storage_usage', { request: payload }));
+}
+export async function revealStorageFile(jobId: string, entryId: string) {
+  const payload: UsageRevealRequest = { ...request(), jobId, entryId };
+  await invoke('storage_reveal', { request: payload });
 }
 
 import { parseUsageFiles, parseUsageHistory } from '@explorer/contracts';

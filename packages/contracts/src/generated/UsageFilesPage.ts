@@ -20,8 +20,10 @@ export interface UsageFilesPage {
 }
 export interface UsageFileView {
   accessed?: number | null;
+  allocated?: string | null;
   category: string;
   entry: BrowseEntry;
+  estimatedReclaimable?: string | null;
   parentPath: BrowsePath;
   usage: string;
 }

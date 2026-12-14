@@ -1,5 +1,7 @@
 # System architecture
 
+> [Phase 16](PHASE16_VALIDATION.md) · A background job merges four bounded directory readers into a Rust tree and a largest-file heap. Stable IDs support paged drill-down. See [ADR 0018](adr/0018-disk-usage.md).
+
 > [Phase 14](PHASE14_VALIDATION.md) shares preview authorization and cancellation across image overviews and visible tiles. See [ADR 0016](adr/0016-image-viewer.md).
 
 > The application preview port connects a platform provider registry to the desktop preview broker and shared job manager. See [ADR 0015](adr/0015-universal-preview.md).

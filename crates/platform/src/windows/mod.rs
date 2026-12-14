@@ -604,6 +604,7 @@ pub(super) fn filesystem_metadata(
             .is_ok()
             {
                 info.allocated_size = u64::try_from(standard.AllocationSize).ok();
+                info.link_count = Some(u64::from(standard.NumberOfLinks));
             }
             if GetFileInformationByHandleEx(
                 h.0,
@@ -614,10 +615,41 @@ pub(super) fn filesystem_metadata(
             .is_ok()
             {
                 info.volume_id = Some(id.VolumeSerialNumber);
-                info.object_id = Some(ObjectId {
-                    volume: id.VolumeSerialNumber,
-                    file: u128::from_le_bytes(id.FileId.Identifier),
-                });
+                let file = u128::from_le_bytes(id.FileId.Identifier);
+                if file != 0 {
+                    info.object_id = Some(ObjectId {
+                        volume: id.VolumeSerialNumber,
+                        file,
+                    });
+                }
+            } else {
+                // Some mapped shares only provide the older volume and file index pair.
+                let mut basic = BY_HANDLE_FILE_INFORMATION::default();
+                if GetFileInformationByHandle(h.0, &mut basic).is_ok() {
+                    let volume = u64::from(basic.dwVolumeSerialNumber);
+                    let file =
+                        (u128::from(basic.nFileIndexHigh) << 32) | u128::from(basic.nFileIndexLow);
+                    info.volume_id = Some(volume);
+                    info.link_count = Some(u64::from(basic.nNumberOfLinks));
+                    if file != 0 {
+                        info.object_id = Some(ObjectId { volume, file });
+                    }
+                }
+            }
+            if m.file_attributes() & (FILE_ATTRIBUTE_SPARSE_FILE.0 | FILE_ATTRIBUTE_COMPRESSED.0)
+                != 0
+            {
+                let mut compression = FILE_COMPRESSION_INFO::default();
+                if GetFileInformationByHandleEx(
+                    h.0,
+                    FileCompressionInfo,
+                    ptr::from_mut(&mut compression).cast(),
+                    size_of::<FILE_COMPRESSION_INFO>() as u32,
+                )
+                .is_ok()
+                {
+                    info.allocated_size = u64::try_from(compression.CompressedFileSize).ok();
+                }
             }
             if GetFileInformationByHandleEx(
                 h.0,

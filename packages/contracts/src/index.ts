@@ -83,3 +83,6 @@ export function parsePreview(value: unknown): PreviewView {
   if (!validatePreview(value)) throw new Error('Invalid preview response.');
   return value as PreviewView;
 }
+
+export type { UsageRequest } from './generated/UsageRequest';
+export type { UsageRevealRequest } from './generated/UsageRevealRequest';

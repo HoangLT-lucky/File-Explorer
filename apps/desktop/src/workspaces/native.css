@@ -183,7 +183,7 @@
   display: flex;
   align-items: center;
   gap: 20px;
-  min-height: 320px;
+  --chart-height: clamp(230px, calc(100dvh - 416px), 440px);
 }
 .usage-chart {
   flex: 1;
@@ -191,7 +191,8 @@
 }
 .usage-chart svg {
   width: 100%;
-  max-height: 440px;
+  display: block;
+  max-height: var(--chart-height);
 }
 .usage-chart svg path {
   stroke: var(--content-bg);
@@ -214,8 +215,8 @@
   font-size: 10px;
 }
 .usage-legend {
-  width: 210px;
-  max-height: 360px;
+  width: 230px;
+  max-height: var(--chart-height);
   overflow: auto;
   font-size: 11px;
 }
@@ -274,6 +275,9 @@
   }
   .app-shell .workspace-switcher nav button {
     padding: 0 8px;
+  }
+  .usage-chart {
+    width: 100%;
   }
   .analyzer-body {
     flex-direction: column;
@@ -426,7 +430,7 @@
   display: block;
   width: 100%;
   height: auto;
-  max-height: 400px;
+  max-height: var(--chart-height);
 }
 .usage-treemap rect {
   stroke: var(--content-bg);
@@ -688,4 +692,152 @@
 }
 .explorer-parent-column > button {
   flex-shrink: 0;
+}
+
+.scan-summary {
+  margin: 0 0 18px;
+  font-size: 12px;
+}
+.scan-progress,
+.scan-metrics {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.scan-progress {
+  color: var(--text-muted);
+}
+.scan-metrics {
+  padding: 14px 0;
+  margin: 10px 0;
+  border-block: 1px solid var(--separator);
+}
+.scan-metrics > div {
+  flex: 1 0 95px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.scan-metrics strong {
+  display: block;
+  margin-top: 5px;
+  color: var(--text-primary);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.scan-summary summary {
+  cursor: pointer;
+  color: var(--accent);
+  padding: 4px 0;
+}
+.scan-summary details {
+  line-height: 1.5;
+}
+.scan-errors ul {
+  max-height: 140px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.scan-exclusions {
+  display: block;
+  width: min(100%, 420px);
+  padding: 8px;
+  background: var(--content-bg);
+  color: inherit;
+  border: 1px solid var(--separator);
+  border-radius: 6px;
+  margin-top: 8px;
+}
+.usage-table {
+  width: 100%;
+  font-size: 12px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.usage-table th,
+.usage-table td {
+  padding: 10px 6px;
+  border-bottom: 1px solid var(--separator);
+  text-align: right;
+}
+.usage-table th:first-child {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.usage-table th button {
+  background: none;
+  border: 0;
+  text-align: left;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+  padding: 2px;
+}
+.usage-table thead th {
+  color: var(--text-muted);
+  position: sticky;
+  top: 0;
+  background: var(--content-bg);
+  z-index: 1;
+}
+.usage-table tbody tr:hover {
+  background: var(--state-selected);
+}
+.usage-table .storage-file-name {
+  width: 100%;
+}
+.usage-table .storage-file-name span {
+  overflow-wrap: anywhere;
+}
+.usage-table td:last-child button {
+  margin: 2px;
+}
+
+.scan-path {
+  display: block;
+  color: var(--text-muted);
+  font-weight: 400;
+  max-width: clamp(110px, 20vw, 380px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.scan-location,
+.storage-content h2,
+.storage-content p {
+  overflow-wrap: anywhere;
+}
+.storage-content .workspace-heading > div {
+  min-width: 0;
+}
+.storage-content select {
+  max-width: 100%;
+}
+.storage-content .storage-file-controls {
+  gap: 8px;
+}
+
+.analyzer-toolbar {
+  flex-wrap: wrap;
+}
+.usage-legend .directory-pagination {
+  padding: 0;
+  flex-wrap: wrap;
+}
+.usage-legend .directory-pagination button {
+  color: var(--accent);
+}
+@media (max-height: 800px) {
+  .storage-content {
+    padding-block: 12px;
+  }
+  .storage-content .workspace-heading {
+    margin-bottom: 12px;
+  }
+  .scan-metrics {
+    padding: 9px 0;
+    margin: 6px 0;
+  }
+  .scan-summary {
+    margin-bottom: 6px;
+  }
 }

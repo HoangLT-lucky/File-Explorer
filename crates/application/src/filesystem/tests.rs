@@ -17,6 +17,9 @@ fn meta(kind: FileKind, size: u64) -> FsMetadata {
         kind,
         logical_size: (kind != FileKind::Directory).then_some(size),
         allocated_size: None,
+        link_count: None,
+        clone_id: None,
+        private_size: None,
         created: None,
         modified: None,
         permissions: FilePermissions {

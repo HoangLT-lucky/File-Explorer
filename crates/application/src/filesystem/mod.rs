@@ -13,6 +13,10 @@ pub type DirectoryStream = Box<dyn Iterator<Item = PlatformResult<Observation>> 
 pub trait FilesystemProvider: Send + Sync + 'static {
     /// Must not recursively follow links or open child directories.
     fn read_directory(&self, root: &NativePath) -> PlatformResult<DirectoryStream>;
+    /// Optional additional allocation facts only needed by disk analysis.
+    fn usage_directory(&self, root: &NativePath) -> PlatformResult<DirectoryStream> {
+        self.read_directory(root)
+    }
     /// No-follow metadata. Does not recursively aggregate sizes.
     fn inspect(&self, path: &NativePath) -> PlatformResult<FsMetadata>;
 }

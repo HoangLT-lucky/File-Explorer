@@ -481,6 +481,7 @@ pub(super) fn filesystem_metadata(
 ) -> PlatformResult<explorer_application::filesystem::FsMetadata> {
     use explorer_application::filesystem::{FileKind, ObjectId};
     let mut info = crate::filesystem::base_metadata(local, m);
+    info.link_count = Some(m.nlink());
     info.allocated_size = m.blocks().checked_mul(512);
     info.permissions.unix_mode = Some(m.mode() & 0o7777);
     info.object_id = Some(ObjectId {
@@ -587,5 +588,59 @@ impl explorer_application::operations::Native for MacPlatform {
             .trashed_location
             .map(|p| crate::to_path(&p).map_err(std::io::Error::other))
             .transpose()
+    }
+}
+
+/// Request packed scan-only attributes without opening a data fork. Unsupported
+/// fields are omitted by the kernel, so advance only for returned attributes.
+pub(super) fn allocation_facts(
+    path: &std::path::Path,
+    info: &mut explorer_application::filesystem::FsMetadata,
+) {
+    use libc::{ATTR_CMNEXT_CLONEID, ATTR_CMNEXT_EXT_FLAGS, ATTR_CMNEXT_PRIVATESIZE};
+    let Ok(path) = operation_path(path) else {
+        return;
+    };
+    let mut attrs = libc::attrlist {
+        bitmapcount: libc::ATTR_BIT_MAP_COUNT,
+        reserved: 0,
+        commonattr: libc::ATTR_CMN_RETURNED_ATTRS,
+        volattr: 0,
+        dirattr: 0,
+        fileattr: 0,
+        forkattr: ATTR_CMNEXT_PRIVATESIZE | ATTR_CMNEXT_CLONEID | ATTR_CMNEXT_EXT_FLAGS,
+    };
+    // u32 length, attribute_set_t (5 u32s), up to three 64-bit values.
+    let mut data = [0u8; 48];
+    // SAFETY: NUL-terminated path and live, writable buffers with exact lengths.
+    if unsafe {
+        libc::getattrlist(
+            path.as_ptr(),
+            std::ptr::from_mut(&mut attrs).cast(),
+            data.as_mut_ptr().cast(),
+            data.len(),
+            libc::FSOPT_NOFOLLOW | libc::FSOPT_ATTR_CMN_EXTENDED,
+        )
+    } != 0
+    {
+        return;
+    }
+    let len = u32::from_ne_bytes(data[..4].try_into().unwrap()) as usize;
+    let mask = u32::from_ne_bytes(data[20..24].try_into().unwrap());
+    let Some(values) = data.get(24..len) else {
+        return;
+    };
+    let mut fields = values.as_chunks::<8>().0.iter();
+    let mut read = |bit| {
+        if mask & bit == 0 {
+            return None;
+        }
+        Some(u64::from_ne_bytes(*fields.next()?))
+    };
+    info.private_size = read(ATTR_CMNEXT_PRIVATESIZE).filter(|n| *n <= i64::MAX as u64);
+    let id = read(ATTR_CMNEXT_CLONEID);
+    // EF_SHARES_ALL_BLOCKS (sys/stat.h). Possible sharing alone is insufficient.
+    if read(ATTR_CMNEXT_EXT_FLAGS).is_some_and(|flags| flags & 0x40 != 0) {
+        info.clone_id = id.filter(|v| *v != 0);
     }
 }

@@ -68,6 +68,9 @@ pub(crate) fn base_metadata(path: &Path, m: &Metadata) -> FsMetadata {
         kind,
         logical_size: if m.is_dir() { None } else { Some(m.len()) },
         allocated_size: None,
+        link_count: None,
+        clone_id: None,
+        private_size: None,
         created: timestamp(m.created()),
         modified: timestamp(m.modified()),
         accessed: timestamp(m.accessed()),
@@ -101,6 +104,22 @@ impl FilesystemProvider for NativePlatform {
             let name = from_path(Path::new(&item.file_name()));
             let metadata = NativePlatform::default().inspect(&from_path(&item.path()));
             Ok(Observation { name, metadata })
+        })))
+    }
+    #[cfg(target_os = "macos")]
+    fn usage_directory(&self, root: &NativePath) -> PlatformResult<DirectoryStream> {
+        let directory = self.read_directory(root)?;
+        let base = absolute(root)?;
+        Ok(Box::new(directory.map(move |item| {
+            let mut entry = item?;
+            if let Ok(m) = &mut entry.metadata
+                && m.kind == FileKind::File
+                && m.cloud_placeholder == Knowledge::No
+                && let Ok(name) = crate::to_path(&entry.name)
+            {
+                super::macos::allocation_facts(&base.join(name), m);
+            }
+            Ok(entry)
         })))
     }
     fn inspect(&self, path: &NativePath) -> PlatformResult<FsMetadata> {

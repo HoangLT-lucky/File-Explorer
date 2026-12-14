@@ -1,5 +1,7 @@
 # Development roadmap and acceptance criteria
 
+> [Phase 16](PHASE16_VALIDATION.md) · Disk Usage Analyzer implemented and benchmarked on Apple Silicon. Physical storage and Windows runtime qualification remain open.
+
 > [Phase 14 · Professional Image Viewer](PHASE14_VALIDATION.md) adds non-destructive viewing, comparison and photographic inspection. Windows runtime and a representative camera corpus remain release gates.
 
 > [Phase 13 · Universal File Preview](PHASE13_VALIDATION.md) implements the provider registry and native directory viewers. Release qualification still needs Windows runtime, codec corpus and assistive technology checks.

@@ -6,3 +6,10 @@ export function formatBytes(bytes: string | null | undefined): string {
   const exponent = value ? Math.min(units.length - 1, Math.floor(Math.log10(value) / 3)) : 0;
   return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(value / 1000 ** exponent)} ${units[exponent]}`;
 }
+
+/** Labels only. Keep original native units for navigation and IPC. */
+export function displayPath(path: import('@explorer/contracts').BrowsePage['path']): string {
+  return 'Windows' in path
+    ? String.fromCharCode(...path.Windows)
+    : new TextDecoder().decode(Uint8Array.from(path.Unix));
+}

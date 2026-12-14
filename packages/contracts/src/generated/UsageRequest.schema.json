@@ -3,10 +3,29 @@
   "title": "UsageRequest",
   "type": "object",
   "properties": {
+    "conservative": { "type": "boolean", "default": false },
+    "exclusions": {
+      "type": "array",
+      "default": [],
+      "items": { "type": "string" }
+    },
+    "focus": {
+      "type": "integer",
+      "format": "uint",
+      "default": 0,
+      "minimum": 0
+    },
+    "offset": {
+      "type": "integer",
+      "format": "uint",
+      "default": 0,
+      "minimum": 0
+    },
     "requestId": { "type": "string" },
     "root": {
       "anyOf": [{ "$ref": "#/definitions/BrowsePath" }, { "type": "null" }]
     },
+    "scanId": { "type": ["string", "null"] },
     "version": {
       "type": "integer",
       "format": "uint8",

@@ -73,8 +73,10 @@
       "type": "object",
       "properties": {
         "accessed": { "type": ["integer", "null"], "format": "int64" },
+        "allocated": { "type": ["string", "null"] },
         "category": { "type": "string" },
         "entry": { "$ref": "#/definitions/BrowseEntry" },
+        "estimatedReclaimable": { "type": ["string", "null"] },
         "parentPath": { "$ref": "#/definitions/BrowsePath" },
         "usage": { "type": "string" }
       },

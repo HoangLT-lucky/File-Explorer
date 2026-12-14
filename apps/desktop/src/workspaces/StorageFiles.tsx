@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Button, Icon } from '@explorer/ui';
 import type { BrowsePage, UsageFilesPage } from '@explorer/contracts';
-import { storageFiles } from '../gateway';
-import { formatBytes } from '../features/file-format';
+import { storageFiles, revealStorageFile } from '../gateway';
+import { formatBytes, displayPath } from '../features/file-format';
 import type { NativeEntry } from './NativeDirectory';
 const date = (value: number | null | undefined) =>
   value == null ? 'Unavailable' : new Date(value * 1000).toLocaleString();
@@ -24,6 +24,7 @@ export function StorageFiles({
   const [offset, setOffset] = useState(0);
   const [page, setPage] = useState<UsageFilesPage>();
   const [error, setError] = useState('');
+  const [revealError, setRevealError] = useState('');
   const [busy, setBusy] = useState(false);
   const [heatmap, setHeatmap] = useState(false);
   const [selected, setSelected] = useState<UsageFilesPage['items'][number]>();
@@ -55,6 +56,24 @@ export function StorageFiles({
     };
   }, [jobId, mode, days, offset, revision]);
   const items = page?.items ?? [];
+  const actions = (item: UsageFilesPage['items'][number]) => (
+    <>
+      <Button
+        onClick={() => {
+          setRevealError('');
+          if (jobId)
+            void revealStorageFile(jobId, item.entry.id).catch(() =>
+              setRevealError(
+                'Could not reveal this file. It may have moved or the scan may have changed.',
+              ),
+            );
+        }}
+      >
+        Reveal in Explorer
+      </Button>
+      <Button onClick={() => add(item.entry)}>Add to review</Button>
+    </>
+  );
   return (
     <section className="storage-file-browser" aria-label="Storage files" aria-busy={busy}>
       {mode !== 'large' && (
@@ -113,7 +132,7 @@ export function StorageFiles({
       )}
       {mode === 'large' && (
         <div className="storage-file-controls">
-          <span>Largest observed files, ordered by logical size</span>
+          <span>Largest observed files by logical size · Up to 50,000</span>
           <Button aria-pressed={heatmap} onClick={() => setHeatmap(!heatmap)}>
             File usage heatmap
           </Button>
@@ -156,33 +175,67 @@ export function StorageFiles({
               ))}
             </div>
           )}
-          <div className="storage-file-list" role="list" aria-label="Observed files">
-            {items.map((item) => (
-              <div className="storage-file-row" key={item.entry.id} role="listitem">
-                <button className="storage-file-name" onClick={() => setSelected(item)}>
-                  <Icon
-                    name={
-                      item.category === 'Images' || item.category === 'RAW photographs'
-                        ? 'image'
-                        : 'document'
-                    }
-                  />
-                  <span>
-                    {item.entry.name}
-                    <small>
-                      {item.category} ·{' '}
-                      {item.usage === 'InferredInactivity'
-                        ? 'Inferred inactivity'
-                        : 'Usage unknown'}
-                    </small>
-                  </span>
-                </button>
-                <span>{formatBytes(item.entry.bytes)}</span>
-                <Button onClick={() => reveal(item.parentPath)}>Open folder</Button>
-                <Button onClick={() => add(item.entry)}>Add to review</Button>
-              </div>
-            ))}
-          </div>
+          {revealError && <p role="alert">{revealError}</p>}
+          {mode === 'large' ? (
+            <div className="storage-file-list">
+              <table className="usage-table" aria-label="Largest files">
+                <thead>
+                  <tr>
+                    <th>File</th>
+                    <th>Logical</th>
+                    <th>Allocated</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((item) => (
+                    <tr key={item.entry.id}>
+                      <th scope="row">
+                        <button className="storage-file-name" onClick={() => setSelected(item)}>
+                          <span>
+                            {item.entry.name}
+                            <small className="scan-path" title={displayPath(item.parentPath)}>
+                              {displayPath(item.parentPath)}
+                            </small>
+                          </span>
+                        </button>
+                      </th>
+                      <td>{formatBytes(item.entry.bytes)}</td>
+                      <td>{formatBytes(item.allocated)}</td>
+                      <td>{actions(item)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="storage-file-list" role="list" aria-label="Observed files">
+              {items.map((item) => (
+                <div className="storage-file-row" key={item.entry.id} role="listitem">
+                  <button className="storage-file-name" onClick={() => setSelected(item)}>
+                    <Icon
+                      name={
+                        item.category === 'Images' || item.category === 'RAW photographs'
+                          ? 'image'
+                          : 'document'
+                      }
+                    />
+                    <span>
+                      {item.entry.name}
+                      <small>
+                        {item.category} ·{' '}
+                        {item.usage === 'InferredInactivity'
+                          ? 'Inferred inactivity'
+                          : 'Usage unknown'}
+                      </small>
+                    </span>
+                  </button>
+                  <span>{formatBytes(item.entry.bytes)}</span>
+                  {actions(item)}
+                </div>
+              ))}
+            </div>
+          )}
           {!busy && page && !items.length && (
             <div className="empty-state">
               <h2>No matching observations</h2>
@@ -219,6 +272,8 @@ export function StorageFiles({
                 <Button onClick={() => setSelected(undefined)}>Close evidence</Button>
               </header>
               <dl>
+                <dt>Folder</dt>
+                <dd className="scan-location">{displayPath(selected.parentPath)}</dd>
                 <dt>Classification</dt>
                 <dd>
                   {selected.usage === 'InferredInactivity'
@@ -233,9 +288,18 @@ export function StorageFiles({
                 <dd>{date(selected.entry.created)}</dd>
                 <dt>Intentional app use</dt>
                 <dd>Not recorded by this scan</dd>
-                <dt>Reclaimable storage</dt>
-                <dd>Unknown; logical size is not exclusive allocation</dd>
+                <dt>Logical size</dt>
+                <dd>{formatBytes(selected.entry.bytes)}</dd>
+                <dt>Allocated size</dt>
+                <dd>{formatBytes(selected.allocated)}</dd>
+                <dt>Estimated reclaimable</dt>
+                <dd>
+                  {selected.estimatedReclaimable == null
+                    ? 'Unknown'
+                    : formatBytes(selected.estimatedReclaimable)}
+                </dd>
               </dl>
+              <Button onClick={() => reveal(selected.parentPath)}>Open folder</Button>
             </section>
           )}
         </>

@@ -1,3 +1,4 @@
+import { ScanComparison } from './ScanComparison';
 import { useEffect, useState } from 'react';
 import type { UsageHistory } from '@explorer/contracts';
 import { Button } from '@explorer/ui';
@@ -86,6 +87,7 @@ export function StorageHistory({ revision }: { revision: string }) {
               </circle>
             ))}
           </svg>
+          <ScanComparison key={current} scans={scans} />
           <div className="history-list">
             {[...scans].reverse().map((scan) => (
               <div key={scan.id}>

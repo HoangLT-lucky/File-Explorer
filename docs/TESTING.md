@@ -1,5 +1,7 @@
 # Testing strategy and validation workflow
 
+> [Phase 16](PHASE16_VALIDATION.md) · Run pnpm usage:bench for the disposable 100k, 1M and 1.25M trees. The desktop smoke probe verifies native scan, paging and history. Browser tests cover comparisons, navigation and reveal requests.
+
 > [Phase 14](PHASE14_VALIDATION.md) adds the image worker regression, viewport tests, browser pointer and keyboard coverage, native overview and tile smoke checks and the macOS `pnpm viewer:bench` benchmark.
 
 > [Phase 13](PHASE13_VALIDATION.md) adds provider and worker regressions, an opt-in native benchmark, renderer component tests, browser navigation tests and native image, text and audio smoke checks.

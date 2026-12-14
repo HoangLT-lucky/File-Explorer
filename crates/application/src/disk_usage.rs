@@ -1,22 +1,28 @@
 //! Bounded, cooperative metadata-only storage analysis using the filesystem port.
 use crate::{
-    filesystem::{DirectoryStream, FileKind, FilesystemProvider, FsMetadata, display_name},
-    jobs::{JobContext, JobError, JobTask, Progress, Step},
-    platform::{Knowledge, NativePath},
+    filesystem::{FsMetadata, display_name},
+    platform::NativePath,
 };
-use std::{
-    collections::{BTreeMap, VecDeque},
-    sync::{Arc, Mutex},
-};
+use std::collections::BTreeMap;
+#[cfg(test)]
+use std::sync::Arc;
 #[derive(Clone, Debug)]
 pub struct UsageNode {
     pub name: String,
     pub path: NativePath,
     pub parent: Option<usize>,
     pub bytes: u64,
+    pub allocated: u64,
+    pub unknown_allocation: u64,
+    pub files: u64,
+    pub directories: u64,
+    pub direct_bytes: u64,
+    pub children: Vec<usize>,
+    pub identity: Option<crate::filesystem::ObjectId>,
 }
 #[derive(Clone, Debug)]
 pub struct UsageFile {
+    pub serial: u64,
     pub name: NativePath,
     pub parent: usize,
     pub metadata: FsMetadata,
@@ -25,6 +31,16 @@ pub struct UsageFile {
 #[derive(Clone, Debug, Default)]
 pub struct UsageResult {
     pub nodes: Vec<UsageNode>,
+    pub observed: u64,
+    pub hard_links: u64,
+    pub shared_clones: u64,
+    pub unknown_identity: u64,
+    pub private_bytes: u64,
+    pub private_unknown: u64,
+    pub permission_errors: u64,
+    pub issues: Vec<String>,
+    pub ages: BTreeMap<String, (u64, u64)>,
+    pub options: UsageOptions,
     pub files: u64,
     pub errors: u64,
     pub excluded: u64,
@@ -185,185 +201,8 @@ impl UsageResult {
         indices
     }
 }
-pub struct UsageScan {
-    provider: Arc<dyn FilesystemProvider>,
-    pub result: Arc<Mutex<UsageResult>>,
-    queue: VecDeque<usize>,
-    current: Option<(usize, DirectoryStream)>,
-    observed: u64,
-    root_volume: Option<u64>,
-}
-impl UsageScan {
-    pub fn new(provider: Arc<dyn FilesystemProvider>, root: NativePath) -> Self {
-        let result = UsageResult {
-            nodes: vec![UsageNode {
-                name: display_name(&root),
-                path: root,
-                parent: None,
-                bytes: 0,
-            }],
-            started_at: now(),
-            ..Default::default()
-        };
-        Self {
-            provider,
-            result: Arc::new(Mutex::new(result)),
-            queue: VecDeque::from([0]),
-            current: None,
-            observed: 0,
-            root_volume: None,
-        }
-    }
-}
-impl JobTask for UsageScan {
-    fn step(&mut self, context: &JobContext) -> Result<Step, JobError> {
-        context.checkpoint()?;
-        if self.observed >= 100_000 {
-            let mut result = self.result.lock().map_err(|_| JobError::Permanent)?;
-            result.partial = true;
-            result.finished = true;
-            result.finished_at = Some(now());
-            return Ok(Step::Complete);
-        }
-        if self.current.is_none() {
-            let Some(index) = self.queue.pop_front() else {
-                let mut result = self.result.lock().map_err(|_| JobError::Permanent)?;
-                result.finished = true;
-                result.finished_at = Some(now());
-                return Ok(Step::Complete);
-            };
-            let root = self.result.lock().map_err(|_| JobError::Permanent)?.nodes[index]
-                .path
-                .clone();
-            if index == 0 {
-                if excluded_path(&root) {
-                    let mut result = self.result.lock().map_err(|_| JobError::Permanent)?;
-                    exclude(&mut result, "Protected root", 0);
-                    result.partial = true;
-                    return Ok(Step::Yield);
-                }
-                self.root_volume = self.provider.inspect(&root).ok().and_then(|m| m.volume_id);
-            }
-            match self.provider.read_directory(&root) {
-                Ok(stream) => self.current = Some((index, stream)),
-                Err(_) => {
-                    let mut result = self.result.lock().map_err(|_| JobError::Permanent)?;
-                    result.errors += 1;
-                    result.partial = true;
-                    return Ok(Step::Yield);
-                }
-            }
-        }
-        for _ in 0..256 {
-            context.checkpoint()?;
-            let (index, stream) = self.current.as_mut().expect("directory stream");
-            let Some(entry) = stream.next() else {
-                self.current = None;
-                break;
-            };
-            self.observed += 1;
-            let mut result = self.result.lock().map_err(|_| JobError::Permanent)?;
-            let entry = match entry {
-                Ok(entry) => entry,
-                Err(_) => {
-                    result.errors += 1;
-                    result.partial = true;
-                    continue;
-                }
-            };
-            let meta = match entry.metadata {
-                Ok(meta) => meta,
-                Err(_) => {
-                    result.errors += 1;
-                    result.partial = true;
-                    continue;
-                }
-            };
-            let name = display_name(&entry.name);
-            let reason = if excluded_component(&name) {
-                Some("System, application or generated content")
-            } else if meta.cloud_placeholder != Knowledge::No {
-                Some("Cloud-only or unknown residency")
-            } else if !matches!(meta.kind, FileKind::Directory | FileKind::File) {
-                Some("Link or special file")
-            } else if self.root_volume.is_some() && meta.volume_id != self.root_volume {
-                Some("Filesystem boundary")
-            } else {
-                None
-            };
-            if let Some(reason) = reason {
-                exclude(&mut result, reason, meta.logical_size.unwrap_or(0));
-                continue;
-            }
-            if meta.kind == FileKind::Directory {
-                if result.nodes.len() >= 2048 {
-                    result.partial = true;
-                    result.excluded += 1;
-                    continue;
-                }
-                if let Some(path) = join(&result.nodes[*index].path, &entry.name) {
-                    if display_name(&path).len() > 4096 {
-                        result.partial = true;
-                        result.excluded += 1;
-                        continue;
-                    }
-                    let child = result.nodes.len();
-                    result.nodes.push(UsageNode {
-                        name,
-                        path,
-                        parent: Some(*index),
-                        bytes: 0,
-                    });
-                    self.queue.push_back(child);
-                } else {
-                    result.errors += 1;
-                    result.partial = true;
-                }
-            } else {
-                result.files += 1;
-                if meta.logical_size.is_none() {
-                    result.partial = true;
-                }
-                let category = category(&name);
-                let totals = result.categories.entry(category.into()).or_default();
-                totals.0 = totals.0.saturating_add(meta.logical_size.unwrap_or(0));
-                totals.1 += 1;
-                let cost = std::mem::size_of::<UsageFile>()
-                    + match &entry.name {
-                        NativePath::Unix(v) => v.len(),
-                        NativePath::Windows(v) => v.len() * 2,
-                    };
-                if result.catalog.len() < 50_000 && result.catalog_bytes + cost <= 32 * 1024 * 1024
-                {
-                    let downloads = display_name(&result.nodes[*index].path)
-                        .split(['/', '\\'])
-                        .any(|part| part.eq_ignore_ascii_case("downloads"));
-                    result.catalog_bytes += cost;
-                    result.catalog.push(UsageFile {
-                        name: entry.name,
-                        parent: *index,
-                        metadata: meta.clone(),
-                        downloads,
-                    });
-                } else {
-                    result.catalog_partial = true;
-                }
-                let mut ancestor = Some(*index);
-                while let Some(id) = ancestor {
-                    result.nodes[id].bytes = result.nodes[id]
-                        .bytes
-                        .saturating_add(meta.logical_size.unwrap_or(0));
-                    ancestor = result.nodes[id].parent;
-                }
-            }
-        }
-        let _ = context.report(Progress {
-            completed: self.observed,
-            total: None,
-        });
-        Ok(Step::Yield)
-    }
-}
+mod scan;
+pub use scan::{UsageOptions, UsageScan};
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -412,9 +251,11 @@ mod tests {
 mod scan_tests {
     use super::*;
     use crate::{
+        filesystem::FileKind,
         filesystem::{Observation, mock::MockFilesystem},
         jobs::{JobKind, JobManager, JobSpec},
         platform::FilePermissions,
+        platform::Knowledge,
     };
     use std::time::{Duration, Instant};
     fn path(value: &str) -> NativePath {
@@ -425,6 +266,9 @@ mod scan_tests {
             kind,
             logical_size: Some(10),
             allocated_size: None,
+            link_count: None,
+            clone_id: None,
+            private_size: None,
             created: None,
             modified: Some(crate::filesystem::Timestamp {
                 seconds: 1,
@@ -518,18 +362,33 @@ mod scan_tests {
     }
     #[test]
     fn catalog_limit_does_not_corrupt_directory_totals_or_claim_complete_catalog() {
-        let entries = (0..50_001)
+        let mut entries: Vec<_> = (0..50_001)
             .map(|i| Observation {
                 name: path(&format!("file-{i}.txt")),
                 metadata: Ok(meta(FileKind::File)),
             })
             .collect();
+        entries
+            .last_mut()
+            .unwrap()
+            .metadata
+            .as_mut()
+            .unwrap()
+            .logical_size = Some(500);
         let result = run("/Users/person/Documents", entries);
+        assert_eq!(
+            result
+                .catalog
+                .iter()
+                .filter(|f| f.metadata.logical_size == Some(500))
+                .count(),
+            1
+        );
         assert_eq!(result.catalog.len(), 50_000);
         assert!(result.catalog_partial);
         assert!(!result.partial);
         assert_eq!(result.files, 50_001);
-        assert_eq!(result.nodes[0].bytes, 500_010);
+        assert_eq!(result.nodes[0].bytes, 500_500);
         assert!(result.catalog_bytes <= 32 * 1024 * 1024);
     }
     #[test]
@@ -561,5 +420,114 @@ mod scan_tests {
             result.file_indices(UsageFilter::Unused, 90, 2_000_000_000),
             vec![0]
         );
+    }
+
+    #[test]
+    fn clones_share_allocation_but_keep_logical_bytes_and_ages() {
+        let mut m = meta(FileKind::File);
+        m.link_count = Some(1);
+        m.allocated_size = Some(4);
+        m.private_size = Some(0);
+        m.clone_id = Some(6);
+        let mut unknown = m.clone();
+        unknown.modified = None;
+        let result = run(
+            "/photos",
+            vec![
+                Observation {
+                    name: path("a.jpg"),
+                    metadata: Ok(m),
+                },
+                Observation {
+                    name: path("b.jpg"),
+                    metadata: Ok(unknown),
+                },
+            ],
+        );
+        let root = &result.nodes[0];
+        assert_eq!((root.files, root.bytes, root.allocated), (2, 20, 4));
+        assert_eq!(result.shared_clones, 1);
+        assert_eq!(result.ages["1 year or more"], (10, 1));
+        assert_eq!(result.ages["Unknown or future"], (10, 1));
+        assert_eq!(result.categories["Images"], (20, 2));
+        assert_eq!((result.private_unknown, result.private_bytes), (0, 0));
+    }
+
+    #[test]
+    fn permission_and_disconnection_errors_keep_successful_siblings() {
+        use crate::platform::{PlatformError, PlatformErrorKind};
+        let mut entries: Vec<_> = (0..40)
+            .map(|i| Observation {
+                name: path(&format!("denied-{i}")),
+                metadata: Err(PlatformError::new(
+                    PlatformErrorKind::PermissionDenied,
+                    "inspect",
+                )),
+            })
+            .collect();
+        entries.push(Observation {
+            name: path("missing"),
+            metadata: Err(PlatformError::new(
+                PlatformErrorKind::Unavailable,
+                "inspect",
+            )),
+        });
+        entries.push(Observation {
+            name: path("visible"),
+            metadata: Ok(meta(FileKind::File)),
+        });
+        let result = run("/accessible", entries);
+        assert!(result.partial && result.finished);
+        assert_eq!(
+            (result.permission_errors, result.errors, result.files),
+            (40, 41, 1)
+        );
+        assert_eq!(result.issues.len(), 32);
+        assert!(result.issues[0].contains("/accessible/denied-0"));
+        assert_eq!(result.nodes[0].unknown_allocation, 1);
+    }
+
+    #[test]
+    fn cancellation_preserves_progress_without_finishing_the_stream() {
+        use crate::{
+            filesystem::{DirectoryStream, FilesystemProvider},
+            jobs::JobState,
+            platform::PlatformResult,
+        };
+        struct Endless;
+        impl FilesystemProvider for Endless {
+            fn inspect(&self, _: &NativePath) -> PlatformResult<FsMetadata> {
+                Ok(meta(FileKind::Directory))
+            }
+            fn read_directory(&self, _: &NativePath) -> PlatformResult<DirectoryStream> {
+                Ok(Box::new((0u64..).map(|i| {
+                    Ok(Observation {
+                        name: path(&i.to_string()),
+                        metadata: Ok(meta(FileKind::File)),
+                    })
+                })))
+            }
+        }
+        let scan = UsageScan::new(Arc::new(Endless), path("/tree"));
+        let result = scan.result.clone();
+        let manager = JobManager::new(Default::default()).unwrap();
+        let id = manager
+            .submit(JobSpec::new(JobKind::DiskUsage), scan)
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while manager.snapshot(id).unwrap().progress.completed < 256 {
+            assert!(Instant::now() < deadline);
+            std::thread::yield_now();
+        }
+        manager.cancel(id).unwrap();
+        while !manager.snapshot(id).unwrap().state.terminal() {
+            assert!(Instant::now() < deadline);
+            std::thread::yield_now();
+        }
+        assert_eq!(manager.snapshot(id).unwrap().state, JobState::Cancelled);
+        manager.shutdown();
+        let r = result.lock().unwrap();
+        assert!(r.files >= 256 && r.partial && !r.finished);
+        assert_eq!(r.nodes[0].bytes, r.files * 10);
     }
 }

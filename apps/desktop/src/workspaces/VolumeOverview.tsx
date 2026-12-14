@@ -8,11 +8,13 @@ export function VolumeOverview({
   labels,
   revision,
   scan,
+  disabled,
   reveal,
 }: {
   volumes: ShellVolumes['volumes'];
   labels: string[];
   revision: string;
+  disabled: boolean;
   scan: (path: BrowsePage['path']) => void;
   reveal: (path: BrowsePage['path']) => void;
 }) {
@@ -91,7 +93,9 @@ export function VolumeOverview({
                     : 'Scan history unavailable'}
               </small>
               <Button onClick={() => reveal(volume.mount)}>Open volume</Button>
-              <Button onClick={() => scan(volume.mount)}>Analyze volume</Button>
+              <Button disabled={disabled} onClick={() => scan(volume.mount)}>
+                Analyze volume
+              </Button>
             </footer>
           </section>
         );
