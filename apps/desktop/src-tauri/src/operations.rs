@@ -86,11 +86,12 @@ impl Operations {
             state.windows.remove(owner);
         }
     }
-    pub(crate) fn trash_duplicate(
+    pub(crate) fn trash_verified(
         &self,
         owner: &str,
         path: PathBuf,
         expected: ObjectId,
+        origin: &str,
         verify: &dyn Fn() -> Result<()>,
     ) -> Result<()> {
         let mut state = self.writer.try_lock().map_err(|_| invalid())?;
@@ -111,7 +112,7 @@ impl Operations {
             return Err(invalid());
         }
         let token = format!(
-            "dup-{:x}",
+            "{origin}-{:x}",
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .map_err(Error::other)?
@@ -138,6 +139,9 @@ impl Operations {
         let n = NativePlatform::default();
         let mut journal = OperationJournal::open(&self.dir)?;
         let session = state.windows.entry(owner.clone()).or_default();
+        if r.action == "cleanupHistory" {
+            return Ok(json!({"history":journal.cleanup_history()?}));
+        }
         if r.action == "history" {
             session.pending = None;
             let undo = session.undo.last().and_then(|receipt| {

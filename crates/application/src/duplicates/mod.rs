@@ -109,7 +109,7 @@ fn end(reader: &mut impl Read) -> Result<()> {
         Err(CHANGED)
     }
 }
-fn fingerprint(
+pub(crate) fn fingerprint(
     source: &impl Source,
     file: &File,
     partial: bool,

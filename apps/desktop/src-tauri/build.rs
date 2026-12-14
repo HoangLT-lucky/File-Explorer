@@ -4,6 +4,7 @@ fn main() {
             "file_operation",
             "browse_directory",
             "duplicates",
+            "storage_cleanup",
             "cancel_duplicates",
             "file_search",
             "cancel_search",

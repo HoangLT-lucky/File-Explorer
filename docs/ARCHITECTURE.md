@@ -1,5 +1,7 @@
 # System architecture
 
+> [Phase 19](PHASE19_VALIDATION.md) combines disk summaries and cleanup review. A blocking folder scan shares admission with duplicate comparison. Rust owns classification, keeper and plan rules. [ADR 0021](adr/0021-storage-cleanup.md) explains the write boundary.
+
 > [Phase 18](PHASE18_VALIDATION.md) combines a Rust stream comparison engine, a native folder adapter, isolated image rendering and a single active desktop scan. See [ADR 0020](adr/0020-duplicate-detection.md).
 
 > The Search workspace has direct, native and Tantivy adapters. The disposable SQLite stamp catalog uses paired commit checkpoints and authorized rebuilds. [ADR 0019](adr/0019-scoped-search.md) supersedes the initial outbox proposal for these observations.

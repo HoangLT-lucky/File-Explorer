@@ -89,6 +89,8 @@ test.beforeEach(async ({ page }, testInfo) => {
             unavailableCount: 0,
           };
         if (command === 'file_operation') {
+          if (request.action === 'cleanupHistory')
+            return { history: document.body.dataset.cleaned ? ['Moved to Trash · work.tmp'] : [] };
           if (request.action === 'history') return { history: [] };
           if (
             request.action === 'delete' &&
@@ -254,6 +256,64 @@ test.beforeEach(async ({ page }, testInfo) => {
                 ]
               : [],
           };
+        if (command === 'storage_cleanup') {
+          const action = request.action as {
+            type: string;
+            scan?: string;
+            indices?: number[];
+            proposal?: string;
+            caution?: boolean;
+            confirmation?: string;
+            category?: string;
+            days?: number;
+          };
+          if (request.snapshot !== '1' || (action.type !== 'scan' && action.scan !== 'review'))
+            throw new Error('Wrong scope');
+          if (action.type === 'list')
+            document.body.dataset.filter = action.category + ' ' + action.days;
+          if (action.type === 'plan' && JSON.stringify(action.indices) !== '[0]')
+            throw new Error('Wrong plan');
+          if (action.type === 'trash') {
+            if (
+              !action.caution ||
+              action.confirmation !== 'TRASH' ||
+              action.proposal !== 'reviewed'
+            )
+              throw new Error('Unconfirmed');
+            document.body.dataset.cleaned = '1';
+          }
+          const categories = [
+            { name: 'User-selected folders', count: 3, advice: 'Check your backups.' },
+            { name: 'Duplicate files', count: 2, advice: 'Compare each copy with its keeper.' },
+            { name: 'Temporary files', count: 1, advice: 'Check for work in progress.' },
+          ];
+          const items = ['work.tmp', 'Archive/copy.txt', 'original.txt'].map((path, index) => ({
+            path,
+            index,
+            bytes: '5000',
+            modified: 1600000000,
+            categories: [categories[index ? 1 : 2]!.name],
+            caution: index === 0,
+            reason: ['May contain active work', 'Verified copy', 'Keeper'][index],
+            selectable: index !== 2,
+            keeper: index === 1 ? 'original.txt' : null,
+            excerpt: 'draft contents',
+          }));
+          return {
+            scan: 'review',
+            files: 3,
+            skipped: 1,
+            logical: '15000',
+            groups: 1,
+            categories,
+            count: 3,
+            estimate: '4096',
+            items: action.type === 'scan' ? items : items.slice(0, 1),
+            proposal: action.type === 'plan' ? 'reviewed' : null,
+            moved: action.type === 'trash' ? 1 : 0,
+            stopped: false,
+          };
+        }
         if (command === 'duplicates') {
           const action = request.action as {
             type: string;
@@ -946,4 +1006,39 @@ test('duplicate review previews both files and requires a separate confirmation'
   await expect(page.getByText(/Copy moved to Trash/)).toBeVisible();
   await expect(page.locator('body')).toHaveAttribute('data-trashed', 'confirmed');
   await expect(review).not.toBeVisible();
+});
+
+test('storage cleanup dashboard filters, previews and requires acknowledged confirmation', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Storage', exact: true }).click();
+  await page.getByRole('button', { name: 'Scan for cleanup' }).click();
+  const area = page.getByRole('region', { name: 'Storage recommendations' });
+  await expect(area.getByText(/Verified copy/)).toBeVisible();
+  await expect(area.getByRole('checkbox', { name: 'Select original.txt' })).toBeDisabled();
+  await expect(area.getByRole('button', { name: 'Preview cleanup plan' })).toBeDisabled();
+  await page.screenshot({ path: test.info().outputPath('dashboard.png') });
+  await area.getByRole('combobox', { name: 'Category' }).selectOption('Temporary files');
+  await area.getByRole('combobox', { name: 'Last modified' }).selectOption('180');
+  await expect(page.locator('body')).toHaveAttribute('data-filter', 'Temporary files 180');
+  await area.getByRole('button', { name: 'Preview work.tmp' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('draft contents');
+  await page.keyboard.press('Escape');
+  await area.getByRole('checkbox', { name: 'Select work.tmp' }).check();
+  const plan = area.getByRole('button', { name: 'Preview cleanup plan' });
+  await plan.click();
+  await expect(dialog).toContainText('work.tmp');
+  const trash = dialog.getByRole('button', { name: 'Move to Trash' });
+  await expect(trash).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('body')).not.toHaveAttribute('data-cleaned', '1');
+  await plan.click();
+  await dialog.getByRole('checkbox').check();
+  await trash.click();
+  await expect(area).toContainText('Moved 1 to Trash');
+  await area.getByRole('button', { name: 'View cleanup history' }).click();
+  await expect(page.getByRole('region', { name: 'Cleanup journal' })).toContainText(
+    'Moved to Trash · work.tmp',
+  );
 });

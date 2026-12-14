@@ -11,6 +11,7 @@
     "allow-file-operation",
     "allow-browse-directory",
     "allow-duplicates",
+    "allow-storage-cleanup",
     "allow-cancel-duplicates",
     "allow-file-search",
     "allow-cancel-search",

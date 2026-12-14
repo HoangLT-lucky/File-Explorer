@@ -1,0 +1,80 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "CleanupRequest",
+  "type": "object",
+  "properties": {
+    "action": { "$ref": "#/definitions/CleanupAction" },
+    "requestId": { "type": "string" },
+    "snapshot": { "type": "string" },
+    "version": {
+      "type": "integer",
+      "format": "uint8",
+      "maximum": 255,
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false,
+  "required": ["version", "requestId", "snapshot", "action"],
+  "definitions": {
+    "CleanupAction": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "exclusions": { "type": "array", "items": { "type": "string" } },
+            "type": { "type": "string", "const": "scan" }
+          },
+          "additionalProperties": false,
+          "required": ["type", "exclusions"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "category": { "type": "string" },
+            "days": { "type": "integer", "format": "uint32", "minimum": 0 },
+            "offset": { "type": "integer", "format": "uint", "minimum": 0 },
+            "scan": { "type": "string" },
+            "type": { "type": "string", "const": "list" }
+          },
+          "additionalProperties": false,
+          "required": ["type", "scan", "category", "days", "offset"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "index": { "type": "integer", "format": "uint", "minimum": 0 },
+            "scan": { "type": "string" },
+            "type": { "type": "string", "const": "preview" }
+          },
+          "additionalProperties": false,
+          "required": ["type", "scan", "index"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "indices": {
+              "type": "array",
+              "items": { "type": "integer", "format": "uint", "minimum": 0 }
+            },
+            "scan": { "type": "string" },
+            "type": { "type": "string", "const": "plan" }
+          },
+          "additionalProperties": false,
+          "required": ["type", "scan", "indices"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "caution": { "type": "boolean" },
+            "confirmation": { "type": "string" },
+            "proposal": { "type": "string" },
+            "scan": { "type": "string" },
+            "type": { "type": "string", "const": "trash" }
+          },
+          "additionalProperties": false,
+          "required": ["type", "scan", "proposal", "confirmation", "caution"]
+        }
+      ]
+    }
+  }
+}

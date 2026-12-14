@@ -185,6 +185,7 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         .invoke_handler(tauri::generate_handler![
             browsing::browse_directory,
             duplicates::duplicates,
+            duplicates::cleanup::storage_cleanup,
             duplicates::cancel_duplicates,
             search::file_search,
             search::cancel_search,

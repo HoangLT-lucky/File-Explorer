@@ -1,5 +1,7 @@
 # Development roadmap and acceptance criteria
 
+> [Phase 19](PHASE19_VALIDATION.md) delivers storage recommendations and confirmed cleanup. Native Windows, real Trash recovery and removable-volume tests remain open.
+
 > [Phase 18](PHASE18_VALIDATION.md) implements duplicate detection and explicit review. Native Windows, removable-media and large photo-library qualification remain open.
 
 > Phase 17 delivers scoped search and indexing. See the implementation, measured costs and remaining native qualification in the [Phase 17 report](PHASE17_VALIDATION.md).

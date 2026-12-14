@@ -1,0 +1,167 @@
+.cleanup {
+  min-width: 0;
+  margin: 0 0 22px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--separator);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.cleanup h2 {
+  font-size: 15px;
+  margin: 0 auto 0 0;
+}
+.cleanup fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.cleanup p,
+.cleanup small {
+  color: var(--text-muted);
+  display: block;
+  margin: 5px 0;
+}
+.cleanup p[role='alert'] {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.cleanup-actions,
+.cleanup label,
+.cleanup-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.cleanup-actions {
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.cleanup-actions strong {
+  margin-right: auto;
+}
+.cleanup-actions label {
+  flex: 1 1 auto;
+}
+.cleanup-actions select {
+  appearance: auto;
+  flex: 1;
+  width: 120px;
+  min-width: 0;
+  padding: 5px;
+  border-radius: 6px;
+  color: inherit;
+  font: inherit;
+  background: var(--window-bg);
+  border: 1px solid var(--separator);
+}
+.cleanup button.primary:not(:disabled) {
+  background: var(--accent);
+  color: white;
+}
+.cleanup-metrics,
+.cleanup-tips {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+  gap: 8px;
+  margin: 8px 0;
+}
+.cleanup-metrics {
+  border-block: 1px solid var(--separator);
+  padding: 7px 0;
+  color: var(--text-muted);
+}
+.cleanup-metrics strong {
+  display: block;
+  color: var(--text-primary);
+  font-size: 20px;
+  font-weight: 550;
+}
+.cleanup-tips button {
+  text-align: left;
+  display: block;
+  height: auto;
+  padding: 8px 10px;
+  white-space: normal;
+  font-size: 12px;
+  line-height: 1.45;
+  border: 1px solid var(--separator);
+  background: var(--window-bg);
+  border-radius: 8px;
+}
+.cleanup-tips strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--accent);
+}
+.cleanup-tips button:hover,
+.cleanup-tips button[aria-pressed='true'] {
+  background: var(--state-selected);
+  border-color: var(--accent);
+}
+.cleanup-list {
+  max-height: 46vh;
+  overflow: auto;
+}
+.cleanup-row,
+.cleanup li,
+.cleanup article {
+  padding: 10px 0;
+  border-top: 1px solid var(--separator);
+}
+.cleanup-evidence {
+  flex: 1;
+  min-width: 0;
+}
+.cleanup small {
+  font-size: 11px;
+  margin: 2px 0;
+}
+.cleanup .attention {
+  color: color-mix(in srgb, #cd810d 55%, var(--text-primary));
+}
+.cleanup .reviewable {
+  color: color-mix(in srgb, #29967f 65%, var(--text-primary));
+}
+.cleanup dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(560px, 80vw);
+  max-height: 80vh;
+  background: var(--content-bg);
+  color: var(--text-primary);
+  border: 1px solid var(--separator);
+  border-radius: 12px;
+  padding: 18px;
+}
+.cleanup dialog:not([open]) {
+  display: none;
+}
+.cleanup dialog::backdrop {
+  background: rgb(0 0 0 / 32%);
+}
+.cleanup dialog .cleanup-actions {
+  justify-content: flex-end;
+  margin: 4px 0;
+}
+.cleanup-samples {
+  overflow: auto;
+  min-height: 70px;
+}
+.cleanup-samples img {
+  width: 100%;
+  max-height: 42vh;
+  object-fit: contain;
+}
+.cleanup-samples pre {
+  overflow: auto;
+  white-space: pre-wrap;
+  max-height: 20vh;
+  padding: 8px;
+  background: var(--window-bg);
+  border-radius: 6px;
+}

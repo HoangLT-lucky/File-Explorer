@@ -1,5 +1,7 @@
 # Database and cache architecture — Phase 05
 
+> [Phase 19](PHASE19_VALIDATION.md) reuses the operation journal. Transactions prefixed with `cleanup-` record one file each. The history view joins the initial path and latest phase for 100 attempts. Existing retention applies. Scans, plans and hashes stay in native memory. The existing `storage:excluded` setting supplies exclusions.
+
 > [Phase 18](PHASE18_VALIDATION.md) stores options and 20 summary strings under `duplicates.options` and `duplicates.history` in local webview storage. The current report lives in memory. Trash uses the existing operation journal.
 
 > Phase 17 uses a separate disposable SQLite catalog per search generation under the profile cache. `stamps(path, stamp)` tracks relative identities and observations. `checkpoint(policy, nonce, updated, skipped, entries)` pairs the schema and policy version with Tantivy commit metadata. [Publication and recovery](adr/0019-scoped-search.md).

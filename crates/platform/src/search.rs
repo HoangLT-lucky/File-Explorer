@@ -16,6 +16,7 @@ pub struct Scope {
     root: PathBuf,
     id: ObjectId,
     pub policy: Policy,
+    cleanup: bool,
 }
 pub struct Candidate {
     pub entry: Entry,
@@ -37,6 +38,23 @@ fn inspect(path: &Path) -> Result<FsMetadata> {
     Ok(meta)
 }
 impl Candidate {
+    pub fn metadata(&self) -> &FsMetadata {
+        &self.meta
+    }
+    pub fn allocation(&self) -> Option<u64> {
+        #[cfg(target_os = "macos")]
+        {
+            let mut facts = self.meta.clone();
+            crate::macos::allocation_facts(&self.path, &mut facts);
+            if let Some(private) = facts.private_size {
+                return Some(private.min(facts.allocated_size?));
+            }
+            if facts.clone_id.is_some() {
+                return None;
+            }
+        }
+        self.meta.allocated_size
+    }
     pub fn snapshot(&self) -> Result<explorer_application::duplicates::File> {
         Ok(explorer_application::duplicates::File {
             path: self.entry.path.clone(),
@@ -71,7 +89,81 @@ impl Candidate {
         Ok(file)
     }
 }
+fn cleanup_allowed(path: &Path, meta: &FsMetadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        // FILE_ATTRIBUTE_SYSTEM and all reparse points.
+        if !fs::symlink_metadata(path).is_ok_and(|m| m.file_attributes() & 0x404 == 0) {
+            return false;
+        }
+    }
+    let Some(name) = path.file_name().and_then(|s| s.to_str()) else {
+        return false;
+    };
+    let lower = name.trim_end_matches([' ', '.']).to_lowercase();
+    !meta.hidden
+        && meta.package == Knowledge::No
+        && meta.application_bundle != Knowledge::Yes
+        && !name.chars().any(char::is_control)
+        && !name.contains([
+            '\u{202a}', '\u{202b}', '\u{202c}', '\u{202d}', '\u{202e}', '\u{2066}', '\u{2067}',
+            '\u{2068}', '\u{2069}',
+        ])
+        && !matches!(
+            lower.as_str(),
+            "application support"
+                | "applications"
+                | "opt"
+                | "cores"
+                | "net"
+                | "efi"
+                | "bootcamp"
+                | "perflogs"
+                | "windows.old"
+                | "msocache"
+                | "program files (arm)"
+                | "documents and settings"
+                | "system32"
+                | "syswow64"
+                | "winsxs"
+                | "drivers"
+                | "containers"
+                | "group containers"
+                | "backups.backupdb"
+        )
+        && ![
+            ".bundle",
+            ".framework",
+            ".plugin",
+            ".kext",
+            ".photoslibrary",
+            ".photolibrary",
+            ".systemextension",
+            ".sparsebundle",
+            ".sys",
+            ".dll",
+            ".dylib",
+        ]
+        .iter()
+        .any(|suffix| lower.ends_with(suffix))
+}
 impl Scope {
+    pub fn for_cleanup(path: &Path, id: ObjectId, policy: Policy) -> Result<Self> {
+        let mut scope = Self::new(path, id, policy)?;
+        for ancestor in scope.root.ancestors().take_while(|p| p.parent().is_some()) {
+            #[cfg(target_os = "macos")]
+            if ancestor == Path::new("/Volumes") {
+                continue;
+            }
+            if !cleanup_allowed(ancestor, &inspect(ancestor)?) {
+                return Err(DENIED);
+            }
+        }
+        scope.cleanup = true;
+        scope.check()?;
+        Ok(scope)
+    }
     pub fn new(path: &Path, id: ObjectId, policy: Policy) -> Result<Self> {
         if !path.is_absolute() || path.components().any(|c| c == Component::ParentDir) {
             return Err(DENIED);
@@ -87,7 +179,12 @@ impl Scope {
         if root.parent().is_none() || protected || root.as_os_str().len() > 4096 {
             return Err(DENIED);
         }
-        let scope = Self { root, id, policy };
+        let scope = Self {
+            root,
+            id,
+            policy,
+            cleanup: false,
+        };
         scope.check()?;
         Ok(scope)
     }
@@ -96,7 +193,12 @@ impl Scope {
     }
     pub fn check(&self) -> Result<()> {
         let meta = inspect(&self.root)?;
-        if meta.object_id != Some(self.id) || meta.kind != FileKind::Directory {
+        if meta.object_id != Some(self.id)
+            || meta.kind != FileKind::Directory
+            || (self.cleanup
+                && (!cleanup_allowed(&self.root, &meta)
+                    || fs::canonicalize(&self.root).map_err(|_| DENIED)? != self.root))
+        {
             return Err(DENIED);
         }
         Ok(())
@@ -123,7 +225,10 @@ impl Scope {
             return Err(DENIED);
         }
         let m = inspect(path)?;
-        if m.hidden || m.object_id.is_none_or(|k| k.volume != self.id.volume) {
+        if (self.cleanup && !cleanup_allowed(path, &m))
+            || m.hidden
+            || m.object_id.is_none_or(|k| k.volume != self.id.volume)
+        {
             return Err(DENIED);
         }
         Ok(m)
@@ -187,10 +292,21 @@ impl Scope {
     pub fn walk(
         &self,
         cancel: &dyn Fn() -> bool,
+        visit: impl FnMut(Candidate) -> Result<bool>,
+    ) -> Result<u64> {
+        self.walk_entries(cancel, false, visit)
+    }
+    pub fn walk_entries(
+        &self,
+        cancel: &dyn Fn() -> bool,
+        include_empty: bool,
         mut visit: impl FnMut(Candidate) -> Result<bool>,
     ) -> Result<u64> {
         self.check()?;
-        let mut stack = vec![(fs::read_dir(&self.root).map_err(|_| DENIED)?, self.id)];
+        let mut stack = vec![(
+            fs::read_dir(&self.root).map_err(|_| DENIED)?.peekable(),
+            self.id,
+        )];
         let mut skipped = 0;
         while let Some((dir, parent)) = stack.last_mut() {
             if cancel() {
@@ -211,11 +327,20 @@ impl Scope {
                 continue;
             };
             if m.kind == FileKind::Directory {
+                let parent_id = *parent;
                 if stack.len() < 64
                     && let Ok(sub) = fs::read_dir(&path)
                     && inspect(&path).is_ok_and(|s| s.object_id == m.object_id)
                 {
-                    stack.push((sub, m.object_id.ok_or(DENIED)?));
+                    let mut sub = sub.peekable();
+                    // Any raw entry, even hidden, excluded or unreadable, prevents an empty result.
+                    if include_empty && sub.peek().is_none() {
+                        if !visit(self.candidate(&path, parent_id, m)?)? {
+                            break;
+                        }
+                    } else {
+                        stack.push((sub, m.object_id.ok_or(DENIED)?));
+                    }
                 } else {
                     skipped += 1
                 }

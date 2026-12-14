@@ -1,5 +1,7 @@
 # Security and privacy architecture
 
+> [Phase 19](PHASE19_VALIDATION.md) limits cleanup to user-selected indices in an owned scan. Caches, directories and exact keepers are locked. The operation checks current metadata and stream contents before each native Trash call. The path-based race remains. No automatic removal or permanent fallback is available.
+
 > [Phase 18](PHASE18_VALIDATION.md) restricts Trash to an explicit single-copy proposal. It checks both identities and contents after confirmation. The final path-based native call retains a race against external changes. Photo hashes and matching names confer no write authority.
 
 > Phase 17 limits search to owned browse snapshots and checks identity and residency. Document text requires opt-in. Relative paths, terms and selected metadata remain in the local cache until removal or replacement. Saved and recent queries live in the webview profile. [Search restrictions and residual risks](PHASE17_VALIDATION.md).

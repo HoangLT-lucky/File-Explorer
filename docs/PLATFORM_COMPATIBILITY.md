@@ -1,5 +1,7 @@
 # Platform compatibility
 
+> [Phase 19](PHASE19_VALIDATION.md) uses native file IDs, allocation facts and the platform Trash adapter. macOS ARM64 validated locally. Windows x64 libraries cross-checked. Native Windows and real Recycle Bin behavior remain unverified.
+
 > [Phase 18](PHASE18_VALIDATION.md) uses native object IDs, the preview helper and Trash or Recycle Bin. macOS ARM64 tests passed. Windows library cross-checks used pure Rust BLAKE3. Windows runtime qualification remains open.
 
 > Phase 17 uses Spotlight on macOS for eligible queries and a direct fallback on Windows. Tantivy is shared. Native Windows search results and cloud providers still require runtime validation. [Platform evidence](PHASE17_VALIDATION.md).

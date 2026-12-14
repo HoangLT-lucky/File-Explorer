@@ -352,10 +352,40 @@ export async function searchFiles(
   }
 }
 
-import { parseDuplicates, type DuplicateRequest } from '@explorer/contracts';
+import {
+  parseCleanup,
+  type CleanupRequest,
+  parseDuplicates,
+  type DuplicateRequest,
+} from '@explorer/contracts';
 export async function duplicateFiles(
   snapshot: string,
   action: DuplicateRequest['action'],
+  signal: AbortSignal,
+  notify: (stage: string) => void,
+) {
+  const page = parseDuplicates(await folderRequest('duplicates', snapshot, action, signal, notify));
+  for (const item of page.pair)
+    if (item.picture) item.picture = convertFileSrc(item.picture, 'thumbnail');
+  return page;
+}
+export async function storageCleanup(
+  snapshot: string,
+  action: CleanupRequest['action'],
+  signal: AbortSignal,
+  notify: (stage: string) => void,
+) {
+  const page = parseCleanup(
+    await folderRequest('storage_cleanup', snapshot, action, signal, notify),
+  );
+  for (const item of page.items)
+    if (item.picture) item.picture = convertFileSrc(item.picture, 'thumbnail');
+  return page;
+}
+async function folderRequest(
+  command: 'duplicates' | 'storage_cleanup',
+  snapshot: string,
+  action: DuplicateRequest['action'] | CleanupRequest['action'],
   signal: AbortSignal,
   notify: (stage: string) => void,
 ) {
@@ -371,12 +401,7 @@ export async function duplicateFiles(
   signal.throwIfAborted();
   signal.addEventListener('abort', cancel, { once: true });
   try {
-    const page = parseDuplicates(
-      await invoke<unknown>('duplicates', { request: { ...identity, snapshot, action }, progress }),
-    );
-    for (const item of page.pair)
-      if (item.picture) item.picture = convertFileSrc(item.picture, 'thumbnail');
-    return page;
+    return await invoke<unknown>(command, { request: { ...identity, snapshot, action }, progress });
   } finally {
     live = false;
     signal.removeEventListener('abort', cancel);

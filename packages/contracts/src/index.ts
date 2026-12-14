@@ -103,3 +103,12 @@ export function parseDuplicates(value: unknown): DuplicatePage {
   if (!validateDuplicates(value)) throw new Error('Invalid duplicate scan response.');
   return value as DuplicatePage;
 }
+
+import type { CleanupPage } from './generated/CleanupPage';
+import { validateCleanup } from './generated/validators.js';
+export type { CleanupPage };
+export type { CleanupRequest } from './generated/CleanupRequest';
+export function parseCleanup(value: unknown): CleanupPage {
+  if (!validateCleanup(value)) throw new Error('Invalid cleanup response.');
+  return value as CleanupPage;
+}

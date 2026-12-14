@@ -1,5 +1,7 @@
 # Testing strategy and validation workflow
 
+> [Phase 19](PHASE19_VALIDATION.md) adds protection, estimation, plan, replay and mutation tests. Run `pnpm rust:test`, `pnpm check`, `pnpm exec playwright test -g "storage cleanup dashboard"` and `pnpm cleanup:bench`. The desktop smoke probe previews a plan without confirming it.
+
 > [Phase 18](PHASE18_VALIDATION.md) adds collision, mutation, disconnection, image similarity and confirmation fixtures. Run `pnpm rust:test`, `pnpm check`, `pnpm exec playwright test -g "duplicate review"` and `pnpm duplicates:bench`.
 
 > Phase 17 adds search parser, recovery, native filesystem, image metadata, watcher and UI tests. Run `pnpm rust:test`, `pnpm check`, `pnpm exec playwright test tests/e2e/sessions.spec.ts` and `pnpm search:bench --quick`. The desktop smoke test checks real search IPC. [Validation details](PHASE17_VALIDATION.md).

@@ -110,6 +110,22 @@ export async function probeShell(controller: ShellController) {
         comparison.pair.some((item) => item.excerpt !== 'Safe <script>test</script>')
       )
         throw new Error('Duplicate comparison failed');
+      const cleanup = await gateway.storageCleanup(
+        fixture.snapshot,
+        { type: 'scan', exclusions: [] },
+        signal,
+        () => {},
+      );
+      const copy = cleanup.items.find((item) => item.keeper && item.selectable);
+      if (cleanup.groups !== 1 || !copy) throw new Error('Cleanup recommendations unavailable');
+      const plan = await gateway.storageCleanup(
+        fixture.snapshot,
+        { type: 'plan', scan: cleanup.scan, indices: [copy.index] },
+        signal,
+        () => {},
+      );
+      if (!plan.proposal || plan.items[0]?.excerpt !== 'Safe <script>test</script>')
+        throw new Error('Cleanup preview failed');
       const request = {
         snapshot: fixture.snapshot,
         query: 'content:safe ext:txt',

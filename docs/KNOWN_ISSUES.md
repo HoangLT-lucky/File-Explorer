@@ -1,5 +1,7 @@
 # Architectural risks, limitations and decision gates
 
+> [Phase 19](PHASE19_VALIDATION.md) limits each cleanup scan to one folder and 100,000 records. Cleanup skips protected cache stores. Batch moves can partially succeed. Recheck Trash after interruption. Allocation estimates cannot predict retained blocks or snapshots.
+
 > [Phase 18](PHASE18_VALIDATION.md) limits scans to 100,000 records and compares main file streams only. Similarity is approximate. Confirmation requires a fresh scan after each Trash attempt. Native storage races and real drive removal need further testing.
 
 > Phase 17 supports indexed search for one authorized folder tree. Refresh must compare all stamps. Watcher hints can be missed, direct pages can shift during edits and Spotlight coverage varies. [Measurements and open issues](PHASE17_VALIDATION.md).

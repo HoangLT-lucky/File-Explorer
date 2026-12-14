@@ -1,0 +1,77 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "CleanupPage",
+  "type": "object",
+  "properties": {
+    "categories": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/CleanupCategory" }
+    },
+    "count": { "type": "integer", "format": "uint", "minimum": 0 },
+    "estimate": { "type": ["string", "null"] },
+    "files": { "type": "integer", "format": "uint", "minimum": 0 },
+    "groups": { "type": "integer", "format": "uint", "minimum": 0 },
+    "items": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/CleanupItem" }
+    },
+    "logical": { "type": "string" },
+    "moved": { "type": "integer", "format": "uint", "minimum": 0 },
+    "proposal": { "type": ["string", "null"] },
+    "scan": { "type": "string" },
+    "skipped": { "type": "integer", "format": "uint64", "minimum": 0 },
+    "stopped": { "type": "boolean" }
+  },
+  "additionalProperties": false,
+  "required": [
+    "scan",
+    "files",
+    "skipped",
+    "logical",
+    "groups",
+    "categories",
+    "count",
+    "items",
+    "moved",
+    "stopped"
+  ],
+  "definitions": {
+    "CleanupCategory": {
+      "type": "object",
+      "properties": {
+        "advice": { "type": "string" },
+        "count": { "type": "integer", "format": "uint", "minimum": 0 },
+        "name": { "type": "string" }
+      },
+      "additionalProperties": false,
+      "required": ["name", "count", "advice"]
+    },
+    "CleanupItem": {
+      "type": "object",
+      "properties": {
+        "bytes": { "type": "string" },
+        "categories": { "type": "array", "items": { "type": "string" } },
+        "caution": { "type": "boolean" },
+        "excerpt": { "type": ["string", "null"] },
+        "index": { "type": "integer", "format": "uint", "minimum": 0 },
+        "keeper": { "type": ["string", "null"] },
+        "modified": { "type": "integer", "format": "int64" },
+        "path": { "type": "string" },
+        "picture": { "type": ["string", "null"] },
+        "reason": { "type": "string" },
+        "selectable": { "type": "boolean" }
+      },
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "path",
+        "bytes",
+        "modified",
+        "categories",
+        "caution",
+        "reason",
+        "selectable"
+      ]
+    }
+  }
+}

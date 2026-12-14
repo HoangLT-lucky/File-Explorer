@@ -1,4 +1,5 @@
 //! Only an owned live browse snapshot and server-side group indices cross this boundary.
+pub mod cleanup;
 mod source;
 use crate::{
     api_error, browsing::BrowseState, operations::Operations, thumbnails::ThumbnailResources,
@@ -52,6 +53,7 @@ struct Running {
 pub struct Service {
     active: Mutex<Option<Running>>,
     session: Mutex<Option<Session>>,
+    cleanup: Mutex<Option<cleanup::Review>>,
 }
 struct Guard(Arc<Service>);
 impl Drop for Guard {
@@ -181,7 +183,7 @@ impl Session {
         let file = &self.report.files[b];
         self.folder.check(file)?;
         let path = self.folder.scope.path().join(&file.path);
-        ops.trash_duplicate(&self.owner, path, file.id, &|| {
+        ops.trash_verified(&self.owner, path, file.id, "dup", &|| {
             self.report
                 .revalidate(&self.folder, p.group, p.left, p.right, cancel)
                 .map(|_| ())
@@ -196,20 +198,28 @@ impl Session {
         })
     }
 }
-#[tauri::command]
-pub async fn duplicates(
-    window: WebviewWindow,
+struct Context<'a> {
+    owner: String,
+    snapshot: u64,
+    path: explorer_application::platform::NativePath,
+    identity: explorer_application::filesystem::ObjectId,
+    service: &'a Service,
+    cancel: &'a dyn Fn() -> bool,
+    stage: &'a dyn Fn(&str),
+}
+
+// Keep one expensive folder comparison running across both workspaces.
+async fn scoped<T: Send + 'static>(
+    owner: String,
     browse: State<'_, Arc<BrowseState>>,
     service: State<'_, Arc<Service>>,
-    operations: State<'_, Arc<Operations>>,
-    resources: State<'_, Arc<ThumbnailResources>>,
-    request: DuplicateRequest,
+    snapshot: String,
+    request_id: String,
     progress: Channel<String>,
-) -> Result<DuplicatePage, ApiError> {
-    let owner = window.label().to_string();
-    validate_request(&owner, request.version, &request.request_id).map_err(api_error)?;
+    work: impl FnOnce(Context<'_>) -> ScanResult<T> + Send + 'static,
+) -> Result<T, ApiError> {
     let invalid = || api_error(AppError::InvalidRequest);
-    let snapshot = request.snapshot.parse::<u64>().map_err(|_| invalid())?;
+    let snapshot = snapshot.parse::<u64>().map_err(|_| invalid())?;
     let (path, identity, lease) = browse
         .0
         .lock()
@@ -226,13 +236,11 @@ pub async fn duplicates(
         }
         *active = Some(Running {
             owner: owner.clone(),
-            id: request.request_id,
+            id: request_id,
             stop: stop.clone(),
         });
     }
     let guard = Guard(service.inner().clone());
-    let ops = operations.inner().clone();
-    let resources = resources.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let cancel = || stop.load(Ordering::Acquire) || lease.strong_count() == 0;
         let stage = |name: &str| {
@@ -240,11 +248,64 @@ pub async fn duplicates(
                 stop.store(true, Ordering::Release);
             }
         };
-        let run = || -> ScanResult<DuplicatePage> {
-            let mut slot = guard.0.session.lock().map_err(|_| EXPIRED)?;
+        if cancel() {
+            return Err(api_error(AppError::Cancelled));
+        }
+        work(Context {
+            owner,
+            snapshot,
+            path,
+            identity,
+            service: &guard.0,
+            cancel: &cancel,
+            stage: &stage,
+        })
+        .map_err(|message| ApiError {
+            message: message.into(),
+            ..api_error(if cancel() {
+                AppError::Cancelled
+            } else {
+                AppError::InvalidRequest
+            })
+        })
+    })
+    .await
+    .map_err(|_| api_error(AppError::Internal))?
+}
+#[tauri::command]
+pub async fn duplicates(
+    window: WebviewWindow,
+    browse: State<'_, Arc<BrowseState>>,
+    service: State<'_, Arc<Service>>,
+    operations: State<'_, Arc<Operations>>,
+    resources: State<'_, Arc<ThumbnailResources>>,
+    request: DuplicateRequest,
+    progress: Channel<String>,
+) -> Result<DuplicatePage, ApiError> {
+    let owner = window.label().to_string();
+    validate_request(&owner, request.version, &request.request_id).map_err(api_error)?;
+    let ops = operations.inner().clone();
+    let resources = resources.inner().clone();
+    scoped(
+        owner,
+        browse,
+        service,
+        request.snapshot,
+        request.request_id,
+        progress,
+        move |Context {
+                  owner,
+                  snapshot,
+                  path,
+                  identity,
+                  service,
+                  cancel,
+                  stage,
+              }| {
+            let mut slot = service.session.lock().map_err(|_| EXPIRED)?;
             let view = |preview| View {
                 resources: &resources,
-                cancel: &cancel,
+                cancel,
                 preview,
             };
             if cancel() {
@@ -268,7 +329,7 @@ pub async fn duplicates(
                     let folder_source = Folder::new(Scope::new(&root, identity, policy)?);
                     *slot = None;
                     stage("Reading folder");
-                    let (files, skipped) = folder_source.list(&cancel)?;
+                    let (files, skipped) = folder_source.list(cancel)?;
                     let rules = Rules {
                         folder: folder.trim_matches('/').into(),
                         format: format.trim_start_matches('.').into(),
@@ -276,7 +337,7 @@ pub async fn duplicates(
                         resolution,
                     };
                     let mut report =
-                        engine::scan(&folder_source, files, threshold, &rules, &cancel, &stage)?;
+                        engine::scan(&folder_source, files, threshold, &rules, cancel, stage)?;
                     report.skipped += skipped;
                     folder_source.scope.check()?;
                     let session = slot.insert(Session {
@@ -308,7 +369,7 @@ pub async fn duplicates(
                             proposal,
                             confirmation,
                         } if session.id == scan => {
-                            let result = session.trash(&proposal, &confirmation, &ops, &cancel);
+                            let result = session.trash(&proposal, &confirmation, &ops, cancel);
                             *slot = None;
                             result
                         }
@@ -316,18 +377,9 @@ pub async fn duplicates(
                     }
                 }
             }
-        };
-        run().map_err(|message| ApiError {
-            message: message.into(),
-            ..api_error(if cancel() {
-                AppError::Cancelled
-            } else {
-                AppError::InvalidRequest
-            })
-        })
-    })
+        },
+    )
     .await
-    .map_err(|_| api_error(AppError::Internal))?
 }
 
 #[cfg(test)]

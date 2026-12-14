@@ -83,6 +83,7 @@ pub mod filesystem;
 
 pub mod jobs;
 
+pub mod cleanup;
 pub mod disk_usage;
 pub mod duplicates;
 pub mod operations;

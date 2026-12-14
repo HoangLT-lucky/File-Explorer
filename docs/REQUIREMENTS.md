@@ -1,5 +1,7 @@
 # Product requirements
 
+> [Phase 19](PHASE19_VALIDATION.md) implements FR-13 with 13 overlapping categories, file age filters, cautious estimates, explicit selection previews and journaled Trash. Protected locations stay outside the cleanup scan.
+
 > [Phase 18](PHASE18_VALIDATION.md) covers FR-12 and the perceptual detection portion of FR-17. Review distinguishes exact contents, similar images, conflicting names and hard links. Only exact copies qualify for confirmed Trash.
 
 > Phase 17 covers one authorized tree at a time for FR-07 and FR-09 and the macOS candidate provider for FR-17. [Scope, opt-in rules and validation](PHASE17_VALIDATION.md).

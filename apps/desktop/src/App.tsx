@@ -487,6 +487,8 @@ export function App() {
               <NativeStorage
                 key={storageSection}
                 initialSection={storageSection}
+                location={active.panes[0].history[active.panes[0].cursor]!}
+                openDuplicates={() => setWorkspace('Duplicates')}
                 root={root}
                 volumes={state.volumes?.labels ?? []}
                 volumeDetails={state.volumes?.volumes}

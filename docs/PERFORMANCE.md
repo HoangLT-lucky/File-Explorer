@@ -1,5 +1,7 @@
 # Performance requirements and measurement plan
 
+> [Phase 19](PHASE19_VALIDATION.md) returns 32 cleanup items per page. Run `pnpm cleanup:bench` for a release scan and preview benchmark on 1,024 disposable files.
+
 > [Phase 18](PHASE18_VALIDATION.md) samples file ends before full hashing. Run `pnpm duplicates:bench` for the 128 MiB disposable corpus. One comparison pair crosses IPC at a time.
 
 > Run `pnpm search:bench` for independently timed 100k, 1M and 10M projections and catalog-backed refreshes. [Phase 17 results and methodology](PHASE17_VALIDATION.md).

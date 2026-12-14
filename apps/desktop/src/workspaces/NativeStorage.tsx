@@ -1,3 +1,5 @@
+import { CleanupDashboard, CleanupHistory } from '../cleanup/CleanupDashboard';
+import type { Location } from '../features/explorer-model';
 import { Distribution, ScanSummary } from './ScanSummary';
 import { VolumeOverview } from './VolumeOverview';
 import { StorageFiles } from './StorageFiles';
@@ -19,6 +21,7 @@ const sections = [
   'Duplicate Files',
   'Forgotten Downloads',
   'Storage History',
+  'Cleanup History',
   'Review Queue',
   'Exclusions and Protected Files',
 ];
@@ -41,6 +44,8 @@ export function NativeStorage({
   reveal,
   add,
   initialSection = 'Storage Overview',
+  location,
+  openDuplicates,
 }: {
   root: BrowsePage['path'] | undefined;
   volumes: string[];
@@ -53,6 +58,8 @@ export function NativeStorage({
   reveal: (path: BrowsePage['path']) => void;
   add: (entry: NativeEntry) => void;
   initialSection?: string;
+  location: Location;
+  openDuplicates: () => void;
 }) {
   const [section, setSection] = useState(initialSection);
   const [data, setData] = useState<UsageView>();
@@ -214,7 +221,7 @@ export function NativeStorage({
           <button
             key={name}
             aria-current={section === name ? 'page' : undefined}
-            onClick={() => setSection(name)}
+            onClick={() => (name === 'Duplicate Files' ? openDuplicates() : setSection(name))}
           >
             {name}
           </button>
@@ -230,7 +237,7 @@ export function NativeStorage({
                 ? 'Scanning ' + data?.nodes[0]?.name
                 : conservative
                   ? 'Conservative scan'
-                  : 'Scan all accessible content within the selected location'}
+                  : 'Analyze disk usage or review files for cleanup'}
               {exclusions.length > 0 ? ' · ' + exclusions.length + ' custom exclusions' : ''}
             </p>
           </div>
@@ -268,9 +275,18 @@ export function NativeStorage({
         )}
         {section === 'Storage Overview' ? (
           <>
+            <CleanupDashboard
+              key={JSON.stringify(location)}
+              location={location}
+              folders={queue.filter((entry) => entry.kind === 'Directory')}
+              exclusions={exclusions}
+              invalid={invalid}
+              rules={() => setSection('Exclusions and Protected Files')}
+              history={() => setSection('Cleanup History')}
+            />
             {data?.nodes.length ? (
               <>
-                <h2>Latest scan · {data.nodes[0]?.name}</h2>
+                <h2>Latest disk analysis · {data.nodes[0]?.name}</h2>
                 <ScanSummary data={data} />
               </>
             ) : null}
@@ -496,6 +512,8 @@ export function NativeStorage({
             add={add}
             reveal={reveal}
           />
+        ) : section === 'Cleanup History' ? (
+          <CleanupHistory />
         ) : section === 'Storage History' ? (
           <StorageHistory revision={`${data?.jobId}:${data?.state}`} />
         ) : section === 'Review Queue' ? (
@@ -526,9 +544,15 @@ export function NativeStorage({
               </div>
             )}
           </>
-        ) : section === 'Exclusions and Protected Files' ? (
+        ) : (
           <>
-            <h2>Scope for the next scan</h2>
+            <h2>Cleanup protection</h2>
+            <p>
+              Cleanup always skips hidden files, app bundles, system locations and app support data,
+              including Library and AppData. Cache folders and empty directories are review only.
+              These protections stay on regardless of disk analysis settings.
+            </p>
+            <h2>Disk analysis settings</h2>
             <p>
               Scans stay on the selected filesystem. Symbolic links, reparse points, special files
               and cloud placeholders are always skipped.
@@ -555,7 +579,7 @@ export function NativeStorage({
             </label>
             <p>
               One exact name per line, ignoring ASCII case. Applies at any depth below the selected
-              root.
+              root for both scans. Use up to 128 bytes per name for cleanup.
             </p>
             <h2>Latest scan exclusions</h2>
             <dl className="exclusion-counts">
@@ -571,16 +595,6 @@ export function NativeStorage({
               directory contents are not traversed, so their total storage is unknown.
             </p>
           </>
-        ) : (
-          <div className="empty-state">
-            <Icon name="info" />
-            <h2>{section} is not available yet</h2>
-            <p>
-              {section === 'Unused Files'
-                ? 'Reliable usage history is not collected yet. Modification time alone cannot establish when a file was last opened.'
-                : 'This workflow needs additional backend services and validation. No results are fabricated.'}
-            </p>
-          </div>
         )}
       </div>
     </div>

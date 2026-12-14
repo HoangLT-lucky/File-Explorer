@@ -26,6 +26,8 @@ try {
   for (const name of [
     'DuplicateRequest',
     'DuplicatePage',
+    'CleanupRequest',
+    'CleanupPage',
     'SearchRequest',
     'SearchPage',
     'PreviewRequest',
@@ -71,11 +73,12 @@ try {
       validateTaskManager: 'TaskManagerStatus',
       validatePreview: 'PreviewView',
       validateDuplicates: 'DuplicatePage',
+      validateCleanup: 'CleanupPage',
     }),
     { parser: 'babel', singleQuote: true },
   );
   outputs['validators.d.ts'] =
-    'export function validateDuplicates(value: unknown): boolean;\nexport function validateSearch(value: unknown): boolean;\nexport function validateUsageFiles(value: unknown): boolean;\nexport function validateUsageHistory(value: unknown): boolean;\nexport function validateUsage(value: unknown): boolean;\nexport function validateBrowse(value: unknown): boolean;\nexport function validateVolumes(value: unknown): boolean;\nexport function validateShell(value: unknown): boolean;\nexport function validateStatus(value: unknown): boolean;\nexport function validateError(value: unknown): boolean;\nexport function validateTaskManager(value: unknown): boolean;\nexport function validatePreview(value: unknown): boolean;\n';
+    'export function validateCleanup(value: unknown): boolean;\nexport function validateDuplicates(value: unknown): boolean;\nexport function validateSearch(value: unknown): boolean;\nexport function validateUsageFiles(value: unknown): boolean;\nexport function validateUsageHistory(value: unknown): boolean;\nexport function validateUsage(value: unknown): boolean;\nexport function validateBrowse(value: unknown): boolean;\nexport function validateVolumes(value: unknown): boolean;\nexport function validateShell(value: unknown): boolean;\nexport function validateStatus(value: unknown): boolean;\nexport function validateError(value: unknown): boolean;\nexport function validateTaskManager(value: unknown): boolean;\nexport function validatePreview(value: unknown): boolean;\n';
   mkdirSync(destination, { recursive: true });
   for (const [name, content] of Object.entries(outputs)) {
     if (check) {

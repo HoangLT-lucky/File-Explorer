@@ -34,6 +34,23 @@ impl OperationJournal {
         .map_err(Error::other)?;
         Ok(Self { db, _lock: lock })
     }
+    /// Each cleanup transaction contains one file. Keep interrupted attempts visible.
+    pub fn cleanup_history(&self) -> Result<Vec<String>> {
+        let mut q = self.db.prepare(
+            "WITH latest AS (
+                SELECT operation,min(seq) AS first,max(seq) AS last FROM events
+                WHERE operation GLOB 'cleanup-*' GROUP BY operation ORDER BY last DESC LIMIT 100
+            )
+            SELECT datetime(b.recorded,'unixepoch','localtime') || ' · ' ||
+              CASE b.phase WHEN 'completed' THEN 'Moved to Trash' ELSE b.phase END || ' · ' || a.locations
+            FROM latest l JOIN events a ON a.seq=l.first JOIN events b ON b.seq=l.last
+            ORDER BY l.last DESC"
+        ).map_err(Error::other)?;
+        q.query_map([], |r| r.get(0))
+            .map_err(Error::other)?
+            .collect::<rusqlite::Result<_>>()
+            .map_err(Error::other)
+    }
     pub fn recent(&self) -> Result<Vec<String>> {
         let mut q = self
             .db
@@ -93,6 +110,27 @@ impl Journal for OperationJournal {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cleanup_history_is_persistent_and_keeps_only_the_latest_status_per_attempt() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut db = OperationJournal::open(dir.path()).unwrap();
+        let path = dir.path().join("one");
+        db.record("dup-1", 0, "completed", &[&path]).unwrap();
+        db.record("cleanup-a", 0, "planned Trash", &[&path])
+            .unwrap();
+        db.record("cleanup-a", 0, "completed", &[]).unwrap();
+        db.record("cleanup-b", 0, "planned Trash", &[&path])
+            .unwrap();
+        db.record("cleanup-b", 0, "stopped Other", &[]).unwrap();
+        drop(db);
+        let rows = OperationJournal::open(dir.path())
+            .unwrap()
+            .cleanup_history()
+            .unwrap();
+        assert_eq!(rows.len(), 2);
+        assert!(rows[0].contains("stopped Other") && rows[1].contains("Moved to Trash"));
+        assert!(rows.iter().all(|s| s.contains("one")));
+    }
     #[test]
     fn reopen_incomplete_never_replays() {
         let dir = tempfile::tempdir().unwrap();
