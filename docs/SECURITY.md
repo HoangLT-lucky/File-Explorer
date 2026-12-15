@@ -1,5 +1,7 @@
 # Security and privacy architecture
 
+> [Phase 22](PHASE22_VALIDATION.md) verifies live parent and item identity, residency and document eligibility. A native alert confirms external opens. Recheck the handler and selection afterwards. Shell dispatch remains path-based. Quick Look and external apps have separate security policies. No in-process Windows preview handler, elevation, unrequested cloud download or changes to default associations. See [ADR 0024](adr/0024-native-desktop.md).
+
 > [Phase 21](PHASE21_VALIDATION.md) checks residency before content opens and requires confirmation for one live snapshot entry. The OS manages credentials and cloud state. See [ADR 0023](adr/0023-mounted-storage.md).
 
 > [Phase 20](PHASE20_VALIDATION.md) checks portable names, link types, aliases, actual and declared bytes, ratio, nesting, count, time and member hashes. Each extraction publishes a new folder exclusively. See [ADR 0022](adr/0022-archive-management.md) for remaining risks.

@@ -14,35 +14,38 @@ fn main() {
         _ => panic!("unsupported Mac architecture"),
     };
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR"));
-    let object = out.join("thumbnail.o");
-    assert!(
-        Command::new("/usr/bin/clang")
-            .args([
-                "-arch",
-                arch,
-                "-mmacosx-version-min=14.0",
-                "-fobjc-arc",
-                "-Wall",
-                "-Wextra",
-                "-Werror",
-                "-c",
-                "native/thumbnail.m",
-                "-o"
-            ])
-            .arg(&object)
-            .status()
-            .expect("run clang")
-            .success()
-    );
-    assert!(
-        Command::new("/usr/bin/ar")
-            .arg("crs")
-            .arg(out.join("libexplorer_thumbnail.a"))
-            .arg(object)
-            .status()
-            .expect("run ar")
-            .success()
-    );
+    println!("cargo:rerun-if-changed=native/desktop.m");
+    for source in ["thumbnail", "desktop"] {
+        let object = out.join(format!("{source}.o"));
+        assert!(
+            Command::new("/usr/bin/clang")
+                .args([
+                    "-arch",
+                    arch,
+                    "-mmacosx-version-min=14.0",
+                    "-fobjc-arc",
+                    "-Wall",
+                    "-Wextra",
+                    "-Werror",
+                    "-c",
+                    &format!("native/{source}.m"),
+                    "-o"
+                ])
+                .arg(&object)
+                .status()
+                .expect("run clang")
+                .success()
+        );
+        assert!(
+            Command::new("/usr/bin/ar")
+                .arg("crs")
+                .arg(out.join("libexplorer_thumbnail.a"))
+                .arg(object)
+                .status()
+                .expect("run ar")
+                .success()
+        );
+    }
     let helper = out.join("explorer-media-helper");
     let compile = Command::new("/usr/bin/clang")
         .args([
@@ -96,6 +99,7 @@ fn main() {
     println!("cargo:rustc-link-search=native={}", out.display());
     println!("cargo:rustc-link-lib=static=explorer_thumbnail");
     for framework in [
+        "Quartz",
         "AppKit",
         "ImageIO",
         "UniformTypeIdentifiers",

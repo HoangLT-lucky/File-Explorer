@@ -1,5 +1,7 @@
 # Change log
 
+> [Phase 22](PHASE22_VALIDATION.md) · 2026-12-15 · Added system actions, native menus and file shortcuts, Quick Look, Explorer preview handoff, Windows Search, drive notifications and long-path support.
+
 > [Phase 21](PHASE21_VALIDATION.md) · 2026-12-14 · Added OS-managed cloud shortcuts, storage capabilities, sync and availability indicators, confirmed downloads and recovery from unavailable storage.
 
 > [Phase 20](PHASE20_VALIDATION.md) · 2026-12-14 · Added archive browsing, static previews, checked or full extraction, creation, compression levels, ZIP and 7Z passwords, progress, cancellation, configurable limits and destination conflicts.

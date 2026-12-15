@@ -374,7 +374,12 @@ pub fn watch<F: Fn() + Send + 'static>(path: &Path, changed: F) -> Result<impl S
 }
 
 #[cfg(target_os = "macos")]
-pub fn spotlight(
+pub const NATIVE_NAME: &str = "Spotlight";
+#[cfg(windows)]
+pub const NATIVE_NAME: &str = "Windows Search";
+
+#[cfg(target_os = "macos")]
+pub fn native(
     scope: &Scope,
     needle: &str,
     cancel: &dyn Fn() -> bool,
@@ -459,4 +464,126 @@ pub fn spotlight(
     let _ = child.wait();
     let _ = reader.join();
     result
+}
+
+#[cfg(windows)]
+pub fn native(
+    scope: &Scope,
+    needle: &str,
+    cancel: &dyn Fn() -> bool,
+    mut visit: impl FnMut(Candidate) -> Result<bool>,
+) -> Result<u64> {
+    use std::time::{Duration, Instant};
+    use windows::{
+        Storage::{
+            Search::{FolderDepth, IndexedState, IndexerOption, QueryOptions},
+            StorageFolder,
+        },
+        Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize, RoUninitialize},
+        core::HSTRING,
+    };
+    const ERROR: &str = "Windows Search unavailable. Try direct search.";
+    if needle.is_empty()
+        || !needle
+            .chars()
+            .all(|c| c.is_alphanumeric() || " ._-".contains(c))
+    {
+        return Err(ERROR);
+    }
+    scope.check()?;
+    // WinRT uses DOS paths. Keep the canonical verbatim root for identity checks.
+    // Decline network scopes and names which cannot round-trip exactly.
+    let root = scope.path().to_str().ok_or(ERROR)?;
+    let dos = Path::new(root.strip_prefix(r"\\?\").ok_or(ERROR)?);
+    if !matches!(dos.components().next(), Some(Component::Prefix(p)) if matches!(p.kind(), std::path::Prefix::Disk(_)))
+        || fs::canonicalize(dos).ok().as_deref() != Some(scope.path())
+    {
+        return Err(ERROR);
+    }
+    struct Apartment;
+    impl Drop for Apartment {
+        fn drop(&mut self) {
+            // SAFETY: one successful initialization on this worker, after all WinRT objects drop.
+            unsafe { RoUninitialize() }
+        }
+    }
+    // SAFETY: no pointers. Apartment conflicts fall back to direct search.
+    unsafe { RoInitialize(RO_INIT_MULTITHREADED) }.map_err(|_| ERROR)?;
+    let _apartment = Apartment;
+    let start = Instant::now();
+    macro_rules! wait {
+        ($operation:expr) => {{
+            let op = $operation.map_err(|_| ERROR)?;
+            // AsyncStatus::Started is zero. Never wait on the renderer thread.
+            while op.Status().map_err(|_| ERROR)?.0 == 0 {
+                if cancel() || start.elapsed() > Duration::from_secs(30) {
+                    let _ = op.Cancel();
+                    return Err(if cancel() { "Cancelled." } else { ERROR });
+                }
+                std::thread::sleep(Duration::from_millis(15));
+            }
+            op.GetResults().map_err(|_| ERROR)?
+        }};
+    }
+    let folder = wait!(StorageFolder::GetFolderFromPathAsync(&HSTRING::from(dos)));
+    if wait!(folder.GetIndexedStateAsync()) != IndexedState::FullyIndexed {
+        return Err(ERROR);
+    }
+    let options = QueryOptions::new().map_err(|_| ERROR)?;
+    options
+        .SetFolderDepth(FolderDepth::Deep)
+        .map_err(|_| ERROR)?;
+    options
+        .SetIndexerOption(IndexerOption::OnlyUseIndexer)
+        .map_err(|_| ERROR)?;
+    options
+        .SetApplicationSearchFilter(&HSTRING::from(format!("System.FileName:~=\"{needle}\"")))
+        .map_err(|_| ERROR)?;
+    if !folder.AreQueryOptionsSupported(&options).unwrap_or(false) {
+        return Err(ERROR);
+    }
+    let query = folder
+        .CreateFileQueryWithOptions(&options)
+        .map_err(|_| ERROR)?;
+    let mut offset = 0;
+    let mut skipped = 0;
+    loop {
+        if cancel() {
+            return Err("Cancelled.");
+        }
+        if start.elapsed() > Duration::from_secs(30) {
+            return Err(ERROR);
+        }
+        let files = wait!(query.GetFilesAsync(offset, 64));
+        let count = files.Size().map_err(|_| ERROR)?;
+        if count == 0 {
+            return Ok(skipped);
+        }
+        for i in 0..count {
+            if cancel() {
+                return Err("Cancelled.");
+            }
+            let candidate = files
+                .GetAt(i)
+                .and_then(|file| file.Path())
+                .ok()
+                .and_then(|path| String::from_utf16(&path).ok())
+                .and_then(|path| {
+                    Path::new(&path)
+                        .strip_prefix(dos)
+                        .ok()?
+                        .to_str()
+                        .map(|s| s.replace('\\', "/"))
+                })
+                .and_then(|name| scope.resolve(&name).ok());
+            if let Some(file) = candidate {
+                if !visit(file)? {
+                    return Ok(skipped);
+                }
+            } else {
+                skipped += 1;
+            }
+        }
+        offset = offset.checked_add(count).ok_or(ERROR)?;
+    }
 }

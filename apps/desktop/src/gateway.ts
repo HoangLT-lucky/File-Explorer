@@ -433,3 +433,36 @@ export function downloadItem(snapshot: string, index: number, entryId: string) {
   };
   return invoke<void>('download_item', { request: payload });
 }
+
+export type NativeTarget = { snapshot: string; index: number; entryId: string };
+export type NativeDetails = {
+  viewer: 'Finder' | 'Explorer';
+  association: string | null;
+  permissions: string | null;
+  owner: string | null;
+  readOnly: boolean;
+  preview: boolean;
+  canOpen: boolean;
+};
+export type NativeAction = 'describe' | 'icon' | 'open' | 'preview' | 'reveal';
+export async function nativeItem<A extends NativeAction>(target: NativeTarget, action: A) {
+  type Result = A extends 'describe' ? NativeDetails : A extends 'icon' ? ArrayBuffer : null;
+  const value = await invoke<unknown>('native_item', {
+    request: { ...request(), ...target, action },
+  });
+  if (action === 'describe') {
+    const item = value as Partial<NativeDetails> | null;
+    if (
+      !item ||
+      !['Finder', 'Explorer'].includes(item.viewer ?? '') ||
+      ![item.association, item.permissions, item.owner].every(
+        (v) => v === null || typeof v === 'string',
+      ) ||
+      ![item.readOnly, item.preview, item.canOpen].every((v) => typeof v === 'boolean')
+    )
+      throw new Error('Invalid native capabilities');
+  } else if (action === 'icon' && (!(value instanceof ArrayBuffer) || value.byteLength > 4194304)) {
+    throw new Error('Invalid icon');
+  }
+  return value as Result;
+}

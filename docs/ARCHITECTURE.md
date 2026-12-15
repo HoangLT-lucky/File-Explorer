@@ -1,5 +1,7 @@
 # System architecture
 
+> [Phase 22](PHASE22_VALIDATION.md) connects window-owned browse entries to native shell actions. The platform crate isolates Quick Look, preview registration lookup, indexed search and volume callbacks. See [ADR 0024](adr/0024-native-desktop.md).
+
 > [Phase 21](PHASE21_VALIDATION.md) extends the filesystem provider with location capabilities, managed roots and single-file download. See [ADR 0023](adr/0023-mounted-storage.md).
 
 > [Phase 20](PHASE20_VALIDATION.md) uses an application-owned read-only tree with implicit directories. Native streaming adapters and exclusive publication are described in [ADR 0022](adr/0022-archive-management.md).

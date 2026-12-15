@@ -67,14 +67,19 @@ export function breadcrumbs(location: Location): Location[] {
   const cuts: number[] = [];
   // Keep drive roots and UNC server/share roots intact. Never reconstruct native paths from labels.
   const separators = units.flatMap((n, i) => (n === 47 || (windows && n === 92) ? [i] : []));
-  const unc = windows && units[0] === 92 && units[1] === 92;
+  const unc = windows && separators[0] === 0 && separators[1] === 1;
+  const extendedShare =
+    unc && String.fromCharCode(...units.slice(0, 8)).toUpperCase() === '\\\\?\\UNC\\';
+  const rootEnd = separators[extendedShare ? 5 : 3] ?? units.length;
   for (const i of separators)
-    if (i > 0 && (!unc || i >= (separators[3] ?? units.length)))
-      cuts.push(windows && (i === 2 || (unc && i === separators[3])) ? i + 1 : i);
+    if (i > 0 && (!unc || i >= rootEnd))
+      cuts.push(windows && (i === 2 || (unc && i === rootEnd)) ? i + 1 : i);
   if (!windows) cuts.unshift(1);
   if (windows && !unc && units[1] === 58) cuts.unshift(3);
   cuts.push(units.length);
-  return [...new Set(cuts)]
+  // Bound prefix copies and DOM nodes even for very deep verbatim paths.
+  const visible = cuts.length > 32 ? [cuts[0]!, ...cuts.slice(-31)] : cuts;
+  return [...new Set(visible)]
     .filter((n) => n > 0)
     .map((n) => {
       const value = units.slice(0, n);

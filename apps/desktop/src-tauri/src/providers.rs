@@ -41,7 +41,15 @@ pub fn failure(error: PlatformError) -> ApiError {
             ErrorCode::TimedOut,
             "Storage did not respond in time. Check the connection and retry.",
         ),
-        PermissionDenied | AuthenticationRequired => (
+        PermissionDenied => (
+            ErrorCode::AuthenticationRequired,
+            if cfg!(windows) {
+                "Access denied. Check the Security tab in Properties and the share permissions, then retry."
+            } else {
+                "Access denied. Check folder permissions and System Settings → Privacy & Security → Files and Folders, then retry."
+            },
+        ),
+        AuthenticationRequired => (
             ErrorCode::AuthenticationRequired,
             "Access denied. Check permissions or sign in through the operating system, then retry.",
         ),

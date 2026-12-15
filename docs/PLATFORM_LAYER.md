@@ -1,5 +1,7 @@
 # Platform abstraction layer
 
+> [Phase 22](PHASE22_VALIDATION.md) connects these ports to the desktop. Optional OS integrations and the drag-and-drop evaluation are recorded in [ADR 0024](adr/0024-native-desktop.md).
+
 Phase 02 implements native adapters and mockable ports, with no new frontend filesystem commands. See [ADR 0009](adr/0009-native-platform-boundary.md) and [validation evidence](PHASE02_VALIDATION.md).
 
 ## Dependency boundaries
@@ -37,7 +39,7 @@ flowchart TD
 | Appearance                                                   | Light/dark preference and increased contrast                 | App theme registry and high-contrast system setting                                       |
 | Keyboard conventions                                         | Command, Return rename, Command+Backspace                    | Control, F2 rename, Delete                                                                |
 
-Directory resolution does not create directories or imply they exist. Volume snapshots carry `complete` and `unavailable_count`; inaccessible/disconnected volumes may be omitted and explicitly counted. Storage classification can be unknown, including Windows fixed devices whose bus query cannot establish external status. Unmounted devices and mount/unmount notifications are outside this snapshot API. Applications must re-query after device changes.
+Directory resolution does not create directories or imply they exist. Volume snapshots carry `complete` and `unavailable_count`; inaccessible/disconnected volumes may be omitted and explicitly counted. Storage classification can be unknown, including Windows fixed devices whose bus query cannot establish external status. The volume monitor refreshes snapshots on mount notifications and on its fallback timer.
 
 `read_only` is an attribute/mode observation, not an effective access check. ACL inheritance, privileges, sharing locks and parent rights can change actual access. `persistent_permissions` currently describes extended-security/ACL support, not whether a particular operation is authorized. Capabilities can be unknown and are not security guarantees. Mount-point detection uses device/root information, not a persistent identity; same-device mounts, alias casing and unusual namespace paths require further native qualification.
 
@@ -56,7 +58,7 @@ Directory resolution does not create directories or imply they exist. Volume sna
 
 Clipboard writes validate before clearing. Bounds: 1 MiB UTF-8 text, 256 files, 32,768 units per path, aggregate path payload below 4 MiB. Windows native reads are capped at 4 MiB. Native frameworks may allocate data before the adapter can inspect its size. macOS Cut is rejected before mutation. Clipboard writes across multiple native formats are not transactional: a later native failure may leave partial formats. Callers must report failure and avoid deleting source files based on clipboard intent alone.
 
-macOS selects one Core Graphics icon representation, caps bitmap dimensions at 1024×1024 and encoded PNG at 4 MiB. Icons return binary bytes, not JSON; no IPC currently transports them. Windows icons have fixed resolution; legacy icons without alpha use an opaque fallback. macOS's NSString icon API rejects non-UTF-8 names rather than substituting a different filename.
+macOS selects one Core Graphics icon representation, caps bitmap dimensions at 1024×1024 and encoded PNG at 4 MiB. The selected-item IPC returns binary PNG bytes. Windows icons have fixed resolution; legacy icons without alpha use an opaque fallback. macOS's NSString icon API rejects non-UTF-8 names rather than substituting a different filename.
 
 Open/reveal success means native dispatch was accepted, not that the destination app finished rendering or selected the item. Trash is an explicit native action, not a reversible application transaction. Windows does not yet provide a restore token. No frontend caller is authorized by the mere presence of the Rust port; application services must enforce user intent and scope before exposing it.
 

@@ -1,5 +1,7 @@
 # Performance requirements and measurement plan
 
+> [Phase 22](PHASE22_VALIDATION.md) limits shell requests to three active workers. System icons load on demand. Windows index pages contain up to 64 items, deep breadcrumb lists show at most 32 entries and volume callbacks wake a single monitor.
+
 > [Phase 21](PHASE21_VALIDATION.md) bounds drive discovery, browsing and download wait times. The local 100,000-entry benchmark completed in 555–571 ms warm with peak RSS below 60 MB.
 
 > [Phase 20](PHASE20_VALIDATION.md) streams and hashes payloads on a single blocking worker, pages by 64 and throttles byte updates. Run `pnpm archive:bench` for a 32 MiB ZIP round trip with 512 files.

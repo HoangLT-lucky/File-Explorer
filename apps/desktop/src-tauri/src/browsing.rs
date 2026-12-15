@@ -135,7 +135,7 @@ pub async fn browse_directory(
 ) -> Result<BrowsePage, ApiError> {
     validate_request(window.label(), request.version, &request.request_id)
         .map_err(super::api_error)?;
-    if request.location.len() > 4096 || request.query.len() > 1024 || request.offset > 200_000 {
+    if request.location.len() > 98_304 || request.query.len() > 1024 || request.offset > 200_000 {
         return Err(invalid());
     }
     let sort = match request.sort.as_str() {
@@ -198,7 +198,7 @@ pub async fn browse_directory(
                 if let Some(directory) = directory {
                     explorer_platform::NativePlatform::default()
                         .directory(directory)
-                        .map_err(|_| invalid())?
+                        .map_err(failure)?
                 } else {
                     explorer_platform::from_path(std::path::Path::new(&request.location))
                 }
@@ -322,7 +322,19 @@ pub async fn browse_directory(
                     name,
                     path: child,
                     kind: meta
-                        .map(|m| format!("{:?}", m.kind))
+                        .map(|m| {
+                            use explorer_application::platform::Knowledge;
+                            if m.application_bundle == Knowledge::Yes {
+                                "Application".into()
+                            } else if m.kind
+                                == explorer_application::filesystem::FileKind::Directory
+                                && m.package == Knowledge::Yes
+                            {
+                                "Package".into()
+                            } else {
+                                format!("{:?}", m.kind)
+                            }
+                        })
                         .unwrap_or_else(|| "Unknown".into()),
                     bytes: meta.and_then(|m| m.logical_size).map(|n| n.to_string()),
                     modified: meta.and_then(|m| m.modified).map(|t| t.seconds),

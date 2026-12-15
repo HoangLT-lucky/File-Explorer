@@ -33,6 +33,9 @@ pub fn windows_path_kind(path: &[u16]) -> WindowsPathKind {
         };
     }
     if path.len() >= 2 && sep(path[0]) && sep(path[1]) {
+        if path.len() >= 4 && matches!(path[2], 46 | 63) && sep(path[3]) {
+            return WindowsPathKind::Device;
+        }
         return WindowsPathKind::Unc;
     }
     if path.len() >= 2
@@ -51,6 +54,25 @@ pub fn windows_path_kind(path: &[u16]) -> WindowsPathKind {
         WindowsPathKind::Relative
     }
 }
+/// Many legacy Shell functions reject even short verbatim paths returned by
+/// canonicalize. Only offer a DOS spelling when all components have ordinary
+/// DOS syntax. The Windows adapter checks the exact native round trip before use.
+pub fn shell_spelling(units: &[u16]) -> Option<Vec<u16>> {
+    let (prefix, rest): (&[u16], &[u16]) = match windows_path_kind(units) {
+        WindowsPathKind::ExtendedDrive => (&[], &units[4..]),
+        WindowsPathKind::ExtendedUnc => (&[92, 92], &units[8..]),
+        _ => return None,
+    };
+    if prefix.len() + rest.len() >= 260 {
+        return None;
+    }
+    let names = if prefix.is_empty() { &rest[3..] } else { rest };
+    for part in names.split(|&u| u == 92) {
+        validate_windows_filename(part, 255).ok()?;
+    }
+    Some([prefix, rest].concat())
+}
+
 pub fn validate_windows_filename(name: &[u16], max_units: usize) -> PlatformResult<()> {
     let bad = || PlatformError::new(PlatformErrorKind::InvalidPath, "filename");
     if name.is_empty()
@@ -122,6 +144,42 @@ mod tests {
                 "{s}"
             );
         }
+    }
+    #[test]
+    fn shell_spelling_keeps_verbatim_semantics_and_refuses_device_aliases() {
+        let wide = |s: &str| s.encode_utf16().collect::<Vec<_>>();
+        assert_eq!(
+            shell_spelling(&wide(r"\\?\C:\dir\x.txt")),
+            Some(wide(r"C:\dir\x.txt"))
+        );
+        assert_eq!(
+            shell_spelling(&wide(r"\\?\UNC\host\share\x")),
+            Some(wide(r"\\host\share\x"))
+        );
+        for value in [
+            r"\\?\C:\name.",
+            r"\\?\C:\aux.txt",
+            r"\\?\C:\test:stream",
+            r"\\?\C:\..\file",
+        ] {
+            assert!(shell_spelling(&wide(value)).is_none());
+        }
+        assert!(
+            shell_spelling(&wide(&format!(
+                r"\\?\C:\{}\{}",
+                "a".repeat(170),
+                "b".repeat(105)
+            )))
+            .is_none()
+        );
+        assert_eq!(
+            windows_path_kind(&wide("//./PhysicalDrive0")),
+            WindowsPathKind::Device
+        );
+        assert_eq!(
+            windows_path_kind(&wide("//?/GLOBALROOT")),
+            WindowsPathKind::Device
+        );
     }
     #[test]
     fn rejects_reserved_names_but_preserves_non_unicode_units() {

@@ -9,6 +9,7 @@ test.beforeEach(async ({ page }, testInfo) => {
     photography,
     archive: testInfo.title.includes('archive browser'),
     cloud: testInfo.title.includes('cloud consent'),
+    windows: testInfo.title.includes('Windows actions'),
   };
   await page.addInitScript((input) => {
     const { thumbnailFixture, photography } = input;
@@ -142,7 +143,37 @@ test.beforeEach(async ({ page }, testInfo) => {
             return { ...result, output: 'Sample' };
           throw new Error('Unexpected archive request');
         }
+        if (command === 'native_item') {
+          if (
+            request.snapshot !== '1' ||
+            request.index !== 0 ||
+            request.entryId !== '1:0' ||
+            'path' in request
+          )
+            throw Error('Invalid native selection');
+          if (request.action === 'describe')
+            return {
+              viewer: input.windows ? 'Explorer' : 'Finder',
+              owner: input.windows ? 'S-1-5' : 'UID 501',
+              permissions: input.windows ? 'DACL present' : 'POSIX mode 0644',
+              association: 'Text editor',
+              readOnly: false,
+              canOpen: true,
+              preview: !input.windows,
+            };
+          if (request.action === 'icon') throw Error('No icon');
+          calls.push(String(request.action));
+          return null;
+        }
         if (command === 'file_operation') {
+          if (request.action === 'trash' && JSON.stringify(request.indices) === '[0]') {
+            calls.push('trash');
+            return {
+              plan: 'trash-plan',
+              operation: 'Trash',
+              items: [{ from: 'Document 000.txt', to: null, conflict: false }],
+            };
+          }
           if (request.action === 'cleanupHistory')
             return { history: document.body.dataset.cleaned ? ['Moved to Trash · work.tmp'] : [] };
           if (request.action === 'history') return { history: [] };
@@ -268,7 +299,7 @@ test.beforeEach(async ({ page }, testInfo) => {
           return {
             snapshot: '1',
             location: '/fixture',
-            path,
+            path: input.windows ? { Windows: [67, 58, 92] } : path,
             parent: { Unix: [47] },
             provider: input.cloud
               ? {
@@ -1184,3 +1215,32 @@ test('cloud consent, read-only controls and recovery from a disconnected provide
   expect((await calls())[0]).toBe('download_item');
   expect((await calls()).filter((c) => c === 'download_item')).toHaveLength(1);
 });
+
+for (const windows of [true, false]) {
+  test(
+    windows
+      ? 'Windows actions use capability detection and review Delete'
+      : 'macOS actions offer Quick Look and review Command Backspace',
+    async ({ page }) => {
+      await page.locator('[data-file-index="0"]').first().click();
+      const grid = page.getByRole('grid', { name: 'Files' });
+      await grid.press(windows ? 'Alt+Enter' : 'Meta+i');
+      const dialog = page.getByRole('dialog', { name: 'System actions' });
+      await expect(dialog.getByText(windows ? 'DACL present' : 'POSIX mode 0644')).toBeVisible();
+      await expect(dialog.getByText('Text editor')).toBeVisible();
+      if (windows) {
+        await expect(dialog.getByRole('button', { name: /preview|Quick Look/ })).toHaveCount(0);
+        await dialog.getByRole('button', { name: 'Reveal in Explorer' }).click();
+      } else {
+        await dialog.getByRole('button', { name: 'Quick Look' }).click();
+      }
+      await expect(dialog).toBeHidden();
+      await grid.press(windows ? 'Delete' : 'Meta+Backspace');
+      await expect(page.getByText('Review Trash')).toBeVisible();
+      await expect(page.getByText('Run operation')).toBeEnabled();
+      expect(
+        await page.evaluate(() => (window as unknown as { storageCalls: string[] }).storageCalls),
+      ).toEqual([windows ? 'reveal' : 'preview', 'trash']);
+    },
+  );
+}

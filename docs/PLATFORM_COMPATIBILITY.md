@@ -1,5 +1,7 @@
 # Platform compatibility
 
+> [Phase 22](PHASE22_VALIDATION.md) lists platform shortcuts, preview and launch differences, mount events, privacy limits, indexed search, UNC and long paths. Windows 11 execution is still outstanding.
+
 > [Phase 21](PHASE21_VALIDATION.md) supports OS-mounted devices and shares, macOS iCloud Drive and CloudStorage, and Windows sync roots and OneDrive. Windows library cross-checks and native macOS tests have different coverage.
 
 > [Phase 20](PHASE20_VALIDATION.md) uses Rust archive codecs on both targets and platform-specific creation and exclusive rename. macOS ARM64 runtime checks passed. Native Windows testing remains open.
@@ -8,7 +10,7 @@
 
 > [Phase 18](PHASE18_VALIDATION.md) uses native object IDs, the preview helper and Trash or Recycle Bin. macOS ARM64 tests passed. Windows library cross-checks used pure Rust BLAKE3. Windows runtime qualification remains open.
 
-> Phase 17 uses Spotlight on macOS for eligible queries and a direct fallback on Windows. Tantivy is shared. Native Windows search results and cloud providers still require runtime validation. [Platform evidence](PHASE17_VALIDATION.md).
+> Phase 17 introduced Spotlight. Phase 22 adds Windows Search with direct fallback. Tantivy is shared. Native Windows search results and cloud providers still require runtime validation. [Platform evidence](PHASE17_VALIDATION.md).
 
 > [Phase 16](PHASE16_VALIDATION.md) · APFS allocation, sparse files and full-clone signals were exercised on Apple Silicon. Windows x64 platform Clippy passed. Windows runtime, physical removable drives and mounted network shares remain unverified.
 

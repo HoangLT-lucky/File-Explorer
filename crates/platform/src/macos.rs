@@ -279,7 +279,7 @@ impl ShellProvider for MacPlatform {
     fn file_icon(&self, path: &NativePath) -> PlatformResult<FileIcon> {
         main_thread("icon")?;
         let p = absolute(path)?;
-        std::fs::symlink_metadata(&p).map_err(|e| io_error(e, "icon"))?;
+        // The desktop broker checks identity on its worker before main-thread drawing.
         // AppKit's NSString-only icon API cannot faithfully accept every Unix byte path.
         let name = p
             .to_str()

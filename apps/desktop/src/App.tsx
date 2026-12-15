@@ -150,8 +150,22 @@ export function App() {
     void shellEvents((id) => {
       if (id === 'volumes-changed') return void controller.refreshVolumes();
       if (id === 'checkpoint-quit') return void controller.checkpointQuit();
-      if (id === 'back' && directoryRef.current?.travel(-1)) return;
-      if (id === 'forward' && directoryRef.current?.travel(1)) return;
+      const pane = secondDirectoryRef.current?.focused()
+        ? secondDirectoryRef.current
+        : directoryRef.current;
+      if (
+        id === 'describe' ||
+        id === 'open' ||
+        id === 'reveal' ||
+        id === 'native-preview' ||
+        id === 'trash' ||
+        id === 'rename'
+      ) {
+        pane?.command(id === 'native-preview' ? 'preview' : id);
+        return;
+      }
+      if (id === 'back' && pane?.travel(-1)) return;
+      if (id === 'forward' && pane?.travel(1)) return;
       if (id === 'sidebar' || id === 'preview') setContentMaximized(false);
       controller.commands.execute(id);
     }, controller.scheduleSave)
@@ -318,7 +332,7 @@ export function App() {
             name="location"
             aria-label="Address bar"
             defaultValue={location}
-            maxLength={4096}
+            maxLength={32767}
           />
         </form>
         <SearchField

@@ -323,8 +323,8 @@ export function SearchWorkspace({
         </details>
         {mode === 'native' && (
           <p>
-            Spotlight uses names or extensions on macOS and may miss recent files. If no candidates
-            are available, search uses the filesystem.
+            Spotlight and Windows Search use indexed names or extensions and may miss recent files.
+            If no candidates are available, search uses the filesystem.
           </p>
         )}
         {dirty && (

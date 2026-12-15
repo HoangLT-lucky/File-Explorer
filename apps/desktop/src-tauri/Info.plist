@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>Browse, preview and manage items you select on your Desktop.</string>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>Browse, preview and manage items you select in Documents.</string>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>Browse, preview and manage items you select in Downloads.</string>
+  <key>NSNetworkVolumesUsageDescription</key>
+  <string>List mounted shares and work with the network files you select.</string>
+  <key>NSRemovableVolumesUsageDescription</key>
+  <string>List connected drives and work with the files you select on them.</string>
+</dict>
+</plist>

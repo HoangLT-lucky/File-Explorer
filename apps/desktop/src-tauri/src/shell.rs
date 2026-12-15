@@ -258,7 +258,25 @@ pub fn shell_quit_ready(window: WebviewWindow, request: FoundationRequest) -> Re
 }
 pub fn menu(app: &tauri::App) -> tauri::Result<()> {
     use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
-    let item = |id, text| MenuItem::with_id(app, id, text, true, None::<&str>);
+    let item = |id, text| {
+        let key = match id {
+            "new-tab" => Some("CmdOrCtrl+T"),
+            "close-tab" => Some("CmdOrCtrl+W"),
+            "new-window" => Some("CmdOrCtrl+N"),
+            "reopen-tab" => Some("CmdOrCtrl+Shift+T"),
+            "search" => Some("CmdOrCtrl+F"),
+            "sidebar" => Some("CmdOrCtrl+B"),
+            "preview" => Some("CmdOrCtrl+Shift+P"),
+            #[cfg(target_os = "macos")]
+            "quit" => Some("Cmd+Q"),
+            #[cfg(target_os = "macos")]
+            "describe" => Some("Cmd+I"),
+            #[cfg(target_os = "macos")]
+            "open" => Some("Cmd+O"),
+            _ => None,
+        };
+        MenuItem::with_id(app, id, text, true, key)
+    };
     let menu = Menu::with_items(
         app,
         &[
@@ -266,14 +284,49 @@ pub fn menu(app: &tauri::App) -> tauri::Result<()> {
                 app,
                 "File Explorer",
                 true,
-                &[&item("quit", "Quit File Explorer")?],
+                &[
+                    #[cfg(target_os = "macos")]
+                    &PredefinedMenuItem::services(app, None)?,
+                    #[cfg(target_os = "macos")]
+                    &PredefinedMenuItem::hide(app, None)?,
+                    #[cfg(target_os = "macos")]
+                    &PredefinedMenuItem::hide_others(app, None)?,
+                    #[cfg(target_os = "macos")]
+                    &PredefinedMenuItem::show_all(app, None)?,
+                    &item("quit", "Quit File Explorer")?,
+                ],
             )?,
             &Submenu::with_items(
                 app,
                 "File",
                 true,
                 &[
+                    &item("new-window", "New Window")?,
                     &item("new-tab", "New Tab")?,
+                    &item("reopen-tab", "Reopen Closed Tab")?,
+                    &PredefinedMenuItem::separator(app)?,
+                    &item("open", "Open…")?,
+                    &item("describe", "System Actions…")?,
+                    &item(
+                        "reveal",
+                        if cfg!(windows) {
+                            "Reveal in Explorer"
+                        } else {
+                            "Reveal in Finder"
+                        },
+                    )?,
+                    #[cfg(target_os = "macos")]
+                    &item("native-preview", "Quick Look")?,
+                    &item("rename", "Rename…")?,
+                    &item(
+                        "trash",
+                        if cfg!(windows) {
+                            "Move to Recycle Bin…"
+                        } else {
+                            "Move to Trash…"
+                        },
+                    )?,
+                    &PredefinedMenuItem::separator(app)?,
                     &item("close-tab", "Close Tab")?,
                 ],
             )?,

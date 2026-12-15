@@ -864,3 +864,30 @@
   overflow: hidden;
   white-space: nowrap;
 }
+
+.system-actions h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.system-actions dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 18px;
+}
+.system-actions dd {
+  margin: 0;
+}
+.system-actions dt,
+.system-actions p {
+  color: var(--text-muted);
+}
+@media (prefers-contrast: more), (forced-colors: active) {
+  .native-directory :focus-visible {
+    outline: 2px solid currentColor;
+  }
+  .native-directory [aria-selected='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

@@ -2,7 +2,9 @@ import { Photography } from '../photography/Photography';
 import { neighbors, type Images } from '../viewer/images';
 import { subscribeChanges } from '../monitoring';
 import { ArchiveDialog } from '../archives/ArchiveDialog';
-import { FileOperations } from '../features/FileOperations';
+import { NativeActions, type ItemCommand } from './NativeActions';
+import { fileKey, type FileCommand } from '../shell/file-keys';
+import { FileOperations, type OperationShortcut } from '../features/FileOperations';
 import type { PaneState } from '../shell/session';
 import { FileVisual } from '../features/FileVisual';
 import { DirectoryColumn } from './DirectoryColumn';
@@ -54,7 +56,7 @@ function savedLocations(key: string): Location[] {
           (v): v is Location =>
             !!v &&
             typeof v.label === 'string' &&
-            v.label.length <= 4096 &&
+            v.label.length <= 32768 &&
             v.path &&
             (Array.isArray(v.path.Unix) || Array.isArray(v.path.Windows)),
         )
@@ -65,6 +67,8 @@ function savedLocations(key: string): Location[] {
   return [];
 }
 export type DirectoryHandle = {
+  command: (action: FileCommand) => boolean;
+  focused: () => boolean;
   travel: (step: number) => boolean;
   navigate: (location: Location) => void;
 };
@@ -361,7 +365,7 @@ export function NativeDirectory({
       if (holder.current) void client.releaseDirectory(holder.current).catch(() => {});
     };
   }, [client]);
-  useImperativeHandle(navigationRef, () => ({ travel, navigate }));
+
   const range = useDirectoryPages(
     busy || error ? undefined : page,
     cache,
@@ -459,7 +463,7 @@ export function NativeDirectory({
     return {
       id: i,
       ...(availabilityLabel(e) ? { tag: availabilityLabel(e) } : {}),
-      ...(page && e.kind !== 'Directory' && isResident(e) && page.provider?.preview !== false
+      ...(page && e.kind === 'File' && isResident(e) && page.provider?.preview !== false
         ? { thumbnailSnapshot: page.snapshot }
         : {}),
       name: preferences.extensions || !extension ? e.name : e.name.slice(0, -extension.length - 1),
@@ -476,7 +480,7 @@ export function NativeDirectory({
             ? 'Unknown'
             : e.readOnly
               ? 'Read only'
-              : 'Writable',
+              : 'Read-only flag clear',
       icon:
         e.kind === 'Directory'
           ? 'folder'
@@ -492,8 +496,54 @@ export function NativeDirectory({
     const e = cache.get(item.id);
     if (e?.kind === 'Directory' && isResident(e))
       navigate({ label: e.name, path: e.path }, 'child');
-    else if (e && item.id === index) quick();
+    else if (e && item.id === index) {
+      if (e.kind === 'Application' || e.kind === 'Package') system.current?.('describe');
+      else quick();
+    }
   };
+  const pane = useRef<HTMLElement>(null);
+  const system = useRef<(action: ItemCommand) => void>(null);
+  const operations = useRef<(action: OperationShortcut) => void>(null);
+  const windows = !!page && 'Windows' in page.path;
+  const command = (action: FileCommand) => {
+    if (!page || busy || error || photography || document.querySelector('dialog[open]'))
+      return false;
+    switch (action) {
+      case 'refresh':
+        setRevision((n) => n + 1);
+        break;
+      case 'parent':
+        if (page.parent) navigate({ label: 'Parent', path: page.parent });
+        break;
+      case 'back':
+        return travel(-1);
+      case 'forward':
+        return travel(1);
+      case 'open':
+        if (
+          entry?.kind === 'Directory' ||
+          entry?.kind === 'Package' ||
+          (entry && !isResident(entry))
+        )
+          open(file(index));
+        else system.current?.('open');
+        break;
+      case 'describe':
+      case 'preview':
+      case 'reveal':
+        system.current?.(action);
+        break;
+      default:
+        operations.current?.(action);
+    }
+    return true;
+  };
+  useImperativeHandle(navigationRef, () => ({
+    travel,
+    navigate,
+    command,
+    focused: () => !!pane.current?.contains(document.activeElement),
+  }));
   const sort = (key: string) => {
     if (key === 'tag' || key === 'rating') return;
     configure({
@@ -530,6 +580,20 @@ export function NativeDirectory({
   return (
     <section
       className="native-directory"
+      ref={pane}
+      onKeyDownCapture={(e) => {
+        if (
+          !(e.target instanceof HTMLElement) ||
+          !e.target.matches('.file-canvas') ||
+          e.target.closest('.explorer-parent-column')
+        )
+          return;
+        const action = fileKey(e.nativeEvent, windows);
+        if (action && command(action)) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}
       data-thumbnail-count={page?.total ?? 0}
       data-cache-entries={[...cache.pages.values()].reduce((n, p) => n + p.length, 0)}
       aria-label={gallery ? 'Gallery files' : 'Directory browser'}
@@ -587,6 +651,8 @@ export function NativeDirectory({
               refresh={() => setRevision((n) => n + 1)}
             />
             <FileOperations
+              shortcut={operations}
+              windows={windows}
               provider={page.provider}
               snapshot={page.snapshot}
               selection={selection}
@@ -630,6 +696,7 @@ export function NativeDirectory({
       >
         <input
           aria-label="Address"
+          maxLength={32767}
           value={address}
           onChange={(e) => {
             addressDirty.current = true;
@@ -863,6 +930,20 @@ export function NativeDirectory({
             ? `${page.total.toLocaleString()} items${page.partial ? ' · Partial scan' : ''}`
             : 'No snapshot'}
         </span>
+        {page &&
+          entry &&
+          isResident(entry) &&
+          page.provider?.read !== false &&
+          ['File', 'Directory', 'Package', 'Application'].includes(entry.kind) && (
+            <NativeActions
+              key={entry.id}
+              command={system}
+              entry={entry}
+              snapshot={page.snapshot}
+              index={index}
+              contents={() => navigate({ label: entry.name, path: entry.path }, 'child')}
+            />
+          )}
         <Button disabled={!entry} onClick={() => entry && onQueue(entry)}>
           Add to review
         </Button>

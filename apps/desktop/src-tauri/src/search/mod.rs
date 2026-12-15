@@ -301,7 +301,6 @@ fn execute(
         })?;
     } else {
         let extractor = Extractor::new(&r.marks, r.content, Some(&q));
-        #[cfg(target_os = "macos")]
         let needle = if r.mode == Native {
             q.0.iter().find_map(|c| match c {
                 Clause::Contains(Text::Name | Text::Extension, v) => Some(v.as_str()),
@@ -310,10 +309,8 @@ fn execute(
         } else {
             None
         };
-        #[cfg(windows)]
-        let needle: Option<&str> = None;
         out.page.source = if needle.is_some() {
-            "Spotlight"
+            explorer_platform::search::NATIVE_NAME
         } else if r.mode == Native {
             "Direct fallback"
         } else {
@@ -328,12 +325,10 @@ fn execute(
             }
             if q.matches(&e) { out.push(e) } else { Ok(true) }
         };
-        #[cfg(target_os = "macos")]
         if let Some(v) = needle {
-            let native = explorer_platform::search::spotlight(scope, v, cancel, |file| {
-                visit(&mut out, file)
-            });
-            // Some volumes are outside Spotlight coverage. Switch providers only
+            let native =
+                explorer_platform::search::native(scope, v, cancel, |file| visit(&mut out, file));
+            // Some volumes are outside index coverage. Switch providers only
             // before the first accepted candidate, so pages never mix sources.
             if out.page.visited > 0 || cancel() {
                 out.page.skipped += native?;

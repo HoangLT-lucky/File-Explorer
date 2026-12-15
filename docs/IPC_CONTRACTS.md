@@ -1,5 +1,7 @@
 # Typed IPC contracts
 
+> [Phase 22](PHASE22_VALIDATION.md) adds local-window command `native_item`. The strict request carries `version`, `requestId`, `snapshot`, `index`, `entryId` and `action`. The `describe` result gives viewer, preview and canOpen flags, readOnly and nullable association, permissions and owner. The `icon` result is binary PNG up to 4 MiB. The `open`, `preview` and `reveal` actions return null on accepted dispatch. Failures use ApiError. No path, executable or arguments are accepted. Browse entry kinds now include Application and Package. Native menu IDs go to the focused window. Volume events contain no paths.
+
 > [Phase 21](PHASE21_VALIDATION.md) adds optional `BrowsePage.provider`, `BrowseEntry.availability` and `ShellVolumes.managed`. The local `download_item` command requires a generated `DownloadRequest` with version, requestId, snapshot, index, entryId and confirmed. Success returns unit. StorageUnavailable, TimedOut, ReadOnly, AuthenticationRequired, Syncing and Unsupported errors require user action.
 
 > [Phase 20](PHASE20_VALIDATION.md) adds `archive_management` with generated ArchiveRequest and ArchivePage schemas. Open and create use snapshot indices. List, preview and extract require the active window-bound scan. Extract requires explicit `all` and `paths` fields. Each operation accepts a progress channel and shares request cancellation via `cancel_duplicates`. Never log password-bearing requests.

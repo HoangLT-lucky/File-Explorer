@@ -1,5 +1,7 @@
 # Architectural risks, limitations and decision gates
 
+> [Phase 22](PHASE22_VALIDATION.md) relies on external handlers and final path dispatch. Third-party preview behavior, Windows 11 runtime, live UNC shares, managed privacy policies and physical hot-plug still need qualification. Native file drag transfers remain deferred.
+
 > [Phase 21](PHASE21_VALIDATION.md) depends on provider residency signals. Slow OS calls can outlast deadlines. Live cloud accounts, physical removal, network outages and native Windows still need qualification.
 
 > [Phase 20](PHASE20_VALIDATION.md) reads all members for each preview or extraction. Classic ZIP, single-stream GZIP and a restricted TAR and 7Z subset are supported. Recovery of interrupted staging and native Windows qualification remain open.
@@ -74,7 +76,7 @@ RustSec reports no vulnerabilities in the resolved lockfile, but RUSTSEC-2026-05
 
 ## Phase 02 qualification limits
 
-Native Windows runtime, macOS Intel, physical external/network devices, Windows junctions and live disconnection remain unverified locally. Windows adapter library and probe cross-compile on both architectures; full cross-target test/benchmark compilation requires a Microsoft SDK unavailable on this Mac. CI runs native tests, probes and builds. Native clipboard multi-format writes are not transactional; Windows recycle restore tokens are not implemented. macOS ACL presence is unknown, and non-UTF-8 icons are explicitly unsupported. Native icon extraction and blocked network OS calls require scheduler/main-thread coordination before browsing integration. See [the capability matrix](PHASE02_VALIDATION.md) for precise evidence; prior Phase 00 statements about absent code are historical.
+Native Windows runtime, macOS Intel, physical external/network devices, Windows junctions and live disconnection remain unverified locally. Windows adapter library and probe cross-compile on both architectures; full cross-target test/benchmark compilation requires a Microsoft SDK unavailable on this Mac. CI runs native tests, probes and builds. Native clipboard multi-format writes are not transactional; Windows recycle restore tokens are not implemented. macOS ACL presence is unknown, and non-UTF-8 icons are explicitly unsupported. Shell providers may stall on network locations. See [the capability matrix](PHASE02_VALIDATION.md) for precise evidence; prior Phase 00 statements about absent code are historical.
 
 ## Phase 03 limits
 

@@ -48,7 +48,7 @@ impl ShellState {
             && self
                 .tabs
                 .iter()
-                .all(|s| !s.is_empty() && s.len() <= 4096 && !s.contains('\0'))
+                .all(|s| !s.is_empty() && s.len() <= 98_304 && !s.contains('\0'))
             && (140..=360).contains(&self.sidebar_width)
             && (180..=400).contains(&self.preview_width)
             && (640..=16384).contains(&self.width)

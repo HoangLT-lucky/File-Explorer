@@ -459,7 +459,7 @@ export class ShellController {
   navigate(location: string) {
     if (location === 'Volumes') void this.refreshVolumes();
     location = location.trim();
-    if (!location || location.length > 4096) return;
+    if (!location || location.length > 32768) return;
     const p = this.active.panes[0];
     const history = [...p.history.slice(0, p.cursor + 1), { label: location, path: null }].slice(
       -100,

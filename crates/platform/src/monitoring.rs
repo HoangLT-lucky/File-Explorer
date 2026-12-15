@@ -291,6 +291,76 @@ impl Mounts {
     }
 }
 
+// Exactly one process-wide volume monitor. Unpark coalesces bursts into one snapshot.
+static VOLUME_HINTS: AtomicUsize = AtomicUsize::new(0);
+pub fn volume_hints() -> usize {
+    VOLUME_HINTS.load(Ordering::Relaxed)
+}
+
+static VOLUME_MONITOR: std::sync::OnceLock<std::thread::Thread> = std::sync::OnceLock::new();
+extern "C" fn volume_hint() {
+    VOLUME_HINTS.fetch_add(1, Ordering::Relaxed);
+    if let Some(thread) = VOLUME_MONITOR.get() {
+        thread.unpark();
+    }
+}
+
+#[cfg(target_os = "macos")]
+pub fn subscribe_volumes() -> Option<impl Drop> {
+    unsafe extern "C" {
+        fn explorer_watch_mounts(changed: extern "C" fn());
+    }
+    VOLUME_MONITOR.set(std::thread::current()).ok()?;
+    // SAFETY: callback and its thread handle live until process exit, no borrowed context.
+    unsafe { explorer_watch_mounts(volume_hint) };
+    Some(Box::new(()))
+}
+
+#[cfg(windows)]
+pub fn subscribe_volumes() -> Option<impl Drop> {
+    use windows::Win32::{
+        Devices::DeviceAndDriverInstallation::*, System::Ioctl::GUID_DEVINTERFACE_VOLUME,
+    };
+    unsafe extern "system" fn changed(
+        _: HCMNOTIFICATION,
+        _: *const std::ffi::c_void,
+        _: CM_NOTIFY_ACTION,
+        _: *const CM_NOTIFY_EVENT_DATA,
+        _: u32,
+    ) -> u32 {
+        volume_hint();
+        0
+    }
+    struct Subscription(HCMNOTIFICATION);
+    impl Drop for Subscription {
+        fn drop(&mut self) {
+            // SAFETY: owned registration, released once outside the callback.
+            unsafe {
+                CM_Unregister_Notification(self.0);
+            }
+        }
+    }
+    VOLUME_MONITOR.set(std::thread::current()).ok()?;
+    let mut handle = HCMNOTIFICATION::default();
+    let filter = CM_NOTIFY_FILTER {
+        cbSize: size_of::<CM_NOTIFY_FILTER>() as u32,
+        FilterType: CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE,
+        u: CM_NOTIFY_FILTER_0 {
+            DeviceInterface: CM_NOTIFY_FILTER_0_0 {
+                ClassGuid: GUID_DEVINTERFACE_VOLUME,
+            },
+        },
+        ..Default::default()
+    };
+    // SAFETY: valid filter and output, static callback, no borrowed context.
+    let result = unsafe { CM_Register_Notification(&filter, None, Some(changed), &mut handle) };
+    if result == CR_SUCCESS {
+        Some(Subscription(handle))
+    } else {
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

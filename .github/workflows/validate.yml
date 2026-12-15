@@ -99,10 +99,16 @@ jobs:
           path: playwright-report/
           if-no-files-found: error
   windows-arm64:
-    if: vars.ENABLE_WINDOWS_ARM64 == 'true'
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_WINDOWS_ARM64 == 'true'
     runs-on: windows-11-arm
     timeout-minutes: 45
     steps:
+      - name: Verify Windows 11 client runtime
+        shell: pwsh
+        run: |
+          $os = Get-CimInstance Win32_OperatingSystem
+          Write-Output "$($os.Caption) $($os.BuildNumber) $($os.OSArchitecture)"
+          if ($os.ProductType -ne 1 -or [int]$os.BuildNumber -lt 22000) { throw 'Windows 11 client required' }
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
@@ -131,6 +137,8 @@ jobs:
         run: |
           mkdir -p artifacts
           pnpm fs:bench -- --quick > artifacts/filesystem-benchmark.jsonl
+      - name: Exercise Explorer and the default text handler with a separate temporary file
+        run: pnpm platform:probe -- --shell-fixture
       - run: pnpm desktop:build aarch64-pc-windows-msvc
       - run: pnpm desktop:smoke target/aarch64-pc-windows-msvc/release/explorer-desktop.exe
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

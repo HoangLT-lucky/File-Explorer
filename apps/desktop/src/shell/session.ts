@@ -76,7 +76,7 @@ export function validSession(s: Session): boolean {
         )
           return false;
         for (const l of p.history) {
-          if (!l || typeof l.label !== 'string' || l.label.length > 4096) return false;
+          if (!l || typeof l.label !== 'string' || l.label.length > 32768) return false;
           if (l.path !== null) {
             const units = 'Unix' in l.path ? l.path.Unix : l.path.Windows;
             if (

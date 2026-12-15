@@ -77,6 +77,20 @@ export async function probeShell(controller: ShellController) {
     descending: false,
   });
   try {
+    const index = fixture.entries.findIndex((e) => e.name === 'fixture.txt');
+    const target = { snapshot: fixture.snapshot, index, entryId: fixture.entries[index]!.id };
+    const details = await gateway.nativeItem(target, 'describe');
+    const png = new Uint8Array(await gateway.nativeItem(target, 'icon'));
+    if (
+      !details.permissions ||
+      !details.owner ||
+      png.slice(0, 8).join(',') !== '137,80,78,71,13,10,26,10'
+    )
+      throw new Error('Native details or icon unavailable');
+    if (details.viewer === 'Finder') {
+      if (!details.preview) throw new Error('Quick Look unavailable');
+      await gateway.nativeItem(target, 'preview');
+    }
     if (search) {
       const signal = new AbortController().signal;
       const duplicates = await gateway.duplicateFiles(
@@ -145,6 +159,13 @@ export async function probeShell(controller: ShellController) {
         )
           throw new Error('Search fixture failed');
       }
+      const native = await gateway.searchFiles(
+        { ...request, mode: 'native', query: 'name:fixture.txt', content: false },
+        new AbortController().signal,
+        () => {},
+      );
+      if (native.hits[0]?.relative !== 'fixture.txt')
+        throw new Error('Native search or fallback failed');
       const metadata = await gateway.searchFiles(
         { ...request, mode: 'indexed', query: 'meta:256x128' },
         new AbortController().signal,

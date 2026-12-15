@@ -4,6 +4,7 @@ mod browsing;
 mod duplicates;
 mod jobs;
 mod monitoring;
+mod native;
 mod operations;
 mod previews;
 mod providers;
@@ -186,6 +187,7 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 .flatten(),
         })
         .invoke_handler(tauri::generate_handler![
+            native::native_item,
             browsing::browse_directory,
             archives::archive_management,
             duplicates::duplicates,
@@ -257,7 +259,7 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
-                let _ = window.emit("shell-command", "close-window");
+                let _ = window.emit_to(window.label(), "shell-command", "close-window");
             }
         })
         .on_menu_event(|app, event| {
@@ -266,7 +268,7 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 .values()
                 .find(|w| w.is_focused().unwrap_or(false))
             {
-                let _ = window.emit("shell-command", event.id().as_ref());
+                let _ = window.emit_to(window.label(), "shell-command", event.id().as_ref());
             }
         })
         .setup(move |app| {

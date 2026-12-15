@@ -36,6 +36,9 @@ fn wide(path: &NativePath) -> PlatformResult<Vec<u16>> {
     let NativePath::Windows(units) = path else {
         return Err(err(PlatformErrorKind::UnsupportedEncoding, "path"));
     };
+    if units.len() >= 32767 {
+        return Err(err(PlatformErrorKind::LimitExceeded, "path"));
+    }
     if matches!(
         crate::paths::windows_path_kind(units),
         crate::paths::WindowsPathKind::Device

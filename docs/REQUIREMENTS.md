@@ -1,5 +1,7 @@
 # Product requirements
 
+> [Phase 22](PHASE22_VALIDATION.md) requires selection-scoped OS handoff, explicit launch consent, native keyboard conventions, recoverable deletion, permission-aware browsing, indexed search fallback and drive reconciliation. Preserve OS ownership of associations and shell defaults.
+
 > [Phase 21](PHASE21_VALIDATION.md) covers native storage, mounted shares and OS-managed sync roots. Content download requires per-file consent. Credentials and sync remain under OS control.
 
 > [Phase 20](PHASE20_VALIDATION.md) extends FR-14 with read-only ZIP, TAR, TAR.GZ, GZIP and supported 7Z workflows. New formats require licensing review. No archive member is executed.

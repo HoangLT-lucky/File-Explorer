@@ -115,11 +115,34 @@ fn icon(p: &[u16], flags: SHGFI_FLAGS) -> PlatformResult<FileIcon> {
         })
     }
 }
+fn shell_path(path: &NativePath) -> PlatformResult<NativePath> {
+    let original = absolute(path)?;
+    if let NativePath::Windows(units) = path
+        && let Some(short) = crate::paths::shell_spelling(units)
+    {
+        let candidate = NativePath::Windows(short);
+        if std::fs::canonicalize(absolute(&candidate)?)
+            .is_ok_and(|p| p.as_os_str() == original.as_os_str())
+        {
+            return Ok(candidate);
+        }
+    }
+    Ok(path.clone())
+}
 impl ShellProvider for WindowsPlatform {
     fn file_icon(&self, path: &NativePath) -> PlatformResult<FileIcon> {
         let _com = ComApartment::enter()?;
-        let p = wide(path)?;
+        let p = wide(&shell_path(path)?)?;
         std::fs::symlink_metadata(absolute(path)?).map_err(|e| io_error(e, "icon"))?;
+        if p.len() > 260 {
+            let local = absolute(path)?;
+            let ext = local
+                .extension()
+                .and_then(|s| s.to_str())
+                .filter(|s| s.len() <= 32 && s.bytes().all(|b| b.is_ascii_alphanumeric()))
+                .ok_or_else(|| err(PlatformErrorKind::Unsupported, "icon"))?;
+            return type_icon(ext);
+        }
         icon(&p, SHGFI_FLAGS(0))
     }
     fn association(&self, path: &NativePath) -> PlatformResult<Option<FileAssociation>> {
@@ -173,7 +196,7 @@ impl ShellProvider for WindowsPlatform {
     }
     fn open_file(&self, path: &NativePath) -> PlatformResult<()> {
         let _com = ComApartment::enter()?;
-        let p = wide(path)?;
+        let p = wide(&shell_path(path)?)?;
         std::fs::metadata(absolute(path)?).map_err(|e| io_error(e, "open"))?;
         // SAFETY: struct and referenced path/verb remain valid for the entire synchronous ShellExecuteExW call.
         unsafe {
@@ -190,7 +213,7 @@ impl ShellProvider for WindowsPlatform {
     }
     fn reveal_file(&self, path: &NativePath) -> PlatformResult<()> {
         let _com = ComApartment::enter()?;
-        let p = wide(path)?;
+        let p = wide(&shell_path(path)?)?;
         std::fs::symlink_metadata(absolute(path)?).map_err(|e| io_error(e, "reveal"))?;
         // SAFETY: parse allocates a PIDL freed after the shell has copied the selection request.
         unsafe {
@@ -204,12 +227,12 @@ impl ShellProvider for WindowsPlatform {
     }
     fn trash(&self, path: &NativePath) -> PlatformResult<TrashReceipt> {
         let _com = ComApartment::enter()?;
-        let p = wide(path)?;
+        let p = wide(&shell_path(path)?)?;
         let local = absolute(path)?;
         if local.parent().is_none() {
             return Err(err(PlatformErrorKind::InvalidPath, "trash"));
         }
-        let root = volume_root(path)?;
+        let root = volume_root(&native(&p))?;
         // SAFETY: recycle-only flags are required, paths are NUL-terminated, COM interfaces are managed by windows-rs.
         unsafe {
             // Refuse network/removable/unknown media; never accept the shell's permanent-delete fallback.

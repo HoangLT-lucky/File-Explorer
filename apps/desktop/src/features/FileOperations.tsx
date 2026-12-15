@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useImperativeHandle, useRef, useState } from 'react';
 import { Button } from '@explorer/ui';
 import { fileOperation, type FileResponse, type ConflictDecision } from '../gateway';
 import { isSelected, type Selection } from './selection';
@@ -17,7 +17,10 @@ const actions = [
   ['trash', 'Move to Trash'],
   ['delete', 'Delete permanently'],
 ] as const;
+export type OperationShortcut = 'trash' | 'rename' | 'copy' | 'cut' | 'paste' | 'folder';
 export function FileOperations({
+  shortcut,
+  windows,
   provider,
   snapshot,
   total,
@@ -25,6 +28,8 @@ export function FileOperations({
   cache,
   refresh,
 }: {
+  shortcut?: React.Ref<(action: OperationShortcut) => void>;
+  windows?: boolean;
   provider?: import('@explorer/contracts').BrowsePage['provider'];
   snapshot: string;
   total: number;
@@ -86,7 +91,9 @@ export function FileOperations({
       setBusy('');
     }
   }
-  function open() {
+  useImperativeHandle(shortcut, () => (action) => open(action));
+  function open(action?: OperationShortcut) {
+    if (busy || dialog.current?.open) return;
     const next: number[] = [];
     for (let i = 0; i < total && next.length <= 256; i++)
       if (isSelected(selection, i)) next.push(i);
@@ -98,7 +105,16 @@ export function FileOperations({
     setResponse({});
     setEditing('');
     dialog.current?.showModal();
-    void run('history', []);
+    if (
+      !action ||
+      !supported(action) ||
+      (!['folder', 'paste'].includes(action) && (!next.length || next.length > 256))
+    ) {
+      void run('history', []);
+    } else if (action === 'rename' || action === 'folder') {
+      setEditing(action);
+      setNames(action === 'folder' ? [''] : next.map((i) => cache.get(i)?.name ?? ''));
+    } else void run(action, action === 'paste' ? [] : next);
   }
   function begin(action: string) {
     setChoices({});
@@ -114,7 +130,7 @@ export function FileOperations({
   const unresolved = response.items?.some((row, i) => row.conflict && !choices[i]);
   return (
     <>
-      <Button onClick={open}>File operations</Button>
+      <Button onClick={() => open()}>File operations</Button>
       <dialog
         className="file-operations"
         aria-label="File operations"
@@ -306,7 +322,11 @@ export function FileOperations({
                       }
                       onClick={() => begin(key)}
                     >
-                      {key === 'rename' && indices.length > 1 ? 'Batch rename' : label}
+                      {key === 'trash' && windows
+                        ? 'Move to Recycle Bin'
+                        : key === 'rename' && indices.length > 1
+                          ? 'Batch rename'
+                          : label}
                     </Button>
                   ))}
                 </div>

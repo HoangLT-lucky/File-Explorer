@@ -317,3 +317,37 @@ fn native_volume_capacity_reports_filesystem_and_bounded_counters() {
     assert!(space.free <= space.total);
     assert!(!space.filesystem.is_empty());
 }
+
+#[cfg(windows)]
+#[test]
+fn long_ntfs_paths_preserve_identity_and_acl_observations() {
+    use explorer_application::filesystem::FilesystemProvider;
+    let f = Fixture::new();
+    let root = f.0.canonicalize().unwrap();
+    let mut directory = root.clone();
+    for _ in 0..8 {
+        directory.push("long-folder-name-with-unicode-Δ-1234567890");
+    }
+    std::fs::create_dir_all(&directory).unwrap();
+    let item = directory.join("long-path.txt");
+    std::fs::write(&item, b"test").unwrap();
+    let path = from_path(&item);
+    let native = NativePlatform::default();
+    let stat = native.inspect(&path).unwrap();
+    assert!(stat.object_id.is_some());
+    assert_eq!(to_path(&path).unwrap(), item);
+    let details = native.metadata(&path, FollowLinks::No).unwrap();
+    assert!(matches!(details.ownership, Ownership::Windows { .. }));
+    assert_eq!(details.permissions.acl_present, Knowledge::Yes);
+    assert_eq!(details.size, 4);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn mac_application_bundles_are_identified_without_launching() {
+    use explorer_application::filesystem::FilesystemProvider;
+    let app = from_path(std::path::Path::new("/System/Applications/TextEdit.app"));
+    let stat = NativePlatform::default().inspect(&app).unwrap();
+    assert_eq!(stat.application_bundle, Knowledge::Yes);
+    assert_eq!(stat.package, Knowledge::Yes);
+}

@@ -8,6 +8,7 @@
     "allow-frontend-ready",
     "allow-task-manager-status",
     "allow-task-manager-control",
+    "allow-native-item",
     "allow-file-operation",
     "allow-browse-directory",
     "allow-archive-management",

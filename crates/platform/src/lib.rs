@@ -23,3 +23,5 @@ pub mod search;
 mod thumbnail_archive;
 
 pub mod providers;
+
+pub mod desktop;

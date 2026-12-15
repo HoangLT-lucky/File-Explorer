@@ -1,5 +1,7 @@
 # File Explorer
 
+> Select a resident file in Explorer and choose **System actions** for Finder or Explorer, the default app, native preview options and permissions. See the [Phase 22 shortcut guide and test record](docs/PHASE22_VALIDATION.md).
+
 > Choose **Mounted drives** in Explorer for disks, shares and cloud providers. Select an online-only file and choose **Download…** to review it before downloading. [Phase 21 guide and validation](docs/PHASE21_VALIDATION.md).
 
 > Select a ZIP, TAR, TAR.GZ, GZIP or 7Z file in Explorer and choose **Archives** to browse, preview or extract. Select files and folders to create an archive. [Phase 20 guide, limits and results](docs/PHASE20_VALIDATION.md).

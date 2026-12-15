@@ -91,3 +91,16 @@ describe('core explorer models', () => {
     expect(readPreferences('test').view).toBe('compact');
   });
 });
+
+it('preserves verbatim UNC and drive prefixes, including long native addresses', () => {
+  const root = '\\\\?\\UNC\\host\\share\\';
+  const drive = '\\\\?\\C:\\';
+  for (const prefix of [root, drive]) {
+    const label = prefix + 'folder\\' + 'x'.repeat(270);
+    const parts = breadcrumbs({
+      label,
+      path: { Windows: label.split('').map((c) => c.charCodeAt(0)) },
+    });
+    expect(parts.map((p) => p.label)).toEqual([prefix, prefix + 'folder', label]);
+  }
+});

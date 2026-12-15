@@ -116,19 +116,35 @@ pub fn start(app: &tauri::App, storage: StorageHandle) -> std::io::Result<()> {
     let (tx, rx) = std::sync::mpsc::sync_channel(1);
     let stopping = done.clone();
     let volume_handle = app.handle().clone();
+    let probe = app.state::<crate::RuntimeState>().smoke
+        && std::env::var_os("EXPLORER_MOUNT_PROBE").is_some();
     std::thread::Builder::new()
         .name("volume-monitor".into())
         .spawn(move || {
+            let _subscription = explorer_platform::monitoring::subscribe_volumes();
             let mut mounts = Mounts::default();
             while !stopping.load(Ordering::Acquire) {
                 let delta = mounts.poll();
                 if !delta.is_empty() {
+                    if probe {
+                        let added = delta
+                            .iter()
+                            .filter(|v| matches!(v, Change::Mounted(_)))
+                            .count();
+                        tracing::info!(
+                            event = "volume.probe",
+                            added,
+                            removed = delta.len() - added,
+                            hints = explorer_platform::monitoring::volume_hints(),
+                            "Volume snapshot changed"
+                        );
+                    }
                     let _ = volume_handle.emit("volumes-changed", ());
                     if tx.send(delta).is_err() {
                         break;
                     }
                 }
-                std::thread::sleep(Duration::from_secs(2));
+                std::thread::park_timeout(Duration::from_secs(2));
             }
         })?;
     std::thread::Builder::new()

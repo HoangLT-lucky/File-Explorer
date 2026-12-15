@@ -1,5 +1,7 @@
 # Development roadmap and acceptance criteria
 
+> [Phase 22](PHASE22_VALIDATION.md) adds native desktop integration. Windows 11 runtime and distribution qualification remain open.
+
 > [Phase 21](PHASE21_VALIDATION.md) adds mounted and OS-managed storage. Live provider and device qualification remains open.
 
 > [Phase 20](PHASE20_VALIDATION.md) implements archive management. Windows runtime, interruption and removable-volume qualification remain open.
