@@ -340,8 +340,9 @@ export function FileOperations({
                 {response.undo && <Button onClick={() => begin('undo')}>{response.undo}</Button>}
                 {response.interrupted ? (
                   <p role="alert">
-                    {response.interrupted} unfinished journal items. Inspect the recorded paths
-                    before retrying.
+                    {response.interrupted} unfinished journal items appear first. Compare the
+                    source, destination and any partial or previous copies before retrying. Nothing
+                    was replayed.
                   </p>
                 ) : null}
                 {response.history ? (

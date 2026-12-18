@@ -92,6 +92,11 @@ impl Projection {
         }
         Ok(Self { index, fields })
     }
+    pub(super) fn intact(&self) -> bool {
+        self.index
+            .validate_checksum()
+            .is_ok_and(|damaged| damaged.is_empty())
+    }
     pub fn writer(&self) -> Result<Writer<'_>> {
         Ok(Writer {
             writer: self

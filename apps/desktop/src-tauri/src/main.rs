@@ -15,7 +15,11 @@ mod usage;
 use explorer_application::platform::DesktopProvider;
 use explorer_application::{AppError, FoundationService, validate_request};
 use explorer_contracts::{ApiError, ErrorCode, FoundationRequest, FoundationStatus};
-use explorer_infrastructure::{config::AppConfig, logging};
+use explorer_infrastructure::{
+    config::AppConfig,
+    logging,
+    storage::worker::{RecoveryReport, StorageWorker},
+};
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{Emitter, Manager, State, WebviewWindow};
 
@@ -26,6 +30,7 @@ struct RuntimeState {
     smoke: bool,
     ready: AtomicBool,
     storage_ready: AtomicBool,
+    recovery: std::sync::OnceLock<RecoveryReport>,
     smoke_thumbnail: std::sync::OnceLock<explorer_contracts::BrowsePath>,
     smoke_scroll_directory: Option<String>,
 }
@@ -82,7 +87,7 @@ fn frontend_ready(
     state: State<'_, RuntimeState>,
     request: FoundationRequest,
     thumbnail_scroll: Option<ThumbnailScrollProbe>,
-) -> Result<(), ApiError> {
+) -> Result<Option<RecoveryReport>, ApiError> {
     validate_request(window.label(), request.version, &request.request_id).map_err(api_error)?;
     if let Some(metrics) = thumbnail_scroll {
         if !state.smoke
@@ -108,7 +113,7 @@ fn frontend_ready(
     }
     if window.label() != "main" {
         tracing::info!(event = "window.ready", "Secondary renderer ready");
-        return Ok(());
+        return Ok(None);
     }
     if !state.ready.swap(true, Ordering::AcqRel) {
         tracing::info!(
@@ -122,9 +127,22 @@ fn frontend_ready(
             window.app_handle().exit(0);
         }
     }
-    Ok(())
+    Ok(state.recovery.get().copied())
 }
-fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+fn local_page(url: &tauri::Url) -> bool {
+    let bundled = matches!(
+        (url.scheme(), url.host_str(), url.port()),
+        ("tauri", Some("localhost"), None) | ("http", Some("tauri.localhost"), None)
+    );
+    let dev =
+        cfg!(debug_assertions) && url.origin().ascii_serialization() == "http://localhost:1420";
+    (bundled || dev)
+        && url.username().is_empty()
+        && url.password().is_none()
+        && matches!(url.path(), "/" | "/index.html")
+}
+
+fn run() -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
     explorer_platform::providers::prevent_implicit_downloads()?;
     let config = AppConfig::load(
         cfg!(debug_assertions),
@@ -146,7 +164,8 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     )?;
     let shutdown_jobs = jobs.clone();
     let join_jobs = jobs.clone();
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
+        .plugin(tauri::plugin::Builder::<tauri::Wry>::new("local-navigation").on_navigation(|_,url| local_page(url)).build())
         .register_uri_scheme_protocol("thumbnail", |ctx, request| {
             thumbnails::protocol(ctx.app_handle(), ctx.webview_label(), request)
         })
@@ -181,6 +200,7 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             smoke,
             ready: AtomicBool::new(false),
             storage_ready: AtomicBool::new(false),
+            recovery: Default::default(),
             smoke_thumbnail: std::sync::OnceLock::new(),
             smoke_scroll_directory: smoke
                 .then(|| std::env::var("EXPLORER_THUMBNAIL_SMOKE_DIRECTORY").ok())
@@ -227,6 +247,7 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 && let Some(ops) = window.try_state::<std::sync::Arc<operations::Operations>>()
             {
                 ops.close(window.label());
+                window.state::<std::sync::Arc<browsing::BrowseState>>().cancel_owner(Some(window.label()));
                 window.state::<std::sync::Arc<previews::Previews>>().close(
                     window.label(),
                     &window.state::<std::sync::Arc<explorer_application::jobs::JobManager>>(),
@@ -301,20 +322,26 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             app.manage(std::sync::Arc::new(search::Service::new(
                 cache_dir.join("search"),
             )));
-            app.manage(std::sync::Arc::new(operations::Operations::new(
-                data_dir.clone(),
+            app.manage(std::sync::Arc::new(operations::Operations::with_cache(
+                data_dir.clone(), cache_dir.clone(),
             )));
             let storage = explorer_infrastructure::storage::worker::StorageWorker::start(
                 data_dir,
                 cache_dir,
                 thumbnails::cache_config(),
             )?;
-            let initialized = storage.submit(|storage| storage.database.integrity_check())?;
+            let runtime = app.handle().clone();
+            let initialized = storage.submit(move |storage| {
+                let report = storage.recovery;
+                let _ = runtime.state::<RuntimeState>().recovery.set(report);
+                tracing::info!(event="recovery.start", unclean=report.unclean, restored=report.restored_backup, repaired=report.cache_repairs, interrupted=?report.interrupted, "Recovery checks finished");
+                Ok(())
+            })?;
             let storage_handle = app.handle().clone();
             tauri::async_runtime::spawn_blocking(move || {
-                if !matches!(initialized.recv(), Ok(Ok(()))) {
+                if let Err(reason)=initialized.recv().unwrap_or(Err(explorer_infrastructure::storage::StorageError::Unavailable)) {
                     tracing::error!(
-                        event = "storage.failed",
+                        event = "storage.failed", reason=?reason,
                         "Local storage initialization failed; user data was preserved"
                     );
                     storage_handle.exit(1);
@@ -347,23 +374,45 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             }
             Ok(())
         })
-        .build(tauri::generate_context!())?
-        .run(move |handle, event| {
-            if let tauri::RunEvent::ExitRequested { api, code, .. } = &event {
-                let state = handle.state::<RuntimeState>();
-                if !state.smoke && code.unwrap_or(0) == 0 && !state.quitting.load(Ordering::Acquire)
-                {
-                    api.prevent_exit();
-                    let _ = handle.emit("shell-command", "quit");
-                }
+        .build(tauri::generate_context!())?;
+    let runtime = app.handle().clone();
+    let code = app.run_return(move |handle, event| {
+        if let tauri::RunEvent::ExitRequested { api, code, .. } = &event {
+            let state = handle.state::<RuntimeState>();
+            if !state.smoke && code.unwrap_or(0) == 0 && !state.quitting.load(Ordering::Acquire) {
+                api.prevent_exit();
+                let _ = handle.emit("shell-command", "quit");
             }
-            if matches!(event, tauri::RunEvent::Exit) {
-                handle.state::<monitoring::Stop>().shutdown();
-                shutdown_jobs.request_shutdown();
-            }
-        });
+        }
+        if matches!(event, tauri::RunEvent::Exit) {
+            let browse = handle.state::<std::sync::Arc<browsing::BrowseState>>();
+            browse.2.stop();
+            browse.cancel_owner(None);
+            handle
+                .state::<std::sync::Arc<operations::Operations>>()
+                .cancel_all();
+            handle.state::<monitoring::Stop>().shutdown();
+            shutdown_jobs.request_shutdown();
+        }
+    });
+    runtime
+        .state::<std::sync::Arc<browsing::BrowseState>>()
+        .2
+        .wait();
+    runtime.state::<monitoring::Stop>().join();
     join_jobs.shutdown();
-    Ok(())
+    runtime
+        .state::<StorageWorker>()
+        .shutdown()
+        .inspect_err(|reason| {
+            tracing::error!(
+                event = "recovery.shutdown_failed",
+                ?reason,
+                "Unable to finalize local storage"
+            )
+        })?;
+    tracing::info!(event = "recovery.shutdown", "Storage checkpoint complete");
+    Ok(code)
 }
 fn main() {
     if let Some(status) = explorer_platform::thumbnail::worker_main() {
@@ -379,10 +428,79 @@ fn main() {
         }
         return;
     }
-    if run().is_err() {
-        eprintln!(
-            "File Explorer could not start. Check the environment and application configuration."
+    std::panic::set_hook(Box::new(|_| eprintln!(r#"{{"event":"desktop.panic"}}"#)));
+    match run() {
+        Ok(code) => std::process::exit(code),
+        Err(_) => {
+            eprintln!(
+                "File Explorer could not finish safely. Check storage space, permissions and configuration."
+            );
+            std::process::exit(1);
+        }
+    }
+}
+
+#[cfg(test)]
+mod security_tests {
+    use super::*;
+    #[test]
+    fn navigation_only_accepts_the_application_entry_point() {
+        let allowed = |url| local_page(&tauri::Url::parse(url).unwrap());
+        assert!(allowed("tauri://localhost/index.html"));
+        assert!(allowed("http://tauri.localhost/"));
+        for url in [
+            "https://example.org/",
+            "http://tauri.localhost:3030/",
+            "tauri://localhost/other",
+            "file:///tmp/example",
+            "preview://localhost/index.html",
+            "data:text/html,hello",
+        ] {
+            assert!(!allowed(url));
+        }
+    }
+    #[test]
+    fn desktop_policy_has_no_remote_or_general_plugin_grants() {
+        let parse = |s: &str| serde_json::from_str::<serde_json::Value>(s).unwrap();
+        let capability = parse(include_str!("../capabilities/main.json"));
+        assert!(capability.get("remote").is_none());
+        assert_eq!(
+            capability["windows"],
+            serde_json::json!(["main", "workspace-*"])
         );
-        std::process::exit(1);
+        for permission in capability["permissions"].as_array().unwrap() {
+            let id = permission.as_str().unwrap();
+            assert!(
+                matches!(
+                    id,
+                    "core:event:allow-listen"
+                        | "core:event:allow-unlisten"
+                        | "core:window:allow-is-fullscreen"
+                        | "core:window:allow-set-fullscreen"
+                ) || (id.starts_with("allow-") && !id.contains(['*', ':']))
+            );
+        }
+        let config = parse(include_str!("../tauri.conf.json"));
+        assert_eq!(
+            config["app"]["security"]["capabilities"],
+            serde_json::json!(["main"])
+        );
+        let csp = config["app"]["security"]["csp"].as_str().unwrap();
+        for directive in [
+            "script-src 'self'",
+            "object-src 'none'",
+            "base-uri 'none'",
+            "frame-src 'none'",
+            "form-action 'none'",
+            "connect-src ipc: http://ipc.localhost",
+        ] {
+            assert!(csp.split(';').any(|part| part.trim() == directive));
+        }
+        assert!(!csp.contains("unsafe-eval"));
+        assert!(
+            config
+                .get("plugins")
+                .is_none_or(|v| v.get("updater").is_none())
+        );
     }
 }

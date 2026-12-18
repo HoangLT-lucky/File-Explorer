@@ -1,5 +1,7 @@
 # Security and privacy architecture
 
+> [Phase 23](PHASE23_VALIDATION.md) · The review covers IPC, local navigation, data boundaries, final mutation checks, decoder and extraction limits, interrupted operations, diagnostics, dependencies, licenses and update readiness. Four informational RustSec findings and native release checks remain open.
+
 > [Phase 22](PHASE22_VALIDATION.md) verifies live parent and item identity, residency and document eligibility. A native alert confirms external opens. Recheck the handler and selection afterwards. Shell dispatch remains path-based. Quick Look and external apps have separate security policies. No in-process Windows preview handler, elevation, unrequested cloud download or changes to default associations. See [ADR 0024](adr/0024-native-desktop.md).
 
 > [Phase 21](PHASE21_VALIDATION.md) checks residency before content opens and requires confirmation for one live snapshot entry. The OS manages credentials and cloud state. See [ADR 0023](adr/0023-mounted-storage.md).

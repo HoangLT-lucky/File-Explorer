@@ -8,6 +8,8 @@ use std::{
     time::Duration,
 };
 
+pub use explorer_domain::storage::StorageError;
+pub(crate) mod recovery;
 pub const SCHEMA_VERSION: i64 = 2;
 pub struct Database {
     connection: Mutex<Connection>,
@@ -24,6 +26,29 @@ pub(crate) fn sql_error(error: rusqlite::Error) -> StorageError {
         _ => StorageError::Unavailable,
     }
 }
+pub(crate) fn open_local(path: &Path) -> StorageResult<Connection> {
+    recovery::check_files(path)?;
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    if !std::fs::symlink_metadata(parent)
+        .map_err(|_| StorageError::Unavailable)?
+        .is_dir()
+    {
+        return Err(StorageError::Unavailable);
+    }
+    let local = parent
+        .canonicalize()
+        .map_err(|_| StorageError::Unavailable)?
+        .join(path.file_name().ok_or(StorageError::Invalid)?);
+    Connection::open_with_flags(
+        local,
+        rusqlite::OpenFlags::default() | rusqlite::OpenFlags::SQLITE_OPEN_NOFOLLOW,
+    )
+    .map_err(sql_error)
+}
+
 pub(crate) fn configure(connection: &Connection) -> StorageResult<()> {
     connection
         .busy_timeout(Duration::from_secs(2))
@@ -56,7 +81,10 @@ fn migrations() -> Vec<String> {
 }
 impl Database {
     pub fn open(path: &Path) -> StorageResult<Self> {
-        let mut connection = Connection::open(path).map_err(sql_error)?;
+        let mut connection = open_local(path)?;
+        connection
+            .pragma_update(None, "trusted_schema", false)
+            .map_err(sql_error)?;
         let previous: i64 = connection
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .map_err(sql_error)?;
@@ -78,7 +106,7 @@ impl Database {
                 .map_err(|_| StorageError::Unavailable)?;
             drop(reservation);
             connection
-                .backup("main", Path::new(&backup), None)
+                .backup("main", Path::new(&backup), rusqlite::backup::NO_PROGRESS)
                 .map_err(sql_error)?;
         }
         configure(&connection)?;
@@ -152,6 +180,7 @@ impl Database {
     }
     /// Creates a new consistent backup; never overwrites any existing file.
     pub fn backup(&self, destination: &Path) -> StorageResult<()> {
+        recovery::check_files(destination)?;
         let reservation = std::fs::OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -159,7 +188,7 @@ impl Database {
             .map_err(|_| StorageError::Unavailable)?;
         drop(reservation);
         self.lock()?
-            .backup("main", destination, None)
+            .backup("main", destination, rusqlite::backup::NO_PROGRESS)
             .map_err(sql_error)?;
         let saved =
             Connection::open_with_flags(destination, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
@@ -168,6 +197,7 @@ impl Database {
     }
     /// Offline recovery into a NEW path preserves the damaged original and its WAL for diagnosis.
     pub fn recover(backup: &Path, destination: &Path) -> StorageResult<Self> {
+        recovery::check_files(backup)?;
         let source =
             Connection::open_with_flags(backup, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
                 .map_err(sql_error)?;
@@ -180,6 +210,9 @@ impl Database {
     }
 }
 fn check(connection: &Connection) -> StorageResult<()> {
+    connection
+        .pragma_update(None, "trusted_schema", false)
+        .map_err(sql_error)?;
     let result: String = connection
         .query_row("PRAGMA integrity_check", [], |r| r.get(0))
         .map_err(sql_error)?;
@@ -376,13 +409,42 @@ impl RecordStore for Database {
 pub mod worker;
 
 impl Database {
+    fn session_labels(&self, manifest: &Record) -> StorageResult<Vec<String>> {
+        if let Ok(labels) = serde_json::from_str::<Vec<String>>(&manifest.json)
+            && labels.len() <= 16
+            && labels
+                .iter()
+                .all(|l| explorer_application::validate_request(l, 1, "restore").is_ok())
+        {
+            return Ok(labels);
+        }
+        // Salvage independently committed records only when the manifest has an
+        // invalid shape. Never interpret a stored label as a path or grant.
+        let conn = self.lock()?;
+        let mut query=conn.prepare("SELECT substr(key,9) FROM workspace_layouts WHERE key='session-main' OR key GLOB 'session-workspace-*' ORDER BY key LIMIT 16").map_err(sql_error)?;
+        let rows = query
+            .query_map([], |r| r.get::<_, String>(0))
+            .map_err(sql_error)?;
+        let mut labels = rows
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(sql_error)?;
+        labels.retain(|l| explorer_application::validate_request(l, 1, "restore").is_ok());
+        if labels.is_empty() {
+            return Err(StorageError::Corrupt);
+        }
+        tracing::warn!(
+            event = "workspace.salvage",
+            windows = labels.len(),
+            "Recovered window records from invalid manifest"
+        );
+        Ok(labels)
+    }
     /// A window is one bounded record; the manifest and records commit atomically.
     pub fn read_session_bundle(&self) -> StorageResult<Option<String>> {
         let Some(manifest) = self.get(Collection::WorkspaceLayouts, "session-manifest")? else {
             return self.read_workspace();
         };
-        let labels: Vec<String> =
-            serde_json::from_str(&manifest.json).map_err(|_| StorageError::Corrupt)?;
+        let labels = self.session_labels(&manifest)?;
         let mut sessions = serde_json::Map::new();
         for label in labels.into_iter().take(16) {
             if let Some(record) =
@@ -411,8 +473,7 @@ impl Database {
         ));
         let mut mutations = Vec::new();
         if let Some(old) = self.get(Collection::WorkspaceLayouts, "session-manifest")? {
-            let labels: Vec<String> =
-                serde_json::from_str(&old.json).map_err(|_| StorageError::Corrupt)?;
+            let labels = self.session_labels(&old)?;
             for label in labels {
                 if !sessions.contains_key(&label) {
                     let key = format!("session-{label}");
@@ -514,6 +575,24 @@ mod migration_tests {
                 .unwrap()
                 .is_none()
         );
+    }
+
+    #[test]
+    fn invalid_manifest_recovers_independent_window_rows() {
+        let temp = tempfile::tempdir().unwrap();
+        let db = Database::open(&temp.path().join("state.sqlite3")).unwrap();
+        let original = r#"{"main":{"tabs":["one"]},"workspace-2":{"tabs":["two"]}}"#;
+        db.write_session_bundle(original.into()).unwrap();
+        db.lock()
+            .unwrap()
+            .execute(
+                "UPDATE workspace_layouts SET payload='{}' WHERE key='session-manifest'",
+                [],
+            )
+            .unwrap();
+        assert_eq!(db.read_session_bundle().unwrap().unwrap(), original);
+        db.write_session_bundle(original.into()).unwrap();
+        assert_eq!(db.read_session_bundle().unwrap().unwrap(), original);
     }
 
     #[test]

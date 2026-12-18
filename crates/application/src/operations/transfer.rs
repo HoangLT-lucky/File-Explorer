@@ -101,6 +101,7 @@ fn remove(
     n: &dyn Native,
     root: &Path,
     tree: &Tree,
+    root_parent: ObjectId,
     verified: Option<(&Path, &Tree)>,
 ) -> Result<()> {
     for (rel, s) in tree.iter().rev() {
@@ -114,11 +115,11 @@ fn remove(
         if now.id != s.id || (!s.kind.is_dir() && now != *s) {
             return Err(changed());
         }
-        if s.kind.is_dir() {
-            fs::remove_dir(path)?
-        } else {
-            fs::remove_file(path)?
-        }
+        let parent_id = match rel.parent() {
+            Some(parent) => tree.get(parent).ok_or_else(changed)?.id,
+            None => root_parent,
+        };
+        n.remove_checked(&path, parent_id, s.id, s.kind.is_dir())?;
     }
     Ok(())
 }
@@ -143,7 +144,11 @@ impl Transaction<'_> {
         let held = self.scratch(src, "source");
         self.record("removing", &[src, &held])?;
         self.c.checkpoint()?;
-        if Some(directory(self.n, parent(src)?)?) != item.source_parent {
+        // Recording can block on disk, or a pause can outlive the selection.
+        if scan(self.n, src, self.c)? != item.tree
+            || Some(directory(self.n, parent(src)?)?) != item.source_parent
+            || stamp(self.n, src)? != item.tree[Path::new("")]
+        {
             return Err(changed());
         }
         self.n.exclusive(src, &held)?;
@@ -167,6 +172,7 @@ impl Transaction<'_> {
             self.n,
             &held,
             &item.tree,
+            item.source_parent.unwrap(),
             item.dest.as_deref().zip(verified),
         ) {
             // Preserve any undeleted remainder at its original name if still free.
@@ -189,6 +195,11 @@ impl Transaction<'_> {
             self.record("trashing", &[p])?;
             (self.before_trash)()?;
             item.check(n, c)?;
+            if Some(directory(n, parent(p)?)?) != item.source_parent
+                || stamp(n, p)? != item.tree[Path::new("")]
+            {
+                return Err(changed());
+            }
             if let Some(path) = n.trash(p)? {
                 self.record("trashed", &[p, &path])?;
                 if scan(n, &path, c).is_ok_and(|t| t == item.tree) {
@@ -227,9 +238,14 @@ impl Transaction<'_> {
         } else {
             scan(n, publish, c)?
         };
-        item.check(n, c)?;
         self.record("publishing", &[publish, dst, &backup])?;
+        item.check(n, c)?;
         if let Some(old) = &item.prior {
+            if Some(directory(n, parent(dst)?)?) != item.dest_parent
+                || stamp(n, dst)? != old[Path::new("")]
+            {
+                return Err(changed());
+            }
             n.exclusive(dst, &backup)?;
             if !scan(n, &backup, c).is_ok_and(|t| t == *old) {
                 n.exclusive(&backup, dst)?;
@@ -238,8 +254,10 @@ impl Transaction<'_> {
         }
         let commit = (|| {
             c.checkpoint()?;
-            if Some(directory(n, parent(dst)?)?) != item.dest_parent
-                || scan(n, publish, c)? != expected
+            if scan(n, publish, c)? != expected
+                || Some(directory(n, parent(dst)?)?) != item.dest_parent
+                || (direct && Some(directory(n, parent(publish)?)?) != item.source_parent)
+                || stamp(n, publish)? != expected[Path::new("")]
             {
                 return Err(changed());
             }
@@ -278,7 +296,7 @@ impl Transaction<'_> {
             if scan(n, dst, c)? != expected {
                 return Err(changed());
             }
-            remove(n, &backup, old, None)?;
+            remove(n, &backup, old, item.dest_parent.unwrap(), None)?;
         } else if direct && action != Action::Restore {
             return Ok(Some(Receipt {
                 path: dst.clone(),

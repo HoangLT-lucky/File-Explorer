@@ -39,13 +39,10 @@ pub async fn storage_usage(
             let root = super::browsing::decode(root);
             let path = explorer_platform::to_path(&root)
                 .map_err(|_| super::api_error(AppError::InvalidRequest))?;
-            if !path.is_absolute() || path.as_os_str().len() > 4096 {
+            if !explorer_platform::paths::valid_root(&path) || path.as_os_str().len() > 4096 {
                 return Err(super::api_error(AppError::InvalidRequest));
             }
-            if path
-                .components()
-                .any(|part| matches!(part, std::path::Component::ParentDir))
-                || request.exclusions.len() > 64
+            if request.exclusions.len() > 64
                 || request.exclusions.iter().any(|s| {
                     s.is_empty()
                         || s.len() > 255

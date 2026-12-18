@@ -56,6 +56,11 @@ pub async fn export_photo_xmp(window: WebviewWindow, request: Export) -> Result<
     };
     let app = window.app_handle().clone();
     tauri::async_runtime::spawn_blocking(move || {
+        let browse = app.state::<Arc<BrowseState>>();
+        let _worker = browse
+            .2
+            .enter()
+            .ok_or_else(|| api_error(AppError::Cancelled))?;
         let (_file, ext) = target.open(&app).map_err(|_| invalid())?;
         if preview::detect(&ext)
             .map_err(|_| invalid())?
@@ -74,7 +79,11 @@ pub async fn export_photo_xmp(window: WebviewWindow, request: Export) -> Result<
         )
         .ok_or_else(invalid)?;
         let leaf = explorer_platform::to_path(&source.entry.name).map_err(|_| invalid())?;
-        save(&source.root, &leaf, source.root_id, &xml).map_err(|_| api_error(AppError::Forbidden))
+        app.state::<Arc<crate::operations::Operations>>()
+            .archive_access(&source.root, || {
+                save(&source.root, &leaf, source.root_id, &xml).map_err(|_| "Cannot save sidecar")
+            })
+            .map_err(|_| api_error(AppError::Forbidden))
     })
     .await
     .map_err(|_| api_error(AppError::Internal))?

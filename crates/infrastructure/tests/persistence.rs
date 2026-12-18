@@ -497,3 +497,68 @@ fn monitoring_invalidates_observations_but_preserves_user_records() {
         .unwrap()
         .unwrap();
 }
+
+#[test]
+fn worker_drains_writes_and_recovers_corruption_without_replacing_original() {
+    let temp = tempfile::tempdir().unwrap();
+    let data = temp.path().join("profile");
+    let cache = temp.path().join("cache");
+    let start = || StorageWorker::start(data.clone(), cache.clone(), Default::default()).unwrap();
+    let worker = start();
+    let receipt = worker
+        .submit(|s| {
+            s.database
+                .write_session_bundle(r#"{"main":{"tabs":["Work"]}}"#.into())
+        })
+        .unwrap();
+    worker.shutdown().unwrap();
+    receipt.recv().unwrap().unwrap();
+    assert!(worker.handle().is_err());
+    let primary = data.join("state.sqlite3");
+    std::fs::write(&primary, b"broken").unwrap();
+    std::fs::write(cache.join("thumbnails.sqlite3"), b"broken").unwrap();
+    std::fs::write(data.join("unclean"), b"").unwrap();
+    let worker = start();
+    let (report, json) = worker
+        .submit(|s| Ok((s.recovery, s.database.read_session_bundle()?)))
+        .unwrap()
+        .recv()
+        .unwrap()
+        .unwrap();
+    assert!(report.unclean && report.restored_backup);
+    assert_eq!(report.cache_repairs, 1);
+    assert!(json.unwrap().contains("Work"));
+    assert_eq!(std::fs::read(&primary).unwrap(), b"broken");
+    assert!(matches!(
+        start().submit(|_| Ok(())).unwrap().recv().unwrap(),
+        Err(StorageError::Busy)
+    ));
+    worker.shutdown().unwrap();
+    let worker = start();
+    let (report, json) = worker
+        .submit(|s| Ok((s.recovery, s.database.read_session_bundle()?)))
+        .unwrap()
+        .recv()
+        .unwrap()
+        .unwrap();
+    assert!(!report.unclean && !report.restored_backup);
+    assert!(json.unwrap().contains("Work"));
+}
+
+#[test]
+fn missing_or_corrupt_backup_never_resets_user_state() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path();
+    let original = dir.join("state.sqlite3");
+    std::fs::write(&original, b"bad").unwrap();
+    for bad in [None, Some(b"bad".as_slice()), Some(b"".as_slice())] {
+        if let Some(bytes) = bad {
+            std::fs::write(dir.join("last-good.sqlite3"), bytes).unwrap();
+        }
+        let worker =
+            StorageWorker::start(dir.into(), dir.join("cache"), Default::default()).unwrap();
+        assert!(worker.submit(|_| Ok(())).unwrap().recv().unwrap().is_err());
+        assert_eq!(std::fs::read(&original).unwrap(), b"bad");
+        assert!(!dir.join("state.current").exists());
+    }
+}

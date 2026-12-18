@@ -402,3 +402,82 @@ fn duplicate_trash_rechecks_the_target_after_verification_and_preserves_the_keep
     assert_eq!(fs::read(f.p("bin")).unwrap(), b"copy");
     assert_eq!(fs::read(f.p("keep")).unwrap(), b"copy");
 }
+
+#[test]
+fn removal_revalidates_after_journal_wait() -> Result<()> {
+    struct Change(bool);
+    impl Journal for Change {
+        fn record(&mut self, _: &str, _: usize, phase: &str, paths: &[&Path]) -> Result<()> {
+            if phase == "removing" {
+                if self.0 {
+                    let mut mode = fs::metadata(paths[0])?.permissions();
+                    mode.set_readonly(true);
+                    fs::set_permissions(paths[0], mode)?;
+                } else {
+                    fs::rename(paths[0], paths[0].with_file_name("gone"))?;
+                }
+            }
+            Ok(())
+        }
+    }
+    for permission in [true, false] {
+        let f = Fixture::new();
+        let original = f.p("item");
+        fs::write(&original, b"private")?;
+        let mode = fs::metadata(&original)?.permissions();
+        let p = f.plan(Action::Delete, &[("item", "")])?;
+        let result = p.execute(
+            &f,
+            &mut Change(permission),
+            "race",
+            &[],
+            true,
+            &Control::default(),
+        );
+        let path = if permission {
+            fs::set_permissions(&original, mode)?;
+            original
+        } else {
+            f.p("gone")
+        };
+        assert!(result.is_err());
+        assert_eq!(fs::read(path)?, b"private");
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "requires the isolated 32 MiB image created by mount-smoke.mjs"]
+fn disposable_full_volume() {
+    let mount = PathBuf::from(std::env::var_os("EXPLORER_TEST_SMALL_MOUNT").unwrap());
+    assert_eq!(mount.parent(), Some(Path::new("/Volumes")));
+    let name = mount.file_name().unwrap().to_str().unwrap();
+    assert!(
+        name.starts_with("FE")
+            && name.len() == 10
+            && name[2..].bytes().all(|b| b.is_ascii_hexdigit())
+    );
+    let destination = tempfile::tempdir_in(mount).unwrap();
+    let source = tempfile::tempdir().unwrap();
+    let from = source.path().join("large");
+    let to = destination.path().join("large");
+    let bytes = vec![37; 40 << 20];
+    fs::write(&from, &bytes).unwrap();
+    let n = NativePlatform::default();
+    let c = Control::default();
+    let plan = Plan::new(
+        &n,
+        Action::Move,
+        vec![(Some(from.clone()), Some(to.clone()))],
+        &c,
+    )
+    .unwrap();
+    let failure = plan
+        .execute(&n, &mut Log, "full", &[], false, &c)
+        .err()
+        .unwrap();
+    assert_eq!(failure.kind(), ErrorKind::StorageFull);
+    assert_eq!(fs::read(from).unwrap(), bytes);
+    assert!(!to.exists());
+}

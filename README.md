@@ -1,5 +1,7 @@
 # File Explorer
 
+> After an unexpected exit, check **File operations → Operation journal** before retrying a transfer. [Phase 23 recovery guide and security review](docs/PHASE23_VALIDATION.md) covers backup restoration, diagnostic notices and outstanding release checks.
+
 > Select a resident file in Explorer and choose **System actions** for Finder or Explorer, the default app, native preview options and permissions. See the [Phase 22 shortcut guide and test record](docs/PHASE22_VALIDATION.md) for platform differences and the `pnpm native:validate` desktop checks.
 
 > Choose **Mounted drives** in Explorer for disks, shares and cloud providers. Select an online-only file and choose **Download…** to review it before downloading. [Phase 21 guide and validation](docs/PHASE21_VALIDATION.md).

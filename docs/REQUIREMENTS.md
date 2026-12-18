@@ -1,5 +1,7 @@
 # Product requirements
 
+> [Phase 23](PHASE23_VALIDATION.md) · Preserve original state on corruption, refuse incompatible backups, recover valid windows independently, and leave interrupted file changes for explicit review. Require native consent for permanent deletion and replacement. Release gates remain open.
+
 > [Phase 22](PHASE22_VALIDATION.md) requires selection-scoped OS handoff, explicit launch consent, native keyboard conventions, recoverable deletion, permission-aware browsing, indexed search fallback and drive reconciliation. Preserve OS ownership of associations and shell defaults.
 
 > [Phase 21](PHASE21_VALIDATION.md) covers native storage, mounted shares and OS-managed sync roots. Content download requires per-file consent. Credentials and sync remain under OS control.

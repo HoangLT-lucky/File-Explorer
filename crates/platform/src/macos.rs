@@ -544,6 +544,57 @@ impl explorer_application::operations::Native for MacPlatform {
             .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
             .open(p)
     }
+    fn remove_checked(
+        &self,
+        path: &std::path::Path,
+        expected_parent: explorer_application::filesystem::ObjectId,
+        expected: explorer_application::filesystem::ObjectId,
+        folder: bool,
+    ) -> std::io::Result<()> {
+        use std::{
+            io::{Error, ErrorKind},
+            os::{
+                fd::AsRawFd,
+                unix::{ffi::OsStrExt, fs::OpenOptionsExt},
+            },
+        };
+        let parent = path.parent().ok_or(ErrorKind::InvalidInput)?;
+        let leaf =
+            std::ffi::CString::new(path.file_name().ok_or(ErrorKind::InvalidInput)?.as_bytes())?;
+        let dir = std::fs::File::options()
+            .read(true)
+            .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW)
+            .open(parent)?;
+        if self.identity(parent, &dir.metadata()?)? != expected_parent {
+            return Err(ErrorKind::InvalidData.into());
+        }
+        let mut stat = std::mem::MaybeUninit::<libc::stat>::uninit();
+        let fd = dir.as_raw_fd();
+        // SAFETY: fd and terminated single component live through both calls.
+        // fstatat initializes stat on success and never follows the final link.
+        if unsafe {
+            libc::fstatat(
+                fd,
+                leaf.as_ptr(),
+                stat.as_mut_ptr(),
+                libc::AT_SYMLINK_NOFOLLOW,
+            )
+        } != 0
+        {
+            return Err(Error::last_os_error());
+        }
+        // SAFETY: fstatat succeeded above.
+        let stat = unsafe { stat.assume_init() };
+        if stat.st_dev as u64 != expected.volume || u128::from(stat.st_ino) != expected.file {
+            return Err(ErrorKind::InvalidData.into());
+        }
+        let flags = if folder { libc::AT_REMOVEDIR } else { 0 };
+        // SAFETY: unlinkat uses the same owned directory descriptor and leaf.
+        if unsafe { libc::unlinkat(fd, leaf.as_ptr(), flags) } != 0 {
+            return Err(Error::last_os_error());
+        }
+        Ok(())
+    }
     fn create_staging_dir(&self, path: &std::path::Path) -> std::io::Result<()> {
         use std::os::unix::fs::DirBuilderExt;
         std::fs::DirBuilder::new().mode(0o700).create(path)

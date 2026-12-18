@@ -61,6 +61,7 @@ struct Writer {
 }
 pub struct Operations {
     dir: PathBuf,
+    cache: PathBuf,
     writer: Mutex<Writer>,
     active: Mutex<Option<(String, Arc<Control>)>>,
 }
@@ -68,12 +69,107 @@ fn invalid() -> Error {
     Error::other("Invalid or expired selection. Refresh and try again.")
 }
 impl Operations {
+    #[cfg(test)]
     pub fn new(dir: PathBuf) -> Self {
+        Self::with_cache(dir.clone(), dir)
+    }
+    pub fn with_cache(dir: PathBuf, cache: PathBuf) -> Self {
         Self {
             dir,
+            cache,
             writer: Mutex::default(),
             active: Mutex::default(),
         }
+    }
+    pub fn cancel_all(&self) {
+        if let Ok(active) = self.active.lock()
+            && let Some((_, c)) = active.as_ref()
+        {
+            c.cancel();
+        }
+    }
+    fn protect(&self, path: &std::path::Path, include_ancestors: bool) -> Result<()> {
+        let lexical = if include_ancestors {
+            Some(
+                fs::canonicalize(path.parent().ok_or_else(invalid)?)?
+                    .join(path.file_name().ok_or_else(invalid)?),
+            )
+        } else {
+            None
+        };
+        let actual = match fs::canonicalize(path) {
+            Ok(p) => p,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                fs::canonicalize(path.parent().ok_or_else(invalid)?)?
+                    .join(path.file_name().ok_or_else(invalid)?)
+            }
+            Err(e) => return Err(e),
+        };
+        for dir in [&self.dir, &self.cache] {
+            let protected = fs::canonicalize(dir)?;
+            if actual.starts_with(&protected)
+                || lexical.as_ref().is_some_and(|p| {
+                    p.starts_with(&protected)
+                        || protected.starts_with(p)
+                        || protected.starts_with(&actual)
+                })
+            {
+                return Err(std::io::ErrorKind::PermissionDenied.into());
+            }
+        }
+        Ok(())
+    }
+    fn prompt(&self, owner: &str, r: &Request) -> Result<Option<String>> {
+        if r.action != "execute" {
+            return Ok(None);
+        }
+        let state = self.writer.try_lock().map_err(|_| invalid())?;
+        let pending = state
+            .windows
+            .get(owner)
+            .and_then(|s| s.pending.as_ref())
+            .ok_or_else(invalid)?;
+        if r.plan.as_ref() != Some(&pending.token) || pending.created.elapsed().as_secs() > 600 {
+            return Err(invalid());
+        }
+        let delete = pending.plan.action() == Action::Delete;
+        if delete && r.confirmation.as_deref() != Some("DELETE") {
+            return Err(invalid());
+        }
+        if !delete && !r.decisions.iter().any(|d| d.choice == "replace") {
+            return Ok(None);
+        }
+        let paths = pending
+            .plan
+            .preview()
+            .filter_map(|(src, dst, conflict)| {
+                if delete {
+                    src
+                } else if conflict {
+                    dst
+                } else {
+                    None
+                }
+            })
+            .collect::<Vec<_>>();
+        let verb = if delete {
+            "Permanently delete"
+        } else {
+            "Allow replacement among"
+        };
+        let mut message = format!(
+            "{verb} {} item(s), including any contents? This cannot be undone.",
+            paths.len()
+        );
+        for path in paths.iter().take(5) {
+            let display = format!("{path:?}");
+            message.push('\n');
+            message.extend(display.chars().take(400));
+        }
+        if paths.len() > 5 {
+            message.push_str("\n…");
+        }
+        Ok(Some(message))
     }
     pub fn close(&self, owner: &str) {
         if let Ok(active) = self.active.lock()
@@ -95,12 +191,8 @@ impl Operations {
             .writer
             .try_lock()
             .map_err(|_| "File operations are busy.")?;
-        let protected =
-            fs::canonicalize(&self.dir).map_err(|_| "Cannot verify application storage.")?;
-        let current = fs::canonicalize(root).map_err(|_| "Directory changed.")?;
-        if current.starts_with(&protected) {
-            return Err("Application data is protected.");
-        }
+        self.protect(root, false)
+            .map_err(|_| "Application storage is protected or unavailable.")?;
         work()
     }
     pub(crate) fn trash_verified(
@@ -113,14 +205,10 @@ impl Operations {
     ) -> Result<()> {
         let mut state = self.writer.try_lock().map_err(|_| invalid())?;
         let mut journal = OperationJournal::open(&self.dir)?;
-        let protected = fs::canonicalize(&self.dir)?;
+        self.protect(&path, true)?;
         let native = NativePlatform::default();
         let stat = fs::symlink_metadata(&path)?;
-        if !stat.is_file()
-            || native.identity(&path, &stat)? != expected
-            || path.starts_with(&protected)
-            || protected.starts_with(&path)
-        {
+        if !stat.is_file() || native.identity(&path, &stat)? != expected {
             return Err(invalid());
         }
         let control = Control::default();
@@ -202,6 +290,30 @@ impl Operations {
                 token, plan, paste, ..
             } = session.pending.take().unwrap();
             let action = plan.action();
+            for (src, dst, _) in plan.preview() {
+                for p in src.into_iter().chain(dst) {
+                    self.protect(p, true)?;
+                    let root = explorer_platform::from_path(p.parent().ok_or_else(invalid)?);
+                    let caps = engine
+                        .provider()
+                        .provider_info(&root)
+                        .map_err(Error::other)?
+                        .capabilities;
+                    let allowed = if Some(p) == dst {
+                        caps.write
+                    } else {
+                        match action {
+                            Action::Trash => caps.trash,
+                            Action::Delete => caps.delete,
+                            Action::Rename | Action::Move | Action::Restore => caps.rename,
+                            _ => caps.read,
+                        }
+                    };
+                    if !allowed {
+                        return Err(std::io::ErrorKind::PermissionDenied.into());
+                    }
+                }
+            }
             let receipts = plan.execute(&n, &mut journal, &token, &decisions, confirmed, c)?;
             if paste && action == Action::Move {
                 state.clipboard = None
@@ -324,11 +436,8 @@ impl Operations {
                     pairs.push((Some(p), dst))
                 }
             }
-            let protected = fs::canonicalize(&self.dir)?;
             for p in pairs.iter().flat_map(|(a, b)| a.iter().chain(b.iter())) {
-                if protected.starts_with(p) || p.starts_with(&protected) {
-                    return Err(Error::other("Application data is protected"));
-                }
+                self.protect(p, true)?;
             }
             let plan = Plan::new(&n, action, pairs, c)?;
             if !plan.matches_selection(&expected_ids, root_id.ok_or_else(invalid)?) {
@@ -367,6 +476,84 @@ impl Operations {
         Ok(result)
     }
 }
+impl Request {
+    fn valid(&self) -> bool {
+        matches!(
+            self.action.as_str(),
+            "history"
+                | "cleanupHistory"
+                | "pause"
+                | "resume"
+                | "cancel"
+                | "status"
+                | "execute"
+                | "undo"
+                | "file"
+                | "folder"
+                | "duplicate"
+                | "rename"
+                | "link"
+                | "trash"
+                | "delete"
+                | "cut"
+                | "copy"
+                | "paste"
+        ) && self
+            .snapshot
+            .as_ref()
+            .is_none_or(|s| s.len() <= 20 && s.parse::<u64>().is_ok())
+            && self.confirmation.as_ref().is_none_or(|s| s.len() <= 16)
+            && self.plan.as_ref().is_none_or(|s| s.len() <= 64)
+            && self.indices.len() <= 256
+            && self.indices.iter().all(|&i| i < 200_000)
+            && self.names.len() <= 256
+            && self.names.iter().all(|s| s.len() <= 255)
+            && self.decisions.len() <= 256
+            && self.decisions.iter().all(|d| {
+                d.index < 256
+                    && d.name.as_ref().is_none_or(|s| s.len() <= 255)
+                    && matches!(d.choice.as_str(), "skip" | "replace" | "both" | "rename")
+            })
+    }
+}
+
+use explorer_contracts::{ApiError, ErrorCode};
+fn operation_error(error: Error) -> ApiError {
+    use std::io::ErrorKind::*;
+    let (code, message) = match error.kind() {
+        StorageFull | QuotaExceeded => (
+            ErrorCode::StorageUnavailable,
+            "Free space on the destination and check the journal before retrying.",
+        ),
+        PermissionDenied => (
+            ErrorCode::Forbidden,
+            "Access denied. Check permissions and refresh the folder.",
+        ),
+        ReadOnlyFilesystem => (ErrorCode::ReadOnly, "Choose a writable destination."),
+        NotFound | NotConnected | NetworkDown | StaleNetworkFileHandle => (
+            ErrorCode::StorageUnavailable,
+            "Item missing or storage disconnected. Reconnect and refresh.",
+        ),
+        Interrupted => (ErrorCode::Cancelled, "Operation cancelled."),
+        AlreadyExists => (
+            ErrorCode::InvalidRequest,
+            "Destination exists. Choose another name.",
+        ),
+        InvalidInput => (
+            ErrorCode::InvalidRequest,
+            "Check names, selection and conflict choices.",
+        ),
+        _ => (
+            ErrorCode::Internal,
+            "Operation stopped. Refresh the folder and review the journal.",
+        ),
+    };
+    ApiError {
+        code,
+        message: message.into(),
+        retryable: false,
+    }
+}
 #[tauri::command]
 pub async fn file_operation(
     window: WebviewWindow,
@@ -374,19 +561,17 @@ pub async fn file_operation(
     cache: State<'_, Arc<BrowseState>>,
     engine: State<'_, Arc<FilesystemEngine>>,
     request: Request,
-) -> std::result::Result<Value, String> {
+) -> std::result::Result<Value, ApiError> {
+    use explorer_application::AppError;
+    let busy = || crate::api_error(AppError::Busy);
     let owner = window.label().to_owned();
-    validate_request(&owner, request.version, &request.request_id).map_err(|e| e.to_string())?;
-    if request.indices.len() > 256
-        || request.indices.iter().any(|&i| i >= 200000)
-        || request.names.len() > 256
-        || request.decisions.len() > 256
-    {
-        return Err("Select up to 256 items".into());
+    validate_request(&owner, request.version, &request.request_id).map_err(crate::api_error)?;
+    if !request.valid() {
+        return Err(crate::api_error(AppError::InvalidRequest));
     }
     let c = Arc::new(Control::default());
     {
-        let mut active = ops.active.lock().map_err(|_| "Unavailable")?;
+        let mut active = ops.active.lock().map_err(|_| busy())?;
         if matches!(
             request.action.as_str(),
             "pause" | "resume" | "cancel" | "status"
@@ -395,7 +580,7 @@ pub async fn file_operation(
                 return Ok(json!({}));
             };
             if label != &owner {
-                return Err("Another window is working".into());
+                return Err(crate::api_error(AppError::Forbidden));
             }
             match request.action.as_str() {
                 "cancel" => control.cancel(),
@@ -409,7 +594,7 @@ pub async fn file_operation(
             );
         }
         if active.is_some() {
-            return Err("Another file operation is active".into());
+            return Err(busy());
         }
         *active = Some((owner.clone(), c.clone()));
     }
@@ -427,18 +612,30 @@ pub async fn file_operation(
             }
         }
         let _reset = Reset(ops.clone());
+        if let Some(message) = ops.prompt(&owner, &request).map_err(operation_error)?
+            && !crate::native::on_ui(&window, move || {
+                explorer_platform::desktop::confirm_destructive(&message)
+            })
+            .unwrap_or(false)
+        {
+            return Err(operation_error(std::io::ErrorKind::Interrupted.into()));
+        }
+        let _lease = cache
+            .2
+            .enter()
+            .ok_or_else(|| operation_error(std::io::ErrorKind::Interrupted.into()))?;
         ops.work(owner, request, &cache, &engine, &c)
-            .map_err(|e| format!("{:?} · {e}", e.kind()))
+            .map_err(operation_error)
     });
     let mut last = 0;
     loop {
         match tokio::time::timeout(std::time::Duration::from_secs(60), &mut worker).await {
-            Ok(result) => return result.map_err(|_| "File worker stopped".to_owned())?,
+            Ok(result) => return result.map_err(|_| crate::api_error(AppError::Internal))?,
             Err(_) => {
                 let (activity, paused) = monitor.activity();
                 if activity == last && !paused {
                     monitor.cancel();
-                    return Err("Storage stopped responding. Cancellation requested. Check the journal before retrying.".into());
+                    return Err(ApiError { code:ErrorCode::TimedOut, message:"Storage stopped responding. Cancellation requested. Check the journal before retrying.".into(), retryable:false });
                 }
                 last = activity;
             }
@@ -511,6 +708,23 @@ mod tests {
         run("main", json!({"action":"execute","plan":undo["plan"]})).unwrap();
         assert_eq!(fs::read(source.join("a")).unwrap(), b"unchanged");
         assert!(run("main", json!({"action":"undo"})).is_err());
+        let proposal = run(
+            "main",
+            json!({"action":"delete","snapshot":browse(&source),"indices":[0]}),
+        )
+        .unwrap();
+        let request = |confirmation: &str| {
+            serde_json::from_value::<Request>(json!({"version":1,"requestId":"test","action":"execute","plan":proposal["plan"],"confirmation":confirmation})).unwrap()
+        };
+        assert!(ops.prompt("workspace-1", &request("DELETE")).is_err());
+        assert!(ops.prompt("main", &request("")).is_err());
+        assert!(
+            ops.prompt("main", &request("DELETE"))
+                .unwrap()
+                .unwrap()
+                .contains("Permanently delete 1")
+        );
+        assert!(source.join("a").exists());
     }
 
     #[test]
@@ -579,5 +793,51 @@ mod tests {
             fs::read(root.join(".explorer-crash-0-previous")).unwrap(),
             b"old"
         );
+    }
+}
+
+#[cfg(test)]
+mod security_tests {
+    use super::*;
+    #[test]
+    fn rejects_invalid_payload_and_redacts_os_errors() {
+        let mut request = json!({"version":1,"requestId":"a","action":"execute"});
+        for (field, value) in [
+            ("path", json!("/private")),
+            ("action", json!("shell")),
+            ("plan", json!("x".repeat(65))),
+            (
+                "decisions",
+                json!([{"index":257,"choice":"replace","remaining":false}]),
+            ),
+        ] {
+            request[field] = value;
+            assert!(!serde_json::from_value::<Request>(request.clone()).is_ok_and(|r| r.valid()));
+            request.as_object_mut().unwrap().remove(field);
+            request["action"] = json!("execute");
+        }
+        for kind in [
+            std::io::ErrorKind::NotConnected,
+            std::io::ErrorKind::PermissionDenied,
+            std::io::ErrorKind::StorageFull,
+        ] {
+            let e = operation_error(Error::new(kind, "/private/my-secret"));
+            assert!(!e.retryable && !e.message.contains("private"));
+        }
+    }
+    #[test]
+    fn denies_application_storage_and_ancestors() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path().join("data");
+        let cache = dir.path().join("cache");
+        fs::create_dir(&data).unwrap();
+        fs::create_dir(&cache).unwrap();
+        let ops = Operations::with_cache(data.clone(), cache.clone());
+        for path in [&data, &cache] {
+            assert!(ops.protect(&path.join("new"), true).is_err());
+            assert!(ops.archive_access(path, || Ok(())).is_err());
+        }
+        assert!(ops.protect(dir.path(), true).is_err());
+        assert!(ops.protect(&dir.path().join("data2"), true).is_ok());
     }
 }

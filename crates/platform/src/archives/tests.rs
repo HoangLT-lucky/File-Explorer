@@ -398,3 +398,22 @@ fn failed_creation_and_expired_deadlines_leave_no_output() {
         .is_err()
     );
 }
+
+#[test]
+fn stage_refuses_untracked_children_and_preserves_replaced_roots() {
+    let dir = tempfile::tempdir().unwrap();
+    let j = job(&dir, "");
+    for swap in [true, false] {
+        let stage = Stage::new(&j).unwrap();
+        let path = stage.dir.path().to_owned();
+        if swap {
+            fs::rename(&path, dir.path().join("retained")).unwrap();
+            fs::create_dir(&path).unwrap();
+        }
+        let extra = path.join("unowned");
+        fs::write(&extra, b"keep").unwrap();
+        assert!(stage.publish(&j, None, "out", "", false).is_err());
+        assert_eq!(fs::read(extra).unwrap(), b"keep");
+        assert!(!dir.path().join("out").exists());
+    }
+}

@@ -1,5 +1,7 @@
 # Performance requirements and measurement plan
 
+> [Phase 23](PHASE23_VALIDATION.md) · Release samples measured 155 ms to extract a 32 MiB ZIP with 512 files and 344 ms to reconcile a 100,000-entry search catalog with one change. Full checksums run during refresh. Measure shutdown backup latency on large profiles before release.
+
 > [Phase 22](PHASE22_VALIDATION.md) limits shell requests to three active workers. System icons load on demand. Windows index pages contain up to 64 items, deep breadcrumb lists show at most 32 entries and volume callbacks wake a single monitor.
 
 > [Phase 21](PHASE21_VALIDATION.md) bounds drive discovery, browsing and download wait times. The local 100,000-entry benchmark completed in 555–571 ms warm with peak RSS below 60 MB.

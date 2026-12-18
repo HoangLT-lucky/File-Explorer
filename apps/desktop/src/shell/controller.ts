@@ -177,7 +177,24 @@ export class ShellController {
         const { probeShell } = await import('./probe');
         await gateway.announceReady(await probeShell(this));
       } else {
-        await gateway.announceReady();
+        const recovery = await gateway.announceReady();
+        if (generation !== this.generation || !recovery) return;
+        if (recovery.restoredBackup)
+          this.notify(
+            'Restored the last verified backup. Recent changes may be missing. The damaged database was preserved.',
+          );
+        else if (recovery.unclean)
+          this.notify('File Explorer closed unexpectedly. The last saved workspace was reopened.');
+        if (recovery.cacheRepairs > 0)
+          this.notify('Damaged cached thumbnails will be regenerated as needed.');
+        if (recovery.interrupted === null)
+          this.notify(
+            'Could not check the file operation journal. Verify storage and permissions.',
+          );
+        else if (recovery.interrupted > 0)
+          this.notify(
+            'Unfinished file operations detected. Open File operations and check the journal before retrying.',
+          );
       }
     } catch {
       if (generation === this.generation) this.update({ phase: 'unavailable' });

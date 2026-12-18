@@ -29,7 +29,31 @@ pub struct BrowseRoot {
 pub struct BrowseState(
     pub Mutex<VecDeque<BrowseRoot>>,
     Mutex<HashMap<(String, String), Pending>>,
+    pub(crate) Arc<Drain>,
 );
+
+// Separate blocking workers (including archive and search writers) aren't
+// owned by JobManager. Hold a reader lease until the actual worker returns.
+#[derive(Default)]
+pub(crate) struct Drain {
+    stopping: AtomicBool,
+    running: std::sync::RwLock<()>,
+}
+impl Drain {
+    pub fn stopped(&self) -> bool {
+        self.stopping.load(Ordering::Acquire)
+    }
+    pub fn enter(&self) -> Option<std::sync::RwLockReadGuard<'_, ()>> {
+        let lease = self.running.read().ok()?;
+        (!self.stopped()).then_some(lease)
+    }
+    pub fn stop(&self) {
+        self.stopping.store(true, Ordering::Release);
+    }
+    pub fn wait(&self) {
+        drop(self.running.write().unwrap_or_else(|e| e.into_inner()));
+    }
+}
 
 struct Pending {
     cancelled: Arc<AtomicBool>,
@@ -37,12 +61,23 @@ struct Pending {
 }
 
 impl BrowseState {
+    pub fn cancel_owner(&self, owner: Option<&str>) {
+        if let Ok(jobs) = self.1.lock() {
+            for ((label, _), job) in jobs.iter() {
+                if owner.is_none_or(|o| o == label) {
+                    job.cancelled.store(true, Ordering::Release);
+                }
+            }
+        }
+    }
+
     fn admit(&self, key: (String, String), paging: bool) -> Result<Arc<AtomicBool>, ApiError> {
         let mut jobs = self.1.lock().map_err(|_| invalid())?;
         let class = jobs.values().filter(|job| job.paging == paging);
         // Keep two slots for returning to healthy storage while cancelled syscalls drain.
         // In-memory page requests have a separate bound and never wait for filesystem slots.
-        if jobs.contains_key(&key)
+        if self.2.stopped()
+            || jobs.contains_key(&key)
             || class.clone().count() >= 4
             || (!paging
                 && class
@@ -204,7 +239,7 @@ pub async fn browse_directory(
                 }
             };
             let native = explorer_platform::to_path(&root).map_err(|_| invalid())?;
-            if !native.is_absolute() || native.as_os_str().len() > 65536 {
+            if !explorer_platform::paths::valid_root(&native) || native.as_os_str().len() > 65536 {
                 return Err(invalid());
             }
             use explorer_application::platform::{PlatformError, PlatformErrorKind};
@@ -369,6 +404,20 @@ pub async fn browse_directory(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shutdown_stops_queued_admission_and_drains_workers() {
+        let state = BrowseState::default();
+        let token = state.admit(("main".into(), "q".into()), false).unwrap();
+        let lease = state.2.enter().unwrap();
+        state.2.stop();
+        state.cancel_owner(None);
+        assert!(token.load(Ordering::Acquire));
+        assert!(state.2.enter().is_none());
+        assert!(state.admit(("main".into(), "b".into()), false).is_err());
+        drop(lease);
+        state.2.wait();
+    }
 
     #[test]
     fn timed_out_mounts_leave_room_for_home_and_cached_pages() {

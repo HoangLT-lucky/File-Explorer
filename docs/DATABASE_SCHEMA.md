@@ -1,5 +1,7 @@
 # Database and cache architecture — Phase 05
 
+> [Phase 23](PHASE23_VALIDATION.md) · Schema version 2 is unchanged. The profile uses profile.lock and an unclean marker. A successful final checkpoint publishes last-good.sqlite3. Recovery preserves the original state.sqlite3 and sidecars, creates state-N.sqlite3 and atomically selects it via state.current, a little-endian u32. The operation journal stays separate. Preserve the full directory during offline repair.
+
 > [Phase 21](PHASE21_VALIDATION.md) adds no tables or migrations. Snapshot capabilities, residency and confirmation are transient. Existing navigation history can retain mounted and cloud paths.
 
 > [Phase 20](PHASE20_VALIDATION.md) adds no database tables or migrations. The webview stores numeric archive limits locally. The native catalog is ephemeral. Archive output has no journal replay or undo.

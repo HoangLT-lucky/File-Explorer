@@ -241,9 +241,14 @@ pub(crate) async fn scoped<T: Send + 'static>(
             stop: stop.clone(),
         });
     }
+    let drain = browse.2.clone();
     let guard = Guard(service.inner().clone());
     tauri::async_runtime::spawn_blocking(move || {
-        let cancel = || stop.load(Ordering::Acquire) || lease.strong_count() == 0;
+        let _worker = drain
+            .enter()
+            .ok_or_else(|| api_error(AppError::Cancelled))?;
+        let cancel =
+            || drain.stopped() || stop.load(Ordering::Acquire) || lease.strong_count() == 0;
         let stage = |name: &str| {
             if progress.send(name.into()).is_err() {
                 stop.store(true, Ordering::Release);

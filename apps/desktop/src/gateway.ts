@@ -16,8 +16,14 @@ export type ThumbnailScrollProbe = {
   items: number;
 };
 
-export async function announceReady(thumbnailScroll?: ThumbnailScrollProbe): Promise<void> {
-  await invoke('frontend_ready', { request: request(), thumbnailScroll });
+export type RecoveryReport = {
+  unclean: boolean;
+  restoredBackup: boolean;
+  cacheRepairs: number;
+  interrupted: number | null;
+};
+export async function announceReady(thumbnailScroll?: ThumbnailScrollProbe) {
+  return invoke<RecoveryReport | null>('frontend_ready', { request: request(), thumbnailScroll });
 }
 
 import { listen } from '@tauri-apps/api/event';
@@ -226,7 +232,18 @@ export function fileOperation(
     decisions?: ConflictDecision[];
   } = {},
 ) {
-  return invoke<FileResponse>('file_operation', { request: { ...request(), action, ...options } });
+  return invoke<FileResponse>('file_operation', {
+    request: { ...request(), action, ...options },
+  }).catch((error: unknown) => {
+    if (
+      error &&
+      typeof error === 'object' &&
+      'message' in error &&
+      typeof error.message === 'string'
+    )
+      throw new Error(error.message);
+    throw new Error('File operation unavailable. Refresh the folder and review the journal.');
+  });
 }
 
 export async function loadThumbnail(

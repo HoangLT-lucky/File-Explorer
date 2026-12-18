@@ -138,9 +138,10 @@ fn decode_sessions(json: Option<String>) -> std::collections::BTreeMap<String, S
             Default::default()
         };
     }
-    serde_json::from_str::<std::collections::BTreeMap<String, ShellState>>(&json)
+    serde_json::from_str::<std::collections::BTreeMap<String, serde_json::Value>>(&json)
         .unwrap_or_default()
         .into_iter()
+        .filter_map(|(label, raw)| Some((label, serde_json::from_value::<ShellState>(raw).ok()?)))
         .filter(|(label, state)| {
             explorer_application::validate_request(label, 1, "restore").is_ok() && state.valid()
         })
@@ -168,10 +169,16 @@ pub async fn shell_open_window(
         return Err(super::api_error(AppError::InvalidRequest));
     }
     let label = format!("workspace-{}", request.request_id);
+    if window.app_handle().get_webview_window(&label).is_some() {
+        return Err(super::api_error(AppError::Forbidden));
+    }
     let key = label.clone();
     let reply = storage
         .submit(move |s| {
             let mut sessions = decode_sessions(s.database.read_session_bundle()?);
+            if sessions.contains_key(&key) {
+                return Err(explorer_infrastructure::storage::StorageError::Conflict);
+            }
             sessions.insert(key, request.state);
             s.database.write_session_bundle(
                 serde_json::to_string(&sessions).expect("serializable sessions"),
@@ -507,6 +514,8 @@ mod session_tests {
         sessions.insert("untrusted".into(), old);
         let recovered = decode_sessions(Some(serde_json::to_string(&sessions).unwrap()));
         assert_eq!(recovered.len(), 2);
+        let mixed = serde_json::json!({"main":ShellState::default(),"workspace-broken":42});
+        assert_eq!(decode_sessions(Some(mixed.to_string())).len(), 1);
         assert!(decode_sessions(Some("broken".into())).is_empty());
     }
 }

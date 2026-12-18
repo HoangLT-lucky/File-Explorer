@@ -1,5 +1,7 @@
 # Testing strategy and validation workflow
 
+> [Phase 23](PHASE23_VALIDATION.md) · Run the four-launch session smoke test, macOS sandbox and isolated full-volume probes, locked workspace tests and recovery browser fixtures. The report lists commands, platform coverage and remaining checks.
+
 > [Phase 22](PHASE22_VALIDATION.md) adds native item, path and keyboard tests, disposable macOS disk image validation and Windows 11 CI checks. Run `pnpm native:validate` on an interactive macOS or Windows 11 client and `pnpm test:e2e -g "Windows actions|macOS actions|external drops"` for the renderer fixtures.
 
 > [Phase 21](PHASE21_VALIDATION.md) covers disconnect, replacement, reconnect, stalled navigation, timeout and consent. Run `pnpm rust:test`, `pnpm check` and `pnpm exec playwright test -g "cloud consent"`.

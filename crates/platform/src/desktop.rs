@@ -6,7 +6,7 @@ use explorer_application::platform::*;
 unsafe extern "C" {
     fn explorer_has_quick_look() -> bool;
     fn explorer_quick_look(path: *const std::ffi::c_char) -> bool;
-    fn explorer_confirm_open(description: *const std::ffi::c_char) -> bool;
+    fn explorer_confirm_open(description: *const std::ffi::c_char, destructive: bool) -> bool;
 }
 
 pub fn preview_available(path: &NativePath) -> bool {
@@ -71,13 +71,19 @@ pub fn preview(path: &NativePath) -> PlatformResult<()> {
 }
 
 pub fn confirm_open(description: &str) -> bool {
+    confirm(description, false)
+}
+pub fn confirm_destructive(description: &str) -> bool {
+    confirm(description, true)
+}
+fn confirm(description: &str, destructive: bool) -> bool {
     #[cfg(target_os = "macos")]
     {
         let Ok(text) = std::ffi::CString::new(description) else {
             return false;
         };
         // SAFETY: valid UTF-8 text remains alive until the synchronous alert returns.
-        unsafe { explorer_confirm_open(text.as_ptr()) }
+        unsafe { explorer_confirm_open(text.as_ptr(), destructive) }
     }
     #[cfg(windows)]
     {
@@ -90,7 +96,11 @@ pub fn confirm_open(description: &str) -> bool {
             MessageBoxW(
                 None,
                 &HSTRING::from(description),
-                w!("Open outside File Explorer?"),
+                if destructive {
+                    w!("Confirm permanent changes")
+                } else {
+                    w!("Open outside File Explorer?")
+                },
                 MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
             ) == IDYES
         }

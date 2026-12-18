@@ -1,5 +1,7 @@
 # Architectural risks, limitations and decision gates
 
+> [Phase 23](PHASE23_VALIDATION.md) · Final pathname races, OS calls that outlive cancellation, limited backup history, historical journal warnings, Windows and physical-device testing, four dependency warnings and signed distribution remain open.
+
 > [Phase 22](PHASE22_VALIDATION.md) relies on external handlers and final path dispatch. Third-party preview behavior, Windows 11 runtime, live UNC shares, managed privacy policies and physical hot-plug still need qualification. Native file drag transfers remain deferred.
 
 > [Phase 21](PHASE21_VALIDATION.md) depends on provider residency signals. Slow OS calls can outlast deadlines. Live cloud accounts, physical removal, network outages and native Windows still need qualification.

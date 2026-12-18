@@ -199,10 +199,12 @@ pub struct DiskThumbnailCache {
     limit: CacheLimit,
     stats: CacheStats,
 }
+const MAX_PAYLOAD: usize = 4 * 1024 * 1024;
 impl DiskThumbnailCache {
     pub fn open(path: &Path, limit: CacheLimit) -> StorageResult<Self> {
         let mut lock_path = path.as_os_str().to_os_string();
         lock_path.push(".lock");
+        crate::storage::recovery::regular(Path::new(&lock_path))?;
         let ownership = std::fs::OpenOptions::new()
             .read(true)
             .write(true)
@@ -242,7 +244,7 @@ impl DiskThumbnailCache {
         }
     }
     fn open_inner(path: &Path, limit: CacheLimit) -> StorageResult<Self> {
-        let connection = Connection::open(path).map_err(sql_error)?;
+        let connection = crate::storage::open_local(path)?;
         let version: i64 = connection
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .map_err(sql_error)?;
@@ -262,11 +264,15 @@ impl DiskThumbnailCache {
         if integrity != "ok" {
             return Err(StorageError::Corrupt);
         }
+        let corruptions = connection.execute("DELETE FROM thumbnails WHERE length(key)>65536 OR length(fingerprint)>1024 OR length(payload)>?1 OR length(digest)<>32 OR bytes<>length(key)+length(fingerprint)+length(payload)+128 OR access<0 OR access>=9223372036854775806", [MAX_PAYLOAD as i64]).map_err(sql_error)? as u64;
         let mut cache = Self {
             connection,
             _ownership: None,
             limit,
-            stats: CacheStats::default(),
+            stats: CacheStats {
+                corruptions,
+                ..Default::default()
+            },
         };
         cache.cleanup()?;
         Ok(cache)
@@ -352,6 +358,7 @@ impl DiskThumbnailCache {
             .saturating_add(value.len())
             .saturating_add(128);
         if bytes > self.limit.bytes
+            || value.len() > MAX_PAYLOAD
             || self.limit.entries == 0
             || key.len() > 65536
             || fingerprint.len() > 1024
@@ -366,7 +373,7 @@ impl DiskThumbnailCache {
     }
     pub fn get(&mut self, key: &[u8], fingerprint: &[u8]) -> StorageResult<Option<Arc<[u8]>>> {
         // Reject oversized/corrupt lengths in SQL before allocating the payload.
-        let row = self.connection.prepare_cached("SELECT fingerprint,payload,digest,expires FROM thumbnails WHERE key=?1 AND length(payload)<=?2 AND length(fingerprint)<=1024 AND length(digest)=32").map_err(sql_error)?.query_row(params![key,self.limit.bytes.min(i64::MAX as usize) as i64],|r|Ok((r.get::<_,Vec<u8>>(0)?,r.get::<_,Vec<u8>>(1)?,r.get::<_,Vec<u8>>(2)?,r.get::<_,i64>(3)?))).optional().map_err(sql_error)?;
+        let row = self.connection.prepare_cached("SELECT fingerprint,payload,digest,expires FROM thumbnails WHERE key=?1 AND length(payload)<=?2 AND length(fingerprint)<=1024 AND length(digest)=32").map_err(sql_error)?.query_row(params![key,self.limit.bytes.min(MAX_PAYLOAD) as i64],|r|Ok((r.get::<_,Vec<u8>>(0)?,r.get::<_,Vec<u8>>(1)?,r.get::<_,Vec<u8>>(2)?,r.get::<_,i64>(3)?))).optional().map_err(sql_error)?;
         if let Some((stored, value, digest, expires)) = row {
             if Sha256::digest(&value).as_slice() != digest {
                 self.stats.corruptions += 1;

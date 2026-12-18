@@ -8,11 +8,12 @@
         "height": 760,
         "minWidth": 640,
         "minHeight": 480,
+        "dragDropEnabled": false,
         "devtools": true
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: thumbnail: http://thumbnail.localhost preview: http://preview.localhost; media-src preview: http://preview.localhost; connect-src ipc: http://ipc.localhost http://localhost:1420 ws://localhost:1420; object-src 'none'; base-uri 'none'; frame-src 'none'"
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: thumbnail: http://thumbnail.localhost preview: http://preview.localhost; media-src preview: http://preview.localhost; connect-src ipc: http://ipc.localhost http://localhost:1420 ws://localhost:1420; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'"
     }
   }
 }

@@ -12,6 +12,27 @@ pub enum WindowsPathKind {
     ExtendedUnc,
     Device,
 }
+pub fn valid_root(path: &std::path::Path) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        let units = path.as_os_str().encode_wide().collect::<Vec<_>>();
+        let skip = match windows_path_kind(&units) {
+            WindowsPathKind::DriveAbsolute => 3,
+            WindowsPathKind::ExtendedDrive => 7,
+            WindowsPathKind::Unc => 2,
+            WindowsPathKind::ExtendedUnc => 8,
+            _ => return false,
+        };
+        if units[skip..].contains(&58) {
+            return false;
+        }
+    }
+    path.is_absolute()
+        && !path
+            .components()
+            .any(|c| matches!(c, std::path::Component::ParentDir))
+}
 pub fn windows_path_kind(path: &[u16]) -> WindowsPathKind {
     let sep = |u| u == 92 || u == 47;
     let ascii = |s: &str| path.starts_with(&s.encode_utf16().collect::<Vec<_>>());

@@ -129,7 +129,7 @@ fn document(path: &Path) -> bool {
     )
 }
 
-fn on_ui<T: Send + 'static>(
+pub(crate) fn on_ui<T: Send + 'static>(
     window: &WebviewWindow,
     work: impl FnOnce() -> T + Send + 'static,
 ) -> Result<T, ApiError> {

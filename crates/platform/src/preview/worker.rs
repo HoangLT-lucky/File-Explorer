@@ -126,8 +126,60 @@ pub fn valid_png(bytes: &[u8], side: u16) -> bool {
     {
         return false;
     }
-    bytes[16..24].as_chunks::<4>().0.iter().all(|dimension| {
-        let n = u32::from_be_bytes(*dimension);
-        (1..=u32::from(side)).contains(&n)
-    })
+    if bytes[16..24]
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .any(|dimension| !(1..=u32::from(side)).contains(&u32::from_be_bytes(*dimension)))
+    {
+        return false;
+    }
+    // Check framing without decoding or allocating from untrusted chunk lengths.
+    let mut rest = &bytes[8..];
+    let mut data = false;
+    for index in 0..4096 {
+        if rest.len() < 12 {
+            return false;
+        }
+        let len = u32::from_be_bytes(rest[..4].try_into().unwrap()) as usize;
+        if len > rest.len() - 12 {
+            return false;
+        }
+        let (chunk, tail) = rest.split_at(len + 12);
+        if crc32fast::hash(&chunk[4..8 + len]).to_be_bytes() != chunk[8 + len..] {
+            return false;
+        }
+        match &chunk[4..8] {
+            b"IHDR" if index != 0 => return false,
+            b"acTL" | b"fcTL" | b"fdAT" => return false,
+            b"IDAT" => data |= len > 0,
+            b"IEND" => return len == 0 && data && tail.is_empty(),
+            _ => {}
+        }
+        rest = tail;
+    }
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn rejects_truncated_corrupt_and_trailing_worker_payloads() {
+        let mut image = vec![];
+        png::Encoder::new(&mut image, 1, 1)
+            .write_header()
+            .unwrap()
+            .write_image_data(&[0])
+            .unwrap();
+        assert!(valid_png(&image, 1));
+        for end in 0..image.len() {
+            assert!(!valid_png(&image[..end], 1));
+        }
+        image.push(0);
+        assert!(!valid_png(&image, 1));
+        image.pop();
+        image[24] ^= 1;
+        assert!(!valid_png(&image, 1));
+    }
 }

@@ -106,6 +106,7 @@ pub async fn file_search(
             stop: stop.clone(),
         });
     }
+    let drain = browse.2.clone();
     let service = service.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         struct Guard(Arc<Service>);
@@ -117,7 +118,8 @@ pub async fn file_search(
             }
         }
         let _guard = Guard(service.clone());
-        let cancel = || stop.load(Ordering::Acquire) || slot.strong_count() == 0;
+        let _lease = drain.enter().ok_or_else(|| api_error(AppError::Cancelled))?;
+        let cancel = || drain.stopped() || stop.load(Ordering::Acquire) || slot.strong_count() == 0;
         let run = || -> SearchResult<SearchPage> {
             let root = to_path(&path).map_err(|_| "Invalid folder.")?;
             let scope = Scope::new(

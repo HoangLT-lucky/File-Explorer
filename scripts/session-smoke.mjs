@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
 import { environment, root } from './tooling.mjs';
@@ -52,7 +52,10 @@ async function launch(kill) {
       const restored = events.filter((e) => e?.event === 'session.restored');
       if (!probe?.passed || (!kill && code !== 0) || (kill && !killed))
         return reject(Error('Session smoke failed\n' + output));
-      resolveRun({ code, signal, probe, restored, output });
+      const recovery = events.find((e) => e?.event === 'recovery.start');
+      const clean = events.some((e) => e?.event === 'recovery.shutdown');
+      if (!recovery || clean === kill) return reject(Error('Missing recovery evidence\n' + output));
+      resolveRun({ code, signal, probe, restored, recovery, output });
     });
   });
 }
@@ -61,11 +64,26 @@ const abrupt = await launch(true);
 const restart = await launch(false);
 const cleanRestart = await launch(false);
 if (
+  abrupt.recovery.unclean ||
+  !restart.recovery.unclean ||
+  cleanRestart.recovery.unclean ||
   !restart.restored.some((s) => s.tabs >= 8 && s.windows >= 2) ||
   !cleanRestart.restored.some((s) => s.tabs >= 15 && s.windows >= 3)
 )
   throw Error('Session checkpoint was not recovered');
-for (const [name, run] of Object.entries({ abrupt, restart, cleanRestart })) {
+// Exercise recovery through the actual desktop bootstrap in this disposable profile.
+const primary = join(directory, 'data', 'state.sqlite3');
+writeFileSync(primary, 'damaged fixture');
+writeFileSync(join(directory, 'cache', 'thumbnails.sqlite3'), 'damaged cache');
+const recovered = await launch(false);
+if (
+  !recovered.recovery.restored ||
+  recovered.recovery.repaired !== 1 ||
+  !recovered.restored.some((s) => s.tabs >= 22 && s.windows >= 4) ||
+  readFileSync(primary, 'utf8') !== 'damaged fixture'
+)
+  throw Error('Backup recovery failed or original was replaced');
+for (const [name, run] of Object.entries({ abrupt, restart, cleanRestart, recovered })) {
   writeFileSync(join(root, `artifacts/phase09-${name}.log`), run.output);
   delete run.output;
 }
@@ -75,6 +93,7 @@ const report = {
   abrupt,
   restart,
   cleanRestart,
+  recovered,
   isolatedDirectory: directory,
 };
 writeFileSync(join(root, 'artifacts/phase09-native.json'), JSON.stringify(report, null, 2));

@@ -1,11 +1,12 @@
 //! One bounded owner thread for database/cache I/O, including startup and shutdown.
-use super::Database;
+pub use super::recovery::RecoveryReport;
+use super::{Database, recovery::Profile};
 use crate::cache::{CacheConfig, CacheManager};
 use explorer_domain::storage::{StorageError, StorageResult};
 use std::{
     path::PathBuf,
     sync::{
-        Arc, Weak,
+        Arc, Mutex, Weak,
         mpsc::{self, Receiver, SyncSender, TrySendError},
     },
     thread::{self, JoinHandle},
@@ -13,11 +14,13 @@ use std::{
 pub struct LocalStorage {
     pub database: Database,
     pub caches: CacheManager,
+    pub recovery: RecoveryReport,
+    profile: Profile,
 }
 type Work = Box<dyn FnOnce(&mut StorageResult<LocalStorage>) + Send>;
 pub struct StorageWorker {
-    sender: Option<Arc<SyncSender<Work>>>,
-    thread: Option<JoinHandle<()>>,
+    sender: Mutex<Option<Arc<SyncSender<Work>>>>,
+    thread: Mutex<Option<JoinHandle<StorageResult<()>>>>,
 }
 impl StorageWorker {
     /// Returns immediately; startup failures are delivered through each submitted result.
@@ -29,27 +32,38 @@ impl StorageWorker {
                 let mut storage = (|| {
                     std::fs::create_dir_all(&data).map_err(|_| StorageError::Unavailable)?;
                     std::fs::create_dir_all(&cache).map_err(|_| StorageError::Unavailable)?;
+                    let (profile, database, mut recovery) = Profile::begin(&data)?;
+                    let caches = CacheManager::open(&cache.join("thumbnails.sqlite3"), config)?;
+                    recovery.cache_repairs = caches.disk.stats().corruptions;
                     Ok(LocalStorage {
-                        database: Database::open(&data.join("state.sqlite3"))?,
-                        caches: CacheManager::open(&cache.join("thumbnails.sqlite3"), config)?,
+                        database,
+                        caches,
+                        recovery,
+                        profile,
                     })
                 })();
                 for work in receiver {
                     work(&mut storage);
                 }
-                if let Ok(storage) = storage.as_mut() {
-                    let _ = storage.caches.cleanup();
-                    let _ = storage.database.checkpoint();
-                }
+                let mut storage = storage?;
+                let cleanup = storage.caches.cleanup();
+                storage.profile.finish(&storage.database)?;
+                cleanup
             })?;
         Ok(Self {
-            sender: Some(Arc::new(sender)),
-            thread: Some(thread),
+            sender: Mutex::new(Some(Arc::new(sender))),
+            thread: Mutex::new(Some(thread)),
         })
     }
     pub fn handle(&self) -> StorageResult<StorageHandle> {
         Ok(StorageHandle {
-            sender: Arc::downgrade(self.sender.as_ref().ok_or(StorageError::Unavailable)?),
+            sender: Arc::downgrade(
+                self.sender
+                    .lock()
+                    .map_err(|_| StorageError::Unavailable)?
+                    .as_ref()
+                    .ok_or(StorageError::Unavailable)?,
+            ),
         })
     }
     pub fn submit<T: Send + 'static>(
@@ -58,13 +72,26 @@ impl StorageWorker {
     ) -> StorageResult<Receiver<StorageResult<T>>> {
         self.handle()?.submit(operation)
     }
+    /// Stop admission, drain accepted writes, checkpoint and wait off the UI thread.
+    pub fn shutdown(&self) -> StorageResult<()> {
+        self.sender
+            .lock()
+            .map_err(|_| StorageError::Unavailable)?
+            .take();
+        if let Some(thread) = self
+            .thread
+            .lock()
+            .map_err(|_| StorageError::Unavailable)?
+            .take()
+        {
+            thread.join().map_err(|_| StorageError::Unavailable)??;
+        }
+        Ok(())
+    }
 }
 impl Drop for StorageWorker {
     fn drop(&mut self) {
-        self.sender.take();
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
-        }
+        let _ = self.shutdown();
     }
 }
 

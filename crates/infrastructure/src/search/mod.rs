@@ -67,6 +67,10 @@ impl Catalog {
     pub fn lock(&self) -> Result<fs::File> {
         let base = self.root.parent().ok_or(STORAGE)?;
         fs::create_dir_all(base).map_err(|_| STORAGE)?;
+        if !fs::symlink_metadata(base).is_ok_and(|m| m.is_dir()) {
+            return Err(STORAGE);
+        }
+        crate::storage::recovery::regular(&base.join("writer.lock")).map_err(|_| STORAGE)?;
         let file = fs::OpenOptions::new()
             .read(true)
             .write(true)
@@ -97,11 +101,20 @@ impl Catalog {
     }
     fn load(&self, slot: &str) -> Result<(Snapshot, Connection)> {
         let path = self.root.join(slot);
+        // A generation is flat. Never allow a substituted catalog or segment
+        // to redirect SQLite, mmap, garbage collection or an incremental write.
+        for entry in fs::read_dir(&path).map_err(|_| UNAVAILABLE)? {
+            if !entry.and_then(|e| e.file_type()).is_ok_and(|t| t.is_file()) {
+                return Err(UNAVAILABLE);
+            }
+        }
         let db = Connection::open_with_flags(
             path.join("catalog.db"),
             rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE,
         )
         .map_err(|_| UNAVAILABLE)?;
+        db.pragma_update(None, "trusted_schema", false)
+            .map_err(|_| UNAVAILABLE)?;
         let (policy, nonce, updated, skipped, count): (String, String, i64, i64, i64) = db
             .query_row(
                 "SELECT policy,nonce,updated,skipped,entries FROM checkpoint",
@@ -109,7 +122,13 @@ impl Catalog {
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
             )
             .map_err(|_| UNAVAILABLE)?;
-        if policy != self.policy {
+        if policy != self.policy
+            || nonce.is_empty()
+            || nonce.len() > 40
+            || updated < 0
+            || skipped < 0
+            || count < 0
+        {
             return Err(UNAVAILABLE);
         }
         let index = Projection::open(&path, false)?;
@@ -146,8 +165,35 @@ impl Catalog {
         let base = self.root.parent().ok_or(STORAGE)?;
         budget(base)?;
         let active = self.active();
-        let existing = active.filter(|_| !rebuild).and_then(|s| self.load(s).ok());
+        let existing = active
+            .filter(|_| !rebuild)
+            .and_then(|s| self.load(s).ok())
+            .filter(|(snapshot, db)| {
+                // Keep full checksum I/O off paginated reads. Repair on the next
+                // authorized refresh without broadening the user's indexing policy.
+                snapshot.index.intact()
+                    && db
+                        .query_row("PRAGMA quick_check", [], |r| r.get::<_, String>(0))
+                        .is_ok_and(|v| v == "ok")
+                    && db
+                        .query_row("SELECT count(*) FROM stamps", [], |r| r.get::<_, i64>(0))
+                        .is_ok_and(|count| {
+                            snapshot
+                                .index
+                                .reader()
+                                .is_ok_and(|r| r.count() == count as u64)
+                        })
+            });
         let fresh = existing.is_none();
+        if fresh && active.is_some() && !rebuild {
+            tracing::warn!(
+                event = "search.rebuild",
+                "Rebuilding incompatible or damaged search generation"
+            );
+        }
+        if cancel() {
+            return Err("Cancelled.");
+        }
         let spare = if active == Some("a") { "b" } else { "a" };
         let (index, mut db) = if let Some((snapshot, db)) = existing {
             (snapshot.index, db)
@@ -405,6 +451,13 @@ mod tests {
             .unwrap();
         assert!(cat.read().is_err());
         assert_eq!(cat.refresh(false, &|| false, seed).unwrap().changed, 1);
+        let path = cat.root.join(cat.active().unwrap());
+        Connection::open(path.join("catalog.db"))
+            .unwrap()
+            .execute("DELETE FROM stamps", [])
+            .unwrap();
+        assert_eq!(cat.refresh(false, &|| false, seed).unwrap().changed, 1);
+        assert_eq!(cat.read().unwrap().index.reader().unwrap().count(), 1);
         e.rating = 2;
         let replaced = cat
             .refresh(false, &|| false, |w| {

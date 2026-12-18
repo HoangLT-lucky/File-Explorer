@@ -1,5 +1,7 @@
 # System architecture
 
+> [Phase 23](PHASE23_VALIDATION.md) · The storage worker owns the profile lock, startup checks and backup. A returning Tauri event loop drains background work before the final storage checkpoint. See [ADR 0025](adr/0025-profile-recovery.md).
+
 > [Phase 22](PHASE22_VALIDATION.md) connects window-owned browse entries to native shell actions. The platform crate isolates Quick Look, preview registration lookup, indexed search and volume callbacks. See [ADR 0024](adr/0024-native-desktop.md).
 
 > [Phase 21](PHASE21_VALIDATION.md) extends the filesystem provider with location capabilities, managed roots and single-file download. See [ADR 0023](adr/0023-mounted-storage.md).

@@ -14,6 +14,23 @@ afterEach(() => {
   vi.useRealTimers();
   vi.clearAllMocks();
 });
+describe('Phase 23 recovery', () => {
+  it('reports recovery without replaying or saving anything on startup', async () => {
+    vi.mocked(gateway.announceReady).mockResolvedValueOnce({
+      unclean: true,
+      restoredBackup: true,
+      cacheRepairs: 1,
+      interrupted: 3,
+    });
+    const c = new ShellController();
+    await c.start();
+    expect(c.state.phase).toBe('ready');
+    expect(c.state.notices.map((n) => n.message).join(' ')).toMatch(/backup.*thumbnails.*journal/);
+    expect(gateway.saveShell).not.toHaveBeenCalled();
+    c.dispose();
+  });
+});
+
 describe('Phase 09 sessions', () => {
   it('preserves identities, history and view state through reordering, close others and reopening', () => {
     const c = new ShellController();

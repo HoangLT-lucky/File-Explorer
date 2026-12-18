@@ -4,7 +4,7 @@ use tempfile::TempDir;
 pub(super) struct Stage {
     pub(super) dir: TempDir,
     id: ObjectId,
-    folders: std::cell::RefCell<std::collections::HashMap<PathBuf, ObjectId>>,
+    members: std::cell::RefCell<std::collections::BTreeMap<PathBuf, (ObjectId, bool)>>,
 }
 impl Stage {
     pub fn new(job: &Job<'_>) -> Result<Self> {
@@ -16,12 +16,14 @@ impl Stage {
             use std::os::unix::fs::PermissionsExt;
             builder.permissions(fs::Permissions::from_mode(0o700));
         }
-        let dir = builder.tempdir_in(&job.root).map_err(|_| STORAGE)?;
+        let mut dir = builder.tempdir_in(&job.root).map_err(|_| STORAGE)?;
+        // Default TempDir cleanup recursively deletes by name, even after a swap.
+        dir.disable_cleanup(true);
         let id = inspect(dir.path())?.object_id.ok_or(STORAGE)?;
         Ok(Self {
             dir,
             id,
-            folders: Default::default(),
+            members: Default::default(),
         })
     }
     // Called only for paths already admitted to the catalog. Never merge with a user tree.
@@ -29,13 +31,20 @@ impl Stage {
         let mut parts = path.split('/').peekable();
         let mut parent = self.dir.path().to_owned();
         let mut id = self.id;
-        let mut known = self.folders.borrow_mut();
+        let mut known = self.members.borrow_mut();
         while let Some(part) = parts.next() {
             let child = parent.join(part);
             if !directory && parts.peek().is_none() {
-                return create_child(&parent, part, id, false).map_err(|_| STORAGE);
+                let file = create_child(&parent, part, id, false)
+                    .map_err(|_| STORAGE)?
+                    .ok_or(STORAGE)?;
+                let child_id = NativePlatform::default()
+                    .identity(&child, &file.metadata().map_err(|_| STORAGE)?)
+                    .map_err(|_| STORAGE)?;
+                known.insert(child, (child_id, false));
+                return Ok(Some(file));
             }
-            if let Some(previous) = known.get(&child) {
+            if let Some((previous, true)) = known.get(&child) {
                 id = *previous;
             } else {
                 // A directory already present under another spelling is a conflict too.
@@ -47,7 +56,7 @@ impl Stage {
                     return Err(UNSAFE);
                 }
                 id = m.object_id.ok_or(STORAGE)?;
-                known.insert(child.clone(), id);
+                known.insert(child.clone(), (id, true));
             }
             parent = child;
         }
@@ -65,6 +74,31 @@ impl Stage {
             Some(f) => self.dir.path().join(f),
             None => self.dir.path().to_owned(),
         };
+        let known = self.members.borrow();
+        job.check_root()?;
+        let mut pending = vec![(self.dir.path().to_owned(), self.id)];
+        let mut count = 0;
+        while let Some((parent, expected)) = pending.pop() {
+            if inspect(&parent)?.object_id != Some(expected) {
+                return Err(CHANGED);
+            }
+            job.check()?;
+            for entry in fs::read_dir(parent).map_err(|_| CHANGED)? {
+                let child = entry.map_err(|_| CHANGED)?.path();
+                let (id, folder) = known.get(&child).ok_or(CHANGED)?;
+                let meta = inspect(&child)?;
+                if meta.object_id != Some(*id) || (meta.kind == FileKind::Directory) != *folder {
+                    return Err(CHANGED);
+                }
+                if *folder {
+                    pending.push((child, *id));
+                }
+                count += 1;
+            }
+        }
+        if count != known.len() {
+            return Err(CHANGED);
+        }
         for n in 1..=1000 {
             let base = if n == 1 {
                 name.to_owned()
@@ -74,16 +108,14 @@ impl Stage {
             let dest = format!("{base}{extension}");
             leaf(&dest)?;
             job.check_root()?;
-            if inspect(self.dir.path())?.object_id != Some(self.id) {
+            if inspect(self.dir.path())?.object_id != Some(self.id)
+                || (file.is_some()
+                    && inspect(&staged)?.object_id != known.get(&staged).map(|m| m.0))
+            {
                 return Err(CHANGED);
             }
             match NativePlatform::default().exclusive(&staged, &job.root.join(&dest)) {
-                Ok(()) => {
-                    if file.is_none() {
-                        let _ = self.dir.keep();
-                    }
-                    return Ok(dest);
-                }
+                Ok(()) => return Ok(dest),
                 Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
                     if !both {
                         return Err("Destination exists. Choose another name or Keep both.");
@@ -93,6 +125,27 @@ impl Stage {
             }
         }
         Err(STORAGE)
+    }
+}
+
+impl Drop for Stage {
+    fn drop(&mut self) {
+        // Leave unexpected content in place. Never follow a swapped staging root.
+        let root = self.dir.path();
+        if !inspect(root).is_ok_and(|m| m.object_id == Some(self.id)) {
+            return;
+        }
+        let native = NativePlatform::default();
+        let known = self.members.get_mut();
+        for (path, (id, folder)) in known.iter().rev() {
+            if let Some(parent) = path.parent() {
+                let expected = known.get(parent).map_or(self.id, |v| v.0);
+                let _ = native.remove_checked(path, expected, *id, *folder);
+            }
+        }
+        if inspect(root).is_ok_and(|m| m.object_id == Some(self.id)) {
+            let _ = fs::remove_dir(root);
+        }
     }
 }
 

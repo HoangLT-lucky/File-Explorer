@@ -13,6 +13,7 @@ pub struct OperationJournal {
 impl OperationJournal {
     pub fn open(dir: &Path) -> Result<Self> {
         std::fs::create_dir_all(dir)?;
+        crate::storage::recovery::regular(&dir.join("operations.lock")).map_err(Error::other)?;
         let lock = std::fs::OpenOptions::new()
             .create(true)
             .truncate(false)
@@ -21,9 +22,10 @@ impl OperationJournal {
             .open(dir.join("operations.lock"))?;
         lock.try_lock()
             .map_err(|_| Error::other("Another process is using the operation journal"))?;
-        let db = Connection::open(dir.join("operations.sqlite3")).map_err(Error::other)?;
+        let db =
+            crate::storage::open_local(&dir.join("operations.sqlite3")).map_err(Error::other)?;
         db.execute_batch(
-            "PRAGMA synchronous=FULL;
+            "PRAGMA trusted_schema=OFF; PRAGMA synchronous=FULL;
         PRAGMA fullfsync=ON;
         CREATE TABLE IF NOT EXISTS events(
           seq INTEGER PRIMARY KEY, operation TEXT NOT NULL, item INTEGER NOT NULL,
@@ -32,6 +34,12 @@ impl OperationJournal {
         CREATE INDEX IF NOT EXISTS by_item ON events(operation,item,seq);",
         )
         .map_err(Error::other)?;
+        let status: String = db
+            .query_row("PRAGMA quick_check", [], |r| r.get(0))
+            .map_err(Error::other)?;
+        if status != "ok" {
+            return Err(Error::other("Journal integrity check failed"));
+        }
         Ok(Self { db, _lock: lock })
     }
     /// Each cleanup transaction contains one file. Keep interrupted attempts visible.
@@ -57,7 +65,7 @@ impl OperationJournal {
             .prepare(
                 "WITH latest AS (
                     SELECT operation,item,min(seq) AS first,max(seq) AS last
-                    FROM events GROUP BY operation,item ORDER BY last DESC LIMIT 256
+                    FROM events GROUP BY operation,item
                 )
                 SELECT l.operation,l.item,last_event.phase,
                     first_event.phase || ' ' || first_event.locations ||
@@ -66,14 +74,16 @@ impl OperationJournal {
                              WHERE e.operation=l.operation AND e.item=l.item AND e.seq>l.first AND locations<>''),'')
                     END
                 FROM latest l JOIN events first_event ON first_event.seq=l.first
-                JOIN events last_event ON last_event.seq=l.last ORDER BY l.last DESC",
+                JOIN events last_event ON last_event.seq=l.last
+                ORDER BY (last_event.phase NOT IN ('completed','skipped','not started')
+                          AND last_event.phase NOT LIKE 'stopped %') DESC,l.last DESC LIMIT 256",
             )
             .map_err(Error::other)?;
         q.query_map([], |r| {
             Ok(format!(
                 "{} #{} · {} {}",
                 r.get::<_, String>(0)?,
-                r.get::<_, i64>(1)? + 1,
+                r.get::<_, i64>(1)?.saturating_add(1),
                 r.get::<_, String>(2)?,
                 r.get::<_, String>(3)?
             ))
@@ -143,7 +153,7 @@ mod tests {
         drop(db);
         let db = OperationJournal::open(dir.path()).unwrap();
         assert_eq!(db.interrupted().unwrap(), 1);
-        assert!(db.recent().unwrap()[1].contains("partial"));
+        assert!(db.recent().unwrap()[0].contains("partial"));
         assert_eq!(std::fs::read(p).unwrap(), b"unverified");
     }
 }

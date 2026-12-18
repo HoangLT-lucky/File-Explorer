@@ -53,6 +53,26 @@ pub trait Native {
     fn directory_link(&self, _kind: fs::FileType) -> bool {
         false
     }
+    /// Adapters can pin the parent across the last identity check and unlink.
+    fn remove_checked(
+        &self,
+        path: &Path,
+        expected_parent: ObjectId,
+        expected: ObjectId,
+        folder: bool,
+    ) -> Result<()> {
+        let dir = parent(path)?;
+        if self.identity(dir, &fs::symlink_metadata(dir)?)? != expected_parent
+            || self.identity(path, &fs::symlink_metadata(path)?)? != expected
+        {
+            return Err(changed());
+        }
+        if folder {
+            fs::remove_dir(path)
+        } else {
+            fs::remove_file(path)
+        }
+    }
     fn create_staging_dir(&self, path: &Path) -> Result<()> {
         fs::create_dir(path)
     }
@@ -377,6 +397,12 @@ impl Plan {
         self.action
     }
     fn resolve(&mut self, decisions: &[Decision]) -> Result<()> {
+        let mut resolved = HashSet::new();
+        if decisions.iter().any(|d| {
+            !resolved.insert(d.index) || self.items.get(d.index).is_none_or(|i| i.prior.is_none())
+        }) {
+            return Err(invalid("Unexpected conflict choice"));
+        }
         let mut reserved: HashSet<_> = self.items.iter().filter_map(|i| i.dest.clone()).collect();
         let mut default = None;
         let sources: Vec<_> = self

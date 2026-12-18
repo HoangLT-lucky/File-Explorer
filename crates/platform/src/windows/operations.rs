@@ -54,6 +54,26 @@ impl Native for WindowsPlatform {
         info.object_id
             .ok_or_else(|| Error::other("File identity unavailable"))
     }
+    fn remove_checked(
+        &self,
+        path: &Path,
+        expected_parent: ObjectId,
+        expected: ObjectId,
+        folder: bool,
+    ) -> Result<()> {
+        let _parent = super::thumbnail::pin_directory(
+            path.parent().ok_or(std::io::ErrorKind::InvalidInput)?,
+            expected_parent,
+        )?;
+        if self.identity(path, &std::fs::symlink_metadata(path)?)? != expected {
+            return Err(std::io::ErrorKind::InvalidData.into());
+        }
+        if folder {
+            std::fs::remove_dir(path)
+        } else {
+            std::fs::remove_file(path)
+        }
+    }
     fn directory_link(&self, kind: std::fs::FileType) -> bool {
         use std::os::windows::fs::FileTypeExt;
         kind.is_symlink_dir()

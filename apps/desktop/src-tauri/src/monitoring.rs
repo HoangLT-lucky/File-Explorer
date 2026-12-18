@@ -98,16 +98,35 @@ impl Registry {
 }
 
 #[derive(Default)]
-pub struct Stop(Arc<AtomicBool>);
+pub struct Stop(Arc<AtomicBool>, Mutex<Vec<std::thread::JoinHandle<()>>>);
 impl Stop {
     pub fn shutdown(&self) {
         self.0.store(true, Ordering::Release);
+    }
+    pub fn join(&self) {
+        let mut threads = self.1.lock().unwrap_or_else(|e| e.into_inner());
+        let deadline = Instant::now() + Duration::from_secs(2);
+        for t in threads.iter() {
+            t.thread().unpark();
+        }
+        for t in threads.drain(..) {
+            while !t.is_finished() && Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            if t.is_finished() {
+                let _ = t.join();
+            } else {
+                tracing::warn!(
+                    event = "monitor.timeout",
+                    "Read-only monitor still waiting for the operating system"
+                );
+            }
+        }
     }
 }
 pub fn start(app: &tauri::App, storage: StorageHandle) -> std::io::Result<()> {
     let stop = Stop::default();
     let done = stop.0.clone();
-    app.manage(stop);
     let handle = app.handle().clone();
     let registry = Arc::new(Registry::default());
     app.manage(registry.clone());
@@ -118,7 +137,7 @@ pub fn start(app: &tauri::App, storage: StorageHandle) -> std::io::Result<()> {
     let volume_handle = app.handle().clone();
     let smoke = app.state::<crate::RuntimeState>().smoke;
     let probe = smoke && std::env::var_os("EXPLORER_MOUNT_PROBE").is_some();
-    std::thread::Builder::new()
+    let volume = std::thread::Builder::new()
         .name("volume-monitor".into())
         .spawn(move || {
             let subscription = explorer_platform::monitoring::subscribe_volumes();
@@ -154,7 +173,7 @@ pub fn start(app: &tauri::App, storage: StorageHandle) -> std::io::Result<()> {
                 std::thread::park_timeout(Duration::from_secs(2));
             }
         })?;
-    std::thread::Builder::new()
+    let filesystem = std::thread::Builder::new()
         .name("filesystem-monitor".into())
         .spawn(move || {
             let mut retry = false;
@@ -203,6 +222,11 @@ pub fn start(app: &tauri::App, storage: StorageHandle) -> std::io::Result<()> {
                 std::thread::sleep(Duration::from_millis(50));
             }
         })?;
+    stop.1
+        .lock()
+        .expect("new monitor")
+        .extend([filesystem, volume]);
+    app.manage(stop);
     Ok(())
 }
 

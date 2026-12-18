@@ -1,5 +1,7 @@
 # Development roadmap and acceptance criteria
 
+> [Phase 23](PHASE23_VALIDATION.md) · Windows runtime, physical drive failure, native consent, dependency warnings and distribution checks remain open. Release qualification is pending.
+
 > [Phase 22](PHASE22_VALIDATION.md) adds native desktop integration. Windows 11 runtime and distribution qualification remain open.
 
 > [Phase 21](PHASE21_VALIDATION.md) adds mounted and OS-managed storage. Live provider and device qualification remains open.

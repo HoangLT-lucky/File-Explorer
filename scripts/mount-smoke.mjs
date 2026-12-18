@@ -60,6 +60,28 @@ try {
   if (!attached || !result.split('\n').some((line) => line.trimEnd().endsWith(mount)))
     throw Error('Unexpected image mount point');
   const arrival = await waitFor((f) => f.event === 'volume.probe' && f.added && f.hints);
+  if (process.argv.includes('--disk-full')) {
+    execFileSync(
+      'cargo',
+      [
+        'test',
+        '--locked',
+        '--offline',
+        '-p',
+        'explorer-platform',
+        '--test',
+        'operations',
+        'disposable_full_volume',
+        '--',
+        '--ignored',
+        '--exact',
+      ],
+      {
+        env: { ...environment(), EXPLORER_TEST_SMALL_MOUNT: mount },
+        stdio: 'inherit',
+      },
+    );
+  }
   disk('detach', attached);
   attached = undefined;
   const removal = await waitFor(
