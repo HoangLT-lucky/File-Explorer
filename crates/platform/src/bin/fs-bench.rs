@@ -176,7 +176,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let smoke = args.iter().any(|s| s == "--smoke");
     let warm = if quick || smoke { 3 } else { 30 };
     let fixture = fixtures::Fixture::new(&std::env::temp_dir())?;
-    let sizes: &[usize] = if smoke {
+    let sizes: &[usize] = if args.iter().any(|s| s == "--large") {
+        &[110_000]
+    } else if smoke {
         &[100, 1000]
     } else {
         &[100, 1000, 10000, 100000]

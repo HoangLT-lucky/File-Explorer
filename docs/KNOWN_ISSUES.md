@@ -1,5 +1,7 @@
 # Architectural risks, limitations and decision gates
 
+> [Phase 24](PHASE24_VALIDATION.md) · Refresh or rebuild existing folder indexes before indexed queries. Direct search remains available. Reopening folders still rescans them. Dense thumbnail scrolling, background CPU, long-running retention and native Windows measurements remain open.
+
 > [Phase 23](PHASE23_VALIDATION.md) · Final pathname races, OS calls that outlive cancellation, limited backup history, historical journal warnings, Windows and physical-device testing, four dependency warnings and signed distribution remain open.
 
 > [Phase 22](PHASE22_VALIDATION.md) relies on external handlers and final path dispatch. Third-party preview behavior, Windows 11 runtime, live UNC shares, managed privacy policies and physical hot-plug still need qualification. Native file drag transfers remain deferred.

@@ -173,7 +173,10 @@ export class ShellController {
       }
       if (workspace.tabs[workspace.activeTab] === 'Volumes') void this.refreshVolumes();
       const status = await gateway.getStatus();
-      if (status.profile === 'smoke') {
+      if (status.profile === 'perf-launch' || status.profile === 'perf-audit') {
+        const { measureDesktop } = await import('../diagnostics/performance');
+        await measureDesktop(workspace.tabs[0]!, status.profile === 'perf-audit', this);
+      } else if (status.profile === 'smoke') {
         const { probeShell } = await import('./probe');
         await gateway.announceReady(await probeShell(this));
       } else {
@@ -494,11 +497,25 @@ export class ShellController {
     if (!p.history[cursor]) return;
     this.updatePane(this.active.id, 0, { ...p, cursor });
   }
+  private jobSequence = '0';
   async poll() {
     if (this.state.phase !== 'ready') return;
     try {
-      const status = await gateway.taskStatus();
-      this.update({ jobs: status.jobs });
+      const cursor = this.jobSequence;
+      const status = await gateway.taskStatus(cursor);
+      // A control action may have polled while the timer request was in flight.
+      if (cursor !== this.jobSequence || this.state.phase !== 'ready') return;
+      this.jobSequence = status.latestSequence;
+      if (status.resyncRequired) {
+        if (status.jobs.length || this.state.jobs.length) this.update({ jobs: status.jobs });
+      } else if (status.events.length) {
+        const jobs = new Map(this.state.jobs.map((job) => [job.id, job]));
+        for (const { job, removed } of status.events) {
+          if (removed) jobs.delete(job.id);
+          else jobs.set(job.id, job);
+        }
+        this.update({ jobs: [...jobs.values()] });
+      }
     } catch {
       this.notify('Background task status is unavailable.');
     }

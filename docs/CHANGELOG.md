@@ -1,5 +1,7 @@
 # Change log
 
+> [Phase 24](PHASE24_VALIDATION.md) · 2026-12-18 · Removed unconditional navigation delay and discarded scan copies, revised snapshot accounting, reused row labels and applied job deltas. Filename indexes use verified trigrams. Refresh existing folder indexes to adopt the new format.
+
 > [Phase 23](PHASE23_VALIDATION.md) · 2026-12-18 · Added verified shutdown snapshots, non-overwriting recovery, restart and journal notices, stronger mutation checks and native consent, archive and decoder validation, search repair, dependency patches and a license inventory.
 
 > [Phase 22](PHASE22_VALIDATION.md) · 2026-12-15 · Added system actions, native menus and file shortcuts, Quick Look, Explorer preview handoff, Windows Search, drive notifications and long-path support. Separated recoverable removal from permanent deletion, added Shell receipt checks and blocked external drops.

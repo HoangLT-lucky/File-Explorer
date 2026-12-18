@@ -12,7 +12,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 const UNAVAILABLE: &str =
     "No compatible index for this folder and policy. Build or refresh the index.";
 const STORAGE: &str = "Cannot write the search catalog. Check storage and permissions.";
@@ -36,6 +36,25 @@ fn digest(bytes: &[u8]) -> String {
     }
     out
 }
+// Tantivy may retire segment files between read_dir and metadata. Retry a
+// complete pass after a short delay, never treating missing bytes as zero.
+fn measure_catalog(mut scan: impl FnMut() -> std::io::Result<u64>) -> Result<u64> {
+    for delay in [2, 8] {
+        match scan() {
+            Ok(n) => return Ok(n),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                tracing::debug!(
+                    event = "search.budget_retry",
+                    delay,
+                    "Catalog changed during quota scan"
+                );
+                std::thread::sleep(std::time::Duration::from_millis(delay));
+            }
+            Err(_) => return Err(STORAGE),
+        }
+    }
+    scan().map_err(|_| STORAGE)
+}
 fn budget(dir: &Path) -> Result<()> {
     fn bytes(path: &Path, depth: u8) -> std::io::Result<u64> {
         let mut total = 0;
@@ -50,7 +69,7 @@ fn budget(dir: &Path) -> Result<()> {
         Ok(total)
     }
     if fs4::available_space(dir).map_err(|_| STORAGE)? < GIB
-        || bytes(dir, 2).map_err(|_| STORAGE)? >= 8 * GIB
+        || measure_catalog(|| bytes(dir, 2))? >= 8 * GIB
     {
         return Err(LIMIT);
     }
@@ -378,6 +397,33 @@ impl Update<'_> {
 mod tests {
     use super::*;
     use explorer_application::search::Query;
+
+    #[test]
+    fn quota_scan_retries_disappearing_segments_but_fails_closed() {
+        use std::io::ErrorKind;
+        let mut attempts = 0;
+        let result = measure_catalog(|| {
+            attempts += 1;
+            if attempts == 1 {
+                Err(ErrorKind::NotFound.into())
+            } else {
+                Ok(8 * GIB)
+            }
+        });
+        assert_eq!(result, Ok(8 * GIB));
+        assert_eq!(attempts, 2);
+        for (kind, expected) in [(ErrorKind::NotFound, 3), (ErrorKind::PermissionDenied, 1)] {
+            attempts = 0;
+            assert_eq!(
+                measure_catalog(|| {
+                    attempts += 1;
+                    Err(kind.into())
+                }),
+                Err(STORAGE)
+            );
+            assert_eq!(attempts, expected);
+        }
+    }
 
     #[test]
     fn parity_replay_removal_and_recovery() {

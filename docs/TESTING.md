@@ -1,5 +1,7 @@
 # Testing strategy and validation workflow
 
+> [Phase 24](PHASE24_VALIDATION.md) · Use the release smoke benchmark on a quiet Mac, the two-million-record catalog test, the large filesystem fixture and the independent Playwright profile. See the report for reproduction commands, measured scope and caveats.
+
 > [Phase 23](PHASE23_VALIDATION.md) · Run the four-launch session smoke test, macOS sandbox and isolated full-volume probes, locked workspace tests and recovery browser fixtures. The report lists commands, platform coverage and remaining checks.
 
 > [Phase 22](PHASE22_VALIDATION.md) adds native item, path and keyboard tests, disposable macOS disk image validation and Windows 11 CI checks. Run `pnpm native:validate` on an interactive macOS or Windows 11 client and `pnpm test:e2e -g "Windows actions|macOS actions|external drops"` for the renderer fixtures.

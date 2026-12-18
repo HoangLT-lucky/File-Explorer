@@ -103,14 +103,19 @@ export class PageCache {
   pages = new Map<number, BrowsePage['entries']>();
   put(offset: number, entries: BrowsePage['entries']) {
     // Native byte budgets may return fewer than 256 rows; responses may also span buckets.
-    entries.forEach((entry, relative) => {
+    let relative = 0;
+    while (relative < entries.length) {
       const index = offset + relative;
       const bucket = Math.floor(index / PAGE_SIZE) * PAGE_SIZE;
       const values = this.pages.get(bucket) ?? [];
-      values[index % PAGE_SIZE] = entry;
+      const end = Math.min(entries.length, bucket + PAGE_SIZE - offset);
+      while (relative < end) {
+        values[offset + relative - bucket] = entries[relative]!;
+        relative++;
+      }
       this.pages.delete(bucket);
       this.pages.set(bucket, values);
-    });
+    }
     while (this.pages.size > CACHE_PAGES) this.pages.delete(this.pages.keys().next().value!);
   }
   get(index: number) {

@@ -31,10 +31,11 @@ fn row(i: u64) -> Entry {
     }
 }
 fn main() {
+    explorer_infrastructure::logging::init("debug").unwrap();
     let n: u64 = std::env::args()
         .nth(1)
         .map_or(100_000, |a| a.parse().unwrap());
-    assert!(matches!(n, 100_000 | 1_000_000 | 10_000_000));
+    assert!(matches!(n, 100_000 | 1_000_000 | 2_000_000 | 10_000_000));
     let dir = tempfile::tempdir_in("target").unwrap();
     let full = std::env::args().any(|a| a == "--catalog");
     let catalog = Catalog::new(dir.path(), b"fixture", b"v1");
@@ -94,12 +95,14 @@ fn main() {
         "ext:raf",
         "type:image size:>100MB rating:>=4",
         "name:holiday",
+        "name:00001234",
+        "name:no-such-file",
         "fuzzy:holidy",
         "camera:Sony modified:last30days",
         "content:schedule",
     ] {
         let mut times = Vec::new();
-        for _ in 0..7 {
+        for rep in 0..35 {
             let start = Instant::now();
             let q = Query::parse(text, NOW).unwrap();
             let mut count = 0;
@@ -119,14 +122,26 @@ fn main() {
                 })
                 .unwrap();
             let ms = start.elapsed().as_secs_f64() * 1000.;
-            assert_eq!(count, 50);
+            assert_eq!(
+                count,
+                match text {
+                    "name:00001234" => 1,
+                    "name:no-such-file" => 0,
+                    _ => 50,
+                }
+            );
+            if rep < 5 {
+                continue;
+            }
             samples.push(ms);
             times.push(ms);
         }
         times.sort_by(f64::total_cmp);
-        queries.push(serde_json::json!({"q":text,"median_ms":times[3]}));
+        queries.push(serde_json::json!({"q":text,"median_ms":(times[14]+times[15])/2.,"p95_ms":times[28],"max_ms":times[29]}));
     }
     samples.sort_by(f64::total_cmp);
+    let half = samples.len() / 2;
+    let p95 = (samples.len() * 95).div_ceil(100) - 1;
     let start = Instant::now();
     let mut e = row(0);
     let updated;
@@ -158,6 +173,6 @@ fn main() {
     println!(
         "{}",
         serde_json::json!({"catalog":full,"entries":n,"index_seconds":elapsed,"index_bytes":bytes,
-        "update_ms":start.elapsed().as_secs_f64()*1000.,"median_ms":(samples[20]+samples[21])/2.,"p95_ms":samples[39],"queries":queries})
+        "update_ms":start.elapsed().as_secs_f64()*1000.,"median_ms":(samples[half-1]+samples[half])/2.,"p95_ms":samples[p95],"queries":queries})
     );
 }

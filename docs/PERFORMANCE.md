@@ -1,5 +1,7 @@
 # Performance requirements and measurement plan
 
+> [Phase 24](PHASE24_VALIDATION.md) · The report separates app launch, native folder navigation, cached pages, browser scripting, disk workloads and indexed queries. Its reference machine and raw samples apply only to this run.
+
 > [Phase 23](PHASE23_VALIDATION.md) · Release samples measured 155 ms to extract a 32 MiB ZIP with 512 files and 344 ms to reconcile a 100,000-entry search catalog with one change. Full checksums run during refresh. Measure shutdown backup latency on large profiles before release.
 
 > [Phase 22](PHASE22_VALIDATION.md) limits shell requests to three active workers. System icons load on demand. Windows index pages contain up to 64 items, deep breadcrumb lists show at most 32 entries and volume callbacks wake a single monitor.

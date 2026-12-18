@@ -481,3 +481,34 @@ fn disposable_full_volume() {
     assert_eq!(fs::read(from).unwrap(), bytes);
     assert!(!to.exists());
 }
+
+#[test]
+#[ignore = "release throughput on a disposable local volume"]
+fn transfer_benchmark() {
+    use std::io::Write;
+    let f = Fixture::new();
+    let mut source = fs::File::create_new(f.p("source")).unwrap();
+    let block: Vec<_> = (0..1_u32 << 20)
+        .map(|n| n.wrapping_mul(2654435761).to_be_bytes()[0])
+        .collect();
+    for _ in 0..64 {
+        source.write_all(&block).unwrap();
+    }
+    source.sync_all().unwrap();
+    drop(source);
+    for i in 0..3 {
+        let dest = format!("copy-{i}");
+        let plan = f.plan(Action::Copy, &[("source", &dest)]).unwrap();
+        let start = Instant::now();
+        f.run(plan).unwrap();
+        let seconds = start.elapsed().as_secs_f64();
+        assert_eq!(
+            fs::read(f.p(&dest)).unwrap(),
+            fs::read(f.p("source")).unwrap()
+        );
+        println!(
+            "{{\"mib\":64,\"seconds\":{seconds},\"mib_s\":{}}}",
+            64.0 / seconds
+        );
+    }
+}

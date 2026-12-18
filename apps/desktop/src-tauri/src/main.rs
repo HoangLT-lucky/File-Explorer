@@ -81,14 +81,43 @@ struct ThumbnailScrollProbe {
     items: usize,
 }
 
+#[derive(serde::Deserialize, Debug)]
+enum Measurement {
+    Status,
+    Page,
+    Browse,
+    Cancel,
+    Thumbnail,
+    Switch,
+    Navigation,
+    Cached,
+    Scroll,
+    Failed,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PerformanceProbe {
+    metric: Measurement,
+    micros: [u32; 30],
+}
+
 #[tauri::command]
 fn frontend_ready(
     window: WebviewWindow,
     state: State<'_, RuntimeState>,
     request: FoundationRequest,
     thumbnail_scroll: Option<ThumbnailScrollProbe>,
+    performance: Option<PerformanceProbe>,
 ) -> Result<Option<RecoveryReport>, ApiError> {
     validate_request(window.label(), request.version, &request.request_id).map_err(api_error)?;
+    if let Some(sample) = performance {
+        if !state.smoke || window.label() != "main" || state.profile != "perf-audit" {
+            return Err(api_error(AppError::Forbidden));
+        }
+        tracing::info!(event="performance.sample", metric=?sample.metric, micros=?sample.micros, "Isolated desktop measurement");
+        return Ok(None);
+    }
     if let Some(metrics) = thumbnail_scroll {
         if !state.smoke
             || state.smoke_scroll_directory.is_none()
@@ -164,6 +193,13 @@ fn run() -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
     )?;
     let shutdown_jobs = jobs.clone();
     let join_jobs = jobs.clone();
+    let mut context = tauri::generate_context!();
+    if smoke && std::env::var_os("EXPLORER_PERF").is_some() {
+        // Keep benchmark history and preferences out of the user's WebView.
+        for window in &mut context.config_mut().app.windows {
+            window.incognito = true;
+        }
+    }
     let app = tauri::Builder::default()
         .plugin(tauri::plugin::Builder::<tauri::Wry>::new("local-navigation").on_navigation(|_,url| local_page(url)).build())
         .register_uri_scheme_protocol("thumbnail", |ctx, request| {
@@ -193,7 +229,11 @@ fn run() -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
             quitting: AtomicBool::new(false),
             service: FoundationService::new(limits),
             profile: if smoke {
-                "smoke".into()
+                match std::env::var("EXPLORER_PERF").as_deref() {
+                    Ok("launch") => "perf-launch",
+                    Ok("audit") => "perf-audit",
+                    _ => "smoke",
+                }.into()
             } else {
                 config.profile
             },
@@ -374,7 +414,7 @@ fn run() -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
             }
             Ok(())
         })
-        .build(tauri::generate_context!())?;
+        .build(context)?;
     let runtime = app.handle().clone();
     let code = app.run_return(move |handle, event| {
         if let tauri::RunEvent::ExitRequested { api, code, .. } = &event {

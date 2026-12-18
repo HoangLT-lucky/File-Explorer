@@ -1,5 +1,7 @@
 # File Explorer
 
+> [Phase 24 performance audit](docs/PHASE24_VALIDATION.md) · After upgrading, refresh existing folder indexes to use the new filename search format. Direct search remains available.
+
 > After an unexpected exit, check **File operations → Operation journal** before retrying a transfer. [Phase 23 recovery guide and security review](docs/PHASE23_VALIDATION.md) covers backup restoration, diagnostic notices and outstanding release checks.
 
 > Select a resident file in Explorer and choose **System actions** for Finder or Explorer, the default app, native preview options and permissions. See the [Phase 22 shortcut guide and test record](docs/PHASE22_VALIDATION.md) for platform differences and the `pnpm native:validate` desktop checks.

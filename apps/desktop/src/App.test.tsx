@@ -127,3 +127,44 @@ it('reorders shell tabs without losing the active tab or its history', () => {
   expect(controller.state.workspace.tabs).toEqual(['Home', 'Documents']);
   controller.dispose();
 });
+
+it('applies task deltas, ignores unchanged polls and replaces jobs after a cursor gap', async () => {
+  const shell = new ShellController();
+  shell.state.phase = 'ready';
+  const job = {
+    id: '1',
+    completed: '0',
+    attempt: 1,
+    kind: 'DirectoryScan',
+    priority: 'Interactive',
+    pauseSupported: false,
+    state: 'Running',
+  } as const;
+  const full = { jobs: [job], events: [], version: 1, latestSequence: '4', resyncRequired: true };
+  const poll = vi.mocked(gateway.taskStatus);
+  poll
+    .mockResolvedValueOnce(full)
+    .mockResolvedValueOnce({ ...full, jobs: [], resyncRequired: false })
+    .mockResolvedValueOnce({
+      ...full,
+      jobs: [],
+      resyncRequired: false,
+      latestSequence: '6',
+      events: [
+        { sequence: '5', job: { ...job, id: '2' }, removed: false },
+        { sequence: '6', job, removed: true },
+      ],
+    })
+    .mockResolvedValueOnce({ ...full, jobs: [], latestSequence: '2000' });
+  await shell.poll();
+  expect(poll).toHaveBeenLastCalledWith('0');
+  const saved = shell.state;
+  await shell.poll();
+  expect(poll).toHaveBeenLastCalledWith('4');
+  expect(shell.state).toBe(saved);
+  await shell.poll();
+  expect(shell.state.jobs.map((item) => item.id)).toEqual(['2']);
+  await shell.poll();
+  expect(poll).toHaveBeenLastCalledWith('6');
+  expect(shell.state.jobs).toEqual([]);
+});

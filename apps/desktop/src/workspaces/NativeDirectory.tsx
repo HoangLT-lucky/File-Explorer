@@ -116,7 +116,7 @@ export function NativeDirectory({
   }));
   const downloadDialog = useRef<HTMLDialogElement>(null);
   const [page, setPage] = useState<BrowsePage>();
-  const [cache, setCache] = useState(new PageCache());
+  const [cache, setCache] = useState(() => new PageCache());
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(true);
@@ -255,48 +255,51 @@ export function NativeDirectory({
     let snapshot: string | undefined;
     const abort = new AbortController();
     controller.current = abort;
-    const timer = setTimeout(() => {
-      if (abort.signal.aborted || id !== generation.current) return;
-      setSignal(abort.signal);
-      setBusy(true);
-      setError('');
-      setPage(undefined);
-      if (!firstLoad.current) {
-        setSelection(emptySelection());
-        if (!live) setScroll(0);
-      }
-      firstLoad.current = false;
-      void client
-        .browseDirectory({ ...options, snapshot: null, offset: 0 }, abort.signal)
-        .then((result) => {
-          snapshot = result.snapshot;
-          if (id !== generation.current || abort.signal.aborted) {
-            void client.releaseDirectory(result.snapshot).catch(() => {});
-            return;
-          }
-          const next = new PageCache();
-          next.put(0, result.entries);
-          setCache(next);
-          setPage(result);
-          setBusy(false);
-          if (!addressDirty.current) setAddress(result.location);
-          onRoot(result.path);
-          onLocation?.(result.location);
-          const resolved = { label: result.location, path: result.path };
-          setRecent((old) =>
-            [
-              resolved,
-              ...old.filter((v) => JSON.stringify(v.path) !== JSON.stringify(result.path)),
-            ].slice(0, 30),
-          );
-        })
-        .catch((reason: unknown) => {
-          if (id === generation.current && !abort.signal.aborted) {
-            setError(errorMessage(reason));
+    const timer = setTimeout(
+      () => {
+        if (abort.signal.aborted || id !== generation.current) return;
+        setSignal(abort.signal);
+        setBusy(true);
+        setError('');
+        setPage(undefined);
+        if (!firstLoad.current) {
+          setSelection(emptySelection());
+          if (!live) setScroll(0);
+        }
+        firstLoad.current = false;
+        void client
+          .browseDirectory({ ...options, snapshot: null, offset: 0 }, abort.signal)
+          .then((result) => {
+            snapshot = result.snapshot;
+            if (id !== generation.current || abort.signal.aborted) {
+              void client.releaseDirectory(result.snapshot).catch(() => {});
+              return;
+            }
+            const next = new PageCache();
+            next.put(0, result.entries);
+            setCache(next);
+            setPage(result);
             setBusy(false);
-          }
-        });
-    }, 100);
+            if (!addressDirty.current) setAddress(result.location);
+            onRoot(result.path);
+            onLocation?.(result.location);
+            const resolved = { label: result.location, path: result.path };
+            setRecent((old) =>
+              [
+                resolved,
+                ...old.filter((v) => JSON.stringify(v.path) !== JSON.stringify(result.path)),
+              ].slice(0, 30),
+            );
+          })
+          .catch((reason: unknown) => {
+            if (id === generation.current && !abort.signal.aborted) {
+              setError(errorMessage(reason));
+              setBusy(false);
+            }
+          });
+      },
+      options.query ? 100 : 0,
+    );
     return () => {
       clearTimeout(timer);
       abort.abort();
@@ -444,54 +447,10 @@ export function NativeDirectory({
       end: (page?.total ?? 0) - 1,
       toggles: new Set(),
     });
-  const file = (i: number): FileItem => {
-    const e = cache.get(i);
-    if (!e)
-      return {
-        id: i,
-        name: 'Loading…',
-        kind: '',
-        bytes: 0,
-        size: '',
-        modified: '',
-        icon: 'document',
-      };
-    const extension =
-      e.kind === 'Directory' ? '' : e.name.lastIndexOf('.') > 0 ? e.name.split('.').at(-1)! : '';
-    const date = (t: number | null | undefined) =>
-      t == null || !(Math.abs(t) <= 8.64e12) ? 'Unknown' : fileDateFormatter.format(t * 1000);
-    return {
-      id: i,
-      ...(availabilityLabel(e) ? { tag: availabilityLabel(e) } : {}),
-      ...(page && e.kind === 'File' && isResident(e) && page.provider?.preview !== false
-        ? { thumbnailSnapshot: page.snapshot }
-        : {}),
-      name: preferences.extensions || !extension ? e.name : e.name.slice(0, -extension.length - 1),
-      kind: availabilityLabel(e) || e.kind,
-      bytes: Number(e.bytes ?? 0),
-      size: formatBytes(e.bytes),
-      modified: date(e.modified),
-      created: date(e.created),
-      extension,
-      permissions:
-        page?.provider?.write === false
-          ? 'Read only'
-          : e.readOnly == null
-            ? 'Unknown'
-            : e.readOnly
-              ? 'Read only'
-              : 'Read-only flag clear',
-      icon:
-        e.kind === 'Directory'
-          ? 'folder'
-          : /^(jpe?g|png|heic|webp)$/i.test(extension)
-            ? 'image'
-            : 'document',
-      ...(preferences.group
-        ? { group: preferences.group === 'kind' ? e.kind : extension || 'No extension' }
-        : {}),
-    };
-  };
+  const file = useMemo(
+    () => createFileReader(cache, page, preferences),
+    [cache, page, preferences],
+  );
   const open = (item: FileItem) => {
     const e = cache.get(item.id);
     if (e?.kind === 'Directory' && isResident(e))
@@ -970,4 +929,65 @@ export function NativeDirectory({
       </footer>
     </section>
   );
+}
+
+function createFileReader(
+  cache: PageCache,
+  page: BrowsePage | undefined,
+  preferences: FolderPreferences,
+) {
+  // Entries are immutable within a snapshot. Evict formatted labels with their page.
+  const items = new WeakMap<NativeEntry, FileItem>();
+  return (i: number): FileItem => {
+    const e = cache.get(i);
+    if (!e)
+      return {
+        id: i,
+        name: 'Loading…',
+        kind: '',
+        bytes: 0,
+        size: '',
+        modified: '',
+        icon: 'document',
+      };
+    const cached = items.get(e);
+    if (cached?.id === i) return cached;
+    const extension =
+      e.kind === 'Directory' ? '' : e.name.lastIndexOf('.') > 0 ? e.name.split('.').at(-1)! : '';
+    const date = (t: number | null | undefined) =>
+      t == null || !(Math.abs(t) <= 8.64e12) ? 'Unknown' : fileDateFormatter.format(t * 1000);
+    const item: FileItem = {
+      id: i,
+      ...(availabilityLabel(e) ? { tag: availabilityLabel(e) } : {}),
+      ...(page && e.kind === 'File' && isResident(e) && page.provider?.preview !== false
+        ? { thumbnailSnapshot: page.snapshot }
+        : {}),
+      name: preferences.extensions || !extension ? e.name : e.name.slice(0, -extension.length - 1),
+      kind: availabilityLabel(e) || e.kind,
+      bytes: Number(e.bytes ?? 0),
+      size: formatBytes(e.bytes),
+      modified: date(e.modified),
+      created: date(e.created),
+      extension,
+      permissions:
+        page?.provider?.write === false
+          ? 'Read only'
+          : e.readOnly == null
+            ? 'Unknown'
+            : e.readOnly
+              ? 'Read only'
+              : 'Read-only flag clear',
+      icon:
+        e.kind === 'Directory'
+          ? 'folder'
+          : /^(jpe?g|png|heic|webp)$/i.test(extension)
+            ? 'image'
+            : 'document',
+      ...(preferences.group
+        ? { group: preferences.group === 'kind' ? e.kind : extension || 'No extension' }
+        : {}),
+    };
+    items.set(e, item);
+    return item;
+  };
 }

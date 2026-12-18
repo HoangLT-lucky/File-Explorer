@@ -1,5 +1,7 @@
 # Development roadmap and acceptance criteria
 
+> [Phase 24](PHASE24_VALIDATION.md) · Performance changes and macOS measurements are available. Native Windows, long-duration memory, large photo workloads and slower providers still need qualification.
+
 > [Phase 23](PHASE23_VALIDATION.md) · Windows runtime, physical drive failure, native consent, dependency warnings and distribution checks remain open. Release qualification is pending.
 
 > [Phase 22](PHASE22_VALIDATION.md) adds native desktop integration. Windows 11 runtime and distribution qualification remain open.

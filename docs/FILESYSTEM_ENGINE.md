@@ -1,5 +1,7 @@
 # Filesystem engine
 
+> [Phase 24](PHASE24_VALIDATION.md) · Desktop browsing uses start_snapshot with a shared cancellation signal. Only start emits provisional batches. Both modes publish after sorting and identity checks. The reservation counts two rows, both name buffers, key capacity and 128 extra bytes per entry under the existing global cap.
+
 Phase 03 provides a non-recursive Rust directory engine, native adapters, deterministic mock providers, synthetic fixtures and a reproducible benchmark executable. See [ADR 0010](adr/0010-bounded-filesystem-snapshots.md) and [validation evidence](PHASE03_VALIDATION.md).
 
 ```mermaid

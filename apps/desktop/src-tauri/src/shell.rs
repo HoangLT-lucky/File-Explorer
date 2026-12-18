@@ -34,7 +34,18 @@ pub async fn shell_restore(
         .map_err(|_| super::api_error(AppError::Internal))?
         .map_err(|_| super::api_error(AppError::Internal))?;
     let sessions = decode_sessions(json);
-    let state = sessions.get(window.label()).cloned().unwrap_or_default();
+    let mut state = sessions.get(window.label()).cloned().unwrap_or_default();
+    let runtime = window.state::<super::RuntimeState>();
+    if runtime.smoke && primary && runtime.profile.starts_with("perf-") {
+        let root = runtime
+            .smoke_scroll_directory
+            .clone()
+            .ok_or_else(|| super::api_error(AppError::InvalidRequest))?;
+        state = ShellState {
+            tabs: vec![root],
+            ..Default::default()
+        };
+    }
     tracing::info!(
         event = "session.restored",
         tabs = state.tabs.len(),

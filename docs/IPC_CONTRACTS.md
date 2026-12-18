@@ -1,5 +1,7 @@
 # Typed IPC contracts
 
+> [Phase 24](PHASE24_VALIDATION.md) · The optional frontend_ready performance payload is accepted only for the main smoke window in perf-audit mode. It carries a fixed metric enum and 30 unsigned microsecond values. It returns null without changing readiness. Normal handshakes, permissions and command names are unchanged. Task polling now supplies the last applied sequence.
+
 > [Phase 23](PHASE23_VALIDATION.md) · The existing frontend_ready handshake returns null for secondary windows or an optional main-window recovery object with boolean unclean and restoredBackup, numeric cacheRepairs and nullable interrupted count. A null count means the journal could not be checked. file_operation failures use ApiError. No new command or grant was added.
 
 > [Phase 22](PHASE22_VALIDATION.md) adds local-window command `native_item`. The strict request carries `version`, `requestId`, `snapshot`, `index`, `entryId` and `action`. The `describe` result gives viewer, preview and canOpen flags, readOnly and nullable association, permissions and owner. The `icon` result is binary PNG up to 4 MiB. The `open`, `preview` and `reveal` actions return null on accepted dispatch. Failures use ApiError. No path, executable or arguments are accepted. Browse entry kinds now include Application and Package. Native menu IDs go to the focused window. Volume events contain no paths. When present, `BrowsePage.provider` reports `trash` for recoverable removal and `delete` for permanent deletion. The host rechecks the relevant capability before planning.

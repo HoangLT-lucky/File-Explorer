@@ -269,7 +269,7 @@ pub async fn browse_directory(
                 return Err(super::api_error(AppError::Cancelled));
             }
             let scan = engine
-                .start(
+                .start_snapshot(
                     root.clone(),
                     DirectoryOptions {
                         sort,
@@ -281,15 +281,19 @@ pub async fn browse_directory(
                         name_contains: (!request.query.is_empty()).then_some(request.query),
                         ..Default::default()
                     },
+                    token.clone(),
                 )
                 .map_err(|_| super::api_error(AppError::Busy))?;
             let deadline = Instant::now() + Duration::from_secs(30);
             loop {
-                let _ = scan.recv_timeout(Duration::from_millis(50));
+                let _ = scan.recv_timeout(Duration::from_millis(10));
                 if let Some(result) = scan.completion() {
                     let summary = result.map_err(failure)?;
-                    if summary.root_metadata.object_id != identity || token.load(Ordering::Acquire)
-                    {
+                    if token.load(Ordering::Acquire) {
+                        engine.release(scan.id);
+                        return Err(super::api_error(AppError::Cancelled));
+                    }
+                    if summary.root_metadata.object_id != identity {
                         engine.release(scan.id);
                         return Err(failure(PlatformError::new(
                             PlatformErrorKind::Unavailable,
@@ -300,6 +304,8 @@ pub async fn browse_directory(
                 }
                 if token.load(Ordering::Acquire) || Instant::now() > deadline {
                     scan.cancel();
+                    // Publication may have raced the preceding completion check.
+                    engine.release(scan.id);
                     return Err(super::api_error(AppError::Cancelled));
                 }
             }

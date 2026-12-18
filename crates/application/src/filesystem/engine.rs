@@ -5,7 +5,7 @@ use std::{
     collections::{HashMap, VecDeque},
     sync::{
         Arc, Condvar, Mutex,
-        atomic::{AtomicU64, AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
         mpsc::{self, Receiver, SyncSender, TrySendError},
     },
     thread,
@@ -98,11 +98,16 @@ impl Drop for ScanHandle {
         self.token.cancel();
     }
 }
+enum Delivery {
+    Stream,
+    Snapshot { cancelled: Arc<AtomicBool> },
+}
 struct Job {
     id: u64,
     root: NativePath,
     options: DirectoryOptions,
     sender: SyncSender<Vec<DirectoryEntry>>,
+    delivery: Delivery,
     token: CancellationToken,
     completion: Arc<Mutex<Option<PlatformResult<SnapshotSummary>>>>,
     manager_token: Option<CancellationToken>,
@@ -241,6 +246,24 @@ impl FilesystemEngine {
     }
     /// Admission only: native I/O begins exclusively on dedicated workers.
     pub fn start(&self, root: NativePath, options: DirectoryOptions) -> PlatformResult<ScanHandle> {
+        self.enqueue(root, options, Delivery::Stream)
+    }
+    /// For consumers that only use the final sorted snapshot. The channel closes on
+    /// completion as usual, without duplicating rows into discarded preview batches.
+    pub fn start_snapshot(
+        &self,
+        root: NativePath,
+        options: DirectoryOptions,
+        cancelled: Arc<AtomicBool>,
+    ) -> PlatformResult<ScanHandle> {
+        self.enqueue(root, options, Delivery::Snapshot { cancelled })
+    }
+    fn enqueue(
+        &self,
+        root: NativePath,
+        options: DirectoryOptions,
+        delivery: Delivery,
+    ) -> PlatformResult<ScanHandle> {
         options.validate()?;
         if path_bytes(&root) > 65536 {
             return Err(error(PlatformErrorKind::LimitExceeded, "root"));
@@ -269,6 +292,7 @@ impl FilesystemEngine {
             root,
             options,
             sender,
+            delivery,
             token: token.clone(),
             completion: completion.clone(),
             manager_token: None,
@@ -369,7 +393,7 @@ impl FilesystemEngine {
         if cursor.offset > data.rows.len() {
             return Err(error(PlatformErrorKind::InvalidPath, "cursor"));
         }
-        let mut entries = Vec::new();
+        let mut entries = Vec::with_capacity(limit.min(data.rows.len() - cursor.offset));
         let mut bytes = 0;
         for row in data.rows.iter().skip(cursor.offset).take(limit) {
             let size = entry_cost(&row.entry);
@@ -391,13 +415,15 @@ impl FilesystemEngine {
         })
     }
     pub fn release(&self, id: u64) -> bool {
-        self.shared
+        // Destruction of a six-figure snapshot must not hold up other pages.
+        let retired = self
+            .shared
             .state
             .lock()
             .expect("engine lock")
             .snapshots
-            .remove(&id)
-            .is_some()
+            .remove(&id);
+        retired.is_some()
     }
     pub fn stats(&self) -> EngineStats {
         let mut state = self.shared.state.lock().expect("engine lock");
@@ -485,6 +511,7 @@ fn execute(shared: &Shared, provider: &dyn FilesystemProvider, job: &Job) {
 
 fn check_cancel(job: &Job) -> PlatformResult<()> {
     if job.token.is_cancelled()
+        || matches!(&job.delivery, Delivery::Snapshot { cancelled } if cancelled.load(Ordering::Acquire))
         || job
             .manager_token
             .as_ref()
@@ -647,19 +674,21 @@ fn scan(
         if let Err(e) = &observation.metadata {
             issue(&mut summary, e.clone());
         }
-        let display = display_name(&observation.name);
-        let key = if job.options.case_sensitive {
-            display
-        } else {
-            display.to_lowercase()
-        };
-        if needle.as_ref().is_some_and(|n| !key.contains(n)) {
-            continue;
-        }
         if let Ok(meta) = &observation.metadata
             && ((!job.options.include_hidden && meta.hidden)
                 || (!job.options.kinds.is_empty() && !job.options.kinds.contains(&meta.kind)))
         {
+            continue;
+        }
+        let mut key = display_name(&observation.name);
+        if !job.options.case_sensitive {
+            if key.is_ascii() {
+                key.make_ascii_lowercase();
+            } else {
+                key = key.to_lowercase();
+            }
+        }
+        if needle.as_ref().is_some_and(|n| !key.contains(n)) {
             continue;
         }
         // Preserve inaccessible entries even with type/hidden filters: their unknown metadata is explicit.
@@ -686,7 +715,14 @@ fn scan(
             filesystem_boundary: boundary,
         };
         let cost = entry_cost(&entry);
-        let charge = cost + 2 * std::mem::size_of::<Row>() + key.len();
+        // Row already includes DirectoryEntry. Charge two rows (retained and
+        // possible stream copy), both path buffers, the sort key and additional
+        // space for pointer vector capacity, alignment and allocator headers.
+        let name_capacity = match &entry.name {
+            NativePath::Unix(v) => v.capacity(),
+            NativePath::Windows(v) => v.capacity() * 2,
+        };
+        let charge = 2 * std::mem::size_of::<Row>() + 2 * name_capacity + key.capacity() + 128;
         if cost > ENTRY_BYTES {
             issue(
                 &mut summary,
@@ -702,17 +738,19 @@ fn scan(
             );
             break;
         }
-        if batch_bytes + cost > BATCH_BYTES {
-            send(job, std::mem::take(&mut batch))?;
-            batch_bytes = 0;
+        if matches!(job.delivery, Delivery::Stream) {
+            if batch_bytes + cost > BATCH_BYTES {
+                send(job, std::mem::take(&mut batch))?;
+                batch_bytes = 0;
+            }
+            batch.push(entry.clone());
+            batch_bytes += cost;
+            if batch.len() >= job.options.batch_size {
+                send(job, std::mem::take(&mut batch))?;
+                batch_bytes = 0;
+            }
         }
-        batch.push(entry.clone());
-        batch_bytes += cost;
         rows.push(Box::new(Row { entry, key }));
-        if batch.len() >= job.options.batch_size {
-            send(job, std::mem::take(&mut batch))?;
-            batch_bytes = 0;
-        }
     }
     send(job, batch)?;
     check_cancel(job)?;

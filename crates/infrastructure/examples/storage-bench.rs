@@ -91,9 +91,57 @@ fn main() {
         assert!(disk.get(&(i % 100).to_le_bytes(), b"v1").unwrap().is_some());
     }
     let disk_read_ms = start.elapsed().as_secs_f64() * 1000.;
+    // Measure user-visible queue delay separately from SQLite execution.
+    let worker = explorer_infrastructure::storage::worker::StorageWorker::start(
+        temp.path().join("data"),
+        temp.path().join("cache"),
+        CacheConfig::default(),
+    )
+    .unwrap();
+    let queued_read = |behind_write: bool| {
+        let mut samples = Vec::new();
+        for rep in 0..35 {
+            let write = behind_write.then(|| {
+                let updates: Vec<_> = (0..500)
+                    .map(|i| Mutation::Put {
+                        collection: Collection::FileMetadata,
+                        record: Record {
+                            key: format!("row-{rep}-{i}"),
+                            payload_version: 1,
+                            json: r#"{"size":4096}"#.into(),
+                            path: None,
+                            revision: 0,
+                            updated_at: 0,
+                        },
+                        expected_revision: None,
+                    })
+                    .collect();
+                worker
+                    .submit(move |s| s.database.apply(&updates).map(|_| ()))
+                    .unwrap()
+            });
+            let start = Instant::now();
+            let read = worker
+                .submit(|s| s.database.get(Collection::FileMetadata, "missing"))
+                .unwrap();
+            assert!(read.recv().unwrap().unwrap().is_none());
+            let elapsed = start.elapsed().as_secs_f64() * 1e6;
+            if let Some(write) = write {
+                write.recv().unwrap().unwrap();
+            }
+            if rep >= 5 {
+                samples.push(elapsed);
+            }
+        }
+        samples.sort_by(f64::total_cmp);
+        serde_json::json!({"median_us":(samples[14]+samples[15])/2.,"p95_us":samples[28],"max_us":samples[29]})
+    };
+    let idle = queued_read(false);
+    let queued = queued_read(true);
+    worker.shutdown().unwrap();
     batch_times.sort_unstable();
     println!(
         "{}",
-        serde_json::json!({"platform":std::env::consts::OS,"arch":std::env::consts::ARCH,"records":10000,"batch_size":500,"write_ms":write_ms,"batch_p50_us":batch_times[10],"batch_p95_us":batch_times[18],"point_reads_ms":read_ms,"paged_reads_ms":page_ms,"memory_requests":100000,"memory_ms":cache_ms,"memory_hit_rate":warm.hit_rate(),"memory_accounted_bytes":warm.bytes,"churn_hit_rate":churn.stats().hit_rate(),"disk_writes":100,"disk_write_ms":disk_write_ms,"disk_reads":1000,"disk_read_ms":disk_read_ms,"disk_hit_rate":disk.stats().hit_rate()})
+        serde_json::json!({"worker_miss":idle,"worker_miss_after_500_writes":queued,"platform":std::env::consts::OS,"arch":std::env::consts::ARCH,"records":10000,"batch_size":500,"write_ms":write_ms,"batch_p50_us":batch_times[10],"batch_p95_us":batch_times[18],"point_reads_ms":read_ms,"paged_reads_ms":page_ms,"memory_requests":100000,"memory_ms":cache_ms,"memory_hit_rate":warm.hit_rate(),"memory_accounted_bytes":warm.bytes,"churn_hit_rate":churn.stats().hit_rate(),"disk_writes":100,"disk_write_ms":disk_write_ms,"disk_reads":1000,"disk_read_ms":disk_read_ms,"disk_hit_rate":disk.stats().hit_rate()})
     );
 }

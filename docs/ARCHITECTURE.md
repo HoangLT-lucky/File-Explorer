@@ -1,5 +1,7 @@
 # System architecture
 
+> [Phase 24](PHASE24_VALIDATION.md) · The desktop requests a sorted snapshot without provisional rows. Streaming consumers keep the two-batch queue. The shell consumes job deltas with a resync snapshot on cursor gaps. Filename search verifies indexed candidates against stored basenames.
+
 > [Phase 23](PHASE23_VALIDATION.md) · The storage worker owns the profile lock, startup checks and backup. A returning Tauri event loop drains background work before the final storage checkpoint. See [ADR 0025](adr/0025-profile-recovery.md).
 
 > [Phase 22](PHASE22_VALIDATION.md) connects window-owned browse entries to native shell actions. The platform crate isolates Quick Look, preview registration lookup, indexed search and volume callbacks. See [ADR 0024](adr/0024-native-desktop.md).

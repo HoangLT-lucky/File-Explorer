@@ -32,15 +32,58 @@ struct Fields {
 fn schema() -> (Schema, Fields) {
     let mut b = Schema::builder();
     let key = b.add_text_field("relative", STRING | STORED);
-    let text = TEXT.map(|f| b.add_text_field(&format!("{f:?}"), STRING));
+    let text = TEXT.map(|f| match f {
+        Text::Name => b.add_text_field("NameTrigrams", STRING),
+        _ => b.add_text_field(&format!("{f:?}"), STRING),
+    });
     let number = NUM.map(|f| b.add_u64_field(&format!("{f:?}"), FAST | STORED));
     (b.build(), Fields { key, text, number })
 }
+// Byte offsets always fall on Unicode scalar boundaries. A short filename
+// contributes one term so one- and two-character queries remain searchable.
+fn trigrams(value: &str) -> impl Iterator<Item = &str> {
+    value
+        .char_indices()
+        .map(|(i, _)| i)
+        .zip(
+            value
+                .char_indices()
+                .skip(3)
+                .map(|(i, _)| i)
+                .chain(std::iter::once(value.len())),
+        )
+        .map(|(start, end)| &value[start..end])
+}
+
 impl Fields {
     fn clause(&self, c: &Clause) -> Result<Box<dyn Predicate>> {
         match c {
             Clause::Contains(k, v) => {
                 let field = self.text[*k as usize];
+                if *k == Text::Name && v.chars().nth(2).is_some() {
+                    // Bound the intersection even for a long literal. The stored
+                    // basename is checked before paging, including overlapping grams.
+                    let mut terms = Vec::new();
+                    for gram in trigrams(v) {
+                        if !terms.contains(&gram) {
+                            terms.push(gram);
+                            if terms.len() == 8 {
+                                break;
+                            }
+                        }
+                    }
+                    return Ok(Box::new(BooleanQuery::intersection(
+                        terms
+                            .into_iter()
+                            .map(|gram| {
+                                Box::new(TermQuery::new(
+                                    Term::from_field_text(field, gram),
+                                    IndexRecordOption::Basic,
+                                )) as Box<dyn Predicate>
+                            })
+                            .collect(),
+                    )));
+                }
                 let term = Term::from_field_text(field, v);
                 Ok(match k {
                     Text::Fuzzy => Box::new(FuzzyTermQuery::new(term, 1, false)),
@@ -142,7 +185,11 @@ impl Writer<'_> {
         for k in TEXT {
             let f = self.fields.text[k as usize];
             let s = e.text(k).to_lowercase();
-            if matches!(k, Text::Content | Text::Fuzzy) {
+            if k == Text::Name {
+                for gram in trigrams(&s) {
+                    d.add_text(f, gram);
+                }
+            } else if matches!(k, Text::Content | Text::Fuzzy) {
                 for word in words(&s) {
                     d.add_text(f, word);
                 }
@@ -184,6 +231,13 @@ impl Reader<'_> {
         cancel: &dyn Fn() -> bool,
         mut visit: impl FnMut(Entry) -> Result<bool>,
     ) -> Result<()> {
+        let names: Vec<_> =
+            q.0.iter()
+                .filter_map(|c| match c {
+                    Clause::Contains(Text::Name, value) => Some(value.as_str()),
+                    _ => None,
+                })
+                .collect();
         let clauses =
             q.0.iter()
                 .map(|c| self.fields.clause(c).map(|p| (Occur::Must, p)))
@@ -221,6 +275,13 @@ impl Reader<'_> {
                         rating: number(Number::Rating).ok_or(BROKEN)? as u8,
                         ..Default::default()
                     };
+                    if !names.is_empty() {
+                        let name = e.name().to_lowercase();
+                        if !names.iter().all(|needle| name.contains(needle)) {
+                            scorer.advance();
+                            continue;
+                        }
+                    }
                     if !visit(e)? {
                         return Ok(());
                     }
@@ -229,5 +290,100 @@ impl Reader<'_> {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn name_candidates_are_verified_before_visiting() {
+        let root = tempfile::tempdir().unwrap();
+        let index = Projection::open(root.path(), true).unwrap();
+        let writer = index.writer().unwrap();
+        let names = [
+            "a",
+            "ab",
+            "ABC_bcd",
+            "abcd",
+            "abcde",
+            "aaa",
+            "aaaa",
+            "ABCD🌏é.jpg",
+            "ab🌏É",
+            "旅行🦀",
+            "旅行",
+            "[1].+",
+            "abcdefghij-different",
+            "abcdefghij-matching",
+            "parent/child",
+            "deleted-abcd",
+        ];
+        for name in names {
+            writer
+                .add(&Entry {
+                    path: name.into(),
+                    ..Default::default()
+                })
+                .unwrap();
+        }
+        writer.remove("deleted-abcd");
+        writer.commit().unwrap();
+        let reader = index.reader().unwrap();
+        for literal in [
+            "a",
+            "ab",
+            "abc",
+            "abcd",
+            "abcde",
+            "aaaa",
+            "🌏é",
+            "CD🌏É",
+            "旅行🦀",
+            "旅",
+            "旅行",
+            "[1]",
+            ".+",
+            "abcdefghij-matching",
+            "abc name:🌏",
+            "parent",
+            "abcd ext:jpg",
+            "absent",
+        ] {
+            let q = Query::parse(literal, 0).unwrap();
+            let mut actual = Vec::new();
+            reader
+                .visit(&q, &|| false, |hit| {
+                    actual.push(hit.path);
+                    Ok(true)
+                })
+                .unwrap();
+            let mut expected: Vec<_> = names
+                .iter()
+                .filter(|&&name| {
+                    name != "deleted-abcd"
+                        && q.matches(&Entry {
+                            path: name.into(),
+                            ..Default::default()
+                        })
+                })
+                .copied()
+                .collect();
+            actual.sort();
+            expected.sort();
+            assert_eq!(actual, expected, "{literal}");
+        }
+        let q = Query::parse("abcd", 0).unwrap();
+        let mut seen = 0;
+        reader
+            .visit(&q, &|| false, |entry| {
+                assert!(q.matches(&entry));
+                seen += 1;
+                Ok(false)
+            })
+            .unwrap();
+        assert_eq!(seen, 1);
+        assert_eq!(reader.visit(&q, &|| true, |_| panic!()), Err("Cancelled."));
     }
 }

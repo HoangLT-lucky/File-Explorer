@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Icon } from '@explorer/ui';
 import { loadThumbnail } from '../gateway';
 import type { FileItem } from './demo-data';
@@ -53,7 +53,7 @@ function NativeThumbnail({
   );
 }
 
-export function FileVisual({
+export const FileVisual = memo(function FileVisual({
   file,
   thumbnail = false,
   prefetch = false,
@@ -93,4 +93,4 @@ export function FileVisual({
   ) : (
     fallback
   );
-}
+});

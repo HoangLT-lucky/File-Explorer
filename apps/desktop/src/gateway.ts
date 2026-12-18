@@ -44,8 +44,8 @@ export async function saveShell(state: ShellState) {
   const payload: SaveShellRequest = { ...request(), state };
   await invoke('shell_save', { request: payload });
 }
-export async function taskStatus() {
-  const payload: TaskManagerRequest = { ...request(), afterSequence: '0' };
+export async function taskStatus(afterSequence = '0') {
+  const payload: TaskManagerRequest = { ...request(), afterSequence };
   return parseTaskManager(await invoke<unknown>('task_manager_status', { request: payload }));
 }
 export async function controlTask(jobId: string, action: TaskControlRequest['action']) {

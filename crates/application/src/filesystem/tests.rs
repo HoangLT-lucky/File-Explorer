@@ -658,3 +658,48 @@ fn root_lost_mid_scan_cannot_publish_a_snapshot_and_retry_recovers() {
     assert!(collect(&retry).is_ok());
     assert!(engine.first_page(retry.id, 1).is_ok());
 }
+
+#[test]
+fn snapshot_only_avoids_backpressure_and_preserves_sorted_pages() {
+    let engine = FilesystemEngine::new(Arc::new(mock()), Default::default()).unwrap();
+    let scan = engine
+        .start_snapshot(
+            path("/root"),
+            DirectoryOptions {
+                batch_size: 1,
+                ..Default::default()
+            },
+            Arc::default(),
+        )
+        .unwrap();
+    assert!(matches!(
+        scan.recv_timeout(Duration::from_secs(5)),
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected)
+    ));
+    assert_eq!(scan.completion().unwrap().unwrap().entries, 3);
+    let names: Vec<_> = engine
+        .first_page(scan.id, 256)
+        .unwrap()
+        .entries
+        .into_iter()
+        .map(|e| display_name(&e.name))
+        .collect();
+    assert_eq!(names, ["folder", "a", "z"]);
+    assert!(engine.release(scan.id));
+    assert_eq!(engine.stats().reserved_bytes, 0);
+}
+
+#[test]
+fn snapshot_worker_checks_request_cancellation_without_a_receiver_poll() {
+    let engine = FilesystemEngine::new(Arc::new(mock()), Default::default()).unwrap();
+    let cancelled = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let scan = engine
+        .start_snapshot(path("/root"), Default::default(), cancelled)
+        .unwrap();
+    assert_eq!(
+        collect(&scan).unwrap_err().kind,
+        PlatformErrorKind::Cancelled
+    );
+    assert_eq!(engine.stats().snapshots, 0);
+    assert_eq!(engine.stats().reserved_bytes, 0);
+}
