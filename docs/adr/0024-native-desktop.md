@@ -10,7 +10,7 @@ Use mount notifications to wake the existing snapshot monitor. Treat the snapsho
 
 ## Drag and drop evaluation
 
-Tauri can deliver incoming path lists, while AppKit file promises and Windows OLE virtual items can require deferred data transfer. A dropped path alone carries no application snapshot, stable identity, conflict decision or download consent. A shell-reported move can also cause source removal outside the operation journal. Keep existing tab dragging and leave OS file transfers disabled. No drop opens a file, extracts content or authorizes writes.
+Tauri can deliver incoming path lists, while AppKit file promises and Windows OLE virtual items can require deferred data transfer. A dropped path alone carries no application snapshot, stable identity, conflict decision or download consent. A shell-reported move can also cause source removal outside the operation journal. Disable Tauri file-drop handling on every window. Filter external drag events before they reach renderer controls. Retain same-window tab, favorite and column reordering. No drop opens a file, extracts content or authorizes writes.
 
 For a future copy-only implementation, register incoming items in the host, expire references with the window and reject promises, unavailable cloud items, links and unbounded lists initially. Revalidate at review and execution through the same operation planner. Test cancellation, cross-volume drops, overwrite review, source changes, promised files and elevated Explorer before exposing move or an outbound drag source.
 

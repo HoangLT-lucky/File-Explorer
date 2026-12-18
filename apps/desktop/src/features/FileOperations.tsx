@@ -51,7 +51,8 @@ export function FileOperations({
     if (!provider) return true;
     if (key === 'copy') return provider.read;
     if (key === 'cut' || key === 'rename') return provider.rename;
-    if (key === 'trash' || key === 'delete') return provider.delete;
+    if (key === 'trash') return provider.trash;
+    if (key === 'delete') return provider.delete;
     return provider.write;
   }
   const selected = indices.length > 0 && indices.length <= 256;
@@ -105,6 +106,12 @@ export function FileOperations({
     setResponse({});
     setEditing('');
     dialog.current?.showModal();
+    if (action === 'trash' && !supported(action)) {
+      setMessage(
+        `${windows ? 'Recycle Bin' : 'Trash'} is unavailable at this location. No items were removed.`,
+      );
+      return;
+    }
     if (
       !action ||
       !supported(action) ||

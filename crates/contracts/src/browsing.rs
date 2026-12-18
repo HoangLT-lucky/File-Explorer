@@ -58,6 +58,7 @@ pub struct StorageProvider {
     pub write: bool,
     pub rename: bool,
     pub delete: bool,
+    pub trash: bool,
     pub list: bool,
     pub watch: bool,
     pub search: bool,

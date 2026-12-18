@@ -351,3 +351,56 @@ fn mac_application_bundles_are_identified_without_launching() {
     assert_eq!(stat.application_bundle, Knowledge::Yes);
     assert_eq!(stat.package, Knowledge::Yes);
 }
+
+#[test]
+#[ignore = "requires an indexed checkout outside protected directories"]
+fn native_index_returns_scoped_project_document() {
+    use explorer_application::{filesystem::FilesystemProvider, search::Policy};
+    use explorer_platform::search::{Scope, native};
+    let docs = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs")
+        .canonicalize()
+        .unwrap();
+    let id = NativePlatform::default()
+        .inspect(&from_path(&docs))
+        .unwrap()
+        .object_id
+        .unwrap();
+    let scope = Scope::new(&docs, id, Policy::new(vec![], false).unwrap()).unwrap();
+    let mut found = false;
+    // No application fallback. An unavailable or empty system index fails this test.
+    native(&scope, "PHASE22_VALIDATION", &|| false, |hit| {
+        found |= hit.entry.path == "PHASE22_VALIDATION.md";
+        Ok(!found)
+    })
+    .unwrap();
+    assert!(found, "The system index did not return the known file");
+}
+
+#[cfg(windows)]
+#[test]
+#[ignore = "requires EXPLORER_TEST_UNC pointing to an authorized test folder"]
+fn unc_directory_matches_extended_spelling_without_recycling() {
+    use explorer_application::filesystem::FilesystemProvider;
+    use std::path::{Component, Prefix};
+    let path = PathBuf::from(std::env::var_os("EXPLORER_TEST_UNC").expect("Set EXPLORER_TEST_UNC"));
+    assert!(
+        matches!(path.components().next(), Some(Component::Prefix(prefix))
+        if matches!(prefix.kind(), Prefix::UNC(_, _)))
+    );
+    assert!(!path.components().any(|part| part == Component::ParentDir));
+    let extended = path.canonicalize().unwrap();
+    assert!(
+        matches!(extended.components().next(), Some(Component::Prefix(prefix))
+        if matches!(prefix.kind(), Prefix::VerbatimUNC(_, _)))
+    );
+    let platform = NativePlatform::default();
+    let ordinary = from_path(&path);
+    let verbatim = from_path(&extended);
+    let caps = platform.provider_info(&ordinary).unwrap().capabilities;
+    assert!(caps.list && !caps.trash);
+    let first = platform.inspect(&ordinary).unwrap();
+    let second = platform.inspect(&verbatim).unwrap();
+    assert_eq!(first.object_id, second.object_id);
+    assert!(platform.read_directory(&verbatim).is_ok());
+}

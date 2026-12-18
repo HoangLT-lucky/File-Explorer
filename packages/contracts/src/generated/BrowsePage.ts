@@ -48,6 +48,7 @@ export interface StorageProvider {
   read: boolean;
   rename: boolean;
   search: boolean;
+  trash: boolean;
   watch: boolean;
   write: boolean;
 }

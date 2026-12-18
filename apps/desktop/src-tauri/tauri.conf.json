@@ -18,6 +18,7 @@
         "height": 760,
         "minWidth": 640,
         "minHeight": 480,
+        "dragDropEnabled": false,
         "devtools": false
       }
     ],

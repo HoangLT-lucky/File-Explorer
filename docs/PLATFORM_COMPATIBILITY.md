@@ -78,7 +78,7 @@ Native previews have a capability matrix by OS, format, provider and version. A 
 
 ## Qualification status
 
-All rows are unverified. No Windows runner, native fixture suite, signed build or decoder helper exists yet. [TESTING.md](TESTING.md) specifies the Windows CI workflow and macOS/native test gates. CI on a server OS does not qualify the Windows 11 desktop UI; native Windows 11 hardware/VM validation remains mandatory.
+The matrix lists release targets. [Phase 22 evidence](PHASE22_VALIDATION.md) covers macOS ARM64 and separates Windows cross-compilation from outstanding client tests. [TESTING.md](TESTING.md) specifies the Windows CI workflow and macOS/native test gates. CI on a server OS does not qualify the Windows 11 desktop UI; native Windows 11 hardware/VM validation remains mandatory.
 
 ## Phase 07 UI review
 

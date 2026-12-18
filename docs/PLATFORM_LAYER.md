@@ -20,6 +20,8 @@ flowchart TD
 
 `NativePlatform` selects the target implementation at compile time. Application code depends on `DirectoryProvider`, `VolumeProvider`, `MetadataProvider`, `ShellProvider`, `ClipboardProvider`, or `DesktopProvider`; `PlatformProvider` combines them. Inject the narrowest port needed. No OS object is returned to the caller. `pnpm boundaries` enforces the Cargo dependency allowlist.
 
+The Windows adapter uses the existing windows-rs version of `windows-core` directly to implement the per-item Recycle Bin progress sink. COM objects stay inside the platform crate.
+
 ## Capability implementation
 
 | Capability                                                   | macOS                                                        | Windows                                                                                   |
@@ -66,7 +68,7 @@ Open/reveal success means native dispatch was accepted, not that the destination
 
 - `pnpm rust:test`: path policy, mock faults and isolated native filesystem fixtures.
 - `pnpm platform:probe`: native directory/volume/icon/association/appearance probes; on macOS, private clipboard round-trips on the process main thread.
-- `pnpm platform:probe -- --trash-fixture`: macOS only, moves its own newly created temporary file to Trash, restores via a no-overwrite hard link, removes only that Trash fixture, and cleans its own directory.
+- `pnpm platform:probe -- --trash-fixture`: moves its own temporary file to native Trash or Recycle Bin. macOS restores through a no-overwrite hard link and verifies the contents. Windows checks the Shell receipt and leaves the fixture in the Recycle Bin.
 - `pnpm platform:probe -- --shell-fixture`: opens/reveals only its temporary text fixture; can open native application windows. Do not combine this with Windows disposable recycling.
 - `pnpm platform:probe -- --disposable-session`: Windows clipboard/recycling tests, restricted to GitHub Actions runners; never run on a user's interactive clipboard. Recycled test data is retained in the disposable runner's Recycle Bin.
 - `pnpm platform:bench`: native local metadata and search normalization benchmarks.

@@ -1,6 +1,6 @@
 # Change log
 
-> [Phase 22](PHASE22_VALIDATION.md) · 2026-12-15 · Added system actions, native menus and file shortcuts, Quick Look, Explorer preview handoff, Windows Search, drive notifications and long-path support.
+> [Phase 22](PHASE22_VALIDATION.md) · 2026-12-15 · Added system actions, native menus and file shortcuts, Quick Look, Explorer preview handoff, Windows Search, drive notifications and long-path support. Separated recoverable removal from permanent deletion, added Shell receipt checks and blocked external drops.
 
 > [Phase 21](PHASE21_VALIDATION.md) · 2026-12-14 · Added OS-managed cloud shortcuts, storage capabilities, sync and availability indicators, confirmed downloads and recovery from unavailable storage.
 

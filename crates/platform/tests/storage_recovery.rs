@@ -29,6 +29,8 @@ fn disconnect_replace_and_reconnect_invalidates_stale_handles() {
     let info = native.provider_info(&path).unwrap();
     assert!(info.capabilities.list && info.capabilities.read && info.capabilities.preview);
     assert!(info.capabilities.write && info.capabilities.rename && info.capabilities.delete);
+    #[cfg(target_os = "macos")]
+    assert!(info.capabilities.trash);
     assert_eq!(info.available.is_some(), info.capabilities.available_space);
     let mut watch = Watch::new(root.clone());
     fs::rename(&root, &offline).unwrap();

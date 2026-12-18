@@ -237,7 +237,8 @@ impl Operations {
             let allowed = match r.action.as_str() {
                 "copy" => caps.read,
                 "cut" | "rename" => caps.rename,
-                "delete" | "trash" => caps.delete,
+                "delete" => caps.delete,
+                "trash" => caps.trash,
                 _ => caps.write,
             };
             if !allowed {

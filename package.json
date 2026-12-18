@@ -12,6 +12,7 @@
     "dev": "node scripts/desktop.mjs dev",
     "build": "pnpm --filter @explorer/desktop build",
     "desktop:build": "node scripts/desktop.mjs build",
+    "native:validate": "node scripts/native-validation.mjs",
     "desktop:smoke": "node scripts/smoke.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",

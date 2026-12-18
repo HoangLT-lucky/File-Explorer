@@ -27,7 +27,7 @@ use std::{
     },
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
-use tauri::{Emitter, State, WebviewWindow, ipc::Channel};
+use tauri::{Emitter, Manager, State, WebviewWindow, ipc::Channel};
 
 pub type WatchSlot = Arc<OnceLock<Mutex<Box<dyn Send>>>>;
 struct Running {
@@ -162,9 +162,13 @@ pub async fn file_search(
                 }
                 watching = slot.get().is_some();
             }
-            execute(&scope, &request, &catalog, watching, &cancel, &|page| {
+            let page = execute(&scope, &request, &catalog, watching, &cancel, &|page| {
                 progress.send(page).is_ok()
-            })
+            })?;
+            if request.mode == SearchMode::Native && window.state::<crate::RuntimeState>().smoke {
+                tracing::info!(event = "search.probe", source = %page.source, hits = page.hits.len(), "Native search fixture");
+            }
+            Ok(page)
         };
         run().map_err(|message| ApiError {
             message: message.into(),

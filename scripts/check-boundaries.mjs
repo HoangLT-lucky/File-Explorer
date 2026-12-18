@@ -26,6 +26,7 @@ const allowed = {
     'objc2-app-kit',
     'libc',
     'windows',
+    'windows-core',
   ],
   'explorer-application': ['explorer-domain', 'criterion', 'blake3', 'unicode-normalization'],
   'explorer-contracts': ['serde', 'serde_json', 'schemars'],

@@ -25,6 +25,7 @@ pub fn describe(info: ProviderInfo) -> StorageProvider {
         write: c.write,
         rename: c.rename,
         delete: c.delete,
+        trash: c.trash,
         list: c.list,
         watch: c.watch,
         search: c.search,

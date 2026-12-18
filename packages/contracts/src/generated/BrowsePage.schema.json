@@ -110,6 +110,7 @@
         "read": { "type": "boolean" },
         "rename": { "type": "boolean" },
         "search": { "type": "boolean" },
+        "trash": { "type": "boolean" },
         "watch": { "type": "boolean" },
         "write": { "type": "boolean" }
       },
@@ -120,6 +121,7 @@
         "write",
         "rename",
         "delete",
+        "trash",
         "list",
         "watch",
         "search",

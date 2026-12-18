@@ -129,6 +129,29 @@ fn shell_path(path: &NativePath) -> PlatformResult<NativePath> {
     }
     Ok(path.clone())
 }
+fn check_recycle_bin(path: &NativePath) -> PlatformResult<()> {
+    let root = volume_root(path)?;
+    // SAFETY: volume_root returns a terminated name, and the output size
+    // matches the Shell structure. Never ask a network provider to recycle.
+    unsafe {
+        if GetDriveTypeW(PCWSTR(root.as_ptr())) != 3 {
+            return Err(err(PlatformErrorKind::Unsupported, "recycle"));
+        }
+        let mut info = SHQUERYRBINFO {
+            cbSize: size_of::<SHQUERYRBINFO>() as u32,
+            ..Default::default()
+        };
+        SHQueryRecycleBinW(PCWSTR(root.as_ptr()), &mut info).map_err(|e| win(e, "recycle"))
+    }
+}
+
+pub(crate) fn trash_available(path: &NativePath) -> bool {
+    let Ok(_com) = ComApartment::enter() else {
+        return false;
+    };
+    shell_path(path).and_then(|p| check_recycle_bin(&p)).is_ok()
+}
+
 impl ShellProvider for WindowsPlatform {
     fn file_icon(&self, path: &NativePath) -> PlatformResult<FileIcon> {
         let _com = ComApartment::enter()?;
@@ -232,19 +255,11 @@ impl ShellProvider for WindowsPlatform {
         if local.parent().is_none() {
             return Err(err(PlatformErrorKind::InvalidPath, "trash"));
         }
-        let root = volume_root(&native(&p))?;
-        // SAFETY: recycle-only flags are required, paths are NUL-terminated, COM interfaces are managed by windows-rs.
+        check_recycle_bin(&native(&p))?;
+        let guard = windows_core::ComObject::new(recycle::RecycleGuard::default());
+        let sink = guard.to_interface::<IFileOperationProgressSink>();
+        // SAFETY: the terminated path and progress sink stay live through synchronous execution.
         unsafe {
-            // Refuse network/removable/unknown media; never accept the shell's permanent-delete fallback.
-            if GetDriveTypeW(PCWSTR(root.as_ptr())) != 3 {
-                return Err(err(PlatformErrorKind::Unsupported, "recycle"));
-            }
-            let mut recycle = SHQUERYRBINFO {
-                cbSize: size_of::<SHQUERYRBINFO>() as u32,
-                ..Default::default()
-            };
-            SHQueryRecycleBinW(PCWSTR(root.as_ptr()), &mut recycle)
-                .map_err(|e| win(e, "recycle"))?;
             let item: IShellItem = SHCreateItemFromParsingName(PCWSTR(p.as_ptr()), None)
                 .map_err(|e| win(e, "recycle"))?;
             let operation: IFileOperation =
@@ -255,12 +270,13 @@ impl ShellProvider for WindowsPlatform {
                     FOFX_RECYCLEONDELETE
                         | FOFX_EARLYFAILURE
                         | FOF_NOERRORUI
+                        | FOF_WANTNUKEWARNING
                         | FOF_NOCONFIRMATION
                         | FOF_SILENT,
                 )
                 .map_err(|e| win(e, "recycle"))?;
             operation
-                .DeleteItem(&item, None)
+                .DeleteItem(&item, &sink)
                 .map_err(|e| win(e, "recycle"))?;
             operation
                 .PerformOperations()
@@ -272,6 +288,9 @@ impl ShellProvider for WindowsPlatform {
             {
                 return Err(err(PlatformErrorKind::Cancelled, "recycle"));
             }
+        }
+        if !guard.get().received() {
+            return Err(err(PlatformErrorKind::OsError, "recycle_receipt"));
         }
         match std::fs::symlink_metadata(&local) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(TrashReceipt {

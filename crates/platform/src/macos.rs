@@ -730,6 +730,15 @@ pub(super) fn location(path: &NativePath, local: &std::path::Path) -> (VolumeKin
     (volume_kind(&url), managed)
 }
 
+pub(super) fn trash_available(path: &NativePath) -> bool {
+    // Do not create a Trash directory or probe by moving a file. Foundation
+    // still decides per-item access and volume support at the actual move.
+    file_url(path).is_ok_and(|url| {
+        // SAFETY: immutable Foundation resource-key constant.
+        property(&url, unsafe { NSURLVolumeIsLocalKey }) == Knowledge::Yes
+    })
+}
+
 fn volume_kind(url: &NSURL) -> VolumeKind {
     // SAFETY: immutable Foundation resource-key constants.
     unsafe {

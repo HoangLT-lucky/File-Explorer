@@ -6704,6 +6704,7 @@ const schema31 = {
         read: { type: 'boolean' },
         rename: { type: 'boolean' },
         search: { type: 'boolean' },
+        trash: { type: 'boolean' },
         watch: { type: 'boolean' },
         write: { type: 'boolean' },
       },
@@ -6714,6 +6715,7 @@ const schema31 = {
         'write',
         'rename',
         'delete',
+        'trash',
         'list',
         'watch',
         'search',
@@ -6770,6 +6772,7 @@ const schema37 = {
     read: { type: 'boolean' },
     rename: { type: 'boolean' },
     search: { type: 'boolean' },
+    trash: { type: 'boolean' },
     watch: { type: 'boolean' },
     write: { type: 'boolean' },
   },
@@ -6780,6 +6783,7 @@ const schema37 = {
     'write',
     'rename',
     'delete',
+    'trash',
     'list',
     'watch',
     'search',
@@ -8662,6 +8666,8 @@ function validate26(
                                   (missing5 = 'rename')) ||
                                 (data16.delete === undefined &&
                                   (missing5 = 'delete')) ||
+                                (data16.trash === undefined &&
+                                  (missing5 = 'trash')) ||
                                 (data16.list === undefined &&
                                   (missing5 = 'list')) ||
                                 (data16.watch === undefined &&
@@ -9017,20 +9023,20 @@ function validate26(
                                                     }
                                                     if (valid17) {
                                                       if (
-                                                        data16.watch !==
+                                                        data16.trash !==
                                                         undefined
                                                       ) {
                                                         const _errs77 = errors;
                                                         if (
-                                                          typeof data16.watch !==
+                                                          typeof data16.trash !==
                                                           'boolean'
                                                         ) {
                                                           const err44 = {
                                                             instancePath:
                                                               instancePath +
-                                                              '/provider/watch',
+                                                              '/provider/trash',
                                                             schemaPath:
-                                                              '#/definitions/StorageProvider/properties/watch/type',
+                                                              '#/definitions/StorageProvider/properties/trash/type',
                                                             keyword: 'type',
                                                             params: {
                                                               type: 'boolean',
@@ -9054,21 +9060,21 @@ function validate26(
                                                       }
                                                       if (valid17) {
                                                         if (
-                                                          data16.write !==
+                                                          data16.watch !==
                                                           undefined
                                                         ) {
                                                           const _errs79 =
                                                             errors;
                                                           if (
-                                                            typeof data16.write !==
+                                                            typeof data16.watch !==
                                                             'boolean'
                                                           ) {
                                                             const err45 = {
                                                               instancePath:
                                                                 instancePath +
-                                                                '/provider/write',
+                                                                '/provider/watch',
                                                               schemaPath:
-                                                                '#/definitions/StorageProvider/properties/write/type',
+                                                                '#/definitions/StorageProvider/properties/watch/type',
                                                               keyword: 'type',
                                                               params: {
                                                                 type: 'boolean',
@@ -9092,6 +9098,50 @@ function validate26(
                                                         } else {
                                                           var valid17 = true;
                                                         }
+                                                        if (valid17) {
+                                                          if (
+                                                            data16.write !==
+                                                            undefined
+                                                          ) {
+                                                            const _errs81 =
+                                                              errors;
+                                                            if (
+                                                              typeof data16.write !==
+                                                              'boolean'
+                                                            ) {
+                                                              const err46 = {
+                                                                instancePath:
+                                                                  instancePath +
+                                                                  '/provider/write',
+                                                                schemaPath:
+                                                                  '#/definitions/StorageProvider/properties/write/type',
+                                                                keyword: 'type',
+                                                                params: {
+                                                                  type: 'boolean',
+                                                                },
+                                                                message:
+                                                                  'must be boolean',
+                                                              };
+                                                              if (
+                                                                vErrors === null
+                                                              ) {
+                                                                vErrors = [
+                                                                  err46,
+                                                                ];
+                                                              } else {
+                                                                vErrors.push(
+                                                                  err46,
+                                                                );
+                                                              }
+                                                              errors++;
+                                                            }
+                                                            var valid17 =
+                                                              _errs81 ===
+                                                              errors;
+                                                          } else {
+                                                            var valid17 = true;
+                                                          }
+                                                        }
                                                       }
                                                     }
                                                   }
@@ -9106,7 +9156,7 @@ function validate26(
                                 }
                               }
                             } else {
-                              const err46 = {
+                              const err47 = {
                                 instancePath: instancePath + '/provider',
                                 schemaPath:
                                   '#/definitions/StorageProvider/type',
@@ -9115,9 +9165,9 @@ function validate26(
                                 message: 'must be object',
                               };
                               if (vErrors === null) {
-                                vErrors = [err46];
+                                vErrors = [err47];
                               } else {
-                                vErrors.push(err46);
+                                vErrors.push(err47);
                               }
                               errors++;
                             }
@@ -9125,9 +9175,9 @@ function validate26(
                           var _valid3 = _errs53 === errors;
                           valid15 = valid15 || _valid3;
                           if (!valid15) {
-                            const _errs81 = errors;
+                            const _errs83 = errors;
                             if (data16 !== null) {
-                              const err47 = {
+                              const err48 = {
                                 instancePath: instancePath + '/provider',
                                 schemaPath:
                                   '#/properties/provider/anyOf/1/type',
@@ -9136,17 +9186,17 @@ function validate26(
                                 message: 'must be null',
                               };
                               if (vErrors === null) {
-                                vErrors = [err47];
+                                vErrors = [err48];
                               } else {
-                                vErrors.push(err47);
+                                vErrors.push(err48);
                               }
                               errors++;
                             }
-                            var _valid3 = _errs81 === errors;
+                            var _valid3 = _errs83 === errors;
                             valid15 = valid15 || _valid3;
                           }
                           if (!valid15) {
-                            const err48 = {
+                            const err49 = {
                               instancePath: instancePath + '/provider',
                               schemaPath: '#/properties/provider/anyOf',
                               keyword: 'anyOf',
@@ -9154,9 +9204,9 @@ function validate26(
                               message: 'must match a schema in anyOf',
                             };
                             if (vErrors === null) {
-                              vErrors = [err48];
+                              vErrors = [err49];
                             } else {
-                              vErrors.push(err48);
+                              vErrors.push(err49);
                             }
                             errors++;
                             validate26.errors = vErrors;
@@ -9177,7 +9227,7 @@ function validate26(
                         }
                         if (valid0) {
                           if (data.snapshot !== undefined) {
-                            const _errs83 = errors;
+                            const _errs85 = errors;
                             if (typeof data.snapshot !== 'string') {
                               validate26.errors = [
                                 {
@@ -9190,18 +9240,18 @@ function validate26(
                               ];
                               return false;
                             }
-                            var valid0 = _errs83 === errors;
+                            var valid0 = _errs85 === errors;
                           } else {
                             var valid0 = true;
                           }
                           if (valid0) {
                             if (data.total !== undefined) {
-                              let data30 = data.total;
-                              const _errs85 = errors;
+                              let data31 = data.total;
+                              const _errs87 = errors;
                               if (!(
-                                typeof data30 == 'number' &&
-                                !(data30 % 1) &&
-                                !isNaN(data30)
+                                typeof data31 == 'number' &&
+                                !(data31 % 1) &&
+                                !isNaN(data31)
                               )) {
                                 validate26.errors = [
                                   {
@@ -9214,9 +9264,9 @@ function validate26(
                                 ];
                                 return false;
                               }
-                              if (errors === _errs85) {
-                                if (typeof data30 == 'number') {
-                                  if (data30 < 0 || isNaN(data30)) {
+                              if (errors === _errs87) {
+                                if (typeof data31 == 'number') {
+                                  if (data31 < 0 || isNaN(data31)) {
                                     validate26.errors = [
                                       {
                                         instancePath: instancePath + '/total',
@@ -9231,7 +9281,7 @@ function validate26(
                                   }
                                 }
                               }
-                              var valid0 = _errs85 === errors;
+                              var valid0 = _errs87 === errors;
                             } else {
                               var valid0 = true;
                             }

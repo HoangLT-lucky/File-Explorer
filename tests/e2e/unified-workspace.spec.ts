@@ -9,6 +9,7 @@ test.beforeEach(async ({ page }, testInfo) => {
     photography,
     archive: testInfo.title.includes('archive browser'),
     cloud: testInfo.title.includes('cloud consent'),
+    share: testInfo.title.includes('writable share'),
     windows: testInfo.title.includes('Windows actions'),
   };
   await page.addInitScript((input) => {
@@ -301,22 +302,24 @@ test.beforeEach(async ({ page }, testInfo) => {
             location: '/fixture',
             path: input.windows ? { Windows: [67, 58, 92] } : path,
             parent: { Unix: [47] },
-            provider: input.cloud
-              ? {
-                  label: 'OneDrive',
-                  available: '8000000',
-                  read: true,
-                  write: false,
-                  rename: false,
-                  delete: false,
-                  list: true,
-                  watch: true,
-                  search: true,
-                  preview: true,
-                  availableSpace: true,
-                  offlineAccess: true,
-                }
-              : null,
+            provider:
+              input.cloud || input.share
+                ? {
+                    label: input.share ? 'Network share' : 'OneDrive',
+                    available: '8000000',
+                    read: true,
+                    write: input.share,
+                    rename: input.share,
+                    delete: input.share,
+                    trash: false,
+                    list: true,
+                    watch: true,
+                    search: true,
+                    preview: true,
+                    availableSpace: true,
+                    offlineAccess: true,
+                  }
+                : null,
             entries: filtered.slice(offset, offset + 256).map((e) =>
               input.cloud
                 ? {
@@ -1216,6 +1219,19 @@ test('cloud consent, read-only controls and recovery from a disconnected provide
   expect((await calls()).filter((c) => c === 'download_item')).toHaveLength(1);
 });
 
+test('Windows actions on a writable share never substitute permanent delete', async ({ page }) => {
+  await page.locator('[data-file-index="0"]').first().click();
+  await page.getByRole('grid', { name: 'Files' }).press('Delete');
+  const dialog = page.getByRole('dialog', { name: 'File operations' });
+  await expect(dialog.getByText(/Recycle Bin is unavailable/)).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Move to Recycle Bin' })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Delete permanently' })).toBeEnabled();
+  await expect(dialog.getByText('Run operation')).toHaveCount(0);
+  expect(
+    await page.evaluate(() => (window as unknown as { storageCalls: string[] }).storageCalls),
+  ).toEqual([]);
+});
+
 for (const windows of [true, false]) {
   test(
     windows
@@ -1244,3 +1260,30 @@ for (const windows of [true, false]) {
     },
   );
 }
+
+test('external drops cannot navigate or reorder, local column dragging still works', async ({
+  page,
+}) => {
+  const headers = page.getByRole('columnheader');
+  const first = headers.nth(0);
+  const second = headers.nth(1);
+  await expect(second).toBeVisible();
+  const initial = await first.getAttribute('aria-label');
+  const next = await second.getAttribute('aria-label');
+  const blocked = await second.evaluate((element) => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.setData('application/x-explorer-column', 'name');
+    dataTransfer.setData('text/uri-list', 'file:///untrusted.txt');
+    dataTransfer.items.add(new File(['external'], 'untrusted.txt'));
+    const event = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer });
+    element.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  expect(blocked).toBe(true);
+  await expect(first).toHaveAttribute('aria-label', initial!);
+  await first.dragTo(second);
+  await expect(first).toHaveAttribute('aria-label', next!);
+  expect(
+    await page.evaluate(() => (window as unknown as { storageCalls: string[] }).storageCalls),
+  ).toEqual([]);
+});

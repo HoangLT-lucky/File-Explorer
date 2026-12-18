@@ -152,6 +152,7 @@ fn build_window(app: &tauri::AppHandle, label: &str) -> tauri::Result<WebviewWin
         .title("File Explorer")
         .inner_size(1100.0, 760.0)
         .min_inner_size(640.0, 480.0)
+        .disable_drag_drop_handler()
         .visible(false)
         .build()
 }

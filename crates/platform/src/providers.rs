@@ -107,6 +107,7 @@ pub(crate) fn info(native: &NativePlatform, path: &NativePath) -> PlatformResult
             write: writable && identified,
             rename: writable && identified,
             delete: writable && identified,
+            trash: writable && identified && os::trash_available(path),
             list: metadata.kind == FileKind::Directory && metadata.resident(),
             watch: true,
             search: identified && local.parent().is_some(),

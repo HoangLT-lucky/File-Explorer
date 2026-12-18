@@ -55,7 +55,13 @@ child.on('close', (code) => {
   const thumbnailScroll = events.find(
     (event) => event.fields?.event === 'thumbnail.scroll',
   )?.fields;
+  const searchProbe = events.find((event) => event.fields?.event === 'search.probe')?.fields;
+  const volumeSubscription = events.find(
+    (event) => event.fields?.event === 'volume.subscription',
+  )?.fields;
   const report = {
+    searchProbe,
+    volumeSubscription,
     thumbnailScroll,
     shellProbe,
     platform: process.platform,
@@ -75,6 +81,11 @@ child.on('close', (code) => {
     !start ||
     !storageReady ||
     !shellProbe?.passed ||
+    !searchProbe?.hits ||
+    ![process.platform === 'win32' ? 'Windows Search' : 'Spotlight', 'Direct fallback'].includes(
+      searchProbe.source,
+    ) ||
+    !volumeSubscription?.registered ||
     (process.argv[3] && !thumbnailScroll)
   ) {
     console.error(output);

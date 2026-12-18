@@ -1,7 +1,14 @@
-//! Read-only capability probe. Prints capability outcomes, never personal paths or clipboard contents.
+//! Prints capability outcomes, never personal paths or clipboard contents.
 use explorer_application::platform::*;
 use explorer_platform::{NativePlatform, from_path};
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    use explorer_application::filesystem::FilesystemProvider;
+    let trash = std::env::args().any(|arg| arg == "--trash-fixture");
+    let shell = std::env::args().any(|arg| arg == "--shell-fixture");
+    let disposable = cfg!(windows) && std::env::args().any(|arg| arg == "--disposable-session");
+    if shell && (trash || disposable) {
+        return Err("Run the shell and removal probes separately".into());
+    }
     let p = NativePlatform::default();
     for kind in UserDirectory::ALL {
         p.directory(kind)?;
@@ -19,6 +26,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let path = fixture.join("sample.txt");
         std::fs::write(&path, b"platform fixture")?;
         let path = from_path(&path);
+        let caps = p.provider_info(&from_path(&fixture))?.capabilities;
+        println!("trash.available: {}", caps.trash);
+        if (trash || disposable) && !caps.trash {
+            return Err("Fixture volume does not support recoverable removal".into());
+        }
+        println!(
+            "preview.available: {}",
+            explorer_platform::desktop::preview_available(&path)
+        );
         p.filesystem_capabilities(&path)?;
         println!("filesystem_capabilities: pass");
         p.metadata(&path, FollowLinks::No)?;
@@ -57,7 +73,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 PlatformErrorKind::Unsupported
             );
             println!("clipboard.private.text/files/empty/cut-rejection: pass");
-            if std::env::args().any(|arg| arg == "--trash-fixture") {
+            if trash {
                 let receipt = p.trash(&path)?;
                 assert!(!explorer_platform::to_path(&path)?.exists());
                 let moved = receipt
@@ -77,7 +93,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
         #[cfg(target_os = "windows")]
-        if std::env::args().any(|arg| arg == "--disposable-session") {
+        if disposable {
             if std::env::var("GITHUB_ACTIONS").as_deref() != Ok("true") {
                 return Err(
                     "--disposable-session is restricted to disposable GitHub runners".into(),
@@ -99,11 +115,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 assert_eq!(p.read_clipboard()?, content);
             }
             println!("clipboard.disposable-session.text/files/cut/empty: pass");
-            p.trash(&path)?;
-            assert!(!explorer_platform::to_path(&path)?.exists());
-            println!("recycle.disposable-fixture: pass (runner Recycle Bin retained)");
         }
-        if std::env::args().any(|arg| arg == "--shell-fixture") {
+        #[cfg(windows)]
+        if disposable || trash {
+            let receipt = p.trash(&path)?;
+            assert_eq!(receipt.original, path);
+            assert!(!explorer_platform::to_path(&path)?.exists());
+            println!(
+                "recycle.disposable-fixture: pass (Shell receipt verified, fixture retained in Recycle Bin)"
+            );
+        }
+        if shell {
             p.open_file(&path)?;
             println!("open.isolated-text-fixture.dispatch: pass");
             p.reveal_file(&path)?;

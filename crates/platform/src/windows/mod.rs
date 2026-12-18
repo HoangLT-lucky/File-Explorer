@@ -14,6 +14,8 @@ use windows::{
 };
 mod clipboard;
 mod shell;
+pub(super) use shell::trash_available;
+mod recycle;
 #[derive(Default)]
 pub struct WindowsPlatform {}
 fn err(kind: PlatformErrorKind, op: &'static str) -> PlatformError {
