@@ -1,18 +1,12 @@
 /* The webview reveals the system material through the chrome only. The neutral
    tint keeps the text legible over both bright and dark backgrounds. */
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  :root:has(.app-shell[data-material='glass']) {
+  :root:has(.app-shell:is([data-material='glass'], [data-material='frosted'])) {
     background: transparent;
   }
   .app-shell[data-material='glass'] {
-    --glass-tint: light-dark(rgb(237 240 245 / 73%), rgb(17 19 23 / 82%));
-    --glass-face: light-dark(rgb(255 255 255 / 67%), rgb(255 255 255 / 9%));
-    --glass-hover: light-dark(rgb(255 255 255 / 88%), rgb(255 255 255 / 15%));
-    --glass-highlight: light-dark(#ffffffec, #ffffff26);
-    --glass-depth: inset 0 1px 0 var(--glass-highlight), 0 2px 6px light-dark(#2432470d, #0002);
-    --glass-blur: blur(18px) saturate(125%);
     --text-muted: light-dark(#525762, #c1c5cd);
-    background: var(--glass-tint);
+    background: var(--material-chrome-tint);
   }
   .app-shell[data-material='glass']
     :is(
@@ -30,9 +24,9 @@
     color: var(--text-secondary);
   }
   .app-shell[data-material='glass'] :is(.navigation-sidebar, .preview) {
-    background: light-dark(#ffffff19, #00000012);
-    -webkit-backdrop-filter: var(--glass-blur);
-    backdrop-filter: var(--glass-blur);
+    background: var(--material-panel);
+    -webkit-backdrop-filter: var(--material-blur);
+    backdrop-filter: var(--material-blur);
     color: var(--text);
     border: 0;
   }
@@ -71,14 +65,12 @@
       .folder-options,
       .layout-menu
     ) {
-    background-color: var(--glass-face);
-    background-image: linear-gradient(116deg, light-dark(#ffffff69, #ffffff0c), transparent 42%);
+    background-color: var(--material-control);
+    background-image: linear-gradient(116deg, var(--material-sheen), transparent 42%);
     background-size: 155% 100%;
     border: 0;
-    border-radius: 20px;
-    box-shadow: var(--glass-depth);
-    -webkit-backdrop-filter: var(--glass-blur);
-    backdrop-filter: var(--glass-blur);
+    border-radius: var(--material-control-radius);
+    box-shadow: var(--material-depth);
   }
   .app-shell[data-material='glass'] .workspace-links .settings-link {
     margin-bottom: 9px;
@@ -86,11 +78,11 @@
     border-radius: 28px;
   }
   .app-shell[data-material='glass'] :is(.layout-menu, .folder-options) {
-    border-radius: 16px;
+    border-radius: var(--material-radius);
     background-color: color-mix(in srgb, var(--content-bg) 88%, transparent);
     box-shadow:
       var(--shadow-menu),
-      inset 0 1px var(--glass-highlight);
+      inset 0 1px var(--material-highlight);
   }
   .app-shell[data-material='glass']
     :is(
@@ -104,7 +96,7 @@
       .tab-strip > button,
       .native-workspace-tools button
     ) {
-    border-radius: 18px;
+    border-radius: var(--material-control-radius);
   }
   .app-shell[data-material='glass']
     :is(
@@ -118,7 +110,7 @@
       .native-workspace-tools button,
       .layout-controls summary
     ):hover:not(:disabled) {
-    background-color: var(--glass-hover);
+    background-color: var(--material-control-hover);
     color: var(--text-primary);
   }
   .app-shell[data-material='glass']
@@ -139,7 +131,7 @@
   }
   .app-shell[data-material='glass'] :is(.explorer-content, main:not(:has(.native-directory))) {
     background: var(--content-bg);
-    border-radius: 16px;
+    border-radius: var(--material-radius);
     margin-inline: 6px;
   }
   .app-shell[data-material='glass'] .explorer-content {
@@ -169,13 +161,46 @@
         .navigation-cluster button
       ) {
       transition:
-        background-color 140ms ease,
-        background-position 180ms ease,
+        background-color var(--duration-normal) var(--ease-ui),
+        background-position var(--material-motion) var(--ease-ui),
         color 120ms ease;
     }
     .app-shell[data-material='glass']
       :is(.navigation-cluster, .explorer-address, .ui-search, .desktop-tab, .sidebar-item):hover {
       background-position: 100% 50%;
     }
+  }
+}
+
+/* Frosted Glass uses neutral translucent structural chrome with restrained
+   geometry. Neither glass mode blurs a file row, thumbnail or chart. */
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .app-shell[data-material='frosted'] {
+    background: var(--material-frosted-tint);
+  }
+  .app-shell[data-material='frosted']
+    :is(
+      .tab-strip,
+      .desktop-tabbar,
+      .toolbar,
+      .folder-tools,
+      .location-row,
+      .status-bar,
+      .directory-pagination,
+      .workspace-rail
+    ) {
+    background: transparent;
+  }
+  .app-shell[data-material='frosted'] :is(.navigation-sidebar, .preview) {
+    background: var(--material-panel);
+    -webkit-backdrop-filter: var(--material-blur-frosted);
+    backdrop-filter: var(--material-blur-frosted);
+  }
+  .app-shell[data-material='frosted']
+    :is(.explorer-content, main:not(:has(.native-directory)), .file-canvas) {
+    background: var(--content-bg);
+  }
+  .app-shell[data-material='frosted'] [data-floating='true']:is(.preview, .shell-sidebar-slot) {
+    background: color-mix(in srgb, var(--sidebar-bg) 96%, transparent);
   }
 }

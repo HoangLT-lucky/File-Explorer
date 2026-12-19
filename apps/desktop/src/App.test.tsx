@@ -168,3 +168,28 @@ it('applies task deltas, ignores unchanged polls and replaces jobs after a curso
   expect(poll).toHaveBeenLastCalledWith('6');
   expect(shell.state.jobs).toEqual([]);
 });
+
+it('persists material preference separately from reduced transparency', async () => {
+  localStorage.setItem('explorer.material.v1', JSON.stringify('solid'));
+  const { container, unmount } = render(<App />);
+  await screen.findByText('Desktop connected', { exact: false });
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  const choice = screen.getByLabelText('Window style');
+  expect(choice).toHaveValue('solid');
+  fireEvent.change(choice, { target: { value: 'frosted' } });
+  const shell = container.querySelector('.app-shell');
+  expect(shell).toHaveAttribute('data-material-preference', 'frosted');
+  fireEvent.click(screen.getByLabelText('Reduce transparency'));
+  expect(shell).toHaveAttribute('data-material', 'solid');
+  expect(shell).toHaveAttribute('data-material-preference', 'frosted');
+  expect(JSON.parse(localStorage.getItem('explorer.material.v1')!)).toBe('frosted');
+  expect(JSON.parse(localStorage.getItem('explorer.reduce-transparency.v1')!)).toBe(true);
+  unmount();
+  render(<App />);
+  await screen.findByText('Desktop connected', { exact: false });
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  expect(screen.getByLabelText('Window style')).toHaveValue('frosted');
+  expect(screen.getByLabelText('Reduce transparency')).toBeChecked();
+  localStorage.removeItem('explorer.material.v1');
+  localStorage.removeItem('explorer.reduce-transparency.v1');
+});

@@ -3,6 +3,12 @@ import { folderOptions } from './shell/folder-marks';
 import { ProfileSettings, type Profile } from './shell/LocalProfile';
 import { WorkspaceLinks } from './shell/WorkspaceLinks';
 import { usePanelVisibility } from './shell/usePanelVisibility';
+import {
+  isWindowMaterial,
+  materialOptions,
+  materialPlatform,
+  useWindowMaterial,
+} from './shell/material';
 import './shell/flat.css';
 import './shell/glass.css';
 
@@ -22,7 +28,14 @@ import './workspaces/native.css';
 
 import { NavigationSidebar } from './shell/NavigationSidebar';
 import { DesktopTabs } from './shell/DesktopTabs';
-import { AppearanceControls, SearchField, Notification, Icon } from '@explorer/ui';
+import {
+  AppearanceControls,
+  SearchField,
+  Notification,
+  Icon,
+  Select,
+  Checkbox,
+} from '@explorer/ui';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { shellEvents } from './gateway';
 import { ShellController } from './shell/controller';
@@ -30,15 +43,6 @@ import { PanelHandle } from './shell/PanelHandle';
 import { CommandMenu } from './shell/CommandMenu';
 import { ErrorBoundary } from './ErrorBoundary';
 
-// Query positive preferences separately from CSS support. Older WebKit can
-// reject negated media rules when a preference is unknown.
-const solidPreference = window.matchMedia?.(
-  '(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)',
-);
-function subscribeSolidPreference(update: () => void) {
-  solidPreference?.addEventListener('change', update);
-  return () => solidPreference?.removeEventListener('change', update);
-}
 const DuplicateWorkspace = deferred(() =>
   import('./duplicates/DuplicateWorkspace').then((m) => m.DuplicateWorkspace),
 );
@@ -55,11 +59,8 @@ const VirtualizationCheck = deferred(() =>
   import('./VirtualizationCheck').then((m) => m.VirtualizationCheck),
 );
 export function App() {
-  const needsSolid = useSyncExternalStore(
-    subscribeSolidPreference,
-    () => solidPreference?.matches ?? false,
-  );
-
+  const platform = materialPlatform(navigator.platform);
+  const material = useWindowMaterial(platform);
   const directoryRef = useRef<DirectoryHandle>(null);
   const secondDirectoryRef = useRef<DirectoryHandle>(null);
   const syncing = useRef(false);
@@ -83,11 +84,6 @@ export function App() {
     w.sidebarOpen,
     w.previewOpen,
     contentMaximized,
-  );
-  const [material, setMaterial] = useStoredState<'glass' | 'solid'>(
-    'explorer.material.v1',
-    'glass',
-    (v): v is 'glass' | 'solid' => v === 'glass' || v === 'solid',
   );
   const [profile, setProfile] = useStoredState<Profile>(
     'explorer.profile.v1',
@@ -385,8 +381,9 @@ export function App() {
   return (
     <div
       className="app-shell flat-shell"
-      data-material={needsSolid ? 'solid' : material}
-      data-platform={navigator.platform.startsWith('Win') ? 'windows' : 'mac'}
+      data-material={material.applied}
+      data-material-preference={material.preference}
+      data-platform={platform === 'windows' ? 'windows' : 'mac'}
       aria-busy={state.phase === 'closing'}
     >
       {!panels.sidebar && <WorkspaceLinks current={workspace} open={openWorkspace} compact />}
@@ -731,22 +728,39 @@ export function App() {
                     <ProfileSettings profile={profile} change={setProfile} />
                     <section>
                       <h2>Appearance</h2>
-                      <AppearanceControls />
-                      <label>
-                        Window style{' '}
-                        <select
-                          value={material}
-                          onChange={(e) =>
-                            setMaterial(e.target.value === 'glass' ? 'glass' : 'solid')
-                          }
+                      <div className="settings-material-controls">
+                        <AppearanceControls />
+                        <Select
+                          label="Window style"
+                          value={material.preference}
+                          onChange={(e) => {
+                            if (isWindowMaterial(e.target.value))
+                              material.setPreference(e.target.value);
+                          }}
                         >
-                          <option value="glass">Liquid Glass</option>
-                          <option value="solid">Solid</option>
-                        </select>
-                        {needsSolid && (
-                          <small> Using solid panels for system accessibility settings.</small>
+                          {materialOptions.map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </Select>
+                        <Checkbox
+                          label="Reduce transparency"
+                          checked={material.reduce}
+                          onChange={(e) => material.setReduce(e.target.checked)}
+                        />
+                      </div>
+                      {material.preference !== 'solid' &&
+                        (material.reduce || material.systemReduce || !material.supported) && (
+                          <p role="status">
+                            Solid surfaces are active{' '}
+                            {material.reduce
+                              ? 'because Reduce transparency is enabled.'
+                              : material.systemReduce
+                                ? 'because of system accessibility settings.'
+                                : 'because this renderer does not support the required effects.'}
+                          </p>
                         )}
-                      </label>
                     </section>
                     <section>
                       <h2>Panels</h2>

@@ -186,7 +186,7 @@ body,
   bottom: 44px;
   right: 16px;
   max-width: 360px;
-  z-index: 30;
+  z-index: var(--layer-panel-popup);
 }
 .app-shell .notifications > div {
   margin-top: 6px;

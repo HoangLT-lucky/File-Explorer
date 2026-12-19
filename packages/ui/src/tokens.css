@@ -67,6 +67,28 @@
   --border: 1px solid var(--border-color);
   --shadow-menu: 0 6px 22px #1416231a, 0 1px 3px #14162312;
   --shadow-dialog: 0 16px 60px #14162333;
+  /* Chrome and overlay layers; native modal dialogs use the browser top layer. */
+  --layer-sticky: 2;
+  --layer-rail: 12;
+  --layer-floating: 20;
+  --layer-panel-popup: 30;
+  --layer-notification: 80;
+  --layer-menu: 100;
+  --layer-tooltip: 110;
+  --material-chrome-tint: light-dark(rgb(237 240 245 / 73%), rgb(17 19 23 / 82%));
+  --material-frosted-tint: light-dark(rgb(239 241 245 / 90%), rgb(25 27 31 / 92%));
+  --material-control: light-dark(rgb(255 255 255 / 67%), rgb(255 255 255 / 9%));
+  --material-control-hover: light-dark(rgb(255 255 255 / 88%), rgb(255 255 255 / 15%));
+  --material-highlight: light-dark(#ffffffec, #ffffff26);
+  --material-sheen: light-dark(#ffffff69, #ffffff0c);
+  --material-panel: light-dark(#ffffff19, #00000012);
+  --material-depth: inset 0 1px 0 var(--material-highlight), 0 2px 6px light-dark(#2432470d, #0002);
+  --material-blur: blur(18px) saturate(125%);
+  --material-blur-frosted: blur(12px) saturate(105%);
+  --material-radius: 16px;
+  --material-control-radius: 18px;
+  --material-focus: var(--focus);
+  --material-motion: 180ms;
   --icon-sm: 16px;
   --icon-md: 20px;
   --icon-lg: 32px;
@@ -242,7 +264,7 @@ button:disabled {
 }
 .ui-menu {
   position: fixed;
-  z-index: 100;
+  z-index: var(--layer-menu);
   width: min(260px, 100vw);
   max-height: min(400px, 80vh);
   overflow: auto;
@@ -394,7 +416,7 @@ progress {
 .ui-tooltip {
   display: none;
   position: absolute;
-  z-index: 110;
+  z-index: var(--layer-tooltip);
   top: calc(100% + 6px);
   left: 0;
   white-space: nowrap;

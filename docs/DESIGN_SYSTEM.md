@@ -68,3 +68,11 @@ labeled button), and concise passive status (`StatusBadge`, text plus semantic
 tone). They consume semantic status, shape and motion tokens. The development
 preview's Interaction specimens dialog exercises them. The [Phase 26 evidence
 and gates](PHASE26_VALIDATION.md) document pending native visual acceptance.
+
+Window material preferences are separate from color theme and density. The
+shell resolves System default, Solid, Frosted Glass and Liquid Glass-inspired
+against platform, renderer support and accessibility settings. Independent
+Reduce transparency preserves the stored style while forcing opaque surfaces.
+Shared material and layer tokens define chrome tint, structural blur, control
+sheen, depth and stacking order; the file canvas remains opaque. The native
+host window effect is unchanged, and OS-specific visual acceptance remains open.

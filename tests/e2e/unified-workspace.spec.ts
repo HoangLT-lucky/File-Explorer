@@ -1394,13 +1394,20 @@ test('frosted panels can switch to persistent solid surfaces', async ({ page }) 
         getComputedStyle(el).getPropertyValue('backdrop-filter') ||
         getComputedStyle(el).getPropertyValue('-webkit-backdrop-filter'),
     );
-  const reduced = await page.evaluate(
-    () =>
-      matchMedia(
-        '(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)',
-      ).matches,
+  const reduced = await page.evaluate(() =>
+    [
+      '(prefers-reduced-transparency: reduce)',
+      '(prefers-contrast: more)',
+      '(forced-colors: active)',
+    ].some((query) => matchMedia(query).matches),
   );
-  if (!reduced) {
+  const effectsSupported = await page.evaluate(
+    () =>
+      CSS.supports('color', 'light-dark(black, white)') &&
+      (CSS.supports('backdrop-filter', 'blur(1px)') ||
+        CSS.supports('-webkit-backdrop-filter', 'blur(1px)')),
+  );
+  if (!reduced && effectsSupported) {
     await expect.poll(frosted).toContain('blur');
     const root = page.locator('html');
     const shell = page.locator('.app-shell');
@@ -1418,8 +1425,22 @@ test('frosted panels can switch to persistent solid surfaces', async ({ page }) 
   }
   await page.getByRole('button', { name: 'Edit local profile' }).click();
   await expect(page.getByLabel('Window style').locator('option:checked')).toHaveText(
-    'Liquid Glass',
+    'Liquid Glass-inspired',
   );
+  await page.getByLabel('Window style').selectOption('frosted');
+  const shell = page.locator('.app-shell');
+  await expect(shell).toHaveAttribute('data-material-preference', 'frosted');
+  if (!reduced && effectsSupported) {
+    await expect(shell).toHaveAttribute('data-material', 'frosted');
+    await expect.poll(frosted).toContain('blur');
+    await page.getByLabel('Reduce transparency').check();
+    await expect(shell).toHaveAttribute('data-material', 'solid');
+    await expect(shell).toHaveAttribute('data-material-preference', 'frosted');
+    await page.getByLabel('Reduce transparency').uncheck();
+    await expect(shell).toHaveAttribute('data-material', 'frosted');
+  }
+  await page.getByLabel('Window style').selectOption('system');
+  await expect(shell).toHaveAttribute('data-material-preference', 'system');
   await page.getByLabel('Window style').selectOption('solid');
   await page.reload();
   await expect(page.locator('.app-shell')).toHaveAttribute('data-material', 'solid');

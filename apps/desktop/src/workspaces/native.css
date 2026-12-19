@@ -552,7 +552,7 @@
   position: absolute;
   right: 0;
   top: 100%;
-  z-index: 30;
+  z-index: var(--layer-panel-popup);
   width: min(340px, 85vw);
   max-height: 65vh;
   overflow: auto;
@@ -644,7 +644,7 @@
 }
 .explorer-options {
   position: absolute;
-  z-index: 20;
+  z-index: var(--layer-floating);
   top: 22px;
   width: 190px;
   padding: 12px;

@@ -1,5 +1,9 @@
 # Change log
 
+## Phase 26 foundation · in progress
+
+Settings adds four window material preferences, an independent Reduce transparency option and shared material/layer tokens. Existing glass and solid preferences remain compatible. Glass effects are constrained to chrome, with an opaque file canvas and an accessible solid fallback. See [validation and open gates](PHASE26_VALIDATION.md).
+
 ## 0.3.0 qualification · 2026-12-19
 
 [Phase 25](PHASE25_VALIDATION.md) adds internal Mac packages, a Windows installer test workflow, release checks and guides. The sidebar keeps Settings visible at smaller heights. Production builds hide simulation and synthetic workspaces. Follow-up changes repair native favorite reordering, reverse keyboard navigation and narrow breadcrumbs. The desktop defers secondary workspaces and sleeps idle workers. Updated checks guard file identity at removal. Refresh or rebuild folder indexes after the search engine upgrade. Signed update support is opt-in and excluded from test builds. Release remains on hold.
