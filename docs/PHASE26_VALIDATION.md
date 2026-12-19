@@ -147,7 +147,7 @@ Trash behavior and system-file protections are unchanged.
 | 26.3  | Shell                       | Single reusable shell, independent panes/tabs, resize, layouts, focus and persistence                                          | Started     |
 | 26.4  | Settings                    | Dedicated searchable desktop settings, real persisted controls, schema migrations, reset semantics                             | Started     |
 | 26.5  | Top menu                    | Always visible/auto-hide/hidden; outside/Escape; persistent toggle; no layout shift or native menu conflict                    | Started     |
-| 26.6  | Disk selection              | Existing volume inventory, stable IDs, independent scopes, disconnect cancellation and stale result labeling                   | Open        |
+| 26.6  | Disk selection              | Existing volume inventory, stable IDs, independent scopes, disconnect cancellation and stale result labeling                   | Started     |
 | 26.7  | Storage                     | One summary + primary distribution, interactive charts, explicit accounting; no double counting                                | Open        |
 | 26.8  | Explorer/Gallery            | Existing views, RAW/video supported previews, independent panes, filters, metadata and keyboard interaction                    | Open        |
 | 26.9  | Applications/System Monitor | Actual data, clear RAM vs disk distinction, supported resource metrics, shared app identity                                    | Open        |
@@ -353,3 +353,49 @@ Phase 26 as complete.
   the original Explorer sidebar/inspector widths and visibility, then returned
   to the original Storage Overview, one original tab and idle status.
   No file operations or scans were initiated by validation.
+
+## 26.6 — Disk selection (started; qualification pending)
+
+- Explorer and Storage reuse a grouped native-mount selector. Keys combine the
+  lossless path and observed filesystem object identity, not list positions or
+  labels. Mounted volumes are separated from managed cloud roots; cloud roots
+  are navigation targets, not whole-volume analysis targets.
+- Storage defaults to the current folder and provides an independent mount
+  selection scoped to the mounted Storage workspace. Selecting a drive does
+  not navigate Explorer, start a scan or retarget a running scan. One global
+  active scan remains the existing contract. Actual results retain their root
+  and identity even if the selected target changes. Cleanup keeps its own
+  current-folder/review scope.
+- Missing identity disables explicit volume analysis; loading/unavailable
+  inventories are not current capacity evidence. Incomplete inventories do
+  not imply disconnection. Confirmed missing/replaced mounts request job
+  cancellation; unverified and missing mounts disable result file actions.
+  Bounded Rust scan workers recheck root identity before each job step and
+  completion. A mismatch fails the job with partial evidence, never a
+  completed history entry. The root directory is also checked on opening.
+  This is an observed mount-session identity, not a durable physical UUID:
+  transient changes between checks and native ID reuse remain possible.
+- Refresh events supersede in-flight inventory reads. Capacity is per mount;
+  APFS/shared volumes must not be summed. Historical path matches are clearly
+  labeled as unverified device history. No deletion or permission escalation.
+- TypeScript, ESLint, contract generation check and Cargo boundaries passed.
+  All 93 renderer tests (28 files) and 10 focused Rust disk-usage tests passed,
+  including initial mismatch and mid-scan replacement with retained progress.
+  Added Chromium/WebKit selector regression; both discovered. Local listener
+  is blocked by EPERM, so real browser coverage remains pending.
+- Native hot-unplug, Windows, measured additional mount metadata latency and
+  full performance/accessibility qualification remain outstanding. No physical
+  device was disconnected and no broad scan of personal/system data was used.
+  Previous decoder/watcher failures and CLI smoke limitations remain open.
+- Offline production renderer and macOS ARM64 release builds passed; Clippy
+  with warnings denied passed after rebuilding stale asset references.
+  The preview bundle was ad-hoc signed and strict verification passed.
+  Native light/compact Storage showed nine live mounts grouped by kind.
+  Selecting Common changed the analysis action to “Analyze selected volume”
+  while leaving the current folder, cleanup target, tab and idle task state
+  unchanged. Returned to the original Explorer workspace without starting a
+  scan. The native screenshot confirms the scope row is visible; repeated
+  shared APFS capacity rows and the missing visible select chevron remain
+  visual cleanup items for the Storage redesign. No real hot-unplug was tested.
+- Playwright execution also encountered a missing pnpm executable on the
+  current PATH. The separate localhost bind probe returned EPERM.

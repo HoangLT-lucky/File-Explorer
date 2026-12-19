@@ -478,6 +478,15 @@ pub async fn shell_volumes(
                 .take(256)
                 .map(|v| {
                     let space = provider.volume_space(&v.mount).ok();
+                    let mount_identity = provider
+                        .inspect(&v.mount)
+                        .ok()
+                        .filter(|m| {
+                            m.kind == explorer_application::filesystem::FileKind::Directory
+                                && m.resident()
+                        })
+                        .and_then(|m| m.object_id)
+                        .map(crate::usage::root_identity);
                     explorer_contracts::VolumeView {
                         label: v
                             .label
@@ -489,6 +498,7 @@ pub async fn shell_volumes(
                             .take(256)
                             .collect(),
                         mount: super::browsing::encode(v.mount),
+                        mount_identity,
                         kind: format!("{:?}", v.kind),
                         filesystem: space.as_ref().map(|s| s.filesystem.clone()),
                         total: space.as_ref().map(|s| s.total.to_string()),

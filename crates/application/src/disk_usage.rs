@@ -31,6 +31,7 @@ pub struct UsageFile {
 #[derive(Clone, Debug, Default)]
 pub struct UsageResult {
     pub nodes: Vec<UsageNode>,
+    pub expected_root: Option<crate::filesystem::ObjectId>,
     pub observed: u64,
     pub hard_links: u64,
     pub shared_clones: u64,
@@ -311,6 +312,62 @@ mod scan_tests {
         manager.shutdown();
         result.lock().unwrap().clone()
     }
+    #[test]
+    fn selected_mount_replacement_fails_before_or_during_scan() {
+        use crate::filesystem::{DirectoryStream, FilesystemProvider, ObjectId};
+        use crate::jobs::JobState;
+        use crate::platform::PlatformResult;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        struct ReplacedMount {
+            inspections: AtomicUsize,
+            replace_after: usize,
+        }
+        impl FilesystemProvider for ReplacedMount {
+            fn inspect(&self, _: &NativePath) -> PlatformResult<FsMetadata> {
+                let mut m = meta(FileKind::Directory);
+                let n = self.inspections.fetch_add(1, Ordering::Relaxed);
+                m.object_id = Some(ObjectId {
+                    volume: 1,
+                    file: if n < self.replace_after { 7 } else { 8 },
+                });
+                Ok(m)
+            }
+            fn read_directory(&self, _: &NativePath) -> PlatformResult<DirectoryStream> {
+                Ok(Box::new((0..300).map(|n| {
+                    Ok(Observation {
+                        name: path(&format!("file-{n}")),
+                        metadata: Ok(meta(FileKind::File)),
+                    })
+                })))
+            }
+        }
+        for (replace_after, expected_files) in [(0, 0), (2, 256)] {
+            let p = Arc::new(ReplacedMount {
+                inspections: AtomicUsize::new(0),
+                replace_after,
+            });
+            let id = ObjectId { volume: 1, file: 7 };
+            let scan = UsageScan::new(p, path("/Volumes/Test")).expect_root(id);
+            let result = scan.result.clone();
+            let manager = JobManager::new(Default::default()).unwrap();
+            let job = manager
+                .submit(JobSpec::new(JobKind::DiskUsage), scan)
+                .unwrap();
+            let deadline = Instant::now() + Duration::from_secs(10);
+            while !manager.snapshot(job).unwrap().state.terminal() {
+                assert!(Instant::now() < deadline);
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            assert_eq!(manager.snapshot(job).unwrap().state, JobState::Failed);
+            manager.shutdown();
+            let r = result.lock().unwrap();
+            assert_eq!(r.expected_root, Some(id));
+            assert_eq!(r.files, expected_files);
+            assert!(r.partial);
+            assert!(!r.finished);
+        }
+    }
+
     #[test]
     fn explicit_system_root_cannot_bypass_exclusions() {
         let result = run(

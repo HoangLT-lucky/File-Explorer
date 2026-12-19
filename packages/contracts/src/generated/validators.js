@@ -1604,6 +1604,10 @@ const schema16 = {
     sharedClones: { type: 'string', default: '' },
     state: { type: 'string', default: '' },
     unknownIdentity: { type: 'string', default: '' },
+    volumeIdentity: {
+      description: 'Identity requested at the start of a whole-volume scan.',
+      type: ['string', 'null'],
+    },
   },
   additionalProperties: false,
   required: ['nodes', 'files', 'errors', 'excluded', 'partial', 'finished'],
@@ -3532,6 +3536,49 @@ function validate14(
                                                             _errs75 === errors;
                                                         } else {
                                                           var valid0 = true;
+                                                        }
+                                                        if (valid0) {
+                                                          if (
+                                                            data.volumeIdentity !==
+                                                            undefined
+                                                          ) {
+                                                            let data36 =
+                                                              data.volumeIdentity;
+                                                            const _errs77 =
+                                                              errors;
+                                                            if (
+                                                              typeof data36 !==
+                                                                'string' &&
+                                                              data36 !== null
+                                                            ) {
+                                                              validate14.errors =
+                                                                [
+                                                                  {
+                                                                    instancePath:
+                                                                      instancePath +
+                                                                      '/volumeIdentity',
+                                                                    schemaPath:
+                                                                      '#/properties/volumeIdentity/type',
+                                                                    keyword:
+                                                                      'type',
+                                                                    params: {
+                                                                      type: schema16
+                                                                        .properties
+                                                                        .volumeIdentity
+                                                                        .type,
+                                                                    },
+                                                                    message:
+                                                                      'must be string,null',
+                                                                  },
+                                                                ];
+                                                              return false;
+                                                            }
+                                                            var valid0 =
+                                                              _errs77 ===
+                                                              errors;
+                                                          } else {
+                                                            var valid0 = true;
+                                                          }
                                                         }
                                                       }
                                                     }
@@ -9391,6 +9438,11 @@ const schema38 = {
         kind: { type: 'string' },
         label: { type: 'string' },
         mount: { $ref: '#/definitions/BrowsePath' },
+        mountIdentity: {
+          description:
+            'Observed mount-root object identity; not a persistent physical disk UUID.',
+          type: ['string', 'null'],
+        },
         total: { type: ['string', 'null'] },
         used: { type: ['string', 'null'] },
       },
@@ -9893,6 +9945,11 @@ const schema41 = {
     kind: { type: 'string' },
     label: { type: 'string' },
     mount: { $ref: '#/definitions/BrowsePath' },
+    mountIdentity: {
+      description:
+        'Observed mount-root object identity; not a persistent physical disk UUID.',
+      type: ['string', 'null'],
+    },
     total: { type: ['string', 'null'] },
     used: { type: ['string', 'null'] },
   },
@@ -9927,16 +9984,7 @@ function validate32(
       } else {
         const _errs1 = errors;
         for (const key0 in data) {
-          if (!(
-            key0 === 'available' ||
-            key0 === 'capacityError' ||
-            key0 === 'filesystem' ||
-            key0 === 'kind' ||
-            key0 === 'label' ||
-            key0 === 'mount' ||
-            key0 === 'total' ||
-            key0 === 'used'
-          )) {
+          if (!func2.call(schema41.properties, key0)) {
             validate32.errors = [
               {
                 instancePath,
@@ -10447,16 +10495,18 @@ function validate32(
                       var valid0 = true;
                     }
                     if (valid0) {
-                      if (data.total !== undefined) {
-                        let data10 = data.total;
+                      if (data.mountIdentity !== undefined) {
+                        let data10 = data.mountIdentity;
                         const _errs29 = errors;
                         if (typeof data10 !== 'string' && data10 !== null) {
                           validate32.errors = [
                             {
-                              instancePath: instancePath + '/total',
-                              schemaPath: '#/properties/total/type',
+                              instancePath: instancePath + '/mountIdentity',
+                              schemaPath: '#/properties/mountIdentity/type',
                               keyword: 'type',
-                              params: { type: schema41.properties.total.type },
+                              params: {
+                                type: schema41.properties.mountIdentity.type,
+                              },
                               message: 'must be string,null',
                             },
                           ];
@@ -10467,16 +10517,18 @@ function validate32(
                         var valid0 = true;
                       }
                       if (valid0) {
-                        if (data.used !== undefined) {
-                          let data11 = data.used;
+                        if (data.total !== undefined) {
+                          let data11 = data.total;
                           const _errs31 = errors;
                           if (typeof data11 !== 'string' && data11 !== null) {
                             validate32.errors = [
                               {
-                                instancePath: instancePath + '/used',
-                                schemaPath: '#/properties/used/type',
+                                instancePath: instancePath + '/total',
+                                schemaPath: '#/properties/total/type',
                                 keyword: 'type',
-                                params: { type: schema41.properties.used.type },
+                                params: {
+                                  type: schema41.properties.total.type,
+                                },
                                 message: 'must be string,null',
                               },
                             ];
@@ -10485,6 +10537,29 @@ function validate32(
                           var valid0 = _errs31 === errors;
                         } else {
                           var valid0 = true;
+                        }
+                        if (valid0) {
+                          if (data.used !== undefined) {
+                            let data12 = data.used;
+                            const _errs33 = errors;
+                            if (typeof data12 !== 'string' && data12 !== null) {
+                              validate32.errors = [
+                                {
+                                  instancePath: instancePath + '/used',
+                                  schemaPath: '#/properties/used/type',
+                                  keyword: 'type',
+                                  params: {
+                                    type: schema41.properties.used.type,
+                                  },
+                                  message: 'must be string,null',
+                                },
+                              ];
+                              return false;
+                            }
+                            var valid0 = _errs33 === errors;
+                          } else {
+                            var valid0 = true;
+                          }
                         }
                       }
                     }

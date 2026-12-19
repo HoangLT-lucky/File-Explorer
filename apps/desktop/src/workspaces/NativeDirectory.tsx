@@ -1,4 +1,6 @@
 import { FolderTrail } from './FolderTrail';
+import { VolumeChoices } from '../features/VolumeChoices';
+import { managedKey, volumeKey } from '../features/volume-model';
 import { deferred } from '../deferred';
 import { neighbors, type Images } from '../viewer/images';
 import { subscribeChanges } from '../monitoring';
@@ -199,6 +201,7 @@ export function NativeDirectory({
   const [volumes, setVolumes] = useState<ShellVolumes>();
   const [volumeRevision, setVolumeRevision] = useState(0);
   const [volumeError, setVolumeError] = useState(false);
+  const [volumeLoading, setVolumeLoading] = useState(true);
   const [columnParent, setColumnParent] = useState<BrowsePage>();
   const retained = useRef<string | null>(null);
   const generation = useRef(0);
@@ -231,6 +234,7 @@ export function NativeDirectory({
     const abort = new AbortController();
     const unsubscribe = subscribeChanges((ids) => {
       if (!ids) {
+        setVolumeLoading(true);
         setVolumeRevision((n) => n + 1);
         if (error && !busy) setRevision((n) => n + 1);
         return;
@@ -284,10 +288,14 @@ export function NativeDirectory({
         if (active) {
           setVolumes(v);
           setVolumeError(false);
+          setVolumeLoading(false);
         }
       })
       .catch(() => {
-        if (active) setVolumeError(true);
+        if (active) {
+          setVolumeError(true);
+          setVolumeLoading(false);
+        }
       });
     return () => {
       active = false;
@@ -673,6 +681,7 @@ export function NativeDirectory({
             aria-label="Refresh"
             title={windows ? 'Refresh (Ctrl+R)' : 'Refresh (⌘R)'}
             onClick={() => {
+              setVolumeLoading(true);
               setVolumeRevision((n) => n + 1);
               setRevision((n) => n + 1);
             }}
@@ -764,37 +773,29 @@ export function NativeDirectory({
         <ToolbarChoice
           label="Mounted drives"
           icon="drive"
-          text={volumeError ? 'Drives unavailable' : 'Drives'}
+          text={
+            volumeLoading ? 'Refreshing drives…' : volumeError ? 'Drives unavailable' : 'Drives'
+          }
         >
           <select
             aria-label="Mounted drives"
             value=""
+            disabled={volumeLoading || volumeError}
             onChange={(e) => {
-              if (e.target.value.startsWith('cloud-')) {
-                const root = volumes?.managed?.[Number(e.target.value.slice(6))];
-                if (root) navigate(root);
+              if (volumeLoading || volumeError) return;
+              const managed = volumes?.managed?.find((v) => managedKey(v) === e.target.value);
+              if (managed) {
+                navigate(managed);
                 return;
               }
-              const v = volumes?.volumes?.[Number(e.target.value)];
+              const v = volumes?.volumes?.find((v) => volumeKey(v) === e.target.value);
               if (v) navigate({ label: v.label, path: v.mount });
             }}
           >
-            <option value="">{volumeError ? 'Drives unavailable' : 'Drives'}</option>
-            {volumes?.volumes?.map((v, i) => (
-              <option key={i} value={i}>
-                {v.label} · {v.kind}
-                {v.filesystem ? ' · ' + v.filesystem : ''}
-              </option>
-            ))}
-            {!!volumes?.managed?.length && (
-              <optgroup label="Cloud storage">
-                {volumes.managed.map((v, i) => (
-                  <option key={i} value={'cloud-' + i}>
-                    {v.label}
-                  </option>
-                ))}
-              </optgroup>
-            )}
+            <option value="">
+              {volumeLoading ? 'Refreshing drives…' : volumeError ? 'Drives unavailable' : 'Drives'}
+            </option>
+            <VolumeChoices volumes={volumes?.volumes} managed={volumes?.managed} />
           </select>
         </ToolbarChoice>
 

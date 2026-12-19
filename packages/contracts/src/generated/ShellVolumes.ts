@@ -29,6 +29,10 @@ export interface VolumeView {
   kind: string;
   label: string;
   mount: BrowsePath;
+  /**
+   * Observed mount-root object identity; not a persistent physical disk UUID.
+   */
+  mountIdentity?: string | null;
   total?: string | null;
   used?: string | null;
 }

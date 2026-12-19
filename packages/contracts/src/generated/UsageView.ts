@@ -38,6 +38,10 @@ export interface UsageView {
   sharedClones?: string;
   state?: string;
   unknownIdentity?: string;
+  /**
+   * Identity requested at the start of a whole-volume scan.
+   */
+  volumeIdentity?: string | null;
 }
 export interface UsageCategoryView {
   bytes: string;

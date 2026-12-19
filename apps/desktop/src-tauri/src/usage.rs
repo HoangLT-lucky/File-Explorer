@@ -1,7 +1,7 @@
 use explorer_application::{
     AppError,
     disk_usage::{self, Collection, Record, RecordStore, UsageResult, UsageScan},
-    filesystem::FilesystemProvider,
+    filesystem::{FilesystemProvider, ObjectId},
     jobs::{JobError, JobId, JobKind, JobManager, JobSpec, JobTask, Priority, Step},
     platform::ShellProvider,
     validate_request,
@@ -13,6 +13,20 @@ use tauri::{State, WebviewWindow};
 #[derive(Default)]
 pub struct UsageState {
     active: Mutex<Option<(JobId, Arc<Mutex<UsageResult>>)>>,
+}
+pub(crate) fn root_identity(id: ObjectId) -> String {
+    format!("{}:{}", id.volume, id.file)
+}
+fn parse_root_identity(value: &str) -> Option<ObjectId> {
+    if value.len() > 60 {
+        return None;
+    }
+    let (volume, file) = value.split_once(':')?;
+    let id = ObjectId {
+        volume: volume.parse().ok()?,
+        file: file.parse().ok()?,
+    };
+    (root_identity(id) == value).then_some(id)
 }
 fn internal() -> ApiError {
     super::api_error(AppError::Internal)
@@ -27,6 +41,16 @@ pub async fn storage_usage(
 ) -> Result<UsageView, ApiError> {
     validate_request(window.label(), request.version, &request.request_id)
         .map_err(super::api_error)?;
+    let expected = request
+        .expected_root_identity
+        .as_deref()
+        .map(|value| {
+            parse_root_identity(value).ok_or_else(|| super::api_error(AppError::InvalidRequest))
+        })
+        .transpose()?;
+    if expected.is_some() && request.root.is_none() {
+        return Err(super::api_error(AppError::InvalidRequest));
+    }
     let current = {
         let mut active = state.active.lock().map_err(|_| internal())?;
         if let Some(root) = request.root {
@@ -63,6 +87,9 @@ pub async fn storage_usage(
                     exclusions,
                 },
             );
+            if let Some(identity) = expected {
+                scan = scan.expect_root(identity);
+            }
             let result = scan.result.clone();
             let saved_result = result.clone();
             let store = storage.handle().map_err(|_| internal())?;
@@ -216,6 +243,7 @@ fn view(
     let interrupted = matches!(state.as_str(), "Cancelled" | "Failed" | "Cancelling");
     UsageView {
         job_id,
+        volume_identity: result.expected_root.map(root_identity),
         state,
         nodes,
         focus,

@@ -1,11 +1,18 @@
 import { CleanupDashboard, CleanupHistory } from '../cleanup/CleanupDashboard';
 import type { Location } from '../features/explorer-model';
 import { Distribution, ScanSummary } from './ScanSummary';
+import { VolumeChoices } from '../features/VolumeChoices';
+import {
+  pathKey,
+  volumeAvailability,
+  volumeKey,
+  type MountedVolume,
+} from '../features/volume-model';
 import { VolumeOverview } from './VolumeOverview';
 import { StorageFiles } from './StorageFiles';
 import { StorageHistory } from './StorageHistory';
 import { StorageTreemap } from './StorageTreemap';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useScanPreferences } from '../settings/scan-preferences';
 import { Button, Icon } from '@explorer/ui';
 import type { BrowsePage, UsageView, ShellVolumes } from '@explorer/contracts';
@@ -79,6 +86,38 @@ export function NativeStorage({
   const [statusUnavailable, setStatusUnavailable] = useState(false);
   const [error, setError] = useState('');
   const [starting, setStarting] = useState(false);
+  const [selectedVolume, setSelectedVolume] = useState<MountedVolume>();
+  const selectedKey = selectedVolume ? volumeKey(selectedVolume) : '';
+  const inventoryReady = volumePhase === 'ready';
+  const currentMount = volumeDetails?.find((v) => volumeKey(v) === selectedKey);
+  const scopeRoot = selectedVolume ? currentMount?.mount : root;
+  const scopeReady = selectedVolume ? inventoryReady && !!currentMount?.mountIdentity : !!root;
+  const resultRoot = data?.nodes[0]?.path;
+  const resultAvailability =
+    data?.volumeIdentity && resultRoot
+      ? volumeAvailability(
+          resultRoot,
+          data.volumeIdentity,
+          volumeDetails,
+          volumePhase,
+          volumePartial,
+        )
+      : 'mounted';
+  const resultStale = resultAvailability !== 'mounted';
+  const scopeDiffers =
+    !!resultRoot &&
+    (!scopeRoot ||
+      pathKey(resultRoot) !== pathKey(scopeRoot) ||
+      (selectedVolume && data?.volumeIdentity !== selectedVolume.mountIdentity));
+  const cancellation = useRef<string | null>(null);
+  useEffect(() => {
+    if (resultAvailability !== 'missing' || !running || !scanId || cancellation.current === scanId)
+      return;
+    cancellation.current = scanId;
+    void controlTask(scanId, 'Cancel').catch(() =>
+      setError('Volume disconnected. Check Activity for scan status.'),
+    );
+  }, [resultAvailability, running, scanId]);
   useEffect(() => {
     if (starting) return;
     let stopped = false;
@@ -123,7 +162,10 @@ export function NativeStorage({
     .sort((a, b) => Number(b.bytes) - Number(a.bytes));
   const childCount = data?.childCount ?? children.length;
   const total = Number(node?.bytes ?? 0);
-  const startScan = async (scanRoot = root) => {
+  const startScan = async (volume = selectedVolume) => {
+    const mount = volume && volumeDetails?.find((v) => volumeKey(v) === volumeKey(volume));
+    if (volume && (!inventoryReady || !mount?.mountIdentity)) return;
+    const scanRoot = volume ? mount?.mount : root;
     if (!scanRoot || starting || running) return;
     if (invalid) {
       setSection('Exclusions and Protected Files');
@@ -132,7 +174,14 @@ export function NativeStorage({
     setStarting(true);
     setError('');
     try {
-      setData(await storageUsage(scanRoot, { conservative, exclusions }));
+      setSelectedVolume(volume);
+      setData(
+        await storageUsage(scanRoot, {
+          conservative,
+          exclusions,
+          ...(mount?.mountIdentity ? { expectedRootIdentity: mount.mountIdentity } : {}),
+        }),
+      );
       setFocus(0);
       setSection('Disk Analyzer');
     } catch {
@@ -166,7 +215,7 @@ export function NativeStorage({
     angle = end;
   }
   const queueNode = () => {
-    if (node)
+    if (node && !resultStale)
       add({
         id: JSON.stringify(node.path),
         name: node.name,
@@ -219,14 +268,61 @@ export function NativeStorage({
             )}
           </div>
           <Button
-            disabled={!root || starting || running || invalid}
+            disabled={!scopeReady || starting || running || invalid}
             onClick={() => {
               void startScan();
             }}
           >
-            Analyze current folder
+            {selectedVolume ? 'Analyze selected volume' : 'Analyze current folder'}
           </Button>
         </div>
+        <div className="storage-scope">
+          <label htmlFor="disk-scope">Analysis scope</label>
+          <select
+            id="disk-scope"
+            aria-label="Disk analysis scope"
+            value={selectedKey}
+            onChange={(event) => {
+              if (!event.target.value) setSelectedVolume(undefined);
+              else if (inventoryReady)
+                setSelectedVolume(volumeDetails?.find((v) => volumeKey(v) === event.target.value));
+            }}
+          >
+            <option value="">
+              Current folder{root ? ' · ' + displayPath(root) : ' · unavailable'}
+            </option>
+            {selectedVolume && !currentMount && (
+              <option value={selectedKey}>{selectedVolume.label} · Not currently identified</option>
+            )}
+            {inventoryReady ? (
+              <VolumeChoices volumes={volumeDetails} analysis />
+            ) : currentMount && selectedVolume ? (
+              <option value={selectedKey}>{selectedVolume.label} · awaiting refresh</option>
+            ) : null}
+          </select>
+          <Button disabled={volumePhase === 'loading'} onClick={refreshVolumes}>
+            Refresh drives
+          </Button>
+        </div>
+        {selectedVolume && !scopeReady && (
+          <p role="status">
+            Selected volume is not verified. Refresh drives or select another scope.
+          </p>
+        )}
+        {resultRoot && data?.jobId && (
+          <p className="storage-result-scope">
+            Results: {displayPath(resultRoot)}
+            {scopeDiffers ? ' · Previous scan, not selected target' : ''}
+          </p>
+        )}
+        {resultStale && (
+          <p role="status">
+            {resultAvailability === 'missing'
+              ? 'Volume disconnected or replaced.'
+              : 'Volume identity cannot currently be verified.'}{' '}
+            Results are historical; file actions are disabled.
+          </p>
+        )}
         {running && scanId && (
           <div className="storage-file-controls">
             <progress aria-label="Scan in progress" />
@@ -252,6 +348,9 @@ export function NativeStorage({
         )}
         {section === 'Storage Overview' ? (
           <>
+            <p className="native-hint">
+              Cleanup scope uses the current folder and review queue, independent of disk analysis.
+            </p>
             <CleanupDashboard
               key={JSON.stringify(location)}
               location={location}
@@ -280,8 +379,9 @@ export function NativeStorage({
               volumes={volumeDetails}
               labels={volumes}
               revision={`${data?.jobId}:${data?.state}`}
-              scan={(path) => {
-                void startScan(path);
+              inventoryReady={inventoryReady}
+              scan={(volume) => {
+                void startScan(volume);
               }}
               reveal={reveal}
             />
@@ -412,8 +512,12 @@ export function NativeStorage({
                   </div>
                 </div>
                 <div className="analyzer-toolbar">
-                  <Button onClick={() => reveal(node.path)}>Open in Explorer</Button>
-                  <Button onClick={queueNode}>Add folder to review</Button>
+                  <Button disabled={resultStale} onClick={() => reveal(node.path)}>
+                    Open in Explorer
+                  </Button>
+                  <Button disabled={resultStale} onClick={queueNode}>
+                    Add folder to review
+                  </Button>
                   <Button onClick={() => setSection('Largest Folders')}>Largest directories</Button>
                 </div>
                 {data && <Distribution data={data} />}
@@ -474,8 +578,8 @@ export function NativeStorage({
           )
         ) : ['Large Files', 'Unused Files', 'Forgotten Downloads'].includes(section) ? (
           <StorageFiles
-            key={`${data?.jobId}:${section}`}
-            jobId={data?.jobId}
+            key={`${data?.jobId}:${section}:${resultStale}`}
+            jobId={resultStale ? undefined : data?.jobId}
             mode={
               section === 'Large Files'
                 ? 'large'

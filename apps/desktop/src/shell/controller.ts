@@ -31,6 +31,7 @@ export class ShellController {
   private moving = new Set<string>();
   private generation = 0;
   private noticeId = 0;
+  private volumeRefreshPending = false;
   state = {
     workspace: defaultWorkspace(),
     session: { version: 1, tabs: [tab()], closed: [] } as Session,
@@ -498,14 +499,20 @@ export class ShellController {
     }
   }
   async refreshVolumes() {
-    if (this.state.volumePhase === 'loading') return;
-    this.update({ volumePhase: 'loading' });
-    try {
-      const volumes = await gateway.loadVolumes();
-      this.update({ volumes, volumePhase: 'ready' });
-    } catch {
-      this.update({ volumePhase: 'unavailable' });
+    if (this.state.volumePhase === 'loading') {
+      this.volumeRefreshPending = true;
+      return;
     }
+    this.update({ volumePhase: 'loading' });
+    do {
+      this.volumeRefreshPending = false;
+      try {
+        const volumes = await gateway.loadVolumes();
+        if (!this.volumeRefreshPending) this.update({ volumes, volumePhase: 'ready' });
+      } catch {
+        if (!this.volumeRefreshPending) this.update({ volumePhase: 'unavailable' });
+      }
+    } while (this.volumeRefreshPending);
   }
   navigate(location: string) {
     if (location === 'Volumes') void this.refreshVolumes();

@@ -14,6 +14,10 @@ export type BrowsePath =
 export interface UsageRequest {
   conservative?: boolean;
   exclusions?: string[];
+  /**
+   * Optional expected mount-root object identity for explicit volume analysis.
+   */
+  expectedRootIdentity?: string | null;
   focus?: number;
   offset?: number;
   requestId: string;

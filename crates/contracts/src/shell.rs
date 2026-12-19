@@ -116,6 +116,8 @@ mod tests {
 pub struct VolumeView {
     pub label: String,
     pub mount: crate::BrowsePath,
+    /// Observed mount-root object identity; not a persistent physical disk UUID.
+    pub mount_identity: Option<String>,
     pub kind: String,
     pub filesystem: Option<String>,
     pub total: Option<String>,

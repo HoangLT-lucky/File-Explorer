@@ -75,6 +75,10 @@
         "kind": { "type": "string" },
         "label": { "type": "string" },
         "mount": { "$ref": "#/definitions/BrowsePath" },
+        "mountIdentity": {
+          "description": "Observed mount-root object identity; not a persistent physical disk UUID.",
+          "type": ["string", "null"]
+        },
         "total": { "type": ["string", "null"] },
         "used": { "type": ["string", "null"] }
       },

@@ -99,3 +99,14 @@ workspace. With the sidebar open, use its existing workspace links. The
 Application menu provides a Show/Hide shortcut and Open Settings; its commands
 are filtered to the current workspace. Native OS menus and accelerators are
 unchanged. See [Phase 26 validation](PHASE26_VALIDATION.md).
+
+### Independent disk-analysis scope
+
+Explorer's mount menu navigates by native path and observed identity; Storage's
+analysis scope is a separate in-memory choice. Current folder is the default.
+Selecting a mount never starts or changes a running job. Scan results and
+history are labeled with their own root; unavailable/replaced mounts prevent
+new explicit scans or actions on stale results. Cloud-managed roots remain
+navigation-only. Capacity bars refer to individual mounted filesystems, not
+aggregate physical disks. Refreshing a partial inventory is not evidence of
+disconnection.

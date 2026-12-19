@@ -9,6 +9,10 @@
       "default": [],
       "items": { "type": "string" }
     },
+    "expectedRootIdentity": {
+      "description": "Optional expected mount-root object identity for explicit volume analysis.",
+      "type": ["string", "null"]
+    },
     "focus": {
       "type": "integer",
       "format": "uint",

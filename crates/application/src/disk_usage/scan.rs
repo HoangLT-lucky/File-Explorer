@@ -191,6 +191,12 @@ impl UsageScan {
         }
     }
 
+    /// Explicit volume scans must never silently switch to a replacement mount.
+    pub fn expect_root(self, identity: ObjectId) -> Self {
+        self.result.lock().expect("new scan result").expected_root = Some(identity);
+        self
+    }
+
     fn ingest(&mut self, r: &mut UsageResult, index: usize, entry: PlatformResult<Observation>) {
         r.observed += 1;
         let entry = match entry {
@@ -395,6 +401,21 @@ impl JobTask for UsageScan {
     fn step(&mut self, context: &JobContext) -> Result<Step, JobError> {
         context.checkpoint()?;
         let shared = self.result.clone();
+        // Check the selected mount on the bounded job worker, before every batch
+        // and before declaring completion. Never perform I/O under the result lock.
+        let expected = {
+            let r = shared.lock().map_err(|_| JobError::Permanent)?;
+            r.expected_root.map(|id| (r.nodes[0].path.clone(), id))
+        };
+        if let Some((path, id)) = &expected
+            && !self.provider.inspect(path).is_ok_and(|m| {
+                m.kind == FileKind::Directory && m.resident() && m.object_id == Some(*id)
+            })
+        {
+            let mut r = shared.lock().map_err(|_| JobError::Permanent)?;
+            r.issue(0, None, PlatformErrorKind::InvalidPath);
+            return Err(JobError::Permanent);
+        }
         let mut work = Vec::new();
         {
             let mut r = shared.lock().map_err(|_| JobError::Permanent)?;
@@ -408,7 +429,10 @@ impl JobTask for UsageScan {
                     break;
                 };
                 let n = &r.nodes[cursor.index];
-                work.push((cursor, n.path.clone(), n.identity));
+                let identity = n
+                    .identity
+                    .or_else(|| (cursor.index == 0).then_some(r.expected_root).flatten());
+                work.push((cursor, n.path.clone(), identity));
             }
             if work.is_empty() {
                 r.finished = true;
@@ -446,6 +470,9 @@ impl JobTask for UsageScan {
                 Ok(b) => b,
                 Err(e) => {
                     r.issue(index, None, e.kind);
+                    if index == 0 && r.expected_root.is_some() {
+                        return Err(JobError::Permanent);
+                    }
                     continue;
                 }
             };

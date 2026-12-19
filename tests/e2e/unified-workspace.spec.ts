@@ -148,6 +148,7 @@ test.beforeEach(async ({ page }, testInfo) => {
               {
                 label: 'Test volume',
                 mount: path,
+                mountIdentity: '1:20',
                 kind: 'Internal',
                 filesystem: 'APFS',
                 total: '1000000000',
@@ -743,6 +744,11 @@ test('volume capacity and filesystem are displayed without inventing scan covera
     page.getByRole('progressbar', { name: 'Test volume storage utilization' }),
   ).toHaveAttribute('value', '40');
   await expect(page.getByText('No saved whole-volume scan')).toBeVisible();
+  const scope = page.getByRole('combobox', { name: 'Disk analysis scope' });
+  await scope.selectOption({ index: 1 });
+  await expect(page.getByRole('button', { name: 'Analyze selected volume' })).toBeEnabled();
+  await scope.selectOption('');
+  await expect(page.getByRole('button', { name: 'Analyze current folder' })).toBeVisible();
 });
 
 test('named layouts preserve panels, restore content and keep workspace dual panes independent', async ({

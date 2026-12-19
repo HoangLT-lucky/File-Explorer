@@ -60,7 +60,11 @@
     "permissionErrors": { "type": "string", "default": "" },
     "sharedClones": { "type": "string", "default": "" },
     "state": { "type": "string", "default": "" },
-    "unknownIdentity": { "type": "string", "default": "" }
+    "unknownIdentity": { "type": "string", "default": "" },
+    "volumeIdentity": {
+      "description": "Identity requested at the start of a whole-volume scan.",
+      "type": ["string", "null"]
+    }
   },
   "additionalProperties": false,
   "required": ["nodes", "files", "errors", "excluded", "partial", "finished"],

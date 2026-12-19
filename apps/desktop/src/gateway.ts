@@ -70,6 +70,7 @@ export async function shellEvents(command: (id: string) => void, changed: () => 
     stops.push(await listen<unknown>('directory-changed', (e) => directoryChanged(e.payload)));
     stops.push(
       await listen('volumes-changed', () => {
+        volumeEpoch++;
         volumesChanged();
         command('volumes-changed');
       }),
@@ -114,7 +115,12 @@ async function withAdmissionRetry<T>(run: () => Promise<T>, signal?: AbortSignal
   }
 }
 let volumeRequest: Promise<ReturnType<typeof parseVolumes>> | undefined;
-export function loadVolumes() {
+let volumeEpoch = 0;
+let volumeRequestEpoch = 0;
+export function loadVolumes(): Promise<ReturnType<typeof parseVolumes>> {
+  if (volumeRequest && volumeRequestEpoch !== volumeEpoch)
+    return volumeRequest.catch(() => undefined).then(() => loadVolumes());
+  volumeRequestEpoch = volumeEpoch;
   volumeRequest ??= withAdmissionRetry(() =>
     invoke<unknown>('shell_volumes', { request: request() }),
   )

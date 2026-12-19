@@ -84,3 +84,14 @@ No generic `execute_shell`, unrestricted `read_file`, raw SQL or renderer-select
 ## Phase 09 — Tabs, windows and workspaces
 
 ShellState adds optional sessionData. shell_open_window takes SaveShellRequest. shell_close_window and shell_quit_ready take FoundationRequest. Quit waits for each window to acknowledge its checkpoint. See [validation and limits](PHASE09_VALIDATION.md).
+
+### Observed mount identity (Phase 26.6)
+
+Optional `ShellVolumes.volumes[].mountIdentity` identifies the observed resident
+directory root, encoded as canonical decimal `volume:file` (u64:u128).
+`UsageRequest.expectedRootIdentity` is optional and accepted only when starting
+a scan with a root; legacy folder scans remain valid. Malformed values are
+rejected. `UsageView.volumeIdentity` echoes the requested identity for that
+scan, not a fresh verification or physical UUID. The bounded scan worker
+checks the root before each step and completion; history is still path-based
+and must not be treated as device-verified. No command or capability is added.

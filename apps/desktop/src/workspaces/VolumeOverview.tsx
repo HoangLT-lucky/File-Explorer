@@ -2,20 +2,28 @@ import { useEffect, useState } from 'react';
 import { Button, Icon } from '@explorer/ui';
 import type { ShellVolumes, UsageHistory, BrowsePage } from '@explorer/contracts';
 import { storageHistory } from '../gateway';
-import { formatBytes } from '../features/file-format';
+import { formatBytes, displayPath } from '../features/file-format';
+import {
+  uniqueVolumes,
+  volumeKey,
+  volumeUsage,
+  type MountedVolume,
+} from '../features/volume-model';
 export function VolumeOverview({
   volumes,
   labels,
   revision,
   scan,
   disabled,
+  inventoryReady,
   reveal,
 }: {
   volumes: ShellVolumes['volumes'];
   labels: string[];
   revision: string;
   disabled: boolean;
-  scan: (path: BrowsePage['path']) => void;
+  inventoryReady: boolean;
+  scan: (volume: MountedVolume) => void;
   reveal: (path: BrowsePage['path']) => void;
 }) {
   const [history, setHistory] = useState<UsageHistory>();
@@ -44,42 +52,41 @@ export function VolumeOverview({
     );
   return (
     <div className="volume-overview">
-      {volumes.map((volume) => {
+      {uniqueVolumes(volumes).map((volume) => {
         const previous = history?.scans.find(
           (item) => JSON.stringify(item.root) === JSON.stringify(volume.mount),
         );
-        const percentage =
-          volume.total && Number(volume.total) > 0 && volume.used
-            ? Math.min(100, (Number(volume.used) / Number(volume.total)) * 100)
-            : null;
+        const percentage = inventoryReady ? volumeUsage(volume) : null;
         return (
-          <section key={JSON.stringify(volume.mount)} className="volume-row">
+          <section key={volumeKey(volume)} className="volume-row">
             <header>
               <Icon name={volume.kind === 'Network' ? 'network' : 'drive'} />
               <h2>{volume.label}</h2>
               <span>
-                {volume.kind} · {volume.filesystem ?? 'Unknown filesystem'} · Mounted at last
-                refresh
+                {volume.kind} · {volume.filesystem ?? 'Unknown filesystem'} ·{' '}
+                {inventoryReady
+                  ? 'Mounted at last refresh'
+                  : 'Last known mount · refreshing or unavailable'}
               </span>
             </header>
-            {volume.capacityError ? (
-              <p role="status">
-                Capacity unavailable. The volume may be inaccessible or disconnected; refresh to
-                retry.
-              </p>
+            <small className="volume-mount" title={displayPath(volume.mount)}>
+              {displayPath(volume.mount)}
+            </small>
+            {percentage === null ? (
+              <p role="status">Capacity is unavailable or not current. Refresh to retry.</p>
             ) : (
               <>
                 <progress
                   aria-label={`${volume.label} storage utilization`}
                   max={100}
-                  value={percentage ?? 0}
+                  value={percentage}
                 />
                 <div className="volume-capacity">
                   <strong>{formatBytes(volume.used)} used</strong>
                   <span>{formatBytes(volume.available)} available to you</span>
                   <span>
                     {formatBytes(volume.total)} capacity
-                    {percentage === null ? '' : ` · ${percentage.toFixed(1)}% used`}
+                    {` · ${percentage.toFixed(1)}% used`}
                   </span>
                 </div>
               </>
@@ -87,13 +94,23 @@ export function VolumeOverview({
             <footer>
               <small>
                 {previous
-                  ? `Last scan ${new Date(previous.startedAt * 1000).toLocaleString()} · ${previous.partial ? 'Partial scan' : 'Completed within exclusion rules'}`
+                  ? `Historical path match (identity not verified) · ${new Date(previous.startedAt * 1000).toLocaleString()} · ${previous.partial ? 'Partial scan' : 'Completed within exclusion rules'}`
                   : history
                     ? 'No saved whole-volume scan'
                     : 'Scan history unavailable'}
               </small>
-              <Button onClick={() => reveal(volume.mount)}>Open volume</Button>
-              <Button disabled={disabled} onClick={() => scan(volume.mount)}>
+              <Button disabled={!inventoryReady} onClick={() => reveal(volume.mount)}>
+                Open volume
+              </Button>
+              <Button
+                disabled={disabled || !inventoryReady || !volume.mountIdentity}
+                title={
+                  !volume.mountIdentity
+                    ? 'Mount identity unavailable; refresh or browse to a folder'
+                    : undefined
+                }
+                onClick={() => scan(volume)}
+              >
                 Analyze volume
               </Button>
             </footer>

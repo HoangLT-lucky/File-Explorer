@@ -97,6 +97,8 @@ pub struct UsageRequest {
     pub version: u8,
     pub request_id: String,
     pub root: Option<BrowsePath>,
+    /// Optional expected mount-root object identity for explicit volume analysis.
+    pub expected_root_identity: Option<String>,
     #[serde(default)]
     pub focus: usize,
     #[serde(default)]
@@ -119,6 +121,8 @@ pub struct UsageRevealRequest {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct UsageView {
     pub job_id: Option<String>,
+    /// Identity requested at the start of a whole-volume scan.
+    pub volume_identity: Option<String>,
     pub nodes: Vec<UsageNodeView>,
     #[serde(default)]
     pub largest: Vec<UsageNodeView>,
