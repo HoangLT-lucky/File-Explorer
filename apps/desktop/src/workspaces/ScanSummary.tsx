@@ -1,5 +1,5 @@
 import type { UsageView } from '@explorer/contracts';
-import { formatBytes } from '../features/file-format';
+import { formatCount, formatBytes } from '../features/file-format';
 
 export function ScanSummary({ data }: { data: UsageView }) {
   const root = data.nodes[0];
@@ -96,7 +96,7 @@ export function Distribution({ data }: { data: UsageView }) {
                 aria-label={item.name + ' logical bytes'}
               />
               <strong>{formatBytes(item.bytes)}</strong>
-              <small>{item.files} files</small>
+              <small>{formatCount(item.files, 'file')}</small>
             </div>
           ))}
           {!items?.length && <p>No observations yet.</p>}

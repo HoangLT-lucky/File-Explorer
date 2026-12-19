@@ -4,9 +4,13 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { run } from './tooling.mjs';
 const json = (command, args) =>
   JSON.parse(run(command, args, { stdio: 'pipe', encoding: 'utf8', maxBuffer: 64 << 20 }).stdout);
-const rust = json('cargo', ['metadata', '--format-version', '1', '--locked']).packages.filter(
-  (p) => p.source,
-);
+const rust = json('cargo', [
+  'metadata',
+  '--format-version',
+  '1',
+  '--locked',
+  '--all-features',
+]).packages.filter((p) => p.source);
 const js = new Map();
 for (const entries of Object.values(json('pnpm', ['licenses', 'list', '--json']))) {
   for (const p of entries)

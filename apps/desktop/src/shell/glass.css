@@ -1,0 +1,181 @@
+/* The webview reveals the system material through the chrome only. The neutral
+   tint keeps the text legible over both bright and dark backgrounds. */
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  :root:has(.app-shell[data-material='glass']) {
+    background: transparent;
+  }
+  .app-shell[data-material='glass'] {
+    --glass-tint: light-dark(rgb(237 240 245 / 73%), rgb(17 19 23 / 82%));
+    --glass-face: light-dark(rgb(255 255 255 / 67%), rgb(255 255 255 / 9%));
+    --glass-hover: light-dark(rgb(255 255 255 / 88%), rgb(255 255 255 / 15%));
+    --glass-highlight: light-dark(#ffffffec, #ffffff26);
+    --glass-depth: inset 0 1px 0 var(--glass-highlight), 0 2px 6px light-dark(#2432470d, #0002);
+    --glass-blur: blur(18px) saturate(125%);
+    --text-muted: light-dark(#525762, #c1c5cd);
+    background: var(--glass-tint);
+  }
+  .app-shell[data-material='glass']
+    :is(
+      .tab-strip,
+      .desktop-tabbar,
+      .toolbar,
+      .folder-tools,
+      .location-row,
+      .status-bar,
+      .directory-pagination,
+      .workspace-rail
+    ) {
+    background: transparent;
+    border: 0;
+    color: var(--text-secondary);
+  }
+  .app-shell[data-material='glass'] :is(.navigation-sidebar, .preview) {
+    background: light-dark(#ffffff19, #00000012);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    color: var(--text);
+    border: 0;
+  }
+  .app-shell[data-material='glass'] .desktop-tabbar {
+    padding-top: 0;
+    align-self: center;
+  }
+  .app-shell[data-material='glass'] :is(.toolbar, .location-row) {
+    gap: 8px;
+  }
+  .app-shell[data-material='glass'] .navigation-cluster {
+    padding: 3px;
+    gap: 0;
+  }
+  .app-shell[data-material='glass'] .explorer-address {
+    margin: 0;
+    padding-inline: 6px;
+  }
+  .app-shell[data-material='glass'] .ui-search {
+    margin-left: 0;
+  }
+  .app-shell[data-material='glass'] .toolbar .address input {
+    background: transparent;
+    min-height: 34px;
+    padding-inline: 14px;
+  }
+  .app-shell[data-material='glass']
+    :is(
+      .navigation-cluster,
+      .toolbar .address,
+      .explorer-address,
+      .ui-search,
+      .desktop-tab[data-active='true'],
+      .sidebar-item[aria-current],
+      .settings-link,
+      .folder-options,
+      .layout-menu
+    ) {
+    background-color: var(--glass-face);
+    background-image: linear-gradient(116deg, light-dark(#ffffff69, #ffffff0c), transparent 42%);
+    background-size: 155% 100%;
+    border: 0;
+    border-radius: 20px;
+    box-shadow: var(--glass-depth);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
+  .app-shell[data-material='glass'] .workspace-links .settings-link {
+    margin-bottom: 9px;
+    padding: 0 4px;
+    border-radius: 28px;
+  }
+  .app-shell[data-material='glass'] :is(.layout-menu, .folder-options) {
+    border-radius: 16px;
+    background-color: color-mix(in srgb, var(--content-bg) 88%, transparent);
+    box-shadow:
+      var(--shadow-menu),
+      inset 0 1px var(--glass-highlight);
+  }
+  .app-shell[data-material='glass']
+    :is(
+      .desktop-tab,
+      .sidebar-item,
+      .toolbar-choice,
+      .layout-controls summary,
+      .directory-pagination button,
+      .navigation-cluster button,
+      .folder-tools > button,
+      .tab-strip > button,
+      .native-workspace-tools button
+    ) {
+    border-radius: 18px;
+  }
+  .app-shell[data-material='glass']
+    :is(
+      .toolbar-choice,
+      .navigation-cluster button,
+      .tab-strip > button,
+      .folder-tools > button,
+      .directory-pagination button,
+      .sidebar-item,
+      .desktop-tab,
+      .native-workspace-tools button,
+      .layout-controls summary
+    ):hover:not(:disabled) {
+    background-color: var(--glass-hover);
+    color: var(--text-primary);
+  }
+  .app-shell[data-material='glass']
+    :is(.tab-strip, .folder-tools, .navigation-sidebar, .navigation-cluster)
+    button:active:not(:disabled) {
+    background: var(--state-active);
+  }
+  .app-shell[data-material='glass']
+    :is(.ui-search, .explorer-address, .toolbar .address):focus-within {
+    outline: 1px solid var(--focus);
+    outline-offset: -1px;
+  }
+  .app-shell[data-material='glass'] .toolbar .address input:focus-visible {
+    outline: none;
+  }
+  .app-shell[data-material='glass'] .native-directory[data-active='true'] .active-pane {
+    color: var(--accent);
+  }
+  .app-shell[data-material='glass'] :is(.explorer-content, main:not(:has(.native-directory))) {
+    background: var(--content-bg);
+    border-radius: 16px;
+    margin-inline: 6px;
+  }
+  .app-shell[data-material='glass'] .explorer-content {
+    overflow: clip;
+  }
+  .app-shell[data-material='glass'] .file-canvas {
+    background: var(--content-bg);
+  }
+  .app-shell[data-material='glass'] [data-floating='true']:is(.preview, .shell-sidebar-slot) {
+    background: color-mix(in srgb, var(--sidebar-bg) 90%, transparent);
+  }
+  @container directory (width < 590px) {
+    .app-shell[data-material='glass'] .location-row {
+      gap: 4px;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .app-shell[data-material='glass']
+      :is(
+        .navigation-cluster,
+        .explorer-address,
+        .ui-search,
+        .desktop-tab,
+        .sidebar-item,
+        .toolbar-choice,
+        .folder-tools > button,
+        .navigation-cluster button
+      ) {
+      transition:
+        background-color 140ms ease,
+        background-position 180ms ease,
+        color 120ms ease;
+    }
+    .app-shell[data-material='glass']
+      :is(.navigation-cluster, .explorer-address, .ui-search, .desktop-tab, .sidebar-item):hover {
+      background-position: 100% 50%;
+    }
+  }
+}

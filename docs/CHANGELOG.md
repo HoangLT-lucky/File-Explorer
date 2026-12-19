@@ -1,5 +1,41 @@
 # Change log
 
+## 0.3.0 qualification · 2026-12-19
+
+[Phase 25](PHASE25_VALIDATION.md) adds internal Mac packages, a Windows installer test workflow, release checks and guides. The sidebar keeps Settings visible at smaller heights. Production builds hide simulation and synthetic workspaces. Follow-up changes repair native favorite reordering, reverse keyboard navigation and narrow breadcrumbs. The desktop defers secondary workspaces and sleeps idle workers. Updated checks guard file identity at removal. Refresh or rebuild folder indexes after the search engine upgrade. Signed update support is opt-in and excluded from test builds. Release remains on hold.
+
+## 0.3.0 · 2026-12-18
+
+[Liquid Glass](design/desktop/README.md) adds native window materials, grouped folder navigation, floating address and search controls, and a blue selection accent. Main, new and restored windows share the same configuration. Solid backgrounds and reduced motion remain available.
+
+## 0.2.6 · 2026-12-18
+
+One view menu replaces the grid and details shortcut buttons alongside the old selector. Tabs and toolbar rows no longer have divider lines. Secondary buttons use a soft fill. Keyboard focus remains visible on the view, sort and drive menus.
+
+## 0.2.5 · 2026-12-18
+
+Storage views now share one menu in the page title. Cleanup uses a single filter row, a compact file list and one warning for files on the same page that share the same risk. Plan controls appear after selection. The final review and Trash confirmation remain unchanged.
+
+## 0.2.4 · 2026-12-18
+
+Folders now start plain. Existing symbols remain, and initials are optional. File icons use a single folded page with 21 different format symbols. The gallery keeps the selected file and Quick preview control above the grid, including at narrow widths.
+
+## 0.2.3 · 2026-12-18
+
+Added frosted glass to the sidebar, inspector and toolbars. Choose Solid in Settings → Appearance → Window style to restore opaque panels. Reduced transparency, higher contrast and forced colors automatically use solid surfaces when the webview reports these preferences.
+
+## 0.2.2 · 2026-12-18
+
+The [new palette](design/desktop/README.md) pairs white and graphite canvases with gold and cobalt folders. The desktop adds a compass launcher, three new local avatars, quick view buttons, a simpler grid and a larger folder preview.
+
+## 0.2.1 · 2026-12-18
+
+Added 16 distinct file illustrations, folder initials and eight more selectable folder symbols. Toolbar icons now distinguish the app menu from folder options, inspection from split view, and linked browsing from refresh.
+
+## 0.2.0 · 2026-12-18
+
+The [redesigned desktop interface](DESIGN_SYSTEM.md) adds local profiles, platform-specific folder artwork and customizable folder marks. Each pane has its own address and search field. The inspector follows the active pane, and file reviews name the operation before you confirm it.
+
 > [Phase 24](PHASE24_VALIDATION.md) · 2026-12-18 · Removed unconditional navigation delay and discarded scan copies, revised snapshot accounting, reused row labels and applied job deltas. Filename indexes use verified trigrams. Refresh existing folder indexes to adopt the new format.
 
 > [Phase 23](PHASE23_VALIDATION.md) · 2026-12-18 · Added verified shutdown snapshots, non-overwriting recovery, restart and journal notices, stronger mutation checks and native consent, archive and decoder validation, search repair, dependency patches and a license inventory.

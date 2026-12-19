@@ -10,6 +10,7 @@ export type PaneState = {
 export type TabState = {
   id: string;
   query: string;
+  secondQuery?: string;
   panes: [PaneState, PaneState];
   split: 'none' | 'horizontal' | 'vertical';
   synchronized: boolean;
@@ -56,6 +57,8 @@ export function validSession(s: Session): boolean {
         t.id.length > 100 ||
         typeof t.query !== 'string' ||
         t.query.length > 4096 ||
+        (t.secondQuery !== undefined &&
+          (typeof t.secondQuery !== 'string' || t.secondQuery.length > 1024)) ||
         !['none', 'horizontal', 'vertical'].includes(t.split) ||
         typeof t.synchronized !== 'boolean' ||
         !Array.isArray(t.panes) ||

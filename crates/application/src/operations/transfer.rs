@@ -200,7 +200,11 @@ impl Transaction<'_> {
             {
                 return Err(changed());
             }
-            if let Some(path) = n.trash(p)? {
+            if let Some(path) = n.trash_checked(
+                p,
+                item.source_parent.ok_or_else(changed)?,
+                item.tree[Path::new("")].id,
+            )? {
                 self.record("trashed", &[p, &path])?;
                 if scan(n, &path, c).is_ok_and(|t| t == item.tree) {
                     return Ok(Some(Receipt {

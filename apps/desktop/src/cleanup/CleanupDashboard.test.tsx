@@ -45,8 +45,6 @@ const dashboard = () =>
       folders={[]}
       exclusions={['Backups']}
       invalid={false}
-      rules={() => {}}
-      history={() => {}}
     />,
   );
 it('scans the chosen folder with exclusions and drops the snapshot after a stale plan', async () => {
@@ -67,7 +65,7 @@ it('scans the chosen folder with exclusions and drops the snapshot after a stale
     expect.anything(),
     expect.anything(),
   );
-  expect(screen.getByText('Preview cleanup plan')).toBeDisabled();
+  expect(screen.queryByText('Preview cleanup plan')).toBeNull();
   fireEvent.click(screen.getByLabelText('Select draft.log'));
   fireEvent.click(screen.getByText('Preview cleanup plan'));
   expect(await screen.findByRole('alert')).toHaveTextContent('File changed.');

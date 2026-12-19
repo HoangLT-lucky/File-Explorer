@@ -41,6 +41,8 @@ jobs:
       - run: pnpm env:check
       - run: pnpm build
       - run: pnpm check
+      - run: pnpm release:check
+      - run: cargo test --locked -p explorer-desktop --bin explorer-desktop --features signed-updates updates
       - run: pnpm rust:fmt
       - run: pnpm rust:lint
       - run: pnpm rust:test
@@ -68,6 +70,7 @@ jobs:
           if [[ "$RUNNER_OS" == "Windows" ]]; then binary="$binary.exe"; fi
           pnpm desktop:smoke "$binary"
           node scripts/session-smoke.mjs "$binary"
+          if [[ "$RUNNER_OS" == "macOS" ]]; then node scripts/thumbnail-stress.mjs "$binary"; fi
       - run: pnpm bench -- --test
       - run: pnpm platform:bench -- --test
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -120,6 +123,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm check
+      - run: pnpm release:check
       - run: pnpm rust:fmt
       - run: pnpm rust:lint
       - run: pnpm rust:test

@@ -1,5 +1,7 @@
 # Testing strategy and validation workflow
 
+> [Phase 25 test report](release/TEST_REPORT.md) · Reproduction steps, coverage by workflow, Mac installation probes, known UI gaps and Windows [installer validation](../.github/workflows/packages.yml).
+
 > [Phase 24](PHASE24_VALIDATION.md) · Use the release smoke benchmark on a quiet Mac, the two-million-record catalog test, the large filesystem fixture and the independent Playwright profile. See the report for reproduction commands, measured scope and caveats.
 
 > [Phase 23](PHASE23_VALIDATION.md) · Run the four-launch session smoke test, macOS sandbox and isolated full-volume probes, locked workspace tests and recovery browser fixtures. The report lists commands, platform coverage and remaining checks.

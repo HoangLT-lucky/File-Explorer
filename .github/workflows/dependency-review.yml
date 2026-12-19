@@ -6,6 +6,11 @@ on:
       - pnpm-lock.yaml
       - scripts/license-inventory.mjs
       - docs/THIRD_PARTY_LICENSES.tsv
+      - scripts/release-notices.mjs
+      - scripts/release-dependencies.mjs
+      - Cargo.toml
+      - apps/desktop/src-tauri/Cargo.toml
+      - docs/licenses/**
   workflow_dispatch:
   schedule:
     - cron: '0 3 * * 1'
@@ -26,5 +31,7 @@ jobs:
       - run: rustup toolchain install 1.100.1 --profile minimal
       - run: cargo install cargo-audit --locked --version 0.22.1
       - run: cargo audit
+      - run: node scripts/release-dependencies.mjs
       - run: node scripts/license-inventory.mjs
       - run: git diff --exit-code -- docs/THIRD_PARTY_LICENSES.tsv
+      - run: node --input-type=module -e "import {notices} from './scripts/release-notices.mjs'; notices()"

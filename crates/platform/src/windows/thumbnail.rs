@@ -23,7 +23,7 @@ use windows::{
     core::Interface,
 };
 
-fn opened_id(file: &File) -> io::Result<ObjectId> {
+pub(super) fn opened_id(file: &File) -> io::Result<ObjectId> {
     let mut id = FILE_ID_INFO::default();
     // SAFETY: both identity queries borrow the same live handle and exact output types.
     unsafe {

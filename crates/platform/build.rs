@@ -82,11 +82,17 @@ fn main() {
         .status()
         .expect("compile sandboxed media helper");
     assert!(compile.success());
-    let sign = Command::new("/usr/bin/codesign")
+    println!("cargo:rerun-if-env-changed=EXPLORER_HELPER_IDENTITY");
+    let identity = env::var("EXPLORER_HELPER_IDENTITY").unwrap_or_else(|_| "-".into());
+    let mut signer = Command::new("/usr/bin/codesign");
+    if identity != "-" {
+        signer.args(["--options", "runtime", "--timestamp"]);
+    }
+    let sign = signer
         .args([
             "--force",
             "--sign",
-            "-",
+            &identity,
             "--identifier",
             "dev.fileexplorer.thumbnail-helper",
             "--entitlements",

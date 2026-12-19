@@ -1,8 +1,28 @@
 import type { CSSProperties } from 'react';
 const paths = {
+  sliders:
+    'M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Zm7 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Z',
+  layers: 'm2 8 10-5 10 5-10 5ZM2 12l10 5 10-5M2 16l10 5 10-5',
+  print: 'M6 8V3h12v5M6 17H2V8h20v9h-4M6 14h12v7H6Z',
+  heart: 'M12 21 3 12C-2 5 7 0 12 7c5-7 14-2 9 5Z',
+  menu: 'M3 5h18M3 12h18M3 19h18',
+  split: 'M3 4h7v16H3zM14 4h7v16h-7z',
+  linked: 'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2m3 6a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2',
+  quickPreview:
+    'M8 3H6a3 3 0 0 0-3 3v2m13-5h2a3 3 0 0 1 3 3v2M3 16v2a3 3 0 0 0 3 3h2m8 0h2a3 3 0 0 0 3-3v-2M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z',
+  inspect: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Zm13 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  analyze: 'M3 4v16h18M8 15V9m5 6V4m5 11v-4',
+  operations: 'M4 15H2V3h10l3 3v3M7 9h9l4 4v8H7ZM15 9v5h5m-10 3h6',
+  go: 'M3 12h17m-7-7 7 7-7 7',
+  parent: 'M12 21V3m-7 7 7-7 7 7',
+  terminal: 'm7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18',
+  briefcase: 'M3 7h18v13H3ZM8 7V4h8v3M3 12h18m-9-1v3',
+  checklist: 'M8 5H4v16h16V5h-4M8 3h8v4H8ZM8 14l3 3 5-6',
+  restore: 'M3 9h6V3m6 0v6h6m0 6h-6v6M9 21v-6H3',
   folder: 'M3 6a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v10H3Z',
   search: 'm21 21-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',
   close: 'm6 6 12 12M6 18 18 6',
+  expand: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
   plus: 'M12 5v14M5 12h14',
   back: 'm14 6-6 6 6 6',
   forward: 'm10 6 6 6-6 6',
@@ -25,6 +45,7 @@ const paths = {
   activity: 'M2 12h4l3-8 6 16 3-8h4',
   settings:
     'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1Z',
+  compact: 'M3 5h18M3 10h18M3 15h18M3 20h18',
   grid: 'M3 3h7v7H3Zm11 0h7v7h-7ZM3 14h7v7H3Zm11 0h7v7h-7Z',
   details: 'M3 5h18M3 10h18M3 15h18M3 20h18M9 5v15',
   list: 'M8 5h13M8 12h13M8 19h13M3 5h.01M3 12h.01M3 19h.01',

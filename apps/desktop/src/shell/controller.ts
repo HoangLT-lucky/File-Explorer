@@ -55,6 +55,19 @@ export class ShellController {
     this.state = { ...this.state, ...patch };
     this.listeners.forEach((fn) => fn());
   }
+  private toggleDrawer: ((side: 'sidebar' | 'preview') => boolean) | undefined;
+  private travelDirectory: ((step: number) => boolean) | undefined;
+  bindNavigation(
+    drawer: (side: 'sidebar' | 'preview') => boolean,
+    travel: (step: number) => boolean,
+  ) {
+    this.toggleDrawer = drawer;
+    this.travelDirectory = travel;
+    return () => {
+      this.toggleDrawer = undefined;
+      this.travelDirectory = undefined;
+    };
+  }
   constructor() {
     for (const command of [
       { id: 'duplicate-tab', label: 'Duplicate tab', run: () => this.duplicateTab() },
@@ -94,13 +107,17 @@ export class ShellController {
         id: 'sidebar',
         label: 'Toggle sidebar',
         shortcut: 'Mod+b',
-        run: () => this.workspace({ sidebarOpen: !this.state.workspace.sidebarOpen }),
+        run: () =>
+          this.toggleDrawer?.('sidebar') ||
+          this.workspace({ sidebarOpen: !this.state.workspace.sidebarOpen }),
       },
       {
         id: 'preview',
         label: 'Toggle preview',
         shortcut: 'Mod+Shift+p',
-        run: () => this.workspace({ previewOpen: !this.state.workspace.previewOpen }),
+        run: () =>
+          this.toggleDrawer?.('preview') ||
+          this.workspace({ previewOpen: !this.state.workspace.previewOpen }),
       },
       {
         id: 'address',
@@ -114,8 +131,18 @@ export class ShellController {
         shortcut: 'Mod+f',
         run: () => document.getElementById('search')?.focus(),
       },
-      { id: 'back', label: 'Back', shortcut: 'Alt+arrowleft', run: () => this.travel(-1) },
-      { id: 'forward', label: 'Forward', shortcut: 'Alt+arrowright', run: () => this.travel(1) },
+      {
+        id: 'back',
+        label: 'Back',
+        shortcut: 'Alt+arrowleft',
+        run: () => this.travelDirectory?.(-1) || this.travel(-1),
+      },
+      {
+        id: 'forward',
+        label: 'Forward',
+        shortcut: 'Alt+arrowright',
+        run: () => this.travelDirectory?.(1) || this.travel(1),
+      },
       {
         id: 'refresh',
         label: 'Reconnect',
@@ -124,13 +151,17 @@ export class ShellController {
           void this.start();
         },
       },
-      {
-        id: 'simulate',
-        label: 'Simulate background job',
-        run: () => {
-          void this.simulate();
-        },
-      },
+      ...(import.meta.env.DEV
+        ? [
+            {
+              id: 'simulate',
+              label: 'Simulate background job',
+              run: () => {
+                void this.simulate();
+              },
+            },
+          ]
+        : []),
       {
         id: 'quit',
         label: 'Quit File Explorer',

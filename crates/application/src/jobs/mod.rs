@@ -682,11 +682,24 @@ fn worker(shared: Arc<Shared>) {
                     emit(&mut state, id, shared.limits.event_capacity);
                     break (id, task, token, resources, bytes);
                 }
-                state = shared
-                    .wake
-                    .wait_timeout(state, Duration::from_millis(20))
-                    .expect("jobs wait")
-                    .0;
+                // Submit, resume, cancellation, completion and shutdown all signal wake.
+                // Only a delayed retry needs a timer. Idle pools can sleep indefinitely.
+                let deadline = state
+                    .jobs
+                    .values()
+                    .filter(|job| job.task.is_some() && !job.pause && job.ready_at > now)
+                    .map(|job| job.ready_at)
+                    .min();
+                state = match deadline {
+                    Some(at) => {
+                        shared
+                            .wake
+                            .wait_timeout(state, at.saturating_duration_since(now))
+                            .expect("jobs wait")
+                            .0
+                    }
+                    None => shared.wake.wait(state).expect("jobs wait"),
+                };
             }
         };
         let context = JobContext {

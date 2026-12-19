@@ -1,7 +1,7 @@
 use explorer_application::{AppError, jobs as app, validate_request};
 use explorer_contracts::*;
 use std::sync::Arc;
-use tauri::{State, WebviewWindow};
+use tauri::{Manager, State, WebviewWindow};
 fn view(s: app::JobSnapshot) -> JobView {
     JobView {
         id: s.id.0.to_string(),
@@ -113,6 +113,9 @@ pub fn simulate_job(
 ) -> Result<(), ApiError> {
     validate_request(window.label(), request.version, &request.request_id)
         .map_err(super::api_error)?;
+    if !cfg!(debug_assertions) && !window.state::<super::RuntimeState>().smoke {
+        return Err(super::api_error(AppError::Forbidden));
+    }
     let mut spec = app::JobSpec::new(app::JobKind::Hash);
     spec.priority = app::Priority::Background;
     spec.pause_supported = true;

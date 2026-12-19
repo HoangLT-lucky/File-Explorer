@@ -1,6 +1,22 @@
 # Phase 07 — Desktop design system
 
-> Phase 07.3 applies the existing porcelain/graphite tokens, native typography, vector icons, compact rows and keyboard controls to the native shared shell. Browser fixture images are supplemental evidence only; native visual acceptance remains open. See [review report](PHASE073_VALIDATION.md).
+The [reference analysis and theme comparison](design/desktop/README.md) covers the 0.3.0 material and earlier iterations. The [flat desktop proposal](design/desktop-proposal/README.md) informed the shared Explorer and Gallery shell. These captures show the implemented React interface at 1200 × 780 with synthetic entries in WebKit and Chromium. Windows paths and platform behavior are simulated. Native window controls belong to the operating system.
+
+| Layout        | Grid                                                 | List                                          |
+| ------------- | ---------------------------------------------------- | --------------------------------------------- |
+| macOS, light  | [Gold folders](design/desktop/liquid-mac-grid.png)   | [Details](design/desktop/liquid-mac-list.png) |
+| Windows, dark | [Cobalt folders](design/desktop/liquid-win-grid.png) | [Details](design/desktop/liquid-win-list.png) |
+
+## Desktop navigation and identity
+
+- Select the profile at the bottom of the sidebar to edit a local display name and choose an illustration or initials. The app stores those settings under `explorer.profile.v1`. No account or network call is involved. Settings includes the [artwork credits](../apps/desktop/src/ui-assets/README.txt).
+- Folders are plain by default. The same mark appears in tabs, file views and the inspector. Select **Folder icon** in the inspector to choose from 12 symbols, a plain folder or an initial. The last 200 choices are keyed by native path under `explorer.marks.v1`. These settings never modify files. A renamed or moved directory needs its mark reassigned. Select Plain folder to clear a saved choice.
+- Local SVGs distinguish audio, video, code, RAW photos, raster images, vectors, presentations, databases, packages, archives, books, Markdown, spreadsheets, fonts, disk images and settings. A real thumbnail takes priority when one is available. Icon selection never opens a file or downloads its contents.
+- Each pane owns its location, search filter and history. Use ⌘L or Ctrl+L to edit the active address and Escape to cancel. Select a breadcrumb to use its native path. The More folder options menu contains history, favorites, recents, grouping, column visibility and selection commands.
+- The inspector follows the active pane. Multiple selections show a count. System actions target the focused item. The operation dialog reviews the entire selection and focuses Cancel when a plan arrives. The host still owns the plan, conflict checks and execution.
+- In a [640 × 480 window](design/desktop/liquid-compact.png), workspace links move above the tabs. The sidebar and inspector open one at a time without replacing saved widths. Narrow file areas stack split panes. Appearance and density remain available in Settings and in the wide status bar.
+
+The Chromium and WebKit 100,000-entry transport fixture reached 24 mounted rows and 1,810 cached entries in each engine. This measures virtual rendering with a simulated provider. Native Windows 11, screen readers, display scaling and forced colors still need hands-on validation. The [validation workflow](../.github/workflows/validate.yml) covers Windows and macOS builds and browser tests.
 
 The shared React package `@explorer/ui` owns presentation primitives and semantic CSS tokens. The shell owns commands, persisted workspace layout and native IPC. No UI component reads files or invokes the backend.
 
@@ -8,7 +24,7 @@ The shared React package `@explorer/ui` owns presentation primitives and semanti
 
 Finder-like restrained chrome, Windows-style labeled actions and explicit focus, and Bridge-like metadata density guide the layout. Native window decorations remain intact. System font stacks use San Francisco on macOS and Segoe UI on Windows, with vector icons and CSS-pixel geometry for high-DPI displays.
 
-`packages/ui/src/tokens.css` defines semantic light/dark colors, typography sizes/weights, spacing (4/8/12/16/24), radii (3/5/8), borders, popup shadows, icon sizes (16/20/32), control heights (28/34), row heights (28/36), toolbar heights (40/48), motion durations (80/140 ms), and focus width/offset/color. Compact is the default. Use semantic tokens rather than feature-specific palettes. Selection never relies on color alone: use current/selected accessibility attributes and visible text.
+`packages/ui/src/tokens.css` defines semantic light/dark colors, typography sizes/weights, spacing (4/8/12/16/24), radii (4/6/9), borders, popup shadows, icon sizes (16/20/32), control heights (28/34), row heights (30/38), toolbar heights (44/50), motion durations (80/140 ms), and focus width/offset/color. Compact is the default. Use semantic tokens rather than feature-specific palettes. Selection never relies on color alone: use current/selected accessibility attributes and visible text.
 
 Appearance and density are independent controls in the shell status bar and gallery. `explorer.appearance.v1` stores validated preferences locally. System mode follows CSS media changes live; explicit light/dark overrides them. Corrupt or unavailable storage falls back to usable session defaults. Reduced-motion overrides disable transitions and animations. Forced colors retain system focus outlines.
 

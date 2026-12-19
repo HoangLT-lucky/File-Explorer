@@ -1,0 +1,32 @@
+{
+  "searchProbe": {
+    "message": "Native search fixture",
+    "event": "search.probe",
+    "source": "Direct fallback",
+    "hits": 1
+  },
+  "volumeSubscription": {
+    "message": "Native volume notification registration",
+    "event": "volume.subscription",
+    "registered": true
+  },
+  "shellProbe": {
+    "message": "Native shell responsiveness probe",
+    "event": "shell.probe",
+    "windows": 2,
+    "frames": 120,
+    "max_frame_ms": 20,
+    "interactions": 8,
+    "active_jobs": 2,
+    "restored": true,
+    "passed": true
+  },
+  "platform": "darwin",
+  "runnerArchitecture": "arm64",
+  "architecture": "arm64",
+  "exitCode": 0,
+  "start": true,
+  "ready": true,
+  "storageReady": true,
+  "durationMs": 4747
+}

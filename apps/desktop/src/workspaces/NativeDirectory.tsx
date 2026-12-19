@@ -1,4 +1,5 @@
-import { Photography } from '../photography/Photography';
+import { FolderTrail } from './FolderTrail';
+import { deferred } from '../deferred';
 import { neighbors, type Images } from '../viewer/images';
 import { subscribeChanges } from '../monitoring';
 import { ArchiveDialog } from '../archives/ArchiveDialog';
@@ -9,18 +10,17 @@ import type { PaneState } from '../shell/session';
 import { FileVisual } from '../features/FileVisual';
 import { DirectoryColumn } from './DirectoryColumn';
 import { useDirectoryPages } from '../features/use-directory-pages';
-import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { Button } from '@explorer/ui';
+import { useId, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { Button, Icon, type IconName } from '@explorer/ui';
 import { DownloadItem, ProviderStatus } from './ProviderStatus';
 import { availabilityLabel, isResident } from '../features/availability';
 import { errorMessage, type BrowsePage, type ShellVolumes } from '@explorer/contracts';
 import { browseDirectory, loadVolumes, releaseDirectory } from '../gateway';
 import { FileCanvas, type FileView } from '../features/FileCanvas';
 import type { FileItem } from '../features/demo-data';
-import { isSelected, nextSelection, type Selection } from '../features/selection';
-import { formatBytes } from '../features/file-format';
+import { isSelected, selectionCount, nextSelection, type Selection } from '../features/selection';
+import { formatCount, formatBytes } from '../features/file-format';
 import {
-  breadcrumbs,
   columnLabels,
   defaults,
   emptySelection,
@@ -29,6 +29,38 @@ import {
   type FolderPreferences,
   type Location,
 } from '../features/explorer-model';
+const Photography = deferred(() => import('../photography/Photography').then((m) => m.Photography));
+const viewIcons = {
+  list: 'list',
+  details: 'details',
+  grid: 'grid',
+  compact: 'compact',
+  columns: 'columns',
+  gallery: 'gallery',
+} satisfies Record<FileView, IconName>;
+const viewName = (view: FileView) => view[0]!.toUpperCase() + view.slice(1);
+
+function ToolbarChoice({
+  label,
+  icon,
+  text,
+  children,
+}: {
+  label: string;
+  icon?: IconName;
+  text: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className="toolbar-choice" title={label}>
+      {icon && <Icon name={icon} />}
+      <span aria-hidden="true">{text}</span>
+      <Icon name="down" className="choice-chevron" />
+      {children}
+    </label>
+  );
+}
+
 const fileDateFormatter = new Intl.DateTimeFormat(undefined, {
   year: 'numeric',
   month: 'numeric',
@@ -79,6 +111,7 @@ export function NativeDirectory({
   gallery,
   photography = false,
   onInspect,
+  onSelectionCount,
   onQueue,
   onRoot,
   initialPath,
@@ -88,7 +121,17 @@ export function NativeDirectory({
   savedState,
   onState,
   onNavigate,
+  paneActive = true,
+  splitPane = false,
+  activate,
+  searchField,
+  marks,
 }: {
+  paneActive?: boolean;
+  splitPane?: boolean;
+  activate?: () => void;
+  searchField?: React.ReactNode;
+  marks?: Record<string, string>;
   savedState?: PaneState;
   onState?: (state: PaneState) => void;
   onNavigate?: (location: Location) => void;
@@ -99,6 +142,7 @@ export function NativeDirectory({
   query: string;
   gallery: boolean;
   photography?: boolean;
+  onSelectionCount?: (count: number) => void;
   onInspect: (target: PreviewTarget | undefined, quick?: boolean) => void;
   onQueue: (entry: NativeEntry) => void;
   onRoot: (path: BrowsePage['path']) => void;
@@ -121,6 +165,7 @@ export function NativeDirectory({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(true);
   const [address, setAddress] = useState(savedState?.history[savedState.cursor]?.label ?? location);
+  const optionsId = useId();
   const addressDirty = useRef(false);
   const [selection, setSelection] = useState<Selection>(() =>
     savedState?.selection
@@ -255,58 +300,58 @@ export function NativeDirectory({
     let snapshot: string | undefined;
     const abort = new AbortController();
     controller.current = abort;
-    const timer = setTimeout(
-      () => {
-        if (abort.signal.aborted || id !== generation.current) return;
-        setSignal(abort.signal);
-        setBusy(true);
-        setError('');
-        setPage(undefined);
-        if (!firstLoad.current) {
-          setSelection(emptySelection());
-          if (!live) setScroll(0);
-        }
-        firstLoad.current = false;
-        void client
-          .browseDirectory({ ...options, snapshot: null, offset: 0 }, abort.signal)
-          .then((result) => {
-            snapshot = result.snapshot;
-            if (id !== generation.current || abort.signal.aborted) {
-              void client.releaseDirectory(result.snapshot).catch(() => {});
-              return;
-            }
-            const next = new PageCache();
-            next.put(0, result.entries);
-            setCache(next);
-            setPage(result);
+    const load = () => {
+      if (abort.signal.aborted || id !== generation.current) return;
+      setSignal(abort.signal);
+      setBusy(true);
+      setError('');
+      setPage(undefined);
+      if (!firstLoad.current) {
+        setSelection(emptySelection());
+        if (!live) setScroll(0);
+      }
+      firstLoad.current = false;
+      void client
+        .browseDirectory({ ...options, snapshot: null, offset: 0 }, abort.signal)
+        .then((result) => {
+          snapshot = result.snapshot;
+          if (id !== generation.current || abort.signal.aborted) {
+            void client.releaseDirectory(result.snapshot).catch(() => {});
+            return;
+          }
+          const next = new PageCache();
+          next.put(0, result.entries);
+          setCache(next);
+          setPage(result);
+          setBusy(false);
+          if (!addressDirty.current) setAddress(result.location);
+
+          onLocation?.(result.location);
+          const resolved = { label: result.location, path: result.path };
+          setRecent((old) =>
+            [
+              resolved,
+              ...old.filter((v) => JSON.stringify(v.path) !== JSON.stringify(result.path)),
+            ].slice(0, 30),
+          );
+        })
+        .catch((reason: unknown) => {
+          if (id === generation.current && !abort.signal.aborted) {
+            setError(errorMessage(reason));
             setBusy(false);
-            if (!addressDirty.current) setAddress(result.location);
-            onRoot(result.path);
-            onLocation?.(result.location);
-            const resolved = { label: result.location, path: result.path };
-            setRecent((old) =>
-              [
-                resolved,
-                ...old.filter((v) => JSON.stringify(v.path) !== JSON.stringify(result.path)),
-              ].slice(0, 30),
-            );
-          })
-          .catch((reason: unknown) => {
-            if (id === generation.current && !abort.signal.aborted) {
-              setError(errorMessage(reason));
-              setBusy(false);
-            }
-          });
-      },
-      options.query ? 100 : 0,
-    );
+          }
+        });
+    };
+    // Debounce typing only. Queueing a timer on every folder change costs a WebKit turn.
+    const timer = options.query ? setTimeout(load, 100) : undefined;
+    if (!timer) queueMicrotask(load);
     return () => {
       clearTimeout(timer);
       abort.abort();
       if (snapshot && retained.current !== snapshot)
         void client.releaseDirectory(snapshot).catch(() => {});
     };
-  }, [options, revision, onRoot, onLocation, client]);
+  }, [options, revision, onLocation, client]);
   useEffect(() => {
     try {
       localStorage.setItem('explorer:favorites', JSON.stringify(favorites));
@@ -432,13 +477,25 @@ export function NativeDirectory({
       },
     };
   }, [entry, index, page, signal, cache, client, options]);
-  useEffect(() => onInspect(photography ? undefined : preview), [preview, onInspect, photography]);
+  useEffect(() => {
+    if (paneActive && page && !busy && !error) onRoot(page.path);
+  }, [paneActive, page, busy, error, onRoot]);
+  useEffect(() => {
+    if (paneActive) onInspect(photography ? undefined : preview);
+  }, [preview, onInspect, photography, paneActive]);
+  const count = useMemo(
+    () => (!page || busy || error ? 0 : selectionCount(selection, page.total)),
+    [page, busy, error, selection],
+  );
+  useEffect(() => {
+    if (paneActive) onSelectionCount?.(count);
+  }, [count, paneActive, onSelectionCount]);
   const quick = () => {
     if (downloadDialog.current) downloadDialog.current.showModal();
     else if (preview) onInspect(preview, true);
   };
-  const resolved = page ? { label: page.location, path: page.path } : target;
-  const crumbs = breadcrumbs(resolved);
+  const resolved = page && !busy && !error ? { label: page.location, path: page.path } : target;
+
   const all = () =>
     setSelection({
       anchor: 0,
@@ -447,9 +504,10 @@ export function NativeDirectory({
       end: (page?.total ?? 0) - 1,
       toggles: new Set(),
     });
+  const windows = !!page && 'Windows' in page.path;
   const file = useMemo(
-    () => createFileReader(cache, page, preferences),
-    [cache, page, preferences],
+    () => createFileReader(cache, page, preferences, windows, marks),
+    [cache, page, preferences, windows, marks],
   );
   const open = (item: FileItem) => {
     const e = cache.get(item.id);
@@ -460,10 +518,8 @@ export function NativeDirectory({
       else quick();
     }
   };
-  const pane = useRef<HTMLElement>(null);
   const system = useRef<(action: ItemCommand) => void>(null);
   const operations = useRef<(action: OperationShortcut) => void>(null);
-  const windows = !!page && 'Windows' in page.path;
   const command = (action: FileCommand) => {
     if (!page || busy || error || photography || document.querySelector('dialog[open]'))
       return false;
@@ -501,7 +557,7 @@ export function NativeDirectory({
     travel,
     navigate,
     command,
-    focused: () => !!pane.current?.contains(document.activeElement),
+    focused: () => paneActive,
   }));
   const sort = (key: string) => {
     if (key === 'tag' || key === 'rating') return;
@@ -539,7 +595,10 @@ export function NativeDirectory({
   return (
     <section
       className="native-directory"
-      ref={pane}
+      data-platform={windows ? 'windows' : 'mac'}
+      data-active={splitPane ? paneActive : undefined}
+      onFocusCapture={activate}
+      onPointerDownCapture={activate}
       onKeyDownCapture={(e) => {
         if (
           !(e.target instanceof HTMLElement) ||
@@ -576,28 +635,185 @@ export function NativeDirectory({
         }
       }}
     >
-      <div className="explorer-toolbar">
-        <Button disabled={!cursor} onClick={() => travel(-1)}>
-          Back
-        </Button>
-        <Button disabled={cursor >= history.length - 1} onClick={() => travel(1)}>
-          Forward
-        </Button>
-        <Button
-          disabled={!page?.parent}
-          onClick={() => page?.parent && navigate({ label: 'Parent', path: page.parent })}
-        >
-          Parent directory
-        </Button>
-        <Button onClick={() => navigate({ label: 'Home', path: null })}>Home</Button>
-        <Button
-          onClick={() => {
-            setVolumeRevision((n) => n + 1);
-            setRevision((n) => n + 1);
+      <nav className="location-row" aria-label="Navigation toolbar">
+        {splitPane && <small className="active-pane">{paneActive ? 'Active' : 'Pane'}</small>}
+        <div className="navigation-cluster" role="group" aria-label="Folder navigation">
+          <Button
+            aria-label="Back"
+            title={windows ? 'Back (Alt+Left)' : 'Back (⌘[)'}
+            disabled={!cursor}
+            onClick={() => travel(-1)}
+          >
+            <Icon name="back" />
+          </Button>
+          <Button
+            aria-label="Forward"
+            title={windows ? 'Forward (Alt+Right)' : 'Forward (⌘])'}
+            disabled={cursor >= history.length - 1}
+            onClick={() => travel(1)}
+          >
+            <Icon name="forward" />
+          </Button>
+          <Button
+            aria-label="Parent directory"
+            title={windows ? 'Parent directory (Alt+Up)' : 'Parent directory (⌘↑)'}
+            disabled={!page?.parent}
+            onClick={() => page?.parent && navigate({ label: 'Parent', path: page.parent })}
+          >
+            <Icon name="parent" />
+          </Button>
+          <Button
+            aria-label="Home"
+            title="Home"
+            onClick={() => navigate({ label: 'Home', path: null })}
+          >
+            <Icon name="home" />
+          </Button>
+          <Button
+            aria-label="Refresh"
+            title={windows ? 'Refresh (Ctrl+R)' : 'Refresh (⌘R)'}
+            onClick={() => {
+              setVolumeRevision((n) => n + 1);
+              setRevision((n) => n + 1);
+            }}
+          >
+            <Icon name="refresh" />
+          </Button>
+        </div>
+        <form
+          className="explorer-address"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (address.trim()) {
+              if (addressDirty.current) navigate({ label: address.trim(), path: null });
+              else navigate(resolved);
+              e.currentTarget.querySelector('input')?.blur();
+            }
           }}
         >
-          Refresh
+          <div className="path-editor" data-dirty={address !== resolved.label}>
+            <input
+              id={paneActive ? 'address' : undefined}
+              aria-label="Address"
+              title={windows ? 'Address (Ctrl+L)' : 'Address (⌘L)'}
+              onFocus={(e) => e.currentTarget.select()}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.preventDefault();
+                  addressDirty.current = false;
+                  setAddress(resolved.label);
+                  e.currentTarget.blur();
+                }
+              }}
+              maxLength={32767}
+              value={address}
+              onChange={(e) => {
+                addressDirty.current = true;
+                setAddress(e.target.value);
+              }}
+            />
+            <FolderTrail location={resolved} navigate={navigate} />
+          </div>
+          <Button title="Go" aria-label="Go" type="submit">
+            <Icon name="go" />
+          </Button>
+        </form>
+        {searchField}
+      </nav>
+      <div className="explorer-toolbar folder-tools">
+        <ToolbarChoice
+          label="View mode"
+          icon={viewIcons[preferences.view]}
+          text={viewName(preferences.view)}
+        >
+          <select
+            aria-label="View mode"
+            value={preferences.view}
+            onChange={(e) => configure({ view: e.target.value as FileView })}
+          >
+            {(Object.keys(viewIcons) as FileView[]).map((v) => (
+              <option key={v} value={v}>
+                {viewName(v)}
+              </option>
+            ))}
+          </select>
+        </ToolbarChoice>
+        <ToolbarChoice label="Sort by" text={columnLabels[preferences.sort] ?? 'Name'}>
+          <select
+            title="Sort by"
+            aria-label="Sort by"
+            value={preferences.sort}
+            onChange={(e) => configure({ sort: e.target.value })}
+          >
+            {Object.entries(columnLabels)
+              .filter(([k]) => !['tag', 'rating'].includes(k))
+              .map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+          </select>
+        </ToolbarChoice>
+        <Button
+          aria-label={preferences.descending ? 'Descending' : 'Ascending'}
+          title={preferences.descending ? 'Descending' : 'Ascending'}
+          onClick={() => configure({ descending: !preferences.descending })}
+        >
+          <Icon name="sort" style={{ transform: preferences.descending ? 'none' : 'scaleY(-1)' }} />
         </Button>
+        <ToolbarChoice
+          label="Mounted drives"
+          icon="drive"
+          text={volumeError ? 'Drives unavailable' : 'Drives'}
+        >
+          <select
+            aria-label="Mounted drives"
+            value=""
+            onChange={(e) => {
+              if (e.target.value.startsWith('cloud-')) {
+                const root = volumes?.managed?.[Number(e.target.value.slice(6))];
+                if (root) navigate(root);
+                return;
+              }
+              const v = volumes?.volumes?.[Number(e.target.value)];
+              if (v) navigate({ label: v.label, path: v.mount });
+            }}
+          >
+            <option value="">{volumeError ? 'Drives unavailable' : 'Drives'}</option>
+            {volumes?.volumes?.map((v, i) => (
+              <option key={i} value={i}>
+                {v.label} · {v.kind}
+                {v.filesystem ? ' · ' + v.filesystem : ''}
+              </option>
+            ))}
+            {!!volumes?.managed?.length && (
+              <optgroup label="Cloud storage">
+                {volumes.managed.map((v, i) => (
+                  <option key={i} value={'cloud-' + i}>
+                    {v.label}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+          </select>
+        </ToolbarChoice>
+
+        {navigationRef && (
+          <button
+            className="more-tools"
+            popoverTarget={optionsId}
+            title="More folder options"
+            aria-label="More folder options"
+          >
+            <Icon name="more" />
+          </button>
+        )}
+        {windows && page && !busy && !error && (
+          <Button disabled={page.provider?.write === false} onClick={() => command('folder')}>
+            <Icon name="plus" />
+            New folder
+          </Button>
+        )}
         {page && !busy && !error && (
           <>
             <ArchiveDialog
@@ -633,6 +849,13 @@ export function NativeDirectory({
             Cancel navigation
           </Button>
         )}
+      </div>
+      <div
+        id={optionsId}
+        popover={navigationRef ? 'auto' : undefined}
+        className={navigationRef ? 'folder-options' : 'explorer-toolbar'}
+      >
+        {navigationRef && <strong>Folder options</strong>}
         <select
           aria-label="Navigation history"
           value=""
@@ -645,33 +868,6 @@ export function NativeDirectory({
             </option>
           ))}
         </select>
-      </div>
-      <form
-        className="explorer-address"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (address.trim()) navigate({ label: address.trim(), path: null });
-        }}
-      >
-        <input
-          aria-label="Address"
-          maxLength={32767}
-          value={address}
-          onChange={(e) => {
-            addressDirty.current = true;
-            setAddress(e.target.value);
-          }}
-        />
-        <Button type="submit">Go</Button>
-      </form>
-      <nav className="explorer-breadcrumbs" aria-label="Breadcrumbs">
-        {crumbs.map((v, i) => (
-          <button key={i} onClick={() => navigate(v)} title={v.label}>
-            {v.label.split(/[\\/]/).filter(Boolean).at(-1) || '/'}
-          </button>
-        ))}
-      </nav>
-      <div className="explorer-toolbar">
         <select
           aria-label="Favorites"
           value=""
@@ -699,36 +895,6 @@ export function NativeDirectory({
             : 'Add favorite'}
         </Button>
         <select
-          aria-label="Mounted drives"
-          value=""
-          onChange={(e) => {
-            if (e.target.value.startsWith('cloud-')) {
-              const root = volumes?.managed?.[Number(e.target.value.slice(6))];
-              if (root) navigate(root);
-              return;
-            }
-            const v = volumes?.volumes?.[Number(e.target.value)];
-            if (v) navigate({ label: v.label, path: v.mount });
-          }}
-        >
-          <option value="">{volumeError ? 'Drives unavailable' : 'Mounted drives'}</option>
-          {volumes?.volumes?.map((v, i) => (
-            <option key={i} value={i}>
-              {v.label} · {v.kind}
-              {v.filesystem ? ' · ' + v.filesystem : ''}
-            </option>
-          ))}
-          {!!volumes?.managed?.length && (
-            <optgroup label="Cloud storage">
-              {volumes.managed.map((v, i) => (
-                <option key={i} value={'cloud-' + i}>
-                  {v.label}
-                </option>
-              ))}
-            </optgroup>
-          )}
-        </select>
-        <select
           aria-label="Recent locations"
           value=""
           onChange={(e) => navigate(recent[Number(e.target.value)]!)}
@@ -740,35 +906,6 @@ export function NativeDirectory({
             </option>
           ))}
         </select>
-      </div>
-      <div className="explorer-toolbar">
-        <select
-          aria-label="View mode"
-          value={preferences.view}
-          onChange={(e) => configure({ view: e.target.value as FileView })}
-        >
-          {(['list', 'details', 'grid', 'compact', 'columns', 'gallery'] as const).map((v) => (
-            <option key={v} value={v}>
-              {v === 'columns' ? 'Column' : v[0]!.toUpperCase() + v.slice(1)} view
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Sort by"
-          value={preferences.sort}
-          onChange={(e) => configure({ sort: e.target.value })}
-        >
-          {Object.entries(columnLabels)
-            .filter(([k]) => !['tag', 'rating'].includes(k))
-            .map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-        </select>
-        <Button onClick={() => configure({ descending: !preferences.descending })}>
-          {preferences.descending ? 'Descending' : 'Ascending'}
-        </Button>
         <select
           aria-label="Group by"
           value={preferences.group}
@@ -849,11 +986,16 @@ export function NativeDirectory({
           {preferences.view === 'gallery' && entry && (
             <div className="explorer-gallery-preview">
               <FileVisual file={file(selection.focus)} thumbnail pixels={512} />
-              <strong>{entry.name}</strong>
-              <span>
-                {entry.kind} · {formatBytes(entry.bytes)}
-              </span>
-              <Button onClick={quick}>Quick preview</Button>
+              <div className="explorer-gallery-caption">
+                <strong title={entry.name}>{entry.name}</strong>
+                <span>
+                  {entry.kind} · {formatBytes(entry.bytes)}
+                </span>
+              </div>
+              <Button onClick={quick} title="Quick preview (Space)" aria-label="Quick preview">
+                <Icon name="quickPreview" />
+                <span>Quick preview</span>
+              </Button>
             </div>
           )}
           {page?.total ? (
@@ -886,9 +1028,10 @@ export function NativeDirectory({
       <footer className="directory-pagination">
         <span>
           {page
-            ? `${page.total.toLocaleString()} items${page.partial ? ' · Partial scan' : ''}`
+            ? `${formatCount(page.total, 'item')}${page.partial ? ' · Partial scan' : ''}`
             : 'No snapshot'}
         </span>
+        {count > 0 && <span>{count.toLocaleString()} selected</span>}
         {page &&
           entry &&
           isResident(entry) &&
@@ -935,6 +1078,8 @@ function createFileReader(
   cache: PageCache,
   page: BrowsePage | undefined,
   preferences: FolderPreferences,
+  windows: boolean,
+  marks: Record<string, string> | undefined,
 ) {
   // Entries are immutable within a snapshot. Evict formatted labels with their page.
   const items = new WeakMap<NativeEntry, FileItem>();
@@ -958,12 +1103,20 @@ function createFileReader(
       t == null || !(Math.abs(t) <= 8.64e12) ? 'Unknown' : fileDateFormatter.format(t * 1000);
     const item: FileItem = {
       id: i,
+      windows,
+      ...(e.kind === 'Directory' && marks
+        ? { folderMark: marks[JSON.stringify(e.path)] ?? '' }
+        : {}),
       ...(availabilityLabel(e) ? { tag: availabilityLabel(e) } : {}),
       ...(page && e.kind === 'File' && isResident(e) && page.provider?.preview !== false
         ? { thumbnailSnapshot: page.snapshot }
         : {}),
       name: preferences.extensions || !extension ? e.name : e.name.slice(0, -extension.length - 1),
-      kind: availabilityLabel(e) || e.kind,
+      kind:
+        availabilityLabel(e) ||
+        (e.kind === 'File' && extension && extension.length <= 8
+          ? extension.toUpperCase() + ' file'
+          : e.kind),
       bytes: Number(e.bytes ?? 0),
       size: formatBytes(e.bytes),
       modified: date(e.modified),

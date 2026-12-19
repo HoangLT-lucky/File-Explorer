@@ -1,5 +1,7 @@
 # Platform compatibility
 
+> [Phase 25 compatibility results](PHASE25_VALIDATION.md) · Tested ARM64 and translated x86_64 disk-image copies on macOS 27.2.1. Native Intel and Windows 11 remain unverified.
+
 > [Phase 23](PHASE23_VALIDATION.md) · macOS ARM64 recovery and disposable image tests passed. Windows x64 and ARM64 application and platform library cross-checks passed. Native Windows 11 behavior and physical hot-unplug remain unverified.
 
 > [Phase 22](PHASE22_VALIDATION.md) lists platform shortcuts, preview and launch differences, mount events, privacy limits, indexed search, UNC and long paths. Windows 11 execution is still outstanding.

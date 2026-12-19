@@ -89,7 +89,8 @@ export async function probeShell(controller: ShellController) {
       throw new Error('Native details or icon unavailable');
     if (details.viewer === 'Finder') {
       if (!details.preview) throw new Error('Quick Look unavailable');
-      await gateway.nativeItem(target, 'preview');
+      // Quick Look opens a separate window and can occlude the frame sampler.
+      if (!scrollDirectory) await gateway.nativeItem(target, 'preview');
     }
     if (search) {
       const signal = new AbortController().signal;
@@ -277,22 +278,30 @@ async function scrollThumbnails(
     throw new Error('Native thumbnail scroll fixture did not appear');
   };
 
+  const previousPane = document.querySelector('.native-directory');
   controller.navigate(directory);
   controller.restoreLayout(controller.state.session, controller.state.workspace.activeTab);
-  const view = await waitFor(() =>
-    document.querySelector<HTMLSelectElement>('.native-directory select[aria-label="View mode"]'),
-  );
+  // Restoring a layout re-keys the pane. The old select can still be in the DOM
+  // until React commits. Wait for the new folder before dispatching its change.
+  const pane = await waitFor(() => {
+    const next = document.querySelector<HTMLElement>('.native-directory[aria-busy="false"]');
+    if (!next || next === previousPane || Number(next.dataset.thumbnailCount) < 1000) return;
+    return next;
+  });
+  const view = pane.querySelector<HTMLSelectElement>('select[aria-label="View mode"]');
+  if (!view) throw Error('Missing view selector');
   const started = performance.now();
   view.value = 'grid';
   view.dispatchEvent(new Event('change', { bubbles: true }));
-  const canvas = await waitFor(() =>
-    document.querySelector<HTMLElement>('.native-directory .thumbnail-canvas'),
-  );
-  await waitFor(() => {
-    const grid = canvas.getAttribute('aria-rowcount');
-    const image = canvas.querySelector<HTMLImageElement>('img.native-file-thumbnail');
-    const items = Number(canvas.closest<HTMLElement>('.native-directory')?.dataset.thumbnailCount);
-    return Number(grid) > 0 && items >= 1000 && image?.naturalWidth ? image : null;
+  const canvas = await waitFor(() => {
+    const grid = pane.querySelector<HTMLElement>('.thumbnail-canvas');
+    if (!grid || !grid.isConnected || Number(grid.getAttribute('aria-rowcount')) < 1) return;
+    if (
+      Array.from(grid.querySelectorAll<HTMLImageElement>('img.native-file-thumbnail')).some(
+        (image) => image.naturalWidth > 0,
+      )
+    )
+      return grid;
   });
   const firstImageMs = performance.now() - started;
   const frames: number[] = [];

@@ -160,13 +160,18 @@ fn decode_sessions(json: Option<String>) -> std::collections::BTreeMap<String, S
         .collect()
 }
 fn build_window(app: &tauri::AppHandle, label: &str) -> tauri::Result<WebviewWindow> {
-    tauri::WebviewWindowBuilder::new(app, label, tauri::WebviewUrl::App("index.html".into()))
-        .title("File Explorer")
-        .inner_size(1100.0, 760.0)
-        .min_inner_size(640.0, 480.0)
-        .disable_drag_drop_handler()
-        .visible(false)
-        .build()
+    // Restored and secondary windows use the same native material and webview policy.
+    let mut config = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|window| window.label == "main")
+        .cloned()
+        .ok_or_else(|| std::io::Error::other("Missing main window configuration"))?;
+    config.label = label.to_owned();
+    config.visible = false;
+    tauri::WebviewWindowBuilder::from_config(app, &config)?.build()
 }
 #[tauri::command]
 pub async fn shell_open_window(
@@ -312,6 +317,8 @@ pub fn menu(app: &tauri::App) -> tauri::Result<()> {
                     &PredefinedMenuItem::hide_others(app, None)?,
                     #[cfg(target_os = "macos")]
                     &PredefinedMenuItem::show_all(app, None)?,
+                    #[cfg(feature = "signed-updates")]
+                    &item("check-updates", "Check for Updates…")?,
                     &item("quit", "Quit File Explorer")?,
                 ],
             )?,

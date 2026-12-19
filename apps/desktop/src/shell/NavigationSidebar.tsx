@@ -1,4 +1,8 @@
-import { useState } from 'react';
+import logo from '../../src-tauri/icons/source.svg';
+import { Avatar, type Profile } from './LocalProfile';
+import { NavigationIcon } from './Visuals';
+import { WorkspaceLinks } from './WorkspaceLinks';
+import { useRef, useState } from 'react';
 import { Icon, Menu } from '@explorer/ui';
 import type { IconName } from '@explorer/ui';
 import { useStoredState } from '../hooks/useStoredState';
@@ -16,16 +20,18 @@ const icons: Record<string, IconName> = {
   Duplicates: 'duplicate',
   Archives: 'archive',
   Activity: 'activity',
-  'Review Queue': 'check',
+  'Review Queue': 'checklist',
 };
 export function NavigationSidebar({
   location,
   navigate,
   demo = false,
+  shell,
 }: {
   location: string;
   navigate: (name: string) => void;
   demo?: boolean;
+  shell?: { profile: Profile; current: string; open: (name: string) => void };
 }) {
   const [order, setOrder] = useStoredState(
     'explorer.favorites.v2',
@@ -37,41 +43,83 @@ export function NavigationSidebar({
       v.every((x) => favorites.includes(x)),
   );
   const [menu, setMenu] = useState<{ x: number; y: number; name: string } | null>(null);
-  const move = (name: string, to: number) =>
+  const drag = useRef<{ pointer: number; x: number; y: number; moved: boolean } | null>(null);
+  const suppressClick = useRef(false);
+  const [target, setTarget] = useState<string>();
+  const [announcement, announce] = useState('');
+  const move = (name: string, to: number) => {
+    const position = Math.max(0, Math.min(order.length - 1, to));
+    announce(name + ' at position ' + (position + 1) + ' of ' + order.length);
     setOrder((old) => {
       const next = old.filter((x) => x !== name);
-      next.splice(Math.max(0, to), 0, name);
+      next.splice(position, 0, name);
       return next;
     });
-  return (
-    <aside className="navigation-sidebar" aria-label="Navigation sidebar">
-      <div className="sidebar-library">
-        <span className="library-mark">
-          <Icon name="columns" />
-        </span>
-        <div>
-          <strong>My workspace</strong>
-          <small>{demo ? 'Design preview' : 'Local library'}</small>
-        </div>
-        <Icon name="down" />
-      </div>
+  };
+  const places = (
+    <>
+      {' '}
       <details open>
         <summary>Favorites</summary>
+        <span className="reorder-feedback" aria-live="polite" aria-atomic="true">
+          {announcement}
+        </span>
         <div className="sidebar-items">
           {order.map((name, i) => (
             <button
               key={name}
               className="sidebar-item"
               aria-current={location === name ? 'page' : undefined}
-              draggable
-              onDragStart={(e) => e.dataTransfer.setData('application/x-explorer-favorite', name)}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                const from = e.dataTransfer.getData('application/x-explorer-favorite');
-                if (order.includes(from)) move(from, i);
+              title={name + ' · Drag to reorder or press Option/Alt + ↑ or ↓'}
+              aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Shift+F10"
+              data-favorite={name}
+              data-drag-target={target === name || undefined}
+              onDragStart={(e) => e.preventDefault()}
+              onPointerDown={(e) => {
+                if (e.button !== 0 || !e.isPrimary) return;
+                suppressClick.current = false;
+                drag.current = { pointer: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+                e.currentTarget.setPointerCapture(e.pointerId);
               }}
-              onClick={() => navigate(name)}
+              onPointerMove={(e) => {
+                const d = drag.current;
+                if (!d || e.pointerId !== d.pointer) return;
+                if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return;
+                d.moved = true;
+                const over = document
+                  .elementFromPoint(e.clientX, e.clientY)
+                  ?.closest<HTMLElement>('[data-favorite]');
+                setTarget(over?.dataset.favorite);
+              }}
+              onPointerUp={(e) => {
+                const d = drag.current;
+                if (!d || e.pointerId !== d.pointer) return;
+                if (d.moved) {
+                  suppressClick.current = true;
+                  const over = document
+                    .elementFromPoint(e.clientX, e.clientY)
+                    ?.closest<HTMLElement>('[data-favorite]');
+                  const index = order.indexOf(over?.dataset.favorite ?? '');
+                  if (index >= 0 && index !== i) move(name, index);
+                }
+                drag.current = null;
+                setTarget(undefined);
+              }}
+              onLostPointerCapture={() => {
+                drag.current = null;
+                setTarget(undefined);
+              }}
+              onKeyUp={(e) => {
+                if (e.key === 'Escape' && drag.current) {
+                  suppressClick.current = true;
+                  drag.current = null;
+                  setTarget(undefined);
+                }
+              }}
+              onClick={(e) => {
+                if (!e.detail || !suppressClick.current) navigate(name);
+                suppressClick.current = false;
+              }}
               onContextMenu={(e) => {
                 e.preventDefault();
                 e.currentTarget.focus();
@@ -81,6 +129,13 @@ export function NavigationSidebar({
                 if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
                   e.preventDefault();
                   move(name, i + (e.key === 'ArrowDown' ? 1 : -1));
+                  const button = e.currentTarget;
+                  requestAnimationFrame(() => {
+                    if (button.isConnected) {
+                      button.focus();
+                      button.scrollIntoView({ block: 'nearest' });
+                    }
+                  });
                 }
                 if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
                   e.preventDefault();
@@ -89,7 +144,7 @@ export function NavigationSidebar({
                 }
               }}
             >
-              <Icon name={icons[name]!} />
+              <NavigationIcon name={name} fallback={icons[name]!} />
               <span>{name}</span>
               {name === 'Downloads' && demo && <small>8</small>}
             </button>
@@ -97,14 +152,14 @@ export function NavigationSidebar({
         </div>
       </details>
       <details open>
-        <summary>Devices</summary>
+        <summary>{demo ? 'Devices' : 'Drives'}</summary>
         <button
           className="sidebar-item"
           aria-label="Volumes"
           aria-current={location === 'Volumes' ? 'page' : undefined}
           onClick={() => navigate(demo ? 'Macintosh HD' : 'Volumes')}
         >
-          <Icon name="drive" />
+          <NavigationIcon name="Volumes" />
           <span>{demo ? 'Macintosh HD' : 'Volumes'}</span>
           {demo && <span className="device-dot" />}
         </button>
@@ -129,25 +184,88 @@ export function NavigationSidebar({
       </details>
       <details open>
         <summary>Tools</summary>
-        {(demo
-          ? ['Disk Usage', 'Duplicates', 'Archives', 'Activity']
-          : ['Disk Usage', 'Review Queue', 'Activity']
-        ).map((name) => (
-          <button
-            className="sidebar-item"
-            key={name}
-            aria-current={location === name ? 'page' : undefined}
-            onClick={() => navigate(name)}
-          >
-            <Icon name={icons[name]!} />
-            <span>{name}</span>
-          </button>
-        ))}
+        {(demo ? ['Disk Usage', 'Duplicates', 'Archives', 'Activity'] : ['Review Queue']).map(
+          (name) => (
+            <button
+              className="sidebar-item"
+              key={name}
+              aria-current={location === name ? 'page' : undefined}
+              onClick={() => navigate(name)}
+            >
+              <NavigationIcon name={name} fallback={icons[name]!} />
+              <span>{name}</span>
+            </button>
+          ),
+        )}
       </details>
-      <div className="sidebar-bottom">
-        <Icon name="lock" />
-        <span>On your device. In your control.</span>
-      </div>
+    </>
+  );
+  return (
+    <aside className="navigation-sidebar" aria-label="Navigation sidebar">
+      {shell ? (
+        <>
+          <div className="app-brand">
+            <img src={logo} alt="" />
+            File Explorer
+          </div>
+          <WorkspaceLinks
+            current={shell.current}
+            open={shell.open}
+            profile={
+              <button
+                className="profile-link"
+                aria-label="Edit local profile"
+                title="Edit local profile"
+                onKeyDown={(e) => {
+                  if (e.key !== 'Tab' || !e.shiftKey || e.altKey || e.metaKey || e.ctrlKey) return;
+                  const entries = e.currentTarget
+                    .closest('nav')
+                    ?.querySelectorAll<HTMLElement>(
+                      '.workspace-places :is(button:not(:disabled),summary)',
+                    );
+                  const last =
+                    entries &&
+                    Array.from(entries)
+                      .reverse()
+                      .find((node) => node.getClientRects().length > 0);
+                  if (last) {
+                    e.preventDefault();
+                    last.focus();
+                    last.scrollIntoView({ block: 'nearest' });
+                  }
+                }}
+                onClick={() => shell.open('Settings')}
+              >
+                <Avatar profile={shell.profile} />
+                <span>
+                  <strong>{shell.profile.name.trim() || 'Local profile'}</strong>
+                </span>
+              </button>
+            }
+          >
+            {places}
+          </WorkspaceLinks>
+        </>
+      ) : (
+        <>
+          {' '}
+          <div className="sidebar-library">
+            <span className="library-mark">
+              <Icon name="columns" />
+            </span>
+            <div>
+              <strong>My workspace</strong>
+              <small>{demo ? 'Design preview' : 'Local library'}</small>
+            </div>
+            <Icon name="down" />
+          </div>
+          {places}{' '}
+          <div className="sidebar-bottom">
+            <Icon name="lock" />
+            <span>On your device. In your control.</span>
+          </div>
+        </>
+      )}{' '}
       {menu && (
         <Menu
           label="Favorite actions"

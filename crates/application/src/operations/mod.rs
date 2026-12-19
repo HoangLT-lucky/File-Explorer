@@ -43,7 +43,13 @@ pub trait Native {
     }
     fn identity(&self, path: &Path, metadata: &fs::Metadata) -> Result<ObjectId>;
     fn exclusive(&self, from: &Path, to: &Path) -> Result<()>;
-    fn trash(&self, path: &Path) -> Result<Option<PathBuf>>;
+    /// Revalidate at the native handoff, after platform-specific preparation.
+    fn trash_checked(
+        &self,
+        path: &Path,
+        expected_parent: ObjectId,
+        expected: ObjectId,
+    ) -> Result<Option<PathBuf>>;
     fn link(&self, target: &Path, path: &Path, directory: bool) -> Result<()>;
     fn metadata(&self, from: &Path, to: &Path) -> Result<()>;
     fn copy(&self, from: &Path, to: &Path, bytes: u64, control: &Control) -> Result<()>;

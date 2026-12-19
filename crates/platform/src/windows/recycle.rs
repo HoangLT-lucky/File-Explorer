@@ -11,12 +11,23 @@ use windows::Win32::{
 use windows_core::{HRESULT, PCWSTR, Ref, Result, implement};
 
 #[implement(IFileOperationProgressSink)]
-#[derive(Default)]
 pub(super) struct RecycleGuard {
+    path: std::path::PathBuf,
+    expected: explorer_application::filesystem::ObjectId,
     received: AtomicBool,
 }
 
 impl RecycleGuard {
+    pub(super) fn new(
+        path: std::path::PathBuf,
+        expected: explorer_application::filesystem::ObjectId,
+    ) -> Self {
+        Self {
+            path,
+            expected,
+            received: AtomicBool::new(false),
+        }
+    }
     pub(super) fn received(&self) -> bool {
         self.received.load(Ordering::Acquire)
     }
@@ -34,7 +45,16 @@ type Item<'a> = Ref<'a, IShellItem>;
 #[allow(non_snake_case)]
 impl IFileOperationProgressSink_Impl for RecycleGuard_Impl {
     fn PreDeleteItem(&self, flags: u32, _: Item) -> Result<()> {
-        require_recycling(flags)
+        use explorer_application::operations::Native;
+        require_recycling(flags)?;
+        if std::fs::symlink_metadata(&self.path)
+            .and_then(|m| super::WindowsPlatform::default().identity(&self.path, &m))
+            .ok()
+            != Some(self.expected)
+        {
+            return Err(E_ABORT.into());
+        }
+        Ok(())
     }
     fn PostDeleteItem(&self, _: u32, _: Item, status: HRESULT, recycled: Item) -> Result<()> {
         status.ok()?;
@@ -122,6 +142,12 @@ mod tests {
         assert!(require_recycling(0).is_err());
         assert!(require_recycling(1).is_err());
         assert!(require_recycling(TSF_DELETE_RECYCLE_IF_POSSIBLE.0 as u32 | 1).is_ok());
-        assert!(!RecycleGuard::default().received());
+        assert!(
+            !RecycleGuard::new(
+                std::path::PathBuf::new(),
+                explorer_application::filesystem::ObjectId { volume: 1, file: 1 }
+            )
+            .received()
+        );
     }
 }

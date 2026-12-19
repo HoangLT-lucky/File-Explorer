@@ -1,6 +1,8 @@
 import type { IconName } from '@explorer/ui';
 export interface FileItem {
   thumbnailSnapshot?: string;
+  windows?: boolean;
+  folderMark?: string;
   id: number;
   name: string;
   kind: string;

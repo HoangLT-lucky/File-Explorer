@@ -110,29 +110,40 @@
   flex: 1;
   min-height: 0;
 }
-.storage-sections {
-  width: 165px;
-  flex-shrink: 0;
-  padding: 16px 8px;
-  border-right: 1px solid var(--separator);
-  overflow: auto;
+.storage-view {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  border-radius: 6px;
 }
-.storage-sections button {
-  display: block;
+.native-storage .storage-view h1 {
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.45px;
+}
+.storage-view svg {
+  color: var(--text-muted);
+  flex: none;
+}
+.storage-view select {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  text-align: left;
-  border: 0;
-  background: transparent;
-  font-size: 11px;
-  margin: 3px 0;
-  padding: 8px;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
 }
-.storage-sections button[aria-current] {
-  background: var(--state-selected);
+.storage-view:hover h1 {
   color: var(--accent);
 }
+.storage-view:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
 .storage-content {
-  padding: 22px;
+  padding: 22px clamp(16px, 2.5vw, 44px);
   overflow: auto;
   flex: 1;
   min-width: 0;
@@ -284,9 +295,6 @@
   }
   .usage-legend {
     width: 100%;
-  }
-  .storage-sections {
-    width: 140px;
   }
 }
 @media (max-width: 800px) {
@@ -673,12 +681,63 @@
   flex-direction: column;
 }
 .explorer-gallery-preview {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
-  padding: 20px;
-  background: var(--window-bg);
+  gap: 14px;
+  padding: 14px 20px;
+  flex: none;
+  background: var(--content-bg);
+  border-bottom: 1px solid var(--separator);
+}
+.explorer-gallery-preview > .file-visual.large {
+  width: 52px;
+  height: 52px;
+}
+.explorer-gallery-preview .file-visual.large :is(.folder-art, .file-art) {
+  width: 100%;
+  height: 100%;
+}
+.explorer-gallery-caption {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.explorer-gallery-caption strong,
+.explorer-gallery-caption span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.explorer-gallery-caption span {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.explorer-gallery-preview:has(> .file-thumbnail) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.explorer-gallery-preview > .file-thumbnail {
+  grid-column: 1/-1;
+  object-fit: contain;
+  height: clamp(60px, 20vh, 220px);
+}
+@container directory (width < 480px) {
+  .explorer-gallery-preview {
+    gap: 8px;
+    padding: 10px;
+  }
+  .explorer-gallery-preview button span {
+    display: none;
+  }
+}
+@media (max-height: 600px) {
+  .explorer-gallery-preview:has(> .file-thumbnail) {
+    grid-template-columns: 52px minmax(0, 1fr) auto;
+  }
+  .explorer-gallery-preview > .file-thumbnail {
+    grid-column: auto;
+    height: 52px;
+  }
 }
 .explorer-parent-column {
   display: flex;

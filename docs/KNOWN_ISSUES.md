@@ -1,5 +1,7 @@
 # Architectural risks, limitations and decision gates
 
+> [Phase 25 severity list](PHASE25_VALIDATION.md) · Production signing, updates, platform verification, third-party review and end-to-end file safety checks remain open. See also [candidate limitations](release/RELEASE_NOTES.md).
+
 > [Phase 24](PHASE24_VALIDATION.md) · Refresh or rebuild existing folder indexes before indexed queries. Direct search remains available. Reopening folders still rescans them. Dense thumbnail scrolling, background CPU, long-running retention and native Windows measurements remain open.
 
 > [Phase 23](PHASE23_VALIDATION.md) · Final pathname races, OS calls that outlive cancellation, limited backup history, historical journal warnings, Windows and physical-device testing, four dependency warnings and signed distribution remain open.

@@ -124,6 +124,17 @@ impl FilesystemProvider for NativePlatform {
         Ok(Box::new(directory.map(|item| {
             let item = item.map_err(|e| io_error(e, "directory_entry"))?;
             let name = from_path(Path::new(&item.file_name()));
+            // DirEntry metadata is no-follow on macOS. Avoid reconstructing and
+            // validating a second absolute path buffer for every entry.
+            #[cfg(target_os = "macos")]
+            let metadata = item
+                .metadata()
+                .map_err(|e| io_error(e, "inspect"))
+                .and_then(|m| {
+                    let local = item.path();
+                    super::macos::filesystem_metadata(&from_path(&local), &local, &m)
+                });
+            #[cfg(windows)]
             let metadata = NativePlatform::default().inspect(&from_path(&item.path()));
             Ok(Observation { name, metadata })
         })))

@@ -330,3 +330,33 @@ test('search workspace supports keyboard submission, highlighted results and sav
   await page.getByRole('button', { name: 'Open folder', exact: true }).click();
   await expect(page.getByRole('grid')).toBeVisible();
 });
+
+test('address editing, selection and search follow the active pane', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Dual pane' }).click();
+  const panes = page.getByRole('region', { name: 'Directory browser' });
+  const left = panes.first(),
+    right = panes.nth(1);
+  await right.getByRole('textbox', { name: 'Address' }).fill('/right');
+  await right.getByRole('button', { name: 'Go', exact: true }).click();
+  await left.locator('[data-file-index="0"]').click();
+  await right.locator('[data-file-index="2"]').click();
+  await expect(page.locator('.preview h3')).toHaveText('File 2');
+  const mod = await page.evaluate(() =>
+    navigator.platform.startsWith('Mac') ? 'Meta' : 'Control',
+  );
+  await page.keyboard.press(mod + '+l');
+  const address = right.getByRole('textbox', { name: 'Address' });
+  await expect(address).toBeFocused();
+  await address.fill('/uncommitted');
+  await address.press('Escape');
+  await expect(address).toHaveValue('/right');
+  await page.keyboard.press(mod + '+f');
+  const search = right.getByRole('searchbox');
+  await expect(search).toBeFocused();
+  await search.fill('holiday');
+  await expect(left.getByRole('searchbox')).toHaveValue('');
+  await search.press('Enter');
+  await expect(page.getByRole('searchbox')).toHaveValue('holiday');
+  await expect(page.getByRole('region', { name: 'File search' })).toContainText('/right');
+});

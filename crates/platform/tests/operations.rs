@@ -70,7 +70,24 @@ impl Native for Fixture {
         }
         Ok(())
     }
-    fn trash(&self, p: &Path) -> Result<Option<PathBuf>> {
+    fn trash_checked(
+        &self,
+        p: &Path,
+        parent: ObjectId,
+        expected: ObjectId,
+    ) -> Result<Option<PathBuf>> {
+        if self.fault == "handoff" {
+            self.exclusive(p, &self.p("saved"))?;
+            fs::write(p, "replacement")?;
+        }
+        if self.identity(p, &fs::symlink_metadata(p)?)? != expected
+            || self.identity(
+                p.parent().unwrap(),
+                &fs::symlink_metadata(p.parent().unwrap())?,
+            )? != parent
+        {
+            return Err(ErrorKind::InvalidData.into());
+        }
         let bin = self.p("bin");
         self.exclusive(p, &bin)?;
         Ok(Some(bin))
@@ -127,6 +144,36 @@ fn create_duplicate_batch_rename_undo_and_guard() {
         assert!(leaf(bad).is_err())
     }
 }
+#[test]
+fn replacement_at_native_handoff_is_preserved() {
+    let mut f = Fixture::new();
+    f.fault = "handoff";
+    fs::write(f.p("a"), "original").unwrap();
+    assert!(f.run(f.plan(Action::Trash, &[("a", "")]).unwrap()).is_err());
+    assert_eq!(fs::read(f.p("saved")).unwrap(), b"original");
+    assert_eq!(fs::read(f.p("a")).unwrap(), b"replacement");
+    assert!(!f.p("bin").exists());
+}
+
+#[test]
+fn native_trash_rejects_a_substituted_entry_or_parent() {
+    let f = Fixture::new();
+    let file = f.p("file");
+    fs::write(&file, "original").unwrap();
+    let id = |path: &Path| {
+        f.native
+            .identity(path, &fs::symlink_metadata(path).unwrap())
+            .unwrap()
+    };
+    let original = id(&file);
+    let parent = id(f.root.path());
+    f.exclusive(&file, &f.p("saved")).unwrap();
+    fs::write(&file, "replacement").unwrap();
+    assert!(f.native.trash_checked(&file, parent, original).is_err());
+    assert!(f.native.trash_checked(&file, original, id(&file)).is_err());
+    assert_eq!(fs::read(file).unwrap(), b"replacement");
+}
+
 #[test]
 fn isolated_trash_restore_and_confirmed_delete() {
     let f = Fixture::new();
@@ -511,4 +558,32 @@ fn transfer_benchmark() {
             64.0 / seconds
         );
     }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "uses native Trash with a generated disposable file"]
+fn native_checked_trash_and_restore() {
+    let f = Fixture::new();
+    let file = f.p("native-checked-trash.txt");
+    fs::write(&file, b"disposable").unwrap();
+    let c = Control::default();
+    let plan = Plan::new(
+        &f.native,
+        Action::Trash,
+        vec![(Some(file.clone()), None)],
+        &c,
+    )
+    .unwrap();
+    let receipts = plan
+        .execute(&f.native, &mut Log, "checked-trash", &[], false, &c)
+        .unwrap();
+    assert!(!file.exists());
+    let receipt = receipts.first().expect("native restore receipt");
+    receipt
+        .restore(&f.native, &c)
+        .unwrap()
+        .execute(&f.native, &mut Log, "checked-restore", &[], false, &c)
+        .unwrap();
+    assert_eq!(fs::read(file).unwrap(), b"disposable");
 }

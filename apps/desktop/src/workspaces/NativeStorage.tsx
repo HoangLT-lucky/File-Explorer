@@ -10,21 +10,19 @@ import { Button, Icon } from '@explorer/ui';
 import type { BrowsePage, UsageView, ShellVolumes } from '@explorer/contracts';
 import { storageUsage, controlTask } from '../gateway';
 import type { NativeEntry } from './NativeDirectory';
-import { formatBytes, displayPath } from '../features/file-format';
-const sections = [
-  'Storage Overview',
-  'Disk Analyzer',
-  'Large Files',
-  'Largest Folders',
-  'File Types and Age',
-  'Unused Files',
-  'Duplicate Files',
-  'Forgotten Downloads',
-  'Storage History',
-  'Cleanup History',
-  'Review Queue',
-  'Exclusions and Protected Files',
-];
+import { formatCount, formatBytes, displayPath } from '../features/file-format';
+const storageViews = {
+  Storage: ['Storage Overview', 'Disk Analyzer', 'Storage History'],
+  Files: [
+    'Large Files',
+    'Largest Folders',
+    'File Types and Age',
+    'Unused Files',
+    'Duplicate Files',
+    'Forgotten Downloads',
+  ],
+  Cleanup: ['Review Queue', 'Cleanup History', 'Exclusions and Protected Files'],
+};
 const colors = ['#7973cb', '#5b97b0', '#5c9c8a', '#bd9560', '#bc7c89', '#888eaa'];
 function arc(start: number, end: number, inner: number, outer: number) {
   end = Math.min(end, start + Math.PI * 2 - 0.0001);
@@ -216,30 +214,42 @@ export function NativeStorage({
   };
   return (
     <div className="native-storage">
-      <nav className="storage-sections" aria-label="Storage sections">
-        {sections.map((name) => (
-          <button
-            key={name}
-            aria-current={section === name ? 'page' : undefined}
-            onClick={() => (name === 'Duplicate Files' ? openDuplicates() : setSection(name))}
-          >
-            {name}
-          </button>
-        ))}
-      </nav>
       <div className="storage-content">
         <div className="workspace-heading">
           <div>
-            <div className="eyebrow">Storage</div>
-            <h1>{section}</h1>
-            <p>
-              {running
-                ? 'Scanning ' + data?.nodes[0]?.name
-                : conservative
-                  ? 'Conservative scan'
-                  : 'Analyze disk usage or review files for cleanup'}
-              {exclusions.length > 0 ? ' · ' + exclusions.length + ' custom exclusions' : ''}
-            </p>
+            <div className="storage-view">
+              <h1>{section}</h1>
+              <Icon name="down" />
+              <select
+                aria-label="Storage view"
+                title="Change storage view"
+                value={section}
+                onChange={(event) =>
+                  event.target.value === 'Duplicate Files'
+                    ? openDuplicates()
+                    : setSection(event.target.value)
+                }
+              >
+                {Object.entries(storageViews).map(([group, names]) => (
+                  <optgroup key={group} label={group}>
+                    {names.map((name) => (
+                      <option key={name}>{name}</option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </div>
+            {(running || conservative || exclusions.length > 0) && (
+              <p>
+                {[
+                  running ? 'Scanning ' + (data?.nodes[0]?.name ?? 'folder') : '',
+                  conservative ? 'Conservative scan' : '',
+                  exclusions.length ? exclusions.length + ' custom exclusions' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            )}
           </div>
           <Button
             disabled={!root || starting || running || invalid}
@@ -281,8 +291,6 @@ export function NativeStorage({
               folders={queue.filter((entry) => entry.kind === 'Directory')}
               exclusions={exclusions}
               invalid={invalid}
-              rules={() => setSection('Exclusions and Protected Files')}
-              history={() => setSection('Cleanup History')}
             />
             {data?.nodes.length ? (
               <>
@@ -423,7 +431,7 @@ export function NativeStorage({
                       )}
                     </p>
                     <p>
-                      {node.files ?? '—'} files · {node.directories ?? '—'} folders
+                      {formatCount(node.files, 'file')} · {formatCount(node.directories, 'folder')}
                     </p>
                     <p>
                       Allocated · {node.allocated == null ? 'Unknown' : formatBytes(node.allocated)}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button } from '@explorer/ui';
+import { Button, Icon } from '@explorer/ui';
 import {
   errorMessage,
   type ArchiveFormat,
@@ -148,7 +148,10 @@ export function ArchiveDialog({
     : /\.(zip|7z)$/i.test(source) || !source;
   return (
     <>
-      <Button onClick={open}>Archives</Button>
+      <Button title="Archives" aria-label="Archives" onClick={open}>
+        <Icon name="archive" />
+        <span>Archives</span>
+      </Button>
       <dialog
         aria-label="Archives"
         className="archive-dialog"

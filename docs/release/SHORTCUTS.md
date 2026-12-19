@@ -1,0 +1,23 @@
+# Keyboard shortcuts
+
+Use Command on macOS and Ctrl on Windows for **Mod**. File actions apply when the file grid has focus. Text inputs and dialogs handle their own keys. Windows mappings still need Windows 11 verification.
+
+| Task                                  | macOS                                 | Windows                      |
+| ------------------------------------- | ------------------------------------- | ---------------------------- |
+| New tab, close tab, reopen closed tab | Command+T, Command+W, Command+Shift+T | Ctrl+T, Ctrl+W, Ctrl+Shift+T |
+| New window, close window              | Command+N, Command+Shift+W            | Ctrl+N, Ctrl+Shift+W         |
+| Refresh folder                        | Command+R                             | Ctrl+R                       |
+| Address, search                       | Command+L, Command+F                  | Ctrl+L, Ctrl+F               |
+| Sidebar, preview panel                | Command+B, Command+Shift+P            | Ctrl+B, Ctrl+Shift+P         |
+| Back, forward, parent                 | Command+[, Command+], Command+Up      | Alt+Left, Alt+Right, Alt+Up  |
+| Open                                  | Command+O or Command+Down             | Enter                        |
+| System actions                        | Command+I                             | Alt+Enter                    |
+| Rename                                | Return                                | F2                           |
+| Copy, paste, new folder               | Command+C, Command+V, Command+Shift+N | Ctrl+C, Ctrl+V, Ctrl+Shift+N |
+| Review recycling                      | Command+Backspace                     | Delete                       |
+
+- Move with arrows, Home, End or Page Up/Down. Hold Shift to extend a selection. Mod+A selects all. Space opens quick preview. Escape dismisses it.
+- In the tab strip use Left/Right to switch and Option/Alt+Left/Right to reorder. On a sidebar favorite use Option/Alt+Up/Down to reorder. Shift+F10 opens its context menu.
+- In the image viewer use Left/Right for neighbors, Shift+arrows to pan, +/− to zoom, 0 for fit and 1 for actual size. C compares. Escape exits full screen before closing.
+- In Photography use 0–5 for stars, P/X/U to pick, reject or clear, 6–9 for red through blue, V for purple and B to clear a label. Use the viewer buttons for fit and actual size here. Space opens review and F requests full screen.
+- Cut is available through File operations and Ctrl+X on Windows. Paste opens a review step. Permanent deletion has no Shift+Delete shortcut.

@@ -26,3 +26,12 @@ export function nextSelection(old: Selection, i: number, shift = false, toggle =
   }
   return { anchor: i, focus: i, start: i, end: i, toggles: new Set() };
 }
+
+// Count a range and its exceptions without expanding a virtual directory.
+export function selectionCount(s: Selection, total: number) {
+  let count = Math.max(0, Math.min(s.end + 1, total) - Math.max(s.start, 0));
+  for (const index of s.toggles) {
+    if (index >= 0 && index < total) count += index >= s.start && index <= s.end ? -1 : 1;
+  }
+  return s.inverted ? total - count : count;
+}

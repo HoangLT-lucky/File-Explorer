@@ -1,0 +1,81 @@
+name: Windows installer qualification
+on:
+  workflow_dispatch:
+    inputs:
+      client_x64:
+        description: Use a disposable Windows 11 x64 runner labelled explorer-test
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  installer:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            target: x86_64-pc-windows-msvc
+            machine: '0x8664'
+            runner: windows-2025
+          - arch: arm64
+            target: aarch64-pc-windows-msvc
+            machine: '0xAA64'
+            runner: windows-11-arm
+    runs-on: ${{ matrix.arch == 'x64' && inputs.client_x64 && fromJSON('["self-hosted","Windows","X64","explorer-test"]') || matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          architecture: ${{ matrix.arch }}
+      - run: npm install --global pnpm@11.25.0
+      - run: rustup toolchain install 1.100.1 --profile minimal
+      - run: rustup target add ${{ matrix.target }}
+      - run: pnpm install --frozen-lockfile
+      - run: node --test scripts/release-config.test.mjs
+      - run: cargo test --workspace --locked
+      - run: cargo test --locked -p explorer-desktop --features signed-updates --bin explorer-desktop updates
+      - run: node scripts/package-release.mjs ${{ matrix.target }}
+      - name: Check installer, install to disposable directory and run the installed executable
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $os = Get-CimInstance Win32_OperatingSystem
+          $os | Select-Object Caption, BuildNumber, ProductType, OSArchitecture | ConvertTo-Json | Set-Content artifacts/host.json
+          if ($os.ProductType -ne 1 -or [int]$os.BuildNumber -lt 22000) {
+            if ('${{ matrix.arch }}' -eq 'arm64' -or '${{ inputs.client_x64 }}' -eq 'true') { throw 'Windows 11 client required' }
+            Write-Warning 'Server smoke only. Windows 11 acceptance remains open.'
+          }
+          $setup = @(Get-ChildItem artifacts/phase25/packages -Filter '*-setup.exe' -Recurse)
+          if ($setup.Count -ne 1) { throw 'Expected exactly one installer' }
+          $digest = (Get-FileHash $setup[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ((Get-Content (Join-Path $setup[0].DirectoryName SHA256SUMS) -Raw).Trim() -cne "$digest  $($setup[0].Name)") { throw 'Checksum mismatch' }
+          $dest = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString())
+          $install = Start-Process -FilePath $setup[0].FullName -ArgumentList "/S /D=$dest" -PassThru -Wait
+          if ($install.ExitCode -ne 0) { throw 'NSIS installation failed' }
+          $exe = Join-Path $dest explorer-desktop.exe
+          $bytes = [IO.File]::ReadAllBytes($exe)
+          $offset = [BitConverter]::ToInt32($bytes, 60)
+          if ([BitConverter]::ToUInt16($bytes, $offset + 4) -ne ${{ matrix.machine }}) { throw 'Wrong PE architecture' }
+          if (!(Test-Path (Join-Path $dest ThirdPartyNotices.txt))) { throw 'Missing notices' }
+          node scripts/smoke.mjs "$exe"
+          if ($LASTEXITCODE) { throw 'Installed application smoke failed' }
+          $upgrade = Start-Process -FilePath $setup[0].FullName -ArgumentList "/S /D=$dest" -PassThru -Wait
+          if ($upgrade.ExitCode -ne 0 -or !(Test-Path $exe)) { throw 'Same-version reinstall failed' }
+          node scripts/session-smoke.mjs "$exe"
+          if ($LASTEXITCODE) { throw 'Installed application recovery failed' }
+          $remove = Start-Process -FilePath (Join-Path $dest uninstall.exe) -ArgumentList "/S _?=$dest" -PassThru -Wait
+          if ($remove.ExitCode -ne 0 -or (Test-Path $exe)) { throw 'Uninstallation failed' }
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: unsigned-installer-review-${{ matrix.arch }}
+          path: |
+            artifacts/host.json
+            artifacts/native-smoke.json
+            artifacts/phase09-native.json
+            artifacts/phase25/packages/**/*.exe
+            artifacts/phase25/packages/**/SHA256SUMS
+            artifacts/phase25/packages/**/ThirdPartyNotices.txt

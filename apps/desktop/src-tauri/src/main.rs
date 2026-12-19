@@ -11,6 +11,8 @@ mod providers;
 mod search;
 mod shell;
 mod thumbnails;
+#[cfg(feature = "signed-updates")]
+mod updates;
 mod usage;
 use explorer_application::platform::DesktopProvider;
 use explorer_application::{AppError, FoundationService, validate_request};
@@ -200,7 +202,12 @@ fn run() -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
             window.incognito = true;
         }
     }
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(feature = "signed-updates")]
+    let builder = builder
+        .manage(updates::Pending::default())
+        .plugin(tauri_plugin_updater::Builder::new().build());
+    let app = builder
         .plugin(tauri::plugin::Builder::<tauri::Wry>::new("local-navigation").on_navigation(|_,url| local_page(url)).build())
         .register_uri_scheme_protocol("thumbnail", |ctx, request| {
             thumbnails::protocol(ctx.app_handle(), ctx.webview_label(), request)
@@ -329,6 +336,11 @@ fn run() -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
                 .values()
                 .find(|w| w.is_focused().unwrap_or(false))
             {
+                #[cfg(feature="signed-updates")]
+                if event.id().as_ref()=="check-updates" {
+                    updates::start(window.clone(),false);
+                    return;
+                }
                 let _ = window.emit_to(window.label(), "shell-command", event.id().as_ref());
             }
         })
@@ -415,6 +427,13 @@ fn run() -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
             Ok(())
         })
         .build(context)?;
+    #[cfg(feature = "signed-updates")]
+    if !smoke
+        && std::env::var_os("EXPLORER_CHECK_UPDATES_ON_START").is_some_and(|v| v == "1")
+        && let Some(main) = app.get_webview_window("main")
+    {
+        updates::start(main, true);
+    }
     let runtime = app.handle().clone();
     let code = app.run_return(move |handle, event| {
         if let tauri::RunEvent::ExitRequested { api, code, .. } = &event {
@@ -452,6 +471,16 @@ fn run() -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
             )
         })?;
     tracing::info!(event = "recovery.shutdown", "Storage checkpoint complete");
+    #[cfg(feature = "signed-updates")]
+    if code == 0
+        && !smoke
+        && runtime
+            .state::<RuntimeState>()
+            .quitting
+            .load(Ordering::Acquire)
+    {
+        updates::finish(&runtime)?;
+    }
     Ok(code)
 }
 fn main() {

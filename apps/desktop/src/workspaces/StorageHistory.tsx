@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import type { UsageHistory } from '@explorer/contracts';
 import { Button } from '@explorer/ui';
 import { storageHistory } from '../gateway';
-import { formatBytes } from '../features/file-format';
+import { formatCount, formatBytes } from '../features/file-format';
 export function StorageHistory({ revision }: { revision: string }) {
   const [history, setHistory] = useState<UsageHistory>();
   const [error, setError] = useState('');
@@ -93,7 +93,7 @@ export function StorageHistory({ revision }: { revision: string }) {
               <div key={scan.id}>
                 <time>{new Date(scan.startedAt * 1000).toLocaleString()}</time>
                 <strong>{formatBytes(scan.bytes)}</strong>
-                <span>{scan.files} files</span>
+                <span>{formatCount(scan.files, 'file')}</span>
                 <span>{scan.partial ? 'Partial coverage' : 'Within scan scope'}</span>
               </div>
             ))}

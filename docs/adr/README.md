@@ -27,3 +27,5 @@ Phase 00 proposals. Changes to an accepted decision require a superseding ADR wi
 - [0011 — Central resource-aware background execution](0011-central-background-jobs.md)
 
 - [0025 — Recover local state without replaying file operations](0025-profile-recovery.md)
+
+- [0026 — Signed updates and release dependencies](0026-signed-updates.md)

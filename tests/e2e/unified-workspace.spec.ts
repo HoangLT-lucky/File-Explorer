@@ -11,6 +11,10 @@ test.beforeEach(async ({ page }, testInfo) => {
     cloud: testInfo.title.includes('cloud consent'),
     share: testInfo.title.includes('writable share'),
     windows: testInfo.title.includes('Windows actions'),
+    artwork: testInfo.title.includes('folder artwork'),
+    deep: testInfo.title.includes('long breadcrumb'),
+    movies: testInfo.title.includes('gallery movie'),
+    oldFiles: testInfo.title.includes('shared cleanup warning'),
   };
   await page.addInitScript((input) => {
     const { thumbnailFixture, photography } = input;
@@ -45,6 +49,47 @@ test.beforeEach(async ({ page }, testInfo) => {
       readOnly: false,
       error: null,
     }));
+    const album = input.deep
+      ? '/Pictures/A long folder name/Even longer album/Travel/Trip/Japan'
+      : input.windows
+        ? 'C:\\Pictures\\Japan'
+        : '/Pictures/Japan';
+    const nativePath = (value: string) =>
+      input.windows
+        ? { Windows: Array.from(value, (c) => c.charCodeAt(0)) }
+        : { Unix: Array.from(new TextEncoder().encode(value)) };
+    if (input.artwork) {
+      Object.defineProperty(navigator, 'platform', { value: input.windows ? 'Win32' : 'MacIntel' });
+      const names = [
+        'Edits',
+        'Originals',
+        'Prints',
+        'Selects',
+        'Contact sheet.pdf',
+        'Field notes.txt',
+        'Fuji at dusk.jpg',
+        'Fuji at dusk.xmp',
+        'Station audio.wav',
+        'Locations.csv',
+        'Panorama.arw',
+        'Trip reel.mov',
+        'Proofs.zip',
+        'Shot list.md',
+        'Itinerary.key',
+        'Map.svg',
+      ];
+      entries.splice(names.length);
+      entries.forEach((item, index) => {
+        item.name = names[index]!;
+        if (index < 4) item.kind = 'Directory';
+      });
+    }
+    if (input.movies) {
+      entries.splice(5);
+      entries.forEach((file, index) => {
+        file.name = 'Screen Recording 2026-12-0' + (index + 1) + ' at 7.13.26 AM.mov';
+      });
+    }
     let hydrated = false;
     let disconnected = input.cloud;
     const calls: string[] = [];
@@ -299,9 +344,13 @@ test.beforeEach(async ({ page }, testInfo) => {
           const offset = Number(request.offset ?? 0);
           return {
             snapshot: '1',
-            location: '/fixture',
-            path: input.windows ? { Windows: [67, 58, 92] } : path,
-            parent: { Unix: [47] },
+            location: input.artwork ? album : '/fixture',
+            path: input.artwork
+              ? nativePath(album)
+              : input.windows
+                ? { Windows: [67, 58, 92] }
+                : path,
+            parent: input.artwork ? nativePath(album.slice(0, -6)) : { Unix: [47] },
             provider:
               input.cloud || input.share
                 ? {
@@ -321,17 +370,23 @@ test.beforeEach(async ({ page }, testInfo) => {
                   }
                 : null,
             entries: filtered.slice(offset, offset + 256).map((e) =>
-              input.cloud
+              input.artwork
                 ? {
                     ...e,
-                    availability:
-                      e.id === '1:0' && !hydrated
-                        ? 'CloudOnly'
-                        : e.id === '1:1'
-                          ? 'Syncing'
-                          : 'Local',
+                    path: nativePath(album + (input.windows ? '\\' : '/') + e.name),
+                    bytes: e.kind === 'Directory' ? null : e.bytes,
                   }
-                : e,
+                : input.cloud
+                  ? {
+                      ...e,
+                      availability:
+                        e.id === '1:0' && !hydrated
+                          ? 'CloudOnly'
+                          : e.id === '1:1'
+                            ? 'Syncing'
+                            : 'Local',
+                    }
+                  : e,
             ),
             offset,
             total: filtered.length,
@@ -423,6 +478,34 @@ test.beforeEach(async ({ page }, testInfo) => {
             keeper: index === 1 ? 'original.txt' : null,
             excerpt: 'draft contents',
           }));
+          if (input.oldFiles) {
+            const older = Array.from({ length: 16 }, (_, index) => ({
+              ...items[0]!,
+              index,
+              path: 'Holiday photos/IMG_' + (1828 - index) + '.JPG',
+              categories: ['Old files'],
+              reason: 'No verified keeper. Check your backup.',
+            }));
+            return {
+              scan: 'review',
+              files: 16,
+              skipped: 0,
+              logical: '80000',
+              groups: 0,
+              estimate: '0',
+              categories: [
+                {
+                  name: 'User-selected folders',
+                  count: 16,
+                  advice: 'Older files can still be in use.',
+                },
+              ],
+              count: 16,
+              items: older,
+              moved: 0,
+              stopped: false,
+            };
+          }
           return {
             scan: 'review',
             files: 3,
@@ -594,7 +677,7 @@ test('storage modes share scan and support keyboard drill-down', async ({ page }
   await page.getByRole('button', { name: 'Parent', exact: true }).click();
   await page.getByRole('button', { name: 'Treemap', exact: true }).click();
   await expect(page.locator('.usage-treemap')).toBeVisible();
-  await page.getByRole('button', { name: 'Unused Files', exact: true }).click();
+  await page.getByLabel('Storage view', { exact: true }).selectOption('Unused Files');
   await expect(
     page.getByText('Inferred inactivity from available filesystem timestamps.', { exact: false }),
   ).toBeVisible();
@@ -603,13 +686,19 @@ for (const theme of ['light', 'dark'])
   test(`shared shell visual fixture ${theme}`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByLabel('Appearance', { exact: true }).selectOption(theme);
-    await page.screenshot({ path: `docs/design/phase073/browser-fixture-explorer-${theme}.png` });
+    await page.screenshot({
+      path: `artifacts/phase25/${test.info().project.name}/browser-fixture-explorer-${theme}.png`,
+    });
     await page.getByRole('combobox', { name: 'View mode', exact: true }).selectOption('grid');
-    await page.screenshot({ path: `docs/design/phase073/browser-fixture-grid-${theme}.png` });
+    await page.screenshot({
+      path: `artifacts/phase25/${test.info().project.name}/browser-fixture-grid-${theme}.png`,
+    });
     await page.getByRole('button', { name: 'Analyze folder', exact: true }).click();
     await page.getByRole('button', { name: 'Analyze current folder' }).click();
     await expect(page.getByRole('button', { name: /Open Photographs:/ })).toBeVisible();
-    await page.screenshot({ path: `docs/design/phase073/browser-fixture-storage-${theme}.png` });
+    await page.screenshot({
+      path: `artifacts/phase25/${test.info().project.name}/browser-fixture-storage-${theme}.png`,
+    });
   });
 
 test('storage file pages, inactivity thresholds, evidence, categories and saved history', async ({
@@ -618,13 +707,13 @@ test('storage file pages, inactivity thresholds, evidence, categories and saved 
   await page.getByRole('button', { name: 'Analyze folder', exact: true }).click();
   await page.getByRole('button', { name: 'Analyze current folder' }).click();
   await expect(page.getByRole('region', { name: 'File category distribution' })).toBeVisible();
-  await page.getByRole('button', { name: 'Large Files', exact: true }).click();
+  await page.getByLabel('Storage view', { exact: true }).selectOption('Large Files');
   await expect(
     page.getByRole('table', { name: 'Largest files' }).getByRole('rowheader'),
   ).toHaveCount(128);
   await page.getByRole('button', { name: 'Next files' }).click();
   await expect(page.getByText('129–256 of 300')).toBeVisible();
-  await page.getByRole('button', { name: 'Unused Files', exact: true }).click();
+  await page.getByLabel('Storage view', { exact: true }).selectOption('Unused Files');
   await expect(
     page.getByRole('list', { name: 'Observed files' }).getByRole('listitem'),
   ).toHaveCount(2);
@@ -636,11 +725,11 @@ test('storage file pages, inactivity thresholds, evidence, categories and saved 
   );
   await page.getByRole('combobox', { name: 'Inactivity threshold' }).selectOption('730');
   await expect(page.getByText('No matching observations')).toBeVisible();
-  await page.getByRole('button', { name: 'Forgotten Downloads', exact: true }).click();
+  await page.getByLabel('Storage view', { exact: true }).selectOption('Forgotten Downloads');
   await expect(
     page.getByText('Only files under a directory named Downloads', { exact: false }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Storage History', exact: true }).click();
+  await page.getByLabel('Storage view', { exact: true }).selectOption('Storage History');
   await expect(
     page.getByRole('img', { name: 'Observed logical storage across 1 scans' }),
   ).toBeVisible();
@@ -735,7 +824,9 @@ for (const theme of ['light', 'dark'])
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(1024);
     await expect(page.getByRole('button', { name: 'Save current layout' })).toBeInViewport();
     if (testInfo.project.name === 'chromium')
-      await page.screenshot({ path: `docs/design/phase073/browser-fixture-layouts-${theme}.png` });
+      await page.screenshot({
+        path: `artifacts/phase25/${test.info().project.name}/browser-fixture-layouts-${theme}.png`,
+      });
   });
 test('permanent deletion requires plan review and explicit confirmation in fixture transport', async ({
   page,
@@ -1084,28 +1175,30 @@ test('disk analysis covers exclusions, allocation, age, folder navigation, revea
   page,
 }) => {
   await page.getByRole('button', { name: 'Analyze folder', exact: true }).click();
-  await page.getByRole('button', { name: 'Exclusions and Protected Files' }).click();
+  await page
+    .getByLabel('Storage view', { exact: true })
+    .selectOption('Exclusions and Protected Files');
   await page.getByRole('textbox', { name: /Additional file/ }).fill('cache\nlogs');
   await page.getByRole('button', { name: 'Analyze current folder' }).click();
   await expect(page.locator('body')).toHaveAttribute('data-scan-exclusions', '["cache","logs"]');
   await expect(page.getByRole('region', { name: 'Scan totals' })).toContainText('800 KB');
   await expect(page.getByLabel('Directory storage sunburst')).toBeInViewport({ ratio: 0.98 });
   await page.screenshot({ path: test.info().outputPath('analyzer.png') });
-  await page.getByRole('button', { name: 'File Types and Age' }).click();
+  await page.getByLabel('Storage view', { exact: true }).selectOption('File Types and Age');
   await expect(page.getByRole('region', { name: 'File age distribution' })).toContainText(
     'Under 30 days',
   );
-  await page.getByRole('button', { name: 'Largest Folders' }).click();
+  await page.getByLabel('Storage view', { exact: true }).selectOption('Largest Folders');
   await page
     .getByRole('table', { name: 'Largest folders' })
     .getByRole('button', { name: 'Photographs' })
     .click();
   await expect(page.getByRole('button', { name: /Open Travel:/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Large Files', exact: true }).click();
+  await page.getByLabel('Storage view', { exact: true }).selectOption('Large Files');
   await page.getByRole('button', { name: 'Reveal in Explorer' }).first().click();
   await expect(page.locator('body')).toHaveAttribute('data-revealed', '1:0');
   await page.getByRole('button', { name: 'Analyze current folder' }).click();
-  await page.getByRole('button', { name: 'Storage History', exact: true }).click();
+  await page.getByLabel('Storage view', { exact: true }).selectOption('Storage History');
   const comparison = page.getByRole('region', { name: 'Scan comparison' });
   await expect(comparison).toContainText('+250 KB');
   await expect(comparison).toContainText('−100 KB');
@@ -1140,7 +1233,7 @@ test('storage cleanup dashboard filters, previews and requires acknowledged conf
   const area = page.getByRole('region', { name: 'Storage recommendations' });
   await expect(area.getByText(/Verified copy/)).toBeVisible();
   await expect(area.getByRole('checkbox', { name: 'Select original.txt' })).toBeDisabled();
-  await expect(area.getByRole('button', { name: 'Preview cleanup plan' })).toBeDisabled();
+  await expect(area.getByRole('button', { name: 'Preview cleanup plan' })).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath('dashboard.png') });
   await area.getByRole('combobox', { name: 'Category' }).selectOption('Temporary files');
   await area.getByRole('combobox', { name: 'Last modified' }).selectOption('180');
@@ -1161,7 +1254,7 @@ test('storage cleanup dashboard filters, previews and requires acknowledged conf
   await dialog.getByRole('checkbox').check();
   await trash.click();
   await expect(area).toContainText('Moved 1 to Trash');
-  await area.getByRole('button', { name: 'View cleanup history' }).click();
+  await page.getByLabel('Storage view', { exact: true }).selectOption('Cleanup History');
   await expect(page.getByRole('region', { name: 'Cleanup journal' })).toContainText(
     'Moved to Trash · work.tmp',
   );
@@ -1226,7 +1319,7 @@ test('Windows actions on a writable share never substitute permanent delete', as
   await expect(dialog.getByText(/Recycle Bin is unavailable/)).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Move to Recycle Bin' })).toBeDisabled();
   await expect(dialog.getByRole('button', { name: 'Delete permanently' })).toBeEnabled();
-  await expect(dialog.getByText('Run operation')).toHaveCount(0);
+  await expect(dialog.getByRole('heading', { name: /^Review/ })).toHaveCount(0);
   expect(
     await page.evaluate(() => (window as unknown as { storageCalls: string[] }).storageCalls),
   ).toEqual([]);
@@ -1252,8 +1345,13 @@ for (const windows of [true, false]) {
       }
       await expect(dialog).toBeHidden();
       await grid.press(windows ? 'Delete' : 'Meta+Backspace');
-      await expect(page.getByText('Review Trash')).toBeVisible();
-      await expect(page.getByText('Run operation')).toBeEnabled();
+      const verb = windows ? 'Move to Recycle Bin' : 'Move to Trash';
+      await expect(page.getByText('Review · ' + verb)).toBeVisible();
+      const review = page.getByRole('dialog', { name: 'File operations' });
+      await expect(review.getByRole('button', { name: verb })).toBeEnabled();
+      await expect(review.getByRole('button', { name: 'Cancel' })).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(review).toBeHidden();
       expect(
         await page.evaluate(() => (window as unknown as { storageCalls: string[] }).storageCalls),
       ).toEqual([windows ? 'reveal' : 'preview', 'trash']);
@@ -1286,4 +1384,328 @@ test('external drops cannot navigate or reorder, local column dragging still wor
   expect(
     await page.evaluate(() => (window as unknown as { storageCalls: string[] }).storageCalls),
   ).toEqual([]);
+});
+
+test('frosted panels can switch to persistent solid surfaces', async ({ page }) => {
+  const sidebar = page.locator('.navigation-sidebar');
+  const frosted = () =>
+    sidebar.evaluate(
+      (el) =>
+        getComputedStyle(el).getPropertyValue('backdrop-filter') ||
+        getComputedStyle(el).getPropertyValue('-webkit-backdrop-filter'),
+    );
+  const reduced = await page.evaluate(
+    () =>
+      matchMedia(
+        '(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)',
+      ).matches,
+  );
+  if (!reduced) {
+    await expect.poll(frosted).toContain('blur');
+    const root = page.locator('html');
+    const shell = page.locator('.app-shell');
+    await expect(root).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(shell).toHaveCSS('background-image', 'none');
+    await expect(shell).toHaveCSS('background-color', /^rgba\(/);
+    await expect(page.locator('.file-canvas').first()).toHaveCSS('background-color', /^rgb\(/);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(page.locator('.navigation-cluster')).toHaveCSS('transition-duration', '0s');
+    await page.emulateMedia({ contrast: 'more' });
+    await expect(root).toHaveCSS('background-color', /^rgb\(/);
+    await expect.poll(frosted).toBe('none');
+    await page.emulateMedia({ contrast: 'no-preference' });
+    await expect.poll(frosted).toContain('blur');
+  }
+  await page.getByRole('button', { name: 'Edit local profile' }).click();
+  await expect(page.getByLabel('Window style').locator('option:checked')).toHaveText(
+    'Liquid Glass',
+  );
+  await page.getByLabel('Window style').selectOption('solid');
+  await page.reload();
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-material', 'solid');
+  await expect.poll(frosted).toBe('none');
+});
+
+test('local profile and narrow panels preserve saved preferences', async ({ page }) => {
+  await page.getByRole('button', { name: 'Edit local profile' }).click();
+  await page.getByRole('button', { name: 'Use milo avatar' }).click();
+  await page.reload();
+  await page.getByRole('button', { name: 'Edit local profile' }).click();
+  await expect(page.getByRole('button', { name: 'Use milo avatar' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page
+    .locator('.profile-settings')
+    .screenshot({ path: test.info().outputPath('avatars.png'), scale: 'css' });
+  await page.getByLabel('Display name').fill('Robin Lake');
+  await page.getByRole('button', { name: 'Use initials avatar' }).click();
+  await page.reload();
+  const profile = page.getByRole('button', { name: 'Edit local profile' });
+  await expect(profile).toContainText('Robin Lake');
+  await expect(profile).toContainText('RL');
+  await page.setViewportSize({ width: 640, height: 480 });
+  const sidebar = page.getByRole('complementary', { name: 'Navigation sidebar' });
+  const inspector = page.getByRole('complementary', { name: 'Preview and properties' });
+  await expect(sidebar).toHaveCount(0);
+  await expect(inspector).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeInViewport();
+  const mod = await page.evaluate(() =>
+    navigator.platform.startsWith('Mac') ? 'Meta' : 'Control',
+  );
+  await page.keyboard.press(mod + '+b');
+  await expect(sidebar).toBeVisible();
+  await page.getByRole('button', { name: 'Toggle preview' }).click();
+  await expect(inspector).toBeInViewport();
+  await expect(sidebar).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(inspector).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('small.png') });
+  await page.setViewportSize({ width: 1100, height: 760 });
+  await expect(sidebar).toBeInViewport();
+  await expect(inspector).toBeInViewport();
+});
+
+for (const windows of [false, true]) {
+  test(
+    (windows ? 'Windows actions' : 'macOS') + ' folder artwork, marks and selection',
+    async ({ page }) => {
+      await page.setViewportSize({ width: 1200, height: 780 });
+      await page.getByLabel('Appearance', { exact: true }).selectOption(windows ? 'dark' : 'light');
+      await page.getByLabel('View mode').selectOption('grid');
+      await expect(page.getByLabel('View mode')).toHaveValue('grid');
+      const grid = page.getByRole('grid', { name: 'Files' });
+      const first = grid.locator('[data-file-index="0"]');
+      const folder = first.locator('.flat-folder');
+      await expect(folder).toBeVisible();
+      await expect(folder).toHaveAttribute('data-mark', 'plain');
+      const face = folder.locator('rect').last();
+      const box = await folder.boundingBox();
+      await expect(face).toHaveCSS('fill', windows ? 'rgb(66, 105, 223)' : 'rgb(255, 208, 116)');
+      await expect(grid.locator('.folder-initial')).toHaveCount(0);
+      await expect(grid.locator('.file-art img')).toHaveCount(12);
+      const sources = await grid
+        .locator('.file-art img')
+        .evaluateAll((images) => images.map((img) => img.getAttribute('src')));
+      expect(new Set(sources).size).toBe(12);
+      await first.click();
+      await expect(page.getByLabel('Folder icon')).toHaveValue('plain');
+      await page.getByLabel('Folder icon').selectOption('initial');
+      await expect(first.locator('.folder-initial')).toHaveText('E');
+      await page.getByLabel('Folder icon').selectOption('plain');
+      await expect(first.locator('.folder-initial')).toHaveCount(0);
+      await page.getByLabel('Folder icon').selectOption('photos');
+      await expect(first.locator('.folder-art .ui-icon')).toBeVisible();
+      await page.getByLabel('Folder icon').selectOption('edits');
+      await expect(folder).toHaveAttribute('data-mark', 'edits');
+      await expect(grid.locator('.art-pdf img').first()).toBeVisible();
+      await expect(grid.locator('.art-xmp img').first()).toBeVisible();
+      await expect(page.locator('.preview .flat-folder')).toHaveAttribute('data-mark', 'edits');
+      await expect(grid.locator('[data-file-index="15"] .thumbnail-name')).toBeInViewport({
+        ratio: 1,
+      });
+      await page.screenshot({ path: test.info().outputPath('grid.png'), scale: 'css' });
+      const appearance = page.getByLabel('Appearance', { exact: true });
+      await appearance.selectOption(windows ? 'light' : 'dark');
+      await expect(face).toHaveCSS('fill', windows ? 'rgb(255, 208, 116)' : 'rgb(66, 105, 223)');
+      expect(await folder.boundingBox()).toEqual(box);
+      await page.screenshot({ path: test.info().outputPath('alternate.png'), scale: 'css' });
+      await appearance.selectOption(windows ? 'dark' : 'light');
+      await grid.press('Shift+ArrowRight');
+      await expect(page.locator('.preview')).toContainText('2 items selected');
+      await page.getByRole('button', { name: 'More folder options' }).click();
+      await page.getByRole('button', { name: 'Select all', exact: true }).click();
+      await expect(page.locator('.preview')).toContainText('16 items selected');
+      await page.keyboard.press('Escape');
+      await page.reload();
+      await page.getByLabel('View mode').selectOption('details');
+      await expect(page.getByLabel('View mode')).toHaveValue('details');
+      await first.click();
+      await expect(page.getByLabel('Folder icon')).toHaveValue('edits');
+      await page.screenshot({ path: test.info().outputPath('list.png'), scale: 'css' });
+    },
+  );
+}
+
+test('gallery movie preview stays above the file grid at narrow and wide widths', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1400, height: 850 });
+  await page.getByLabel('View mode').selectOption('gallery');
+  const grid = page.getByRole('grid', { name: 'Files' });
+  await grid.locator('[data-file-index="0"]').click();
+  const header = page.locator('.explorer-gallery-preview');
+  const quick = header.getByRole('button', { name: 'Quick preview' });
+  await expect(header.locator('.art-video img')).toBeVisible();
+  for (const width of [1400, 640]) {
+    await page.setViewportSize({ width, height: width === 640 ? 480 : 850 });
+    await expect(quick).toBeInViewport({ ratio: 1 });
+    const box = await grid.boundingBox();
+    for (const item of [header.locator('strong'), quick, header.locator('.file-art')]) {
+      const rect = await item.boundingBox();
+      expect(rect!.y + rect!.height).toBeLessThanOrEqual(box!.y);
+    }
+    await page.screenshot({
+      path: test.info().outputPath('movie-' + width + '.png'),
+      scale: 'css',
+    });
+  }
+  await quick.click();
+  await expect(page.getByRole('dialog', { name: 'Quick preview' })).toBeVisible();
+});
+
+test('shared cleanup warning appears once and plan actions follow selection', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole('button', { name: 'Storage', exact: true }).click();
+  await page.getByRole('button', { name: 'Scan for cleanup' }).click();
+  const area = page.getByRole('region', { name: 'Storage recommendations' });
+  await expect(area.getByText(/No verified keeper/)).toHaveCount(1);
+  await expect(area.getByRole('checkbox')).toHaveCount(16);
+  await expect(area.getByRole('checkbox').nth(6)).toBeInViewport();
+  await page.screenshot({ path: test.info().outputPath('overview.png') });
+  await area.getByRole('checkbox').first().check();
+  await expect(area.getByRole('button', { name: 'Preview cleanup plan' })).toBeEnabled();
+  await page.getByLabel('Appearance', { exact: true }).selectOption('dark');
+  await page.screenshot({ path: test.info().outputPath('selected.png'), animations: 'disabled' });
+  await page.setViewportSize({ width: 640, height: 480 });
+  await expect(area.getByRole('button', { name: 'Preview cleanup plan' })).toBeInViewport();
+  expect(await area.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await area.getByRole('button', { name: 'Clear selection' }).click();
+  await expect(area.getByRole('button', { name: 'Preview cleanup plan' })).toHaveCount(0);
+});
+
+test('borderless gallery toolbar keeps keyboard focus and native view choices', async ({
+  page,
+}) => {
+  const view = page.getByRole('combobox', { name: 'View mode' });
+  const bar = page.locator('.folder-tools');
+  await view.selectOption('gallery');
+  await expect(bar.locator('.toolbar-choice').first()).toContainText('Gallery');
+  await expect(view.locator('option')).toHaveCount(6);
+  await page.getByRole('combobox', { name: 'Sort by' }).focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(view).toBeFocused();
+  await expect(bar.locator('.toolbar-choice').first()).not.toHaveCSS('box-shadow', 'none');
+  for (const selector of ['.tab-strip', '.location-row', '.folder-tools']) {
+    await expect(page.locator(selector)).toHaveCSS('border-bottom-width', '0px');
+  }
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('combobox', { name: 'Sort by' })).toBeFocused();
+  await page.getByRole('button', { name: 'Refresh', exact: true }).focus();
+  await page
+    .locator('.shell-center')
+    .screenshot({ path: test.info().outputPath('toolbar.png'), animations: 'disabled' });
+});
+
+test('profile and settings stay fully visible when navigation needs scrolling', async ({
+  page,
+}) => {
+  for (const height of [760, 480]) {
+    await page.setViewportSize({ width: 1100, height });
+    for (const density of ['compact', 'comfortable']) {
+      await page.getByLabel('Density', { exact: true }).selectOption(density);
+      for (const name of ['Edit local profile', 'Settings']) {
+        await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+      }
+      const last = page.getByRole('button', { name: 'Review Queue' });
+      await page.getByRole('button', { name: 'Edit local profile' }).focus();
+      await page.keyboard.press('Shift+Tab');
+      await expect(last).toBeFocused();
+      await expect(last).toBeInViewport({ ratio: 0.95 });
+    }
+  }
+});
+
+for (const theme of ['light', 'dark'])
+  test(`shell accessibility and view review ${theme}`, async ({ page }, info) => {
+    await page.setViewportSize({ width: 1100, height: 760 });
+    await page.getByLabel('Appearance', { exact: true }).selectOption(theme);
+    const review = async (name: string) => {
+      await expect(page.locator('body')).not.toContainText('Something went wrong');
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      ).toBe(true);
+      const unnamed = await page
+        .locator('button:visible')
+        .evaluateAll((nodes) =>
+          nodes
+            .filter(
+              (n) =>
+                !n.getAttribute('aria-label')?.trim() &&
+                !n.getAttribute('aria-labelledby') &&
+                !n.textContent?.trim() &&
+                !n.getAttribute('title')?.trim(),
+            )
+            .map((n) => n.outerHTML.slice(0, 180)),
+        );
+      await page.screenshot({
+        path: `artifacts/phase25/${info.project.name}/${theme}-${name}.png`,
+        animations: 'disabled',
+      });
+      expect.soft(unnamed, name).toEqual([]);
+    };
+    const view = page.getByRole('combobox', { name: 'View mode' });
+    for (const mode of ['details', 'list', 'grid', 'compact', 'columns', 'gallery']) {
+      await view.selectOption(mode);
+      await expect(view).toHaveValue(mode);
+      await expect(page.locator('[data-file-index]').first()).toBeVisible();
+      await review(mode);
+    }
+    const nav = page.getByRole('navigation', { name: 'Workspaces' });
+    for (const name of [
+      'Gallery',
+      'Photography',
+      'Search',
+      'Storage',
+      'Duplicates',
+      'Activity',
+      'Settings',
+    ]) {
+      const button = nav.getByRole('button', { name, exact: true });
+      await button.click();
+      await expect(button).toHaveAttribute('aria-current', 'page');
+      await review(name);
+    }
+  });
+
+test('sidebar pointer reorder persists and supports keyboard reversal', async ({ page }) => {
+  const items = page.locator('[data-favorite]');
+  const home = page.locator('[data-favorite="Home"]');
+  const target = page.locator('[data-favorite="Desktop"]');
+  await expect(items.first()).toHaveText('Home');
+  await home.dragTo(target);
+  await expect(items.first()).toHaveText('Desktop');
+  await expect(page.locator('.reorder-feedback')).toContainText('Home at position 2');
+  await page.reload();
+  await expect(items.first()).toHaveText('Desktop');
+  await home.focus();
+  await page.keyboard.press('Alt+ArrowUp');
+  await expect(items.first()).toHaveText('Home');
+  await expect(home).toBeFocused();
+});
+
+test('long breadcrumb folder artwork preserves full ancestors and visible segments', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1000, height: 640 });
+  const nav = page.getByRole('navigation', { name: 'Breadcrumbs' });
+  await expect(nav.getByRole('combobox', { name: 'Earlier folders' })).toBeVisible();
+  await expect(nav.locator('button').last()).toHaveAttribute('title', /Trip\/Japan$/);
+  for (const width of [1000, 1350, 875]) {
+    await page.setViewportSize({ width, height: 640 });
+    await expect
+      .poll(() =>
+        nav.evaluate((node) => {
+          const rect = node.getBoundingClientRect();
+          return Array.from(node.querySelectorAll('button')).every((button) => {
+            const box = button.getBoundingClientRect();
+            return (
+              getComputedStyle(button).visibility === 'hidden' ||
+              (box.left >= rect.left - 1 && box.right <= rect.right + 1)
+            );
+          });
+        }),
+      )
+      .toBe(true);
+  }
 });

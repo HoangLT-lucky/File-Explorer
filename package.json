@@ -1,6 +1,6 @@
 {
   "name": "file-explorer",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.25.0",
@@ -41,7 +41,10 @@
     "search:bench": "node scripts/search-bench.mjs",
     "usage:bench": "node scripts/run.mjs cargo run --release --locked -p explorer-platform --example usage-bench",
     "storage:bench": "node scripts/run.mjs cargo run --release --locked -p explorer-infrastructure --example storage-bench",
-    "fs:bench": "node scripts/run.mjs cargo run --release --locked -p explorer-platform --bin fs-bench"
+    "fs:bench": "node scripts/run.mjs cargo run --release --locked -p explorer-platform --bin fs-bench",
+    "release:package": "node scripts/package-release.mjs",
+    "release:check": "node --test scripts/release-config.test.mjs",
+    "release:dmg": "node scripts/check-dmg.mjs"
   },
   "devDependencies": {
     "typescript": "6.0.3",

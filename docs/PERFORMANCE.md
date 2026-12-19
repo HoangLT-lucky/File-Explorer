@@ -1,5 +1,7 @@
 # Performance requirements and measurement plan
 
+> [Phase 25 benchmark report](release/PERFORMANCE.md) · Packaged ARM64 launch, navigation, memory and decoded media measurements, plus filesystem, storage, search and browser stress results.
+
 > [Phase 24](PHASE24_VALIDATION.md) · The report separates app launch, native folder navigation, cached pages, browser scripting, disk workloads and indexed queries. Its reference machine and raw samples apply only to this run.
 
 > [Phase 23](PHASE23_VALIDATION.md) · Release samples measured 155 ms to extract a 32 MiB ZIP with 512 files and 344 ms to reconcile a 100,000-entry search catalog with one change. Full checksums run during refresh. Measure shutdown backup latency on large profiles before release.

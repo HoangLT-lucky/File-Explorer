@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { Icon } from '@explorer/ui';
+import { FileArtwork } from '../shell/Visuals';
 import { loadThumbnail } from '../gateway';
 import type { FileItem } from './demo-data';
 import { photoUrl } from './demo-data';
@@ -75,10 +75,7 @@ export const FileVisual = memo(function FileVisual({
     );
   const fallback = (
     <span className={`file-visual file-${file.icon} ${thumbnail ? 'large' : ''}`}>
-      <Icon name={file.icon} />
-      {thumbnail && file.icon !== 'folder' && (
-        <small>{(file.extension ?? file.name.split('.').at(-1))?.toUpperCase()}</small>
-      )}
+      <FileArtwork file={file} thumbnail={thumbnail} />
     </span>
   );
   return thumbnail && file.thumbnailSnapshot ? (

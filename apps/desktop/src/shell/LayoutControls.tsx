@@ -1,3 +1,4 @@
+import { Icon } from '@explorer/ui';
 import { addLayout, layoutNames, loadLayout, removeLayout } from './layout-store';
 import { useEffect, useRef, useState } from 'react';
 import { layoutPresets, type WorkspaceLayout } from './layouts';
@@ -85,7 +86,10 @@ export function LayoutControls({
         if (e.currentTarget.open) refresh();
       }}
     >
-      <summary>Layouts</summary>
+      <summary>
+        Layouts
+        <Icon name="down" />
+      </summary>
       <div className="layout-menu" aria-label="Workspace layouts">
         <strong>{workspace} layout</strong>
         <p>Tabs, pane locations, view settings and panel arrangement. Saved on this device.</p>

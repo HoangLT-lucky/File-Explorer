@@ -33,7 +33,7 @@ it('requires a decision for each conflict and only submits the host-issued plan'
   };
   fireEvent.click(screen.getByRole('button', { name: 'File operations' }));
   fireEvent.click(await screen.findByText('Paste'));
-  const execute = await screen.findByText('Run operation');
+  const execute = await screen.findByRole('button', { name: 'Copy' });
   expect(execute).toBeDisabled();
   expect(screen.queryByText(/Undo|Restore from Trash/)).toBeNull();
   fireEvent.change(screen.getAllByRole('combobox')[0]!, { target: { value: 'both' } });

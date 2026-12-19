@@ -1,3 +1,4 @@
+import { FolderIcon } from '../shell/Visuals';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Button, Icon, IconButton } from '@explorer/ui';
 import { loadPreview, enterPreviewFullscreen } from '../gateway';
@@ -280,6 +281,7 @@ function Viewer({
         )}
         {open && (
           <Button onClick={open} title="Space">
+            <Icon name="quickPreview" />
             {isImage(entry) ? 'Open image viewer' : 'Quick preview'}
           </Button>
         )}
@@ -303,18 +305,24 @@ function Viewer({
 }
 
 export function PreviewPanel({
+  mark = '',
   target,
   open,
   queue,
 }: {
   target: PreviewTarget;
   open: () => void;
+  mark?: string;
   queue: () => void;
 }) {
   return (
     <div className="native-inspector">
+      {target.entry.kind === 'Directory' ? (
+        <FolderIcon name={target.entry.name} windows={'Windows' in target.entry.path} mark={mark} />
+      ) : (
+        <Viewer target={target} open={open} />
+      )}
       <h3>{target.entry.name}</h3>
-      <Viewer target={target} open={open} />
       <Properties entry={target.entry} />
       <Button onClick={queue}>Add to review queue</Button>
     </div>

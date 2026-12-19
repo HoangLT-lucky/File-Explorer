@@ -65,14 +65,28 @@ impl Native for WindowsPlatform {
             path.parent().ok_or(std::io::ErrorKind::InvalidInput)?,
             expected_parent,
         )?;
-        if self.identity(path, &std::fs::symlink_metadata(path)?)? != expected {
+        use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
+        let file = std::fs::OpenOptions::new()
+            .access_mode(DELETE.0 | FILE_READ_ATTRIBUTES.0)
+            .share_mode(FILE_SHARE_READ.0)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0)
+            .open(path)?;
+        if super::thumbnail::opened_id(&file)? != expected || file.metadata()?.is_dir() != folder {
             return Err(std::io::ErrorKind::InvalidData.into());
         }
-        if folder {
-            std::fs::remove_dir(path)
-        } else {
-            std::fs::remove_file(path)
+        let disposition = FILE_DISPOSITION_INFO {
+            DeleteFile: true.into(),
+        };
+        // SAFETY: the checked handle stays open and the input is the declared fixed-size struct.
+        unsafe {
+            SetFileInformationByHandle(
+                HANDLE(file.as_raw_handle()),
+                FileDispositionInfo,
+                std::ptr::from_ref(&disposition).cast(),
+                size_of::<FILE_DISPOSITION_INFO>() as u32,
+            )
         }
+        .map_err(Error::other)
     }
     fn directory_link(&self, kind: std::fs::FileType) -> bool {
         use std::os::windows::fs::FileTypeExt;
@@ -171,9 +185,20 @@ impl Native for WindowsPlatform {
             fs::symlink_file(target, p)
         }
     }
-    fn trash(&self, path: &std::path::Path) -> std::io::Result<Option<std::path::PathBuf>> {
-        let receipt =
-            ShellProvider::trash(self, &from_path(path)).map_err(std::io::Error::other)?;
+    fn trash_checked(
+        &self,
+        path: &std::path::Path,
+        expected_parent: explorer_application::filesystem::ObjectId,
+        expected: explorer_application::filesystem::ObjectId,
+    ) -> std::io::Result<Option<std::path::PathBuf>> {
+        let parent = path.parent().ok_or(std::io::ErrorKind::InvalidInput)?;
+        let _pin = super::thumbnail::pin_directory(parent, expected_parent)?;
+        if self.identity(path, &std::fs::symlink_metadata(path)?)? != expected {
+            return Err(std::io::ErrorKind::InvalidData.into());
+        }
+        let receipt = self
+            .recycle_checked(&from_path(path), expected)
+            .map_err(Error::other)?;
         receipt
             .trashed_location
             .map(|p| crate::to_path(&p).map_err(std::io::Error::other))

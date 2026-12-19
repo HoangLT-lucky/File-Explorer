@@ -50,15 +50,25 @@ export function FileCanvas({
   const [columnOrder, setColumnOrder] = useState(['name', 'kind', 'modified', 'size']);
   const [widths, setWidths] = useState<Record<string, number>>({
     kind: 115,
-    modified: 135,
+    modified: configuredColumns ? 170 : 135,
     size: 80,
   });
   useEffect(() => {
     const node = parent.current;
     if (!node) return;
-    const observer = new ResizeObserver(() =>
-      setSize({ width: node.clientWidth, height: node.clientHeight }),
-    );
+    let frame = 0;
+    const resize = () => {
+      const width = node.clientWidth,
+        height = node.clientHeight;
+      setSize((previous) =>
+        previous.width === width && previous.height === height ? previous : { width, height },
+      );
+    };
+    resize();
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(resize);
+    });
     observer.observe(node);
     const density = new MutationObserver(() =>
       setRowHeight(
@@ -73,18 +83,27 @@ export function FileCanvas({
       parseInt(getComputedStyle(document.documentElement).getPropertyValue('--row-height')) || 30,
     );
     return () => {
+      cancelAnimationFrame(frame);
       observer.disconnect();
       density.disconnect();
     };
   }, []);
   const grid = view === 'grid' || view === 'gallery';
   const columns = grid ? Math.max(1, Math.floor(size.width / thumbnailSize)) : 1;
-  const itemHeight = grid ? thumbnailSize * 0.76 + 63 : view === 'compact' ? 22 : rowHeight;
+  const tileHeight = Math.round(thumbnailSize * 0.6) + 49;
+  const itemHeight = grid
+    ? view === 'gallery'
+      ? Math.min(tileHeight, Math.max(120, size.height))
+      : tileHeight
+    : view === 'compact'
+      ? 22
+      : rowHeight;
   // eslint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer({
     count: Math.ceil(count / columns),
     getScrollElement: () => parent.current,
     estimateSize: () => itemHeight,
+    useAnimationFrameWithResizeObserver: true,
     overscan: 3,
     initialOffset: initialScroll,
   });
@@ -98,8 +117,8 @@ export function FileCanvas({
   const visibleColumns = (configuredColumns ?? columnOrder).filter(
     (key) =>
       (!['list', 'compact', 'columns'].includes(view) &&
-        (configuredColumns || size.width >= 650 || key !== 'modified') &&
-        (configuredColumns || size.width >= 470 || key !== 'kind')) ||
+        (size.width >= (configuredColumns ? 570 : 650) || key !== 'modified') &&
+        (size.width >= (configuredColumns ? 420 : 470) || key !== 'kind')) ||
       key === 'name',
   );
   const template = visibleColumns
@@ -293,6 +312,7 @@ export function FileCanvas({
                 <div
                   key={i}
                   id={`${gridId}-file-row-${i}`}
+                  title={file.name}
                   data-file-index={i}
                   role={grid ? 'gridcell' : 'row'}
                   aria-rowindex={grid ? undefined : i + 2}
@@ -318,18 +338,20 @@ export function FileCanvas({
                         {file.kind === 'RAW image' && <span className="raw-label">RAW</span>}
                       </div>
                       <div className="thumbnail-name">{file.name}</div>
-                      <div className="thumbnail-meta">
-                        {file.rating ? (
-                          <span className="rating" aria-label={`${file.rating} stars`}>
-                            {Array.from({ length: file.rating }, (_, n) => (
-                              <Icon key={n} name="star" />
-                            ))}
-                          </span>
-                        ) : (
-                          file.kind
-                        )}
-                        <span>{file.size}</span>
-                      </div>
+                      {view === 'gallery' || file.rating || file.tag ? (
+                        <div className="thumbnail-meta">
+                          {file.rating ? (
+                            <span className="rating" aria-label={`${file.rating} stars`}>
+                              {Array.from({ length: file.rating }, (_, n) => (
+                                <Icon key={n} name="star" />
+                              ))}
+                            </span>
+                          ) : (
+                            file.kind
+                          )}
+                          <span>{file.size}</span>
+                        </div>
+                      ) : null}
                     </>
                   ) : (
                     visibleColumns.map((key) => (

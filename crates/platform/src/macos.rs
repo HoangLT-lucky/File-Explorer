@@ -657,12 +657,56 @@ impl explorer_application::operations::Native for MacPlatform {
     ) -> std::io::Result<()> {
         std::os::unix::fs::symlink(target, path)
     }
-    fn trash(&self, path: &std::path::Path) -> std::io::Result<Option<std::path::PathBuf>> {
-        let receipt =
-            ShellProvider::trash(self, &from_path(path)).map_err(std::io::Error::other)?;
-        receipt
-            .trashed_location
-            .map(|p| crate::to_path(&p).map_err(std::io::Error::other))
+    fn trash_checked(
+        &self,
+        path: &std::path::Path,
+        expected_parent: explorer_application::filesystem::ObjectId,
+        expected: explorer_application::filesystem::ObjectId,
+    ) -> std::io::Result<Option<std::path::PathBuf>> {
+        use std::{fs, io::Error, os::unix::fs::OpenOptionsExt};
+        let changed = || Error::other("Cannot establish a stable Trash target. Refresh and retry.");
+        let parent = path.parent().ok_or_else(changed)?;
+        let dir = fs::File::options()
+            .read(true)
+            .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW)
+            .open(parent)?;
+        if self.identity(parent, &dir.metadata()?)? != expected_parent {
+            return Err(changed());
+        }
+        // A file reference follows an object instead of a replacement at its old name.
+        // Refuse ambiguous hard links, symlinks and volumes without file references.
+        let meta = fs::symlink_metadata(path)?;
+        if meta.is_symlink()
+            || (meta.is_file() && meta.nlink() != 1)
+            || self.identity(path, &meta)? != expected
+        {
+            return Err(changed());
+        }
+        let url = file_url(&from_path(path)).map_err(Error::other)?;
+        let reference = url.fileReferenceURL().ok_or_else(changed)?;
+        let resolved = crate::to_path(&url_path(&*reference.filePathURL().ok_or_else(changed)?))
+            .map_err(Error::other)?;
+        let current = fs::symlink_metadata(path)?;
+        if resolved.file_name() != path.file_name()
+            || self.identity(&resolved, &fs::symlink_metadata(&resolved)?)? != expected
+            || self.identity(
+                parent,
+                &fs::symlink_metadata(resolved.parent().ok_or_else(changed)?)?,
+            )? != expected_parent
+            || self.identity(parent, &fs::symlink_metadata(parent)?)? != expected_parent
+            || self.identity(path, &current)? != expected
+            || current.is_symlink()
+            || (current.is_file() && current.nlink() != 1)
+        {
+            return Err(changed());
+        }
+        let mut result = None;
+        NSFileManager::defaultManager()
+            .trashItemAtURL_resultingItemURL_error(&reference, Some(&mut result))
+            .map_err(|e| Error::other(cocoa(e, "trash")))?;
+        result
+            .as_deref()
+            .map(|url| crate::to_path(&url_path(url)).map_err(Error::other))
             .transpose()
     }
 }

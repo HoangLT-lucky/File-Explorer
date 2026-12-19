@@ -1,3 +1,4 @@
+import { Icon } from '@explorer/ui';
 import { useEffect, useRef, useState } from 'react';
 import { errorMessage, type CleanupPage, type CleanupRequest } from '@explorer/contracts';
 import type { Location } from '../features/explorer-model';
@@ -150,15 +151,11 @@ export function CleanupDashboard({
   folders,
   exclusions,
   invalid,
-  rules,
-  history,
 }: {
   location: Location;
   folders: NativeEntry[];
   exclusions: string[];
   invalid: boolean;
-  rules: () => void;
-  history: () => void;
 }) {
   const [choice, pick] = useState(0);
   const options = [
@@ -282,18 +279,20 @@ export function CleanupDashboard({
   const list = (change: Partial<typeof first>) =>
     page && void run({ type: 'list', scan: page.scan, ...filter, offset: 0, ...change });
   const category = page?.categories.find((c) => c.name === filter.category);
-  const tips = page?.categories.filter((c) => c.count > 0 && c.name !== all).slice(0, 3);
+  const firstItem = page?.items[0];
+  const sharedWarning =
+    firstItem?.caution &&
+    page &&
+    page.items.length > 1 &&
+    page.items.every((item) => item.caution && item.reason === firstItem.reason)
+      ? firstItem.reason
+      : undefined;
   const invalidRules = invalid || exclusions.some((s) => new TextEncoder().encode(s).length > 128);
   return (
     <section className="cleanup" aria-label="Storage recommendations">
-      <div className="cleanup-actions">
-        <h2>Storage recommendations</h2>
-        <button onClick={rules}>Manage exclusions ({exclusions.length})</button>
-        <button onClick={history}>View cleanup history</button>
-      </div>
-      <div className="cleanup-actions">
+      <div className="cleanup-actions cleanup-source">
         <label>
-          Folder
+          <Icon name="folder" />
           <select
             aria-label="Folder to review"
             disabled={!!busy}
@@ -330,46 +329,35 @@ export function CleanupDashboard({
       {error && <p role="alert">{error}</p>}
       {!page && !busy && (
         <p>
-          Choose a folder in Explorer or add folders to the Review Queue. This scan reads files to
-          verify duplicates. Protected locations are skipped. Nothing moves without your
-          confirmation.
+          Scan a folder for duplicates and files to review. Protected locations are skipped. Nothing
+          moves without your confirmation.
         </p>
       )}
       {page && (
         <>
-          <p>
-            <bdi>{folder}</bdi> · {page.files} files · Skipped or failed checks {page.skipped}
-          </p>
-          <div className="cleanup-metrics">
-            <div>
-              Logical size<strong>{formatBytes(page.logical)}</strong>
-            </div>
-            <div>
-              Duplicate groups<strong>{page.groups}</strong>
-            </div>
-            <div>
-              Estimated reclaimable<strong>{estimate(page.estimate)}</strong>
-            </div>
-          </div>
-          <p>Estimate covers verified, lower-risk copies in this filter. {accounting}</p>
-          <fieldset disabled={!!busy}>
-            {tips && tips.length > 0 && (
-              <div className="cleanup-tips">
-                {tips.map((t) => (
-                  <button
-                    key={t.name}
-                    aria-pressed={filter.category === t.name}
-                    onClick={() => list({ category: t.name })}
-                  >
-                    <strong>
-                      {t.name} · {t.count}
-                    </strong>
-                    {t.advice}
-                  </button>
-                ))}
-              </div>
+          <div className="cleanup-overview">
+            <span>
+              {page.files.toLocaleString()} files · {formatBytes(page.logical)}
+            </span>
+            <span>
+              Estimated savings <strong>{estimate(page.estimate)}</strong>
+            </span>
+            {page.skipped > 0 && (
+              <span className="attention">
+                {page.skipped} {page.skipped === 1 ? 'check' : 'checks'} skipped or failed
+              </span>
             )}
-            <div className="cleanup-actions">
+          </div>
+          <details className="cleanup-breakdown">
+            <summary>Scan details</summary>
+            <p>
+              <bdi>{folder}</bdi> · Logical size {formatBytes(page.logical)} · Duplicate groups{' '}
+              {page.groups}
+            </p>
+            <p>Estimate covers verified, lower-risk copies in this filter. {accounting}</p>
+          </details>
+          <fieldset disabled={!!busy}>
+            <div className="cleanup-actions cleanup-filters">
               <label>
                 Category
                 <select
@@ -378,7 +366,7 @@ export function CleanupDashboard({
                 >
                   {page.categories.map((c) => (
                     <option key={c.name} value={c.name}>
-                      {c.name} ({c.count})
+                      {c.name === all ? 'All files' : c.name} ({c.count})
                     </option>
                   ))}
                 </select>
@@ -397,24 +385,41 @@ export function CleanupDashboard({
                   ))}
                 </select>
               </label>
+              <span className="cleanup-count">
+                {page.count.toLocaleString()} {page.count === 1 ? 'match' : 'matches'}
+              </span>
             </div>
-            <p>{category?.advice}</p>
-            <div className="cleanup-actions">
-              <strong>
-                {page.count} matches · {indices.length}/32 selected across filters
-              </strong>
-              <button disabled={!indices.length} onClick={() => setIndices([])}>
-                Clear selection
-              </button>
-              <button
-                className="primary"
-                disabled={!indices.length}
-                onClick={() => void run({ type: 'plan', scan: page.scan, indices })}
-              >
-                Preview cleanup plan
-              </button>
+            {category?.advice && <p>{category.advice}</p>}
+            <div className="cleanup-review-bar">
+              {sharedWarning && (
+                <p className="attention" role="note">
+                  <Icon name="warning" /> All files on this page · {sharedWarning}
+                </p>
+              )}
+              {indices.length > 0 && (
+                <div className="cleanup-actions cleanup-selection">
+                  <strong>{indices.length}/32 selected across filters</strong>
+                  <button onClick={() => setIndices([])}>Clear selection</button>
+                  <button
+                    className="primary"
+                    onClick={() => void run({ type: 'plan', scan: page.scan, indices })}
+                  >
+                    Preview cleanup plan
+                  </button>
+                </div>
+              )}
             </div>
-            <div className="cleanup-list">
+            <div className="cleanup-list" data-uniform={!!sharedWarning}>
+              {page.items.length > 0 && (
+                <div className="cleanup-columns" aria-hidden="true">
+                  <span />
+                  <span>Name</span>
+                  <span>Size</span>
+                  <span>Modified</span>
+                  {!sharedWarning && <span>Review</span>}
+                  <span />
+                </div>
+              )}
               {page.items.map((item) => {
                 const checked = indices.includes(item.index);
                 return (
@@ -422,6 +427,7 @@ export function CleanupDashboard({
                     <input
                       type="checkbox"
                       aria-label={'Select ' + item.path}
+                      aria-description={item.reason}
                       checked={checked}
                       disabled={!item.selectable || (!checked && indices.length >= 32)}
                       onChange={() =>
@@ -432,15 +438,32 @@ export function CleanupDashboard({
                         )
                       }
                     />
-                    <Evidence item={item} />
+                    <div className="cleanup-name">
+                      <bdi title={[item.path, ...item.categories].join(' · ')}>{item.path}</bdi>
+                      {item.keeper && (
+                        <small>
+                          Keep <bdi>{item.keeper}</bdi>
+                        </small>
+                      )}
+                    </div>
+                    <span className="cleanup-size">{formatBytes(item.bytes)}</span>
+                    <time>{new Date(item.modified * 1000).toLocaleDateString()}</time>
+                    {!sharedWarning && (
+                      <span className={item.caution ? 'attention' : 'reviewable'}>
+                        {item.caution && <Icon name="warning" />}
+                        {item.reason}
+                      </span>
+                    )}
                     {!item.categories.includes('Empty directories') && (
                       <button
+                        className="cleanup-preview"
+                        title={'Preview ' + item.path}
                         aria-label={'Preview ' + item.path}
                         onClick={() =>
                           void run({ type: 'preview', scan: page.scan, index: item.index })
                         }
                       >
-                        Preview
+                        <Icon name="quickPreview" />
                       </button>
                     )}
                   </div>

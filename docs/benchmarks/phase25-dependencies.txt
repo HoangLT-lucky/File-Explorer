@@ -1,0 +1,8 @@
+aarch64-apple-darwin default 340 normal/build packages lru v0.18.5 no chrono or pin-utils
+aarch64-apple-darwin updates 376 normal/build packages lru v0.18.5 no chrono or pin-utils
+x86_64-apple-darwin default 340 normal/build packages lru v0.18.5 no chrono or pin-utils
+x86_64-apple-darwin updates 376 normal/build packages lru v0.18.5 no chrono or pin-utils
+x86_64-pc-windows-msvc default 359 normal/build packages lru v0.18.5 no chrono or pin-utils
+x86_64-pc-windows-msvc updates 391 normal/build packages lru v0.18.5 no chrono or pin-utils
+aarch64-pc-windows-msvc default 359 normal/build packages lru v0.18.5 no chrono or pin-utils
+aarch64-pc-windows-msvc updates 391 normal/build packages lru v0.18.5 no chrono or pin-utils

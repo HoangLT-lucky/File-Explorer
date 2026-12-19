@@ -1,5 +1,7 @@
 # Development workflow
 
+> Use [Phase 25 packaging](release/PACKAGING.md) for test installers and opt-in signing configuration. The default development build produces a standalone executable.
+
 ## Prerequisites
 
 Install Rust through rustup (the repository pins 1.100.1 with rustfmt/clippy), Node 24.23.0 and pnpm 11.25.0. macOS needs Xcode command-line tools and an OS meeting the support baseline. Windows needs Visual Studio C++ build tools/Windows SDK and WebView2; ARM64 builds additionally require ARM64 C++ tools. Use a native host for each OS.
@@ -29,7 +31,7 @@ pnpm test:e2e
 pnpm bench
 ```
 
-Production uses embedded static assets, no development server and no webview devtools. Bundling is currently disabled: build produces an unsigned executable, not a signed distributable installer. `desktop:smoke` launches that binary, requires startup and frontend-ready structured events, imposes a timeout and writes `artifacts/native-smoke.json` and `.log`. The native window briefly opens and closes. Passing proves process, webview, React, IPC and logging startup, not file-management functionality.
+Production uses embedded static assets, no development server and no webview devtools. Bundling is currently disabled: build produces an unsigned executable, not a signed distributable installer. `desktop:smoke` launches that binary, requires startup and frontend-ready structured events, imposes a timeout and writes `artifacts/native-smoke.json` and `.log`. The native window briefly opens and closes. The native probe also checks window transfer, restore, search, storage, duplicates, cleanup planning, archives, previews and photo metadata. It does not automate every native dialog.
 
 For explicit targets:
 
@@ -54,7 +56,7 @@ Edit wire DTOs in `crates/contracts/src/lib.rs`, run `pnpm contracts:generate`, 
 
 `.github/workflows/validate.yml` runs macOS ARM64, macOS Intel and Windows x64 native jobs plus renderer E2E. Enable `ENABLE_WINDOWS_ARM64=true` only when the repository can use `windows-11-arm`; this additional job fails on actual build/test errors rather than ignoring them. Runner versions may need a reviewed update as GitHub retires images. Windows x64 hosted Server runners establish build/API startup evidence, not Windows 11 desktop certification.
 
-The scheduled/manual dependency audit checks npm advisories and RustSec. Dependabot proposes pinned updates weekly. Review licenses, release notes and security changes; run frozen installs and all applicable checks before accepting updates. Production publication/signing is not configured or performed in this phase.
+The scheduled/manual dependency audit checks npm advisories and RustSec. Dependabot proposes pinned updates weekly. Review licenses, release notes and security changes; run frozen installs and all applicable checks before accepting updates. Production publication remains disabled. Signing is an explicit release packaging option.
 
 ## Optional local macOS bundle
 

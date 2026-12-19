@@ -1,5 +1,5 @@
-import { useImperativeHandle, useRef, useState } from 'react';
-import { Button } from '@explorer/ui';
+import { useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { Button, Icon } from '@explorer/ui';
 import { fileOperation, type FileResponse, type ConflictDecision } from '../gateway';
 import { isSelected, type Selection } from './selection';
 import { formatBytes } from './file-format';
@@ -134,10 +134,30 @@ export function FileOperations({
     } else void run(action, action === 'paste' ? [] : indices);
   }
   const permanent = response.operation === 'Delete';
+  const planLabels: Record<string, string> = {
+    File: 'Create file',
+    Folder: 'Create folder',
+    Copy: 'Copy',
+    Move: 'Move',
+    Rename: 'Rename',
+    Duplicate: 'Duplicate',
+    Link: 'Create symbolic link',
+    Trash: windows ? 'Move to Recycle Bin' : 'Move to Trash',
+    Delete: 'Permanently delete',
+    Restore: 'Restore',
+  };
+  const planLabel = planLabels[response.operation ?? ''] ?? 'Run operation';
+  const cancel = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (response.plan && !busy) cancel.current?.focus();
+  }, [response.plan, busy]);
   const unresolved = response.items?.some((row, i) => row.conflict && !choices[i]);
   return (
     <>
-      <Button onClick={() => open()}>File operations</Button>
+      <Button aria-label="File operations" title="File operations" onClick={() => open()}>
+        <Icon name="operations" />
+        <span>File operations</span>
+      </Button>
       <dialog
         className="file-operations"
         aria-label="File operations"
@@ -153,9 +173,7 @@ export function FileOperations({
           }
         }}
       >
-        <h2>
-          {response.plan ? 'Review ' + response.operation : busy ? 'Working…' : 'File operations'}
-        </h2>
+        <h2>{response.plan ? 'Review · ' + planLabel : busy ? 'Working…' : 'File operations'}</h2>
         {busy ? (
           <div role="status">
             <progress
@@ -216,6 +234,11 @@ export function FileOperations({
               </form>
             ) : response.plan ? (
               <div>
+                {response.items && (
+                  <p>
+                    {response.items.length} {response.items.length === 1 ? 'item' : 'items'}
+                  </p>
+                )}
                 {response.transferBytes && response.transferBytes !== '0' && (
                   <p>
                     {formatBytes(response.transferBytes)} before conflict decisions. Only metadata
@@ -302,9 +325,10 @@ export function FileOperations({
                     Object.values(choices).some((c) => c.choice === 'rename' && !c.name) ||
                     (permanent && confirmation !== 'DELETE')
                   }
+                  variant={permanent ? 'danger' : 'primary'}
                   onClick={() => void run('execute')}
                 >
-                  {permanent ? 'Permanently delete' : 'Run operation'}
+                  {planLabel}
                 </Button>
               </div>
             ) : (
@@ -357,7 +381,9 @@ export function FileOperations({
                 )}
               </>
             )}
-            <Button onClick={() => dialog.current?.close()}>Close</Button>
+            <button ref={cancel} onClick={() => dialog.current?.close()}>
+              {response.plan ? 'Cancel' : 'Close'}
+            </button>
           </>
         )}
       </dialog>

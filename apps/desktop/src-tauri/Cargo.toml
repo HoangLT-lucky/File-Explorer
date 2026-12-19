@@ -12,6 +12,10 @@ workspace = true
 tauri-build.workspace = true
 
 [dependencies]
+minisign-verify = { version = "=0.3.2", optional = true }
+base64 = { version = "=0.22.1", optional = true }
+reqwest = { version = "0.13", optional = true, default-features = false, features = ["native-tls"] }
+tauri-plugin-updater = { version = "=2.14.1", optional = true, default-features = false, features = ["native-tls", "zip"] }
 tokio = { version = "=1.54.1", features = ["time"] }
 serde.workspace = true
 explorer-application.workspace = true
@@ -23,6 +27,7 @@ tracing.workspace = true
 serde_json.workspace = true
 
 [features]
+signed-updates = ["dep:tauri-plugin-updater", "dep:reqwest", "dep:minisign-verify", "dep:base64"]
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
 

@@ -45,6 +45,10 @@ const allowed = {
     'tempfile',
   ],
   'explorer-desktop': [
+    'base64',
+    'minisign-verify',
+    'tauri-plugin-updater',
+    'reqwest',
     'tokio',
     'tempfile',
     'serde',
@@ -60,6 +64,16 @@ const allowed = {
 };
 for (const pkg of metadata.packages) {
   assert.ok(allowed[pkg.name], `New crate requires a documented boundary: ${pkg.name}`);
+  if (pkg.name === 'explorer-desktop') {
+    for (const name of ['base64', 'minisign-verify', 'tauri-plugin-updater', 'reqwest']) {
+      assert.ok(
+        pkg.dependencies.find((dep) => dep.name === name)?.optional &&
+          pkg.features['signed-updates'].includes('dep:' + name),
+        'Update-only dependencies must remain optional',
+      );
+    }
+    assert.ok(!pkg.features.default.includes('signed-updates'));
+  }
   for (const dependency of pkg.dependencies)
     assert.ok(
       allowed[pkg.name].includes(dependency.name),

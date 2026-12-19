@@ -12,7 +12,8 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-const VERSION: u32 = 2;
+// Tantivy 0.27 uses a new on-disk format. Never mutate an older generation.
+const VERSION: u32 = 3;
 const UNAVAILABLE: &str =
     "No compatible index for this folder and policy. Build or refresh the index.";
 const STORAGE: &str = "Cannot write the search catalog. Check storage and permissions.";

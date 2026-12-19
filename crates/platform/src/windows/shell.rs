@@ -249,6 +249,20 @@ impl ShellProvider for WindowsPlatform {
         }
     }
     fn trash(&self, path: &NativePath) -> PlatformResult<TrashReceipt> {
+        use explorer_application::operations::Native;
+        let local = absolute(path)?;
+        let expected = std::fs::symlink_metadata(&local)
+            .and_then(|m| self.identity(&local, &m))
+            .map_err(|_| err(PlatformErrorKind::InvalidPath, "trash"))?;
+        self.recycle_checked(path, expected)
+    }
+}
+impl WindowsPlatform {
+    pub(super) fn recycle_checked(
+        &self,
+        path: &NativePath,
+        expected: explorer_application::filesystem::ObjectId,
+    ) -> PlatformResult<TrashReceipt> {
         let _com = ComApartment::enter()?;
         let p = wide(&shell_path(path)?)?;
         let local = absolute(path)?;
@@ -256,7 +270,8 @@ impl ShellProvider for WindowsPlatform {
             return Err(err(PlatformErrorKind::InvalidPath, "trash"));
         }
         check_recycle_bin(&native(&p))?;
-        let guard = windows_core::ComObject::new(recycle::RecycleGuard::default());
+        let guard =
+            windows_core::ComObject::new(recycle::RecycleGuard::new(local.clone(), expected));
         let sink = guard.to_interface::<IFileOperationProgressSink>();
         // SAFETY: the terminated path and progress sink stay live through synchronous execution.
         unsafe {

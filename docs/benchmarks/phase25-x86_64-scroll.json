@@ -1,0 +1,41 @@
+{
+  "searchProbe": {
+    "message": "Native search fixture",
+    "event": "search.probe",
+    "source": "Direct fallback",
+    "hits": 1
+  },
+  "volumeSubscription": {
+    "message": "Native volume notification registration",
+    "event": "volume.subscription",
+    "registered": true
+  },
+  "thumbnailScroll": {
+    "message": "Native thumbnail scroll probe",
+    "event": "thumbnail.scroll",
+    "frames": 90,
+    "p95_ms": 18,
+    "over_50_ms": 0,
+    "first_image_ms": 51,
+    "items": 1024
+  },
+  "shellProbe": {
+    "message": "Native shell responsiveness probe",
+    "event": "shell.probe",
+    "windows": 2,
+    "frames": 120,
+    "max_frame_ms": 21,
+    "interactions": 8,
+    "active_jobs": 1,
+    "restored": true,
+    "passed": true
+  },
+  "platform": "darwin",
+  "runnerArchitecture": "arm64",
+  "architecture": "x86_64",
+  "exitCode": 0,
+  "start": true,
+  "ready": true,
+  "storageReady": true,
+  "durationMs": 8757
+}

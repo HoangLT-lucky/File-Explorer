@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { environment, root } from './tooling.mjs';
@@ -65,7 +65,12 @@ child.on('close', (code) => {
     thumbnailScroll,
     shellProbe,
     platform: process.platform,
-    architecture: process.arch,
+    // An Intel binary can run under translation on an Apple silicon host.
+    runnerArchitecture: process.arch,
+    architecture:
+      process.platform === 'darwin'
+        ? execFileSync('lipo', ['-archs', binary], { encoding: 'utf8' }).trim()
+        : process.arch,
     exitCode: code,
     start,
     ready,

@@ -1,5 +1,7 @@
 # File Explorer
 
+> [Phase 25 release decision](docs/PHASE25_VALIDATION.md) · **0.3.0 is an internal test candidate. Public release is on hold.** [Install and troubleshoot](docs/release/INSTALLATION.md) · [User guide](docs/release/USER_GUIDE.md) · [Shortcuts](docs/release/SHORTCUTS.md)
+
 > [Phase 24 performance audit](docs/PHASE24_VALIDATION.md) · After upgrading, refresh existing folder indexes to use the new filename search format. Direct search remains available.
 
 > After an unexpected exit, check **File operations → Operation journal** before retrying a transfer. [Phase 23 recovery guide and security review](docs/PHASE23_VALIDATION.md) covers backup restoration, diagnostic notices and outstanding release checks.

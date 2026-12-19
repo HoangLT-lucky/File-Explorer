@@ -1,5 +1,10 @@
 const byteFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 
+export function formatCount(count: string | number | null | undefined, noun: string) {
+  const value = typeof count === 'number' ? count.toLocaleString() : (count ?? '—');
+  return `${value} ${noun}${String(count) === '1' ? '' : 's'}`;
+}
+
 export function formatBytes(bytes: string | null | undefined): string {
   if (bytes == null) return '—';
   const value = Number(bytes);
