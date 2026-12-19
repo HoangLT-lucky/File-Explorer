@@ -13,22 +13,30 @@ export function Menu({
   items,
   close,
   position = { x: 12, y: 40 },
+  anchor,
 }: {
   label: string;
   items: MenuItem[];
   close: () => void;
   position?: { x: number; y: number } | undefined;
+  anchor?: HTMLElement | null | undefined;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const closeRef = useRef(close);
+  const anchorRef = useRef(anchor);
   useEffect(() => {
     closeRef.current = close;
-  }, [close]);
+    anchorRef.current = anchor;
+  }, [close, anchor]);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     ref.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
     const dismiss = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) closeRef.current();
+      if (
+        !ref.current?.contains(e.target as Node) &&
+        !anchorRef.current?.contains(e.target as Node)
+      )
+        closeRef.current();
     };
     document.addEventListener('pointerdown', dismiss);
     return () => {

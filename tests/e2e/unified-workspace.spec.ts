@@ -1780,3 +1780,55 @@ test('settings search and confirmed resets remain scoped at narrow widths', asyn
   await page.getByRole('searchbox', { name: 'Search settings' }).fill('not a real setting');
   await expect(hidden).toHaveCount(0);
 });
+
+test('top workspace menu visibility is persistent and floating modes do not resize panes', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole('button', { name: 'Toggle sidebar' }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const mode = page.getByLabel('Top menu visibility');
+  await mode.selectOption('auto');
+  const trigger = page.getByRole('button', { name: 'Workspace menu' });
+  const nav = page.getByRole('navigation', { name: 'Workspaces' });
+  const content = page.locator('#content');
+  await mode.hover();
+  const before = await content.boundingBox();
+  await trigger.hover();
+  await expect(nav).toBeVisible();
+  await expect(
+    nav.getByRole('button', { name: 'Settings', exact: true }).getByText('Settings'),
+  ).toBeVisible();
+  expect(await content.boundingBox()).toEqual(before);
+  await mode.hover();
+  await expect(nav).toHaveCount(0);
+  await mode.selectOption('hidden');
+  await trigger.hover();
+  await expect(nav).toHaveCount(0);
+  await trigger.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(nav.getByRole('button', { name: 'Explorer', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await expect(nav).toHaveCount(0);
+  await trigger.click();
+  await nav.getByRole('button', { name: 'Explorer', exact: true }).click();
+  await expect(nav).toHaveCount(0);
+  const appMenu = page.getByRole('button', { name: 'Application menu' });
+  await appMenu.click();
+  await expect(page.getByRole('menuitem', { name: 'Toggle preview' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(appMenu).toBeFocused();
+  await page.setViewportSize({ width: 680, height: 480 });
+  await trigger.click();
+  await expect(nav).toBeVisible();
+  const bounds = (await nav.boundingBox())!;
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(680);
+  await nav.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(page.getByLabel('Top menu visibility')).toHaveValue('hidden');
+  await appMenu.click();
+  await expect(page.getByRole('menuitem', { name: 'Toggle preview' })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'Show top menu' }).click();
+  await expect(nav).toBeVisible();
+});

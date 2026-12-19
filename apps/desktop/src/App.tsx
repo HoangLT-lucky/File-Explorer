@@ -4,6 +4,8 @@ import type { Profile } from './shell/LocalProfile';
 import { DesktopSettings } from './settings/DesktopSettings';
 import './settings/settings.css';
 import { WorkspaceLinks } from './shell/WorkspaceLinks';
+import { TopWorkspaceMenu } from './shell/TopWorkspaceMenu';
+import { topMenuKey, validTopMenuMode, type TopMenuMode } from './shell/top-menu';
 import { usePanelVisibility } from './shell/usePanelVisibility';
 import { materialPlatform, useWindowMaterial } from './shell/material';
 import './shell/flat.css';
@@ -59,7 +61,13 @@ export function App() {
   const w = state.workspace;
   const active = controller.active;
   const location = w.tabs[w.activeTab] ?? 'Home';
-  const [menu, setMenu] = useState<null | { x: number; y: number } | 'application'>(null);
+  const [menu, setMenu] = useState<null | {
+    kind: 'application' | 'context';
+    x: number;
+    y: number;
+    anchor?: HTMLElement;
+  }>(null);
+  const [topMenu, setTopMenu] = useStoredState<TopMenuMode>(topMenuKey, 'always', validTopMenuMode);
   const [advancedQuery, setAdvancedQuery] = useState('');
   const [workspace, changeWorkspace] = useState('Explorer');
   const [layouts, setLayouts] = useStoredState<Record<string, WorkspaceLayout>>(
@@ -377,7 +385,9 @@ export function App() {
       data-platform={platform === 'windows' ? 'windows' : 'mac'}
       aria-busy={state.phase === 'closing'}
     >
-      {!panels.sidebar && <WorkspaceLinks current={workspace} open={openWorkspace} compact />}
+      {!panels.sidebar && topMenu === 'always' && (
+        <WorkspaceLinks current={workspace} open={openWorkspace} compact />
+      )}
       <div className="desktop-body">
         {panels.sidebar && (
           <>
@@ -426,16 +436,46 @@ export function App() {
           {' '}
           <header className="tab-strip">
             <button
+              aria-haspopup="menu"
               aria-label="Application menu"
               title="Application menu"
-              aria-expanded={menu === 'application'}
+              aria-expanded={menu?.kind === 'application'}
+              onKeyDown={(e) => {
+                if (e.key !== 'ArrowDown') return;
+                e.preventDefault();
+                const rect = e.currentTarget.getBoundingClientRect();
+                setMenu({
+                  kind: 'application',
+                  x: rect.left,
+                  y: rect.bottom,
+                  anchor: e.currentTarget,
+                });
+              }}
               onClick={(e) => {
                 e.currentTarget.focus();
-                setMenu(menu ? null : 'application');
+                const rect = e.currentTarget.getBoundingClientRect();
+                setMenu(
+                  menu?.kind === 'application'
+                    ? null
+                    : {
+                        kind: 'application',
+                        x: rect.left,
+                        y: rect.bottom,
+                        anchor: e.currentTarget,
+                      },
+                );
               }}
             >
               <Icon name="menu" />
             </button>
+            {!panels.sidebar && topMenu !== 'always' && (
+              <TopWorkspaceMenu
+                key={topMenu}
+                mode={topMenu}
+                current={workspace}
+                openWorkspace={openWorkspace}
+              />
+            )}
             {locationTabs ? (
               <DesktopTabs
                 windowTargets={state.windowTargets}
@@ -628,14 +668,20 @@ export function App() {
               aria-label={!locationTabs ? workspace : undefined}
               tabIndex={0}
               onContextMenu={(e) => {
+                if (e.defaultPrevented || e.target !== e.currentTarget) return;
                 e.preventDefault();
                 e.currentTarget.focus();
-                setMenu({ x: e.clientX, y: e.clientY });
+                setMenu({ kind: 'context', x: e.clientX, y: e.clientY });
               }}
               onKeyDown={(e) => {
-                if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+                if (
+                  !e.defaultPrevented &&
+                  e.target === e.currentTarget &&
+                  (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))
+                ) {
                   e.preventDefault();
-                  setMenu({ x: 250, y: 140 });
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  setMenu({ kind: 'context', x: rect.left + 12, y: rect.top + 12 });
                 }
               }}
             >
@@ -728,6 +774,8 @@ export function App() {
                     changeProfile={setProfile}
                     material={material}
                     layout={layouts.Explorer ?? currentLayout}
+                    topMenu={topMenu}
+                    setTopMenu={setTopMenu}
                     updatePanels={(patch) => {
                       setContentMaximized(false);
                       controller.workspace(patch);
@@ -1011,9 +1059,46 @@ export function App() {
       </div>
       {menu && (
         <CommandMenu
-          commands={controller.commands.list()}
+          commands={controller.commands
+            .list()
+            .filter((command) => {
+              if (
+                [
+                  'duplicate-tab',
+                  'close-other-tabs',
+                  'reopen-tab',
+                  'move-window',
+                  'new-tab',
+                  'close-tab',
+                ].includes(command.id)
+              )
+                return locationTabs;
+              if (command.id === 'preview') return browser;
+              if (['back', 'forward', 'address'].includes(command.id))
+                return browser || workspace === 'Photography';
+              if (command.id === 'search')
+                return browser || ['Search', 'Photography', 'Settings'].includes(workspace);
+              return true;
+            })
+            .concat(
+              menu.kind === 'application'
+                ? [
+                    {
+                      id: 'top-menu-visibility',
+                      label: topMenu === 'always' ? 'Hide top menu' : 'Show top menu',
+                      run: () => setTopMenu(topMenu === 'always' ? 'hidden' : 'always'),
+                    },
+                    {
+                      id: 'open-settings',
+                      label: 'Open Settings',
+                      run: () => setWorkspace('Settings'),
+                    },
+                  ]
+                : [],
+            )}
           close={closeMenu}
-          position={menu === 'application' ? undefined : menu}
+          position={menu}
+          anchor={menu.anchor ?? null}
         />
       )}
     </div>

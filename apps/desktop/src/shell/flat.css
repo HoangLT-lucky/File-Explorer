@@ -1039,3 +1039,63 @@
 .settings-workspace > .workspace-heading {
   display: block;
 }
+
+/* The collapsed-sidebar top menu overlays the file canvas rather than resizing it. */
+.top-workspace-menu {
+  position: relative;
+  flex: none;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+}
+.flat-shell .top-workspace-trigger {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 0;
+  padding: 0 6px;
+}
+.top-workspace-trigger .ui-icon:last-child {
+  width: 12px;
+  height: 12px;
+}
+.flat-shell .top-workspace-trigger[aria-expanded='true'] {
+  background: var(--state-selected);
+  color: var(--accent);
+}
+.top-workspace-popover {
+  position: absolute;
+  z-index: var(--layer-menu);
+  top: 100%;
+  left: 0;
+  width: min(224px, calc(100vw - 35px));
+  max-height: min(420px, calc(100dvh - 80px));
+  overflow: auto;
+  background: var(--overlay-bg);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-menu);
+  padding: 6px;
+}
+.top-workspace-popover .workspace-places {
+  overflow: visible;
+}
+.top-workspace-popover .workspace-label {
+  display: none;
+}
+.top-workspace-popover .workspace-links .settings-link {
+  background: transparent;
+}
+
+/* In the floating menu Settings is a normal labeled navigation row, not
+   the icon-only profile footer used by the persistent sidebar. */
+.top-workspace-popover .workspace-links .settings-link .sidebar-item {
+  width: 100%;
+  justify-content: flex-start;
+  padding-inline: 9px;
+}
+.top-workspace-popover .workspace-links .settings-link .sidebar-item span:not(.flat-glyph) {
+  display: inline;
+}

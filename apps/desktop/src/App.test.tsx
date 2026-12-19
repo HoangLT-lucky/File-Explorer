@@ -346,3 +346,40 @@ it('remembers the inspector setting when leaving and revisiting file workspaces'
   expect(screen.getByLabelText('Show inspector in file workspaces')).not.toBeChecked();
   localStorage.removeItem('explorer.layouts.v3');
 });
+
+it('persists top menu visibility and exposes contextual application commands', async () => {
+  localStorage.removeItem('explorer.top-menu.v1');
+  localStorage.removeItem('explorer.layouts.v3');
+  vi.mocked(gateway.restoreShell).mockResolvedValue({ ...defaultWorkspace(), sidebarOpen: false });
+  const { unmount } = render(<App />);
+  try {
+    await screen.findByText('Desktop connected', { exact: false });
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.change(screen.getByLabelText('Top menu visibility'), { target: { value: 'hidden' } });
+    expect(screen.queryByRole('navigation', { name: 'Workspaces' })).not.toBeInTheDocument();
+    expect(localStorage.getItem('explorer.top-menu.v1')).toBe('"hidden"');
+    const appMenu = screen.getByRole('button', { name: 'Application menu' });
+    fireEvent.click(appMenu);
+    expect(screen.queryByRole('menuitem', { name: /Toggle preview/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Show top menu' })).toBeVisible();
+    fireEvent.pointerDown(appMenu);
+    fireEvent.click(appMenu);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    const trigger = screen.getByRole('button', { name: 'Workspace menu' });
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole('button', { name: 'Explorer' }));
+    fireEvent.click(appMenu);
+    expect(screen.getByRole('menuitem', { name: /Toggle preview/ })).toBeVisible();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    unmount();
+    render(<App />);
+    await screen.findByText('Desktop connected', { exact: false });
+    expect(screen.getByRole('button', { name: 'Workspace menu' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Application menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Show top menu' }));
+    expect(screen.getByRole('navigation', { name: 'Workspaces' })).toBeVisible();
+  } finally {
+    localStorage.removeItem('explorer.top-menu.v1');
+    localStorage.removeItem('explorer.layouts.v3');
+  }
+});

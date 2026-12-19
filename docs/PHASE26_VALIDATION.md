@@ -146,7 +146,7 @@ Trash behavior and system-file protections are unchanged.
 | 26.2  | Window materials            | Solid/frosted/liquid-inspired/system; OS fallback, contrast, reduced transparency/motion, opaque file canvas                   | Started     |
 | 26.3  | Shell                       | Single reusable shell, independent panes/tabs, resize, layouts, focus and persistence                                          | Started     |
 | 26.4  | Settings                    | Dedicated searchable desktop settings, real persisted controls, schema migrations, reset semantics                             | Started     |
-| 26.5  | Top menu                    | Always visible/auto-hide/hidden; outside/Escape; persistent toggle; no layout shift or native menu conflict                    | Open        |
+| 26.5  | Top menu                    | Always visible/auto-hide/hidden; outside/Escape; persistent toggle; no layout shift or native menu conflict                    | Started     |
 | 26.6  | Disk selection              | Existing volume inventory, stable IDs, independent scopes, disconnect cancellation and stale result labeling                   | Open        |
 | 26.7  | Storage                     | One summary + primary distribution, interactive charts, explicit accounting; no double counting                                | Open        |
 | 26.8  | Explorer/Gallery            | Existing views, RAW/video supported previews, independent panes, filters, metadata and keyboard interaction                    | Open        |
@@ -306,3 +306,50 @@ Phase 26 as complete.
   Existing theme, tabs and photo size were retained. No file operations.
 - Rust Clippy with warnings denied passed. Local TCP bind still returns EPERM.
   Full cross-platform visual and accessibility qualification remains pending.
+
+## Top menu checkpoint, 2026-12-19
+
+- Application command menu and workspace navigation are distinct. The existing
+  workspace rail remains visible by default when the sidebar is closed; the
+  sidebar already provides equivalent navigation when open. The new versioned
+  local preference `explorer.top-menu.v1` adds Auto-hide and Hidden modes.
+- Auto-hide reveals a floating workspace disclosure on mouse hover; explicit
+  click and keyboard access are supported in both floating modes. Hidden never
+  reveals on hover. Outside click, Escape, focus leaving the disclosure and
+  window blur dismiss it. Clicking a workspace navigates and dismisses. Hover
+  alone does not move keyboard focus; ArrowDown focuses the first workspace.
+  The floating list is absolutely positioned rather than reserving layout space.
+- Settings > Workspace & layouts edits the preference and its scoped reset
+  restores Always visible. The application command menu offers a direct
+  Show/Hide top menu toggle and Open Settings. Tab/folder/preview commands are
+  filtered for the current workspace; native command registrations and
+  operating-system shortcuts remain unchanged. Generic main-area context
+  commands no longer intercept child control context menus.
+- Renderer tests: 26 files, 89 tests passed. TypeScript, ESLint, Rust formatting,
+  Clippy, IPC contracts, Cargo boundaries and production renderer build passed.
+  Added Chromium/WebKit regression spec for hidden/auto modes, no resize,
+  narrow viewport and keyboard focus. Both cases are discoverable; execution
+  remains blocked by the localhost listener returning EPERM.
+- No Rust code or filesystem operation was changed. Existing decoder/watcher
+  failures, CLI smoke timeouts, Windows and full accessibility/performance
+  qualification remain open. No new performance benchmark was claimed.
+
+- Initial macOS ARM64 release build and strict ad-hoc signature verification
+  passed. Native Settings exposed all three choices, Auto-hide opened on
+  explicit click, Escape dismissed it, Hidden opened on click, and the
+  Settings application menu omitted the preview/tab commands and restored
+  Always visible. Reviewed the actual floating-menu screenshot. The Settings
+  row inherited icon-only footer styling; corrected that style and made
+  explicit activation focus its trigger, so outside focus is handled by the
+  same dismissal path. Native hover-only and precise geometry assertions
+  remain browser-test coverage, not qualified native metrics.
+- Final corrected release rebuilt successfully and strict signature verification
+  passed. In native light/compact/solid Settings, Application menu > Hide top
+  menu opened the collapsed workspace trigger; clicking revealed the now fully
+  labeled Settings row. Visually verified the floating overlay and button
+  alignment, then moved focus outside to dismiss it. Show top menu restored
+  Always visible. Relaunch from Settings exposed the existing shell startup
+  behavior (Explorer starts with the last shell panel dimensions); restored
+  the original Explorer sidebar/inspector widths and visibility, then returned
+  to the original Storage Overview, one original tab and idle status.
+  No file operations or scans were initiated by validation.

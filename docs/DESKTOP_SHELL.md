@@ -87,3 +87,15 @@ share persisted keys with their owning workspaces. Layout changes apply to the
 current shell and saved Explorer/Gallery preferences. Protected-file policy is
 not configurable. The development-only Settings specimen is not the production
 route. See [Phase 26 validation](PHASE26_VALIDATION.md).
+
+## Phase 26 top menu refinement
+
+With the sidebar closed, the workspace rail is visible by default. In Settings >
+Workspace & layouts, choose Always visible, Auto-hide or Hidden. Auto-hide opens
+on hover or click; Hidden requires clicking or keyboard activation of the grid
+button next to Application menu. Both floating modes overlay the file canvas
+and dismiss on Escape or outside interaction. ArrowDown focuses the first
+workspace. With the sidebar open, use its existing workspace links. The
+Application menu provides a Show/Hide shortcut and Open Settings; its commands
+are filtered to the current workspace. Native OS menus and accelerators are
+unchanged. See [Phase 26 validation](PHASE26_VALIDATION.md).
