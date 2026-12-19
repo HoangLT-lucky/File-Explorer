@@ -64,3 +64,16 @@ See [Phase 06 validation](PHASE06_VALIDATION.md). The native smoke test performs
 Rust background job, 120 animation frames and eight React tab-click interactions, then saves
 and restores tabs through SQLite. The acceptance threshold is a maximum frame interval below
 250 ms, at least one active native job, all eight interactions and a successful restore.
+
+## Phase 26 shell refinement
+
+The current shell has up to 256 tabs, two independently navigable panes per
+tab, native file previews and actual file search (see later phase validation
+documents; the initial Phase 06 description above is historical). Each tab
+can persist an optional split ratio and active-pane index. Resize the divider
+by dragging, using the arrow keys, Home/End, or double-clicking to reset. Below
+645 logical pixels of available browser width, panes stack without changing
+the stored orientation. Automatic workspace transitions preserve tab state;
+explicit layouts can restore a saved session. Storage scan scope follows the
+resolved native location of the active pane. Settings and Activity do not
+display the file-location toolbar or tab strip. See [Phase 26 validation](PHASE26_VALIDATION.md).

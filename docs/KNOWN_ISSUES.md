@@ -1,6 +1,6 @@
 # Architectural risks, limitations and decision gates
 
-> [Phase 26](PHASE26_VALIDATION.md) · Window material controls are renderer-level, not runtime native OS effect switching. The full visual matrix, keyboard and screen-reader qualification, native Windows, performance measurements and command-line smoke remain open.
+> [Phase 26](PHASE26_VALIDATION.md) · Window material controls are renderer-level, not runtime native OS effect switching. The full visual matrix, keyboard and screen-reader qualification, native Windows, performance measurements and command-line smoke remain open. The shell checkpoint passed native fixture navigation and resizing, but isolated image-helper tests failed under the command sandbox; full Rust acceptance is open.
 
 > [Phase 25 severity list](PHASE25_VALIDATION.md) · Production signing, updates, platform verification, third-party review and end-to-end file safety checks remain open. See also [candidate limitations](release/RELEASE_NOTES.md).
 

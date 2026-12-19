@@ -13,6 +13,8 @@ export type TabState = {
   secondQuery?: string;
   panes: [PaneState, PaneState];
   split: 'none' | 'horizontal' | 'vertical';
+  splitRatio?: number;
+  activePane?: 0 | 1;
   synchronized: boolean;
 };
 export type Session = { version: 1; tabs: TabState[]; closed: TabState[] };
@@ -60,6 +62,9 @@ export function validSession(s: Session): boolean {
         (t.secondQuery !== undefined &&
           (typeof t.secondQuery !== 'string' || t.secondQuery.length > 1024)) ||
         !['none', 'horizontal', 'vertical'].includes(t.split) ||
+        (t.splitRatio !== undefined &&
+          (!Number.isInteger(t.splitRatio) || t.splitRatio < 25 || t.splitRatio > 75)) ||
+        (t.activePane !== undefined && t.activePane !== 0 && t.activePane !== 1) ||
         typeof t.synchronized !== 'boolean' ||
         !Array.isArray(t.panes) ||
         t.panes.length !== 2

@@ -2,7 +2,7 @@
 
 ## Phase 26 foundation · in progress
 
-Settings adds four window material preferences, an independent Reduce transparency option and shared material/layer tokens. Existing glass and solid preferences remain compatible. Glass effects are constrained to chrome, with an opaque file canvas and an accessible solid fallback. See [validation and open gates](PHASE26_VALIDATION.md).
+Resizable per-tab split panes preserve focus, independent locations and layout across workspace switches. Settings and Activity remove file navigation chrome; current-folder storage analysis uses the active pane native path. Settings adds four window material preferences, an independent Reduce transparency option and shared material/layer tokens. Existing glass and solid preferences remain compatible. Glass effects are constrained to chrome, with an opaque file canvas and an accessible solid fallback. See [validation and open gates](PHASE26_VALIDATION.md).
 
 ## 0.3.0 qualification · 2026-12-19
 

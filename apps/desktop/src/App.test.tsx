@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { App } from './App';
 import * as gateway from './gateway';
 import { defaultWorkspace, ShellController } from './shell/controller';
+import { tab } from './shell/session';
 vi.mock('./gateway', () => ({
   releaseDirectory: vi.fn().mockResolvedValue(undefined),
   storageHistory: vi.fn().mockResolvedValue({ scans: [] }),
@@ -192,4 +193,48 @@ it('persists material preference separately from reduced transparency', async ()
   expect(screen.getByLabelText('Reduce transparency')).toBeChecked();
   localStorage.removeItem('explorer.material.v1');
   localStorage.removeItem('explorer.reduce-transparency.v1');
+});
+
+it('keeps a split layout while visiting settings and restores the independent tab context', async () => {
+  render(<App />);
+  await screen.findByText('Desktop connected', { exact: false });
+  fireEvent.click(screen.getByRole('button', { name: 'Dual pane' }));
+  const handle = screen.getByRole('separator', { name: 'Resize split panes' });
+  fireEvent.keyDown(handle, { key: 'ArrowRight' });
+  expect(handle).toHaveAttribute('aria-valuenow', '55');
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  expect(screen.queryByRole('tablist', { name: 'Locations' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('navigation', { name: 'Navigation toolbar' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Toggle preview' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Explorer' }));
+  expect(screen.getByRole('separator', { name: 'Resize split panes' })).toHaveAttribute(
+    'aria-valuenow',
+    '55',
+  );
+});
+
+it('uses the active tab native pane path for a storage scan, not a stale preview root', async () => {
+  const first = tab('Primary');
+  first.split = 'vertical';
+  first.activePane = 1;
+  first.panes[0].history[0] = { label: 'Primary', path: { Unix: [47, 97] } };
+  first.panes[1].history[0] = { label: 'Secondary', path: { Unix: [47, 98] } };
+  const other = tab('Other');
+  other.panes[0].history[0] = { label: 'Other', path: { Unix: [47, 99] } };
+  vi.mocked(gateway.restoreShell).mockResolvedValueOnce({
+    ...defaultWorkspace(),
+    tabs: ['Primary', 'Other'],
+    sessionData: JSON.stringify({ version: 1, tabs: [first, other], closed: [] }),
+  });
+  render(<App />);
+  await screen.findByText('Desktop connected', { exact: false });
+  fireEvent.click(screen.getByRole('button', { name: 'Analyze folder' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Analyze current folder' }));
+  expect(gateway.storageUsage).toHaveBeenCalledWith({ Unix: [47, 98] }, expect.anything());
+  fireEvent.click(screen.getByRole('tab', { name: 'Other' }));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Analyze current folder' })).toBeEnabled(),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Analyze current folder' }));
+  expect(gateway.storageUsage).toHaveBeenCalledWith({ Unix: [47, 99] }, expect.anything());
 });

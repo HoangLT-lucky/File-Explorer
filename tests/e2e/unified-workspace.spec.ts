@@ -1730,3 +1730,32 @@ test('long breadcrumb folder artwork preserves full ancestors and visible segmen
       .toBe(true);
   }
 });
+
+test('split geometry and focus survive a workspace and tab switch', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole('button', { name: 'Dual pane', exact: true }).click();
+  const handle = page.getByRole('separator', { name: 'Resize split panes' });
+  await handle.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(handle).toHaveAttribute('aria-valuenow', '55');
+  await page.locator('.native-directory').nth(1).getByRole('grid', { name: 'Files' }).focus();
+  await expect(page.locator('.native-directory').nth(1)).toHaveAttribute('data-active', 'true');
+  await page.getByRole('button', { name: 'New tab' }).click();
+  await expect(handle).toHaveCount(0);
+  await page.getByRole('tab').first().click();
+  await expect(handle).toHaveAttribute('aria-valuenow', '55');
+  await expect(page.locator('.native-directory').nth(1)).toHaveAttribute('data-active', 'true');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(page.getByRole('tablist', { name: 'Locations' })).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Navigation toolbar' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Explorer', exact: true }).click();
+  await expect(handle).toHaveAttribute('aria-valuenow', '55');
+  await page.setViewportSize({ width: 640, height: 480 });
+  await expect(handle).toHaveAttribute('aria-orientation', 'horizontal');
+  await handle.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(handle).toHaveAttribute('aria-valuenow', '60');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(handle).toHaveAttribute('aria-orientation', 'vertical');
+  await expect(handle).toHaveAttribute('aria-valuenow', '60');
+});

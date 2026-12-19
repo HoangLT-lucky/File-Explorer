@@ -145,7 +145,7 @@ export function NativeDirectory({
   onSelectionCount?: (count: number) => void;
   onInspect: (target: PreviewTarget | undefined, quick?: boolean) => void;
   onQueue: (entry: NativeEntry) => void;
-  onRoot: (path: BrowsePage['path']) => void;
+  onRoot?: (path: BrowsePage['path']) => void;
   initialPath?: BrowsePage['path'] | undefined;
 }) {
   const [history, setHistory] = useState<Location[]>(
@@ -478,7 +478,7 @@ export function NativeDirectory({
     };
   }, [entry, index, page, signal, cache, client, options]);
   useEffect(() => {
-    if (paneActive && page && !busy && !error) onRoot(page.path);
+    if (paneActive && page && !busy && !error) onRoot?.(page.path);
   }, [paneActive, page, busy, error, onRoot]);
   useEffect(() => {
     if (paneActive) onInspect(photography ? undefined : preview);

@@ -66,7 +66,7 @@ describe('Phase 09 sessions', () => {
     await c.start();
     vi.useFakeTimers();
     c.navigate('/recovered');
-    c.patchTab({ split: 'vertical', query: 'png' });
+    c.patchTab({ split: 'vertical', query: 'png', splitRatio: 65, activePane: 1 });
     c.updatePane(c.active.id, 1, {
       history: [{ label: '/other', path: { Unix: [47, 255] } }],
       cursor: 0,
@@ -81,6 +81,8 @@ describe('Phase 09 sessions', () => {
     expect(restored.active.panes[1].history[0]?.path).toEqual({ Unix: [47, 255] });
     expect(restored.active.panes[1].scroll).toBe(900);
     expect(restored.state.query).toBe('png');
+    expect(restored.active.splitRatio).toBe(65);
+    expect(restored.active.activePane).toBe(1);
     restored.travel(-1);
     expect(restored.state.workspace.tabs[0]).toBe('Home');
     restored.dispose();
@@ -124,6 +126,26 @@ describe('Phase 09 sessions', () => {
     expect(json.length).toBeLessThan(150_000);
     expect(restoreSession(json, c.state.workspace.tabs).tabs).toHaveLength(256);
     expect(performance.now() - start).toBeLessThan(2000);
+    c.dispose();
+  });
+  it('keeps pane focus and split size independent across tabs and accepts legacy sessions', () => {
+    const c = new ShellController();
+    c.patchTab({ split: 'vertical', activePane: 1, splitRatio: 65 });
+    const original = c.active.id;
+    c.newTab();
+    expect(c.active.splitRatio).toBeUndefined();
+    c.patchTab({ split: 'horizontal', activePane: 0, splitRatio: 30 });
+    c.workspace({ activeTab: 0 });
+    expect(c.active.id).toBe(original);
+    expect(c.active.activePane).toBe(1);
+    expect(c.active.splitRatio).toBe(65);
+    c.workspace({ activeTab: 1 });
+    expect(c.active.splitRatio).toBe(30);
+    const a = tab();
+    const raw = { version: 1, tabs: [a], closed: [] };
+    expect(restoreSession(JSON.stringify(raw), ['Home']).tabs[0]?.id).toBe(a.id);
+    a.splitRatio = 100;
+    expect(restoreSession(JSON.stringify(raw), ['Home']).tabs[0]?.id).not.toBe(a.id);
     c.dispose();
   });
   it('rejects malformed history, paths and duplicate identities', () => {

@@ -22,7 +22,6 @@ import { useStoredState } from './hooks/useStoredState';
 import { parseBrowse } from '@explorer/contracts';
 import { type NativeEntry, type DirectoryHandle } from './workspaces/NativeDirectory';
 
-import type { BrowsePage } from '@explorer/contracts';
 import './workspaces/workspace.css';
 import './workspaces/native.css';
 
@@ -40,6 +39,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { shellEvents } from './gateway';
 import { ShellController } from './shell/controller';
 import { PanelHandle } from './shell/PanelHandle';
+import { SplitPanes } from './shell/SplitPanes';
 import { CommandMenu } from './shell/CommandMenu';
 import { ErrorBoundary } from './ErrorBoundary';
 
@@ -98,16 +98,19 @@ export function App() {
       typeof v.avatar === 'string' &&
       ['nova', 'milo', 'iris', 'alex', 'sage', 'lee', 'initials'].includes(v.avatar),
   );
-  const [secondary, setSecondary] = useState<string>();
   const secondQuery = active.secondQuery ?? '';
   const setSecondQuery = (value: string) => controller.patchTab({ secondQuery: value });
   const [selectedCount, setSelectedCount] = useState(0);
   const browser = ['Explorer', 'Gallery'].includes(workspace);
-  const second = browser && active.split !== 'none' && secondary === active.id;
+  const locationTabs = !['Settings', 'Activity'].includes(workspace);
+  const dual = active.split !== 'none';
+  const sourceIndex = dual && active.activePane === 1 ? 1 : 0;
+  const second = browser && sourceIndex === 1;
+  const activatePane = (index: 0 | 1) => {
+    if (controller.active.activePane !== index) controller.patchTab({ activePane: index });
+  };
   const currentPane = second ? secondDirectoryRef : directoryRef;
-  // Preserve the source pane when opening Search, Storage or Duplicates.
-  const [origin, setOrigin] = useState<string>();
-  const sourceIndex = origin === active.id ? 1 : 0;
+  // Each tab retains its active source pane when opening a tool or switching tabs.
   const source = active.panes[sourceIndex];
   const [marks, setMarks] = useStoredState<Record<string, string>>(
     'explorer.marks.v1',
@@ -128,33 +131,32 @@ export function App() {
     split: active.split,
     synchronized: active.synchronized,
   };
-  const applyLayout = (layout: WorkspaceLayout) => {
-    if (layout.session) controller.restoreLayout(layout.session, layout.activeTab ?? 0);
+  const applyLayout = (layout: WorkspaceLayout, panelsOnly = false) => {
+    if (!panelsOnly && layout.session)
+      controller.restoreLayout(layout.session, layout.activeTab ?? 0);
     controller.workspace({
       sidebarWidth: layout.sidebarWidth,
       previewWidth: layout.previewWidth,
       sidebarOpen: layout.sidebarOpen,
       previewOpen: layout.previewOpen,
     });
-    controller.patchTab({
-      split: layout.split ?? (layout.dual ? 'vertical' : 'none'),
-      synchronized: layout.synchronized ?? false,
-    });
+    if (!panelsOnly) {
+      const split = layout.split ?? (layout.dual ? 'vertical' : 'none');
+      controller.patchTab({
+        split,
+        synchronized: layout.synchronized ?? false,
+        ...(split === 'none' ? { activePane: 0 as const } : {}),
+      });
+    }
     setContentMaximized(false);
   };
   const setWorkspace = (next: string) => {
     panels.close();
     if (next === workspace) return;
-    if (browser) setOrigin(second ? active.id : undefined);
-    setLayouts((old) => ({
-      ...old,
-      [workspace]: {
-        ...currentLayout,
-        dual,
-      },
-    }));
-    if (layouts[next]) applyLayout(layouts[next]);
-    else setDual(false);
+    if (workspace === 'Photography') activatePane(0);
+    // Automatic workspace changes restore only panel chrome, not tab state.
+    setLayouts((old) => ({ ...old, [workspace]: currentLayout }));
+    if (layouts[next]) applyLayout(layouts[next], true);
     setContentMaximized(false);
     changeWorkspace(next);
   };
@@ -167,7 +169,6 @@ export function App() {
     },
     [setQuick, setSelected],
   );
-  const [root, setRoot] = useState<BrowsePage['path']>();
   const [queue, setQueue] = useStoredState<NativeEntry[]>(
     'explorer.review.v3',
     [],
@@ -192,10 +193,10 @@ export function App() {
       }
     },
   );
-  const dual = active.split !== 'none';
-  const setDual = (value: boolean) => controller.patchTab({ split: value ? 'vertical' : 'none' });
+  const setDual = (value: boolean) =>
+    controller.patchTab({ split: value ? 'vertical' : 'none', activePane: 0 });
   const synchronize = (index: 0 | 1, next: import('./features/explorer-model').Location) => {
-    if (!active.synchronized || syncing.current) return;
+    if (!dual || !browser || !active.synchronized || syncing.current) return;
     syncing.current = true;
     (index === 0 ? secondDirectoryRef : directoryRef).current?.navigate(next);
     syncing.current = false;
@@ -445,32 +446,36 @@ export function App() {
             >
               <Icon name="menu" />
             </button>
-            <DesktopTabs
-              windowTargets={state.windowTargets}
-              onDiscoverWindows={() => controller.discoverWindows()}
-              onMoveTarget={(target, i) => {
-                void controller.moveToWindow(target, i);
-              }}
-              tabs={w.tabs}
-              sessions={state.session.tabs}
-              marks={marks}
-              active={w.activeTab}
-              onSelect={(activeTab) => {
-                controller.workspace({ activeTab });
-              }}
-              onDuplicate={(i) => controller.duplicateTab(i)}
-              onCloseOthers={(i) => controller.closeOthers(i)}
-              onReopen={() => controller.reopenTab()}
-              onMoveWindow={(i) => {
-                controller.workspace({ activeTab: i });
-                void controller.newWindow(true);
-              }}
-              onNew={() => controller.newTab()}
-              onClose={(index) => {
-                controller.closeTab(index);
-              }}
-              onReorder={(from, to) => controller.reorderTab(from, to)}
-            />
+            {locationTabs ? (
+              <DesktopTabs
+                windowTargets={state.windowTargets}
+                onDiscoverWindows={() => controller.discoverWindows()}
+                onMoveTarget={(target, i) => {
+                  void controller.moveToWindow(target, i);
+                }}
+                tabs={w.tabs}
+                sessions={state.session.tabs}
+                marks={marks}
+                active={w.activeTab}
+                onSelect={(activeTab) => {
+                  controller.workspace({ activeTab });
+                }}
+                onDuplicate={(i) => controller.duplicateTab(i)}
+                onCloseOthers={(i) => controller.closeOthers(i)}
+                onReopen={() => controller.reopenTab()}
+                onMoveWindow={(i) => {
+                  controller.workspace({ activeTab: i });
+                  void controller.newWindow(true);
+                }}
+                onNew={() => controller.newTab()}
+                onClose={(index) => {
+                  controller.closeTab(index);
+                }}
+                onReorder={(from, to) => controller.reorderTab(from, to)}
+              />
+            ) : (
+              <div className="shell-workspace-title">{workspace}</div>
+            )}
             {browser && (
               <div className="native-workspace-tools">
                 <button
@@ -478,7 +483,6 @@ export function App() {
                   aria-label="Dual pane"
                   aria-pressed={dual}
                   onClick={() => {
-                    setSecondary(undefined);
                     setDual(!dual);
                   }}
                 >
@@ -533,17 +537,19 @@ export function App() {
             >
               <Icon name="sidebar" />
             </button>
-            <button
-              aria-label="Toggle preview"
-              title="Toggle preview (⌘/Ctrl+Shift+P)"
-              aria-keyshortcuts="Meta+Shift+P Control+Shift+P"
-              aria-pressed={panels.preview}
-              onClick={() => {
-                controller.commands.execute('preview');
-              }}
-            >
-              <Icon name="inspect" />
-            </button>
+            {browser && (
+              <button
+                aria-label="Toggle preview"
+                title="Toggle preview (⌘/Ctrl+Shift+P)"
+                aria-keyshortcuts="Meta+Shift+P Control+Shift+P"
+                aria-pressed={panels.preview}
+                onClick={() => {
+                  controller.commands.execute('preview');
+                }}
+              >
+                <Icon name="inspect" />
+              </button>
+            )}
             <button
               className="content-maximize"
               title={contentMaximized ? 'Restore panels' : 'Maximize content'}
@@ -559,57 +565,64 @@ export function App() {
               workspace={workspace}
             />
           </header>
-          {(!browser || state.phase !== 'ready') && (
-            <nav className="toolbar" aria-label="Navigation toolbar">
-              <div className="navigation-cluster" role="group" aria-label="Folder navigation">
-                <button
-                  aria-label="Back"
-                  onClick={() => directoryRef.current?.travel(-1) || controller.travel(-1)}
+          {workspace === 'Search' ? (
+            <div className="toolbar search-context-toolbar">
+              {searchField(sourceIndex === 1, true, source.history[source.cursor]!.label)}
+            </div>
+          ) : (
+            (!browser || state.phase !== 'ready') &&
+            !['Settings', 'Activity', 'Storage', 'Duplicates'].includes(workspace) && (
+              <nav className="toolbar" aria-label="Navigation toolbar">
+                <div className="navigation-cluster" role="group" aria-label="Folder navigation">
+                  <button
+                    aria-label="Back"
+                    onClick={() => directoryRef.current?.travel(-1) || controller.travel(-1)}
+                  >
+                    <Icon name="back" />
+                  </button>
+                  <button
+                    aria-label="Forward"
+                    onClick={() => directoryRef.current?.travel(1) || controller.travel(1)}
+                  >
+                    <Icon name="forward" />
+                  </button>
+                  <button
+                    aria-label="Home"
+                    onClick={() =>
+                      directoryRef.current
+                        ? directoryRef.current.navigate({ label: 'Home', path: null })
+                        : controller.navigate('Home')
+                    }
+                  >
+                    <Icon name="home" />
+                  </button>
+                </div>
+                <form
+                  className="address"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const data = new FormData(e.currentTarget);
+                    if (workspace !== 'Photography') setWorkspace('Explorer');
+                    if (directoryRef.current)
+                      directoryRef.current.navigate({
+                        label: String(data.get('location')),
+                        path: null,
+                      });
+                    else controller.navigate(String(data.get('location')));
+                  }}
                 >
-                  <Icon name="back" />
-                </button>
-                <button
-                  aria-label="Forward"
-                  onClick={() => directoryRef.current?.travel(1) || controller.travel(1)}
-                >
-                  <Icon name="forward" />
-                </button>
-                <button
-                  aria-label="Home"
-                  onClick={() =>
-                    directoryRef.current
-                      ? directoryRef.current.navigate({ label: 'Home', path: null })
-                      : controller.navigate('Home')
-                  }
-                >
-                  <Icon name="home" />
-                </button>
-              </div>
-              <form
-                className="address"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const data = new FormData(e.currentTarget);
-                  if (workspace !== 'Photography') setWorkspace('Explorer');
-                  if (directoryRef.current)
-                    directoryRef.current.navigate({
-                      label: String(data.get('location')),
-                      path: null,
-                    });
-                  else controller.navigate(String(data.get('location')));
-                }}
-              >
-                <input
-                  key={`${active.id}:${location}`}
-                  id="address"
-                  name="location"
-                  aria-label="Address bar"
-                  defaultValue={location}
-                  maxLength={32767}
-                />
-              </form>
-              {searchField(false, true, location)}
-            </nav>
+                  <input
+                    key={`${active.id}:${location}`}
+                    id="address"
+                    name="location"
+                    aria-label="Address bar"
+                    defaultValue={location}
+                    maxLength={32767}
+                  />
+                </form>
+                {searchField(false, true, location)}
+              </nav>
+            )
           )}
           {!state.online && (
             <div className="banner" role="status">
@@ -620,8 +633,9 @@ export function App() {
             {' '}
             <main
               id="content"
-              role="tabpanel"
-              aria-labelledby={`tab-${w.activeTab}`}
+              role={locationTabs ? 'tabpanel' : undefined}
+              aria-labelledby={locationTabs ? `tab-${w.activeTab}` : undefined}
+              aria-label={!locationTabs ? workspace : undefined}
               tabIndex={0}
               onContextMenu={(e) => {
                 e.preventDefault();
@@ -689,7 +703,7 @@ export function App() {
                     initialSection={storageSection}
                     location={source.history[source.cursor]!}
                     openDuplicates={() => setWorkspace('Duplicates')}
-                    root={root}
+                    root={source.history[source.cursor]!.path ?? undefined}
                     volumes={state.volumes?.labels ?? []}
                     volumeDetails={state.volumes?.volumes}
                     volumePhase={state.volumePhase}
@@ -832,60 +846,62 @@ export function App() {
                   </section>
                 ) : (
                   <>
-                    <div
-                      className="native-panes"
-                      style={{ flexDirection: active.split === 'horizontal' ? 'column' : 'row' }}
-                    >
-                      <SessionDirectory
-                        controller={controller}
-                        tabId={active.id}
-                        paneIndex={0}
-                        savedState={active.panes[0]}
-                        onNavigate={(next) => synchronize(0, next)}
-                        key={`${active.id}:${workspace}`}
-                        paneActive={!second}
-                        splitPane={dual}
-                        activate={() => setSecondary(undefined)}
-                        marks={marks}
-                        searchField={searchField(false, !second, location)}
-                        navigationRef={directoryRef}
-                        location={location}
-                        query={state.query}
-                        gallery={workspace === 'Gallery'}
-                        photography={workspace === 'Photography'}
-                        onSelectionCount={setSelectedCount}
-                        onInspect={inspect}
-                        onRoot={setRoot}
-                        onQueue={addToQueue}
-                      />
-                      {dual && workspace !== 'Photography' && (
+                    <SplitPanes
+                      split={browser ? active.split : 'none'}
+                      ratio={active.splitRatio ?? 50}
+                      resize={(splitRatio) => controller.patchTab({ splitRatio })}
+                      first={
                         <SessionDirectory
                           controller={controller}
                           tabId={active.id}
-                          paneIndex={1}
-                          savedState={active.panes[1]}
-                          paneActive={second}
-                          splitPane
-                          activate={() => setSecondary(active.id)}
+                          paneIndex={0}
+                          savedState={active.panes[0]}
+                          onNavigate={(next) => synchronize(0, next)}
+                          key={`${active.id}:${workspace}`}
+                          paneActive={!second}
+                          splitPane={browser && dual}
+                          activate={() => activatePane(0)}
                           marks={marks}
-                          searchField={searchField(
-                            true,
-                            second,
-                            active.panes[1].history[active.panes[1].cursor]?.label ?? 'folder',
-                          )}
-                          navigationRef={secondDirectoryRef}
-                          onNavigate={(next) => synchronize(1, next)}
-                          key={`second:${active.id}`}
+                          searchField={searchField(false, !second, location)}
+                          navigationRef={directoryRef}
                           location={location}
-                          query={secondQuery}
-                          gallery={false}
+                          query={state.query}
+                          gallery={workspace === 'Gallery'}
+                          photography={workspace === 'Photography'}
                           onSelectionCount={setSelectedCount}
                           onInspect={inspect}
-                          onRoot={setRoot}
                           onQueue={addToQueue}
                         />
-                      )}
-                    </div>
+                      }
+                      second={
+                        browser && dual ? (
+                          <SessionDirectory
+                            controller={controller}
+                            tabId={active.id}
+                            paneIndex={1}
+                            savedState={active.panes[1]}
+                            paneActive={second}
+                            splitPane
+                            activate={() => activatePane(1)}
+                            marks={marks}
+                            searchField={searchField(
+                              true,
+                              second,
+                              active.panes[1].history[active.panes[1].cursor]?.label ?? 'folder',
+                            )}
+                            navigationRef={secondDirectoryRef}
+                            onNavigate={(next) => synchronize(1, next)}
+                            key={`second:${active.id}`}
+                            location={location}
+                            query={secondQuery}
+                            gallery={false}
+                            onSelectionCount={setSelectedCount}
+                            onInspect={inspect}
+                            onQueue={addToQueue}
+                          />
+                        ) : undefined
+                      }
+                    />
                   </>
                 )}
               </ErrorBoundary>

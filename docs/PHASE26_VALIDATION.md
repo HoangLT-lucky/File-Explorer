@@ -108,6 +108,35 @@ rest of the appearance UI, with aligned rows and a fallback status message.
 The existing Tauri host window effect is unchanged. This is a renderer-level
 material treatment, not a recreation of Apple’s proprietary Liquid Glass.
 
+## 26.3 — Desktop shell (started, not accepted)
+
+The existing renderer and ShellController remain authoritative. Two optional
+session fields store each tab's first-pane percentage (25–75, defaults to 50)
+and focused pane (0/1, defaults to the first pane). No IPC schema or database
+migration is needed; invalid values are rejected by the existing session
+validator. Duplicate, reopen, move and named layout snapshots carry these fields
+with the tab; older snapshots remain valid.
+
+The shared SplitPanes component provides a pointer separator, focusable
+arrow-key adjustment in five-percentage-point steps, Home/End bounds and
+double-click reset. At a content width below 645 logical pixels the effective
+orientation stacks vertically without overwriting the chosen orientation.
+Short stacked windows scroll to preserve a minimum 200px pane height. The
+layout and separator accessibility orientation use the same width measurement.
+
+Automatic workspace switches restore only the saved sidebar/inspector
+arrangement; they no longer close, reconfigure or replace the active tab's
+split. Explicit named layouts retain their existing full-session semantics.
+Settings and Activity use a workspace title instead of file tabs and the
+folder toolbar; Storage and Duplicates retain location tabs but remove the
+irrelevant folder toolbar. Search keeps its query field and its own scope
+heading. The inspector toggle appears where the inspector is available.
+
+Storage's current-folder scan now receives the current pane's resolved native
+path in the tab session, rather than a shared last-inspected path. Unresolved
+paths disable that action. Existing Rust permission and operation checks,
+Trash behavior and system-file protections are unchanged.
+
 ## Sequential acceptance gates
 
 | Gate  | Scope                       | Minimum acceptance before moving on                                                                                            | State       |
@@ -115,7 +144,7 @@ material treatment, not a recreation of Apple’s proprietary Liquid Glass.
 | 26.0  | Native UI audit             | All workspace screenshots, control inventory, baseline limitations, before/after priorities                                    | In progress |
 | 26.1  | Unified design system       | Shared primitives + semantic tokens; visual and keyboard matrix; component gallery; no duplicate library                       | Started     |
 | 26.2  | Window materials            | Solid/frosted/liquid-inspired/system; OS fallback, contrast, reduced transparency/motion, opaque file canvas                   | Started     |
-| 26.3  | Shell                       | Single reusable shell, independent panes/tabs, resize, layouts, focus and persistence                                          | Open        |
+| 26.3  | Shell                       | Single reusable shell, independent panes/tabs, resize, layouts, focus and persistence                                          | Started     |
 | 26.4  | Settings                    | Dedicated searchable desktop settings, real persisted controls, schema migrations, reset semantics                             | Open        |
 | 26.5  | Top menu                    | Always visible/auto-hide/hidden; outside/Escape; persistent toggle; no layout shift or native menu conflict                    | Open        |
 | 26.6  | Disk selection              | Existing volume inventory, stable IDs, independent scopes, disconnect cancellation and stale result labeling                   | Open        |
@@ -194,3 +223,49 @@ view, dialog and context menu, test:
 Next: finish 26.0 inventory and captures and 26.1–26.2 visual acceptance, then
 progress through the remaining sequential gates. Do not treat the entire
 Phase 26 as complete.
+
+## Shell checkpoint, 2026-12-19
+
+- Rechecked local listener after the user granted app permission. The command
+  sandbox still returns EPERM for a TCP listener on 127.0.0.1, independent of
+  native app accessibility permission. Playwright remains blocked.
+- Added component/session coverage for both separator axes, bounded keyboard
+  resizing, reset, legacy session compatibility, per-tab independence, restored
+  checkpoint state, workspace switching and current-folder storage targeting.
+- Added browser regression specification for tab/workspace changes and narrow
+  effective orientation. It has not been executed in this environment.
+- Phase 26.0–26.2 visual acceptance is still open; this incremental shell work
+  does not migrate or redesign every workspace. Full native Windows and
+  narrow-window, pointer, screen-reader and performance matrices remain open.
+
+- Full renderer suite: 24 files and 78 tests passed. TypeScript, ESLint, Rust
+  formatting, Clippy with warnings denied, generated contracts and Cargo
+  boundaries passed. Production renderer and offline macOS ARM64 release
+  compilation passed; the separate preview bundle was ad-hoc signed and
+  signature verification passed.
+- Native macOS UI: created one temporary tab and navigated to distinct
+  disposable Left and Right folders; saw alpha.txt and beta.txt in their
+  respective panes. Keyboard divider changed 50→55%; Settings hid the file
+  tabs/toolbar, and Explorer restored 55% and secondary focus. Explicit top
+  and bottom orientation retained the paths and Down changed 55→60%.
+  Switching to the original tab showed single-pane mode; returning restored
+  stacked mode, 60%, secondary focus and both paths. Reviewed the side-by-side
+  screenshot. Closed only the test tab; original tab and theme were preserved.
+- Automated native smoke retry timed out after 30 seconds (LaunchServices -50,
+  invalid connections); the actual macOS interactive preview connected.
+- Full Rust tests failed in the two isolated image-helper unit tests
+  `decoded_bitmaps_match_at_different_resolutions_but_not_reversed_gradients`
+  and `camera_and_tags_from_isolated_helper`. The Phase 24 validation recorded
+  decoder failures under an outer sandbox; the present failures are consistent
+  with that limitation, but no native rerun of the isolated test harness was
+  qualified here. The partial rerun excluding these two tests then failed
+  `viewer_reports_dimensions_and_histogram_and_clips_edges_without_writes`
+  and `raw_containers_extract_only_bounded_embedded_jpegs` in image_worker.
+  No helper security restrictions were weakened. The complete Rust suite is
+  not considered passed.
+- Separate core-workspace Rust run (excluding the desktop crate) passed
+  preceding application, domain, infrastructure and platform unit/fixture
+  suites, then failed `search_watcher_observes_nested_writes` ("no recursive
+  search notification"). Isolated rerun failed again. This is an open native
+  watcher defect/qualification issue; its cause is not established. No Rust
+  source was changed and no security settings were relaxed.
