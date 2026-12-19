@@ -1,14 +1,11 @@
 import { deferred } from './deferred';
 import { folderOptions } from './shell/folder-marks';
-import { ProfileSettings, type Profile } from './shell/LocalProfile';
+import type { Profile } from './shell/LocalProfile';
+import { DesktopSettings } from './settings/DesktopSettings';
+import './settings/settings.css';
 import { WorkspaceLinks } from './shell/WorkspaceLinks';
 import { usePanelVisibility } from './shell/usePanelVisibility';
-import {
-  isWindowMaterial,
-  materialOptions,
-  materialPlatform,
-  useWindowMaterial,
-} from './shell/material';
+import { materialPlatform, useWindowMaterial } from './shell/material';
 import './shell/flat.css';
 import './shell/glass.css';
 
@@ -27,14 +24,7 @@ import './workspaces/native.css';
 
 import { NavigationSidebar } from './shell/NavigationSidebar';
 import { DesktopTabs } from './shell/DesktopTabs';
-import {
-  AppearanceControls,
-  SearchField,
-  Notification,
-  Icon,
-  Select,
-  Checkbox,
-} from '@explorer/ui';
+import { AppearanceControls, SearchField, Notification, Icon } from '@explorer/ui';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { shellEvents } from './gateway';
 import { ShellController } from './shell/controller';
@@ -733,84 +723,42 @@ export function App() {
                     }}
                   />
                 ) : workspace === 'Settings' ? (
-                  <div className="settings-workspace">
-                    <div className="workspace-heading">
-                      <div className="eyebrow">Preferences</div>
-                      <h1>Your workspace</h1>
-                      <p>Appearance preferences are saved on this device.</p>
-                    </div>
-                    <ProfileSettings profile={profile} change={setProfile} />
-                    <section>
-                      <h2>Appearance</h2>
-                      <div className="settings-material-controls">
-                        <AppearanceControls />
-                        <Select
-                          label="Window style"
-                          value={material.preference}
-                          onChange={(e) => {
-                            if (isWindowMaterial(e.target.value))
-                              material.setPreference(e.target.value);
-                          }}
-                        >
-                          {materialOptions.map((option) => (
-                            <option key={option.value} value={option.value}>
-                              {option.label}
-                            </option>
-                          ))}
-                        </Select>
-                        <Checkbox
-                          label="Reduce transparency"
-                          checked={material.reduce}
-                          onChange={(e) => material.setReduce(e.target.checked)}
-                        />
-                      </div>
-                      {material.preference !== 'solid' &&
-                        (material.reduce || material.systemReduce || !material.supported) && (
-                          <p role="status">
-                            Solid surfaces are active{' '}
-                            {material.reduce
-                              ? 'because Reduce transparency is enabled.'
-                              : material.systemReduce
-                                ? 'because of system accessibility settings.'
-                                : 'because this renderer does not support the required effects.'}
-                          </p>
-                        )}
-                    </section>
-                    <section>
-                      <h2>Panels</h2>
-                      <button
-                        onClick={() => {
-                          setContentMaximized(false);
-                          controller.workspace({ sidebarOpen: !w.sidebarOpen });
-                        }}
-                      >
-                        Toggle sidebar
-                      </button>
-                      <button
-                        onClick={() => {
-                          setContentMaximized(false);
-                          controller.workspace({ previewOpen: !w.previewOpen });
-                        }}
-                      >
-                        Toggle inspector
-                      </button>
-                      <button onClick={() => applyLayout(layoutPresets['General browsing']!)}>
-                        Restore default layout
-                      </button>
-                    </section>
-                    {import.meta.env.DEV && (
-                      <section>
-                        <h2>Developer tools</h2>
-                        <button onClick={() => setPreviewDesign(true)}>
-                          Open synthetic design preview
-                        </button>
-                        <button onClick={() => setDiagnostic(!diagnostic)}>
-                          Rendering diagnostic
-                        </button>
-                        {diagnostic && <VirtualizationCheck />}
-                      </section>
-                    )}
-                  </div>
+                  <DesktopSettings
+                    profile={profile}
+                    changeProfile={setProfile}
+                    material={material}
+                    layout={layouts.Explorer ?? currentLayout}
+                    updatePanels={(patch) => {
+                      setContentMaximized(false);
+                      controller.workspace(patch);
+                      setLayouts((old) => ({
+                        ...old,
+                        Explorer: { ...(old.Explorer ?? currentLayout), ...patch },
+                        Gallery: { ...(old.Gallery ?? currentLayout), ...patch },
+                      }));
+                    }}
+                    restoreLayout={() => {
+                      const preset = layoutPresets['General browsing']!;
+                      applyLayout(preset);
+                      setLayouts((old) => ({ ...old, Explorer: preset, Gallery: preset }));
+                    }}
+                    commands={controller.commands.list()}
+                    platform={platform}
+                    openActivity={() => setWorkspace('Activity')}
+                    developerTools={
+                      import.meta.env.DEV ? (
+                        <>
+                          <button onClick={() => setPreviewDesign(true)}>
+                            Open synthetic design preview
+                          </button>
+                          <button onClick={() => setDiagnostic(!diagnostic)}>
+                            Rendering diagnostic
+                          </button>
+                          {diagnostic && <VirtualizationCheck />}
+                        </>
+                      ) : undefined
+                    }
+                  />
                 ) : workspace === 'Activity' ? (
                   <section className="activity-workspace">
                     <div className="workspace-heading">

@@ -32,29 +32,39 @@ export const defaults: FolderPreferences = {
   foldersFirst: true,
   group: '',
 };
+export const folderDefaultsKey = 'explorer.folder-defaults.v1';
+export function validFolderPreferences(value: unknown): value is FolderPreferences {
+  if (!value || typeof value !== 'object') return false;
+  const p = value as FolderPreferences;
+  return (
+    ['list', 'details', 'grid', 'compact', 'columns', 'gallery'].includes(p.view) &&
+    Array.isArray(p.columns) &&
+    p.columns.length <= 20 &&
+    p.columns.every((c) => typeof c === 'string' && Object.hasOwn(columnLabels, c)) &&
+    p.columns.includes('name') &&
+    ['name', 'kind', 'size', 'created', 'modified', 'extension', 'permissions'].includes(p.sort) &&
+    ['', 'kind', 'extension'].includes(p.group) &&
+    ['descending', 'hidden', 'extensions', 'foldersFirst'].every(
+      (k) => typeof p[k as keyof FolderPreferences] === 'boolean',
+    )
+  );
+}
+export function readFolderDefaults(): FolderPreferences {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(folderDefaultsKey) ?? 'null');
+    if (validFolderPreferences(saved)) return saved;
+  } catch {
+    /* Invalid or unavailable settings use the application defaults. */
+  }
+  return defaults;
+}
 export function readPreferences(
   key: string,
-  fallback: FolderPreferences = defaults,
+  fallback: FolderPreferences = readFolderDefaults(),
 ): FolderPreferences {
   try {
-    const p = JSON.parse(
-      localStorage.getItem(`explorer:folder:${key}`) ?? 'null',
-    ) as FolderPreferences | null;
-    if (
-      p &&
-      ['list', 'details', 'grid', 'compact', 'columns', 'gallery'].includes(p.view) &&
-      Array.isArray(p.columns) &&
-      p.columns.every((c) => c in columnLabels) &&
-      p.columns.includes('name') &&
-      ['name', 'kind', 'size', 'created', 'modified', 'extension', 'permissions'].includes(
-        p.sort,
-      ) &&
-      ['', 'kind', 'extension'].includes(p.group) &&
-      ['descending', 'hidden', 'extensions', 'foldersFirst'].every(
-        (k) => typeof p[k as keyof FolderPreferences] === 'boolean',
-      )
-    )
-      return p;
+    const p: unknown = JSON.parse(localStorage.getItem(`explorer:folder:${key}`) ?? 'null');
+    if (validFolderPreferences(p)) return p;
   } catch {
     /* corrupt or unavailable storage */
   }

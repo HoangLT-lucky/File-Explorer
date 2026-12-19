@@ -6,6 +6,7 @@ import { StorageFiles } from './StorageFiles';
 import { StorageHistory } from './StorageHistory';
 import { StorageTreemap } from './StorageTreemap';
 import { useEffect, useState } from 'react';
+import { useScanPreferences } from '../settings/scan-preferences';
 import { Button, Icon } from '@explorer/ui';
 import type { BrowsePage, UsageView, ShellVolumes } from '@explorer/contracts';
 import { storageUsage, controlTask } from '../gateway';
@@ -68,47 +69,13 @@ export function NativeStorage({
     updateFocus(id);
     setLegendOffset(0);
   };
-  const [conservative, setConservative] = useState(() => {
-    try {
-      return localStorage.getItem('storage:conservative') === 'true';
-    } catch {
-      return false;
-    }
-  });
-  const [excluded, setExcluded] = useState(() => {
-    try {
-      return localStorage.getItem('storage:excluded') ?? '';
-    } catch {
-      return '';
-    }
-  });
-  const exclusions = excluded
-    .split('\n')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  const invalid =
-    exclusions.length > 64 ||
-    exclusions.some(
-      (v) =>
-        new TextEncoder().encode(v).length > 255 ||
-        v.includes('/') ||
-        v.includes('\\') ||
-        v === '.' ||
-        v === '..',
-    );
+  const { conservative, setConservative, excluded, setExcluded, exclusions, invalid } =
+    useScanPreferences();
   const scanId = data?.jobId ?? null;
   const running =
     !!scanId &&
     !data?.finished &&
     !['Succeeded', 'Cancelled', 'Failed', 'Unknown'].includes(data?.state ?? '');
-  useEffect(() => {
-    try {
-      localStorage.setItem('storage:conservative', String(conservative));
-      localStorage.setItem('storage:excluded', excluded);
-    } catch {
-      /* The current session can still scan. */
-    }
-  }, [conservative, excluded]);
   const [statusUnavailable, setStatusUnavailable] = useState(false);
   const [error, setError] = useState('');
   const [starting, setStarting] = useState(false);

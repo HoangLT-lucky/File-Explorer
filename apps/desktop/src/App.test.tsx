@@ -238,3 +238,111 @@ it('uses the active tab native pane path for a storage scan, not a stale preview
   fireEvent.click(screen.getByRole('button', { name: 'Analyze current folder' }));
   expect(gateway.storageUsage).toHaveBeenCalledWith({ Unix: [47, 99] }, expect.anything());
 });
+
+it('searches real settings, persists new pane defaults and applies them to browse requests', async () => {
+  localStorage.removeItem('explorer.folder-defaults.v1');
+  render(<App />);
+  await screen.findByText('Desktop connected', { exact: false });
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  const search = screen.getByRole('searchbox', { name: 'Search settings' });
+  fireEvent.change(search, { target: { value: 'hidden files' } });
+  expect(screen.getByLabelText('Show hidden files')).toBeVisible();
+  expect(screen.queryByLabelText('Window style')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByLabelText('Show hidden files'));
+  fireEvent.change(screen.getByLabelText('Default sort'), { target: { value: 'size' } });
+  expect(JSON.parse(localStorage.getItem('explorer.folder-defaults.v1')!)).toMatchObject({
+    hidden: true,
+    sort: 'size',
+  });
+  fireEvent.change(search, { target: { value: 'no-such-setting' } });
+  expect(screen.getByText('No matching settings')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Show all settings' }));
+  expect(screen.getByLabelText('Window style')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Explorer' }));
+  fireEvent.click(screen.getByRole('button', { name: 'New tab' }));
+  await waitFor(() =>
+    expect(gateway.browseDirectory).toHaveBeenCalledWith(
+      expect.objectContaining({ includeHidden: true, sort: 'size' }),
+      expect.anything(),
+    ),
+  );
+  localStorage.removeItem('explorer.folder-defaults.v1');
+});
+
+it('shares disk-analysis preferences with the real storage workspace and resets only the chosen category', async () => {
+  localStorage.removeItem('storage:conservative');
+  localStorage.removeItem('storage:excluded');
+  localStorage.setItem('explorer.photos.size', '250');
+  const first = tab('Fixture');
+  first.panes[0].history[0] = { label: 'Fixture', path: { Unix: [47, 97] } };
+  vi.mocked(gateway.restoreShell).mockResolvedValueOnce({
+    ...defaultWorkspace(),
+    tabs: ['Fixture'],
+    sessionData: JSON.stringify({ version: 1, tabs: [first], closed: [] }),
+  });
+  render(<App />);
+  await screen.findByText('Desktop connected', { exact: false });
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search settings' }), {
+    target: { value: 'conservative' },
+  });
+  fireEvent.click(screen.getByLabelText('Conservative disk analysis'));
+  fireEvent.change(screen.getByLabelText('Additional names to skip'), {
+    target: { value: 'tmp/cache' },
+  });
+  expect(screen.getByText('Invalid exclusion names.', { exact: false })).toBeVisible();
+  fireEvent.change(screen.getByLabelText('Additional names to skip'), {
+    target: { value: 'node_modules\n.cache' },
+  });
+  expect(localStorage.getItem('storage:conservative')).toBe('true');
+  expect(localStorage.getItem('storage:excluded')).toBe('node_modules\n.cache');
+  fireEvent.click(screen.getByRole('button', { name: 'Explorer' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Analyze folder' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Analyze current folder' }));
+  expect(gateway.storageUsage).toHaveBeenCalledWith(
+    { Unix: [47, 97] },
+    expect.objectContaining({ conservative: true, exclusions: ['node_modules', '.cache'] }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search settings' }), {
+    target: { value: 'conservative' },
+  });
+  const dialog = document.querySelector('dialog.ui-dialog') as HTMLDialogElement;
+  // jsdom lacks native modal methods; native focus/keyboard behavior is tested separately.
+  dialog.showModal = () => {
+    dialog.setAttribute('open', '');
+  };
+  dialog.close = () => {
+    dialog.removeAttribute('open');
+  };
+  fireEvent.click(screen.getByRole('button', { name: 'Reset Storage & cleanup' }));
+  expect(screen.getByRole('dialog', { name: 'Restore defaults?' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Restore defaults' }));
+  expect(localStorage.getItem('storage:conservative')).toBe('false');
+  expect(localStorage.getItem('storage:excluded')).toBe('');
+  expect(localStorage.getItem('explorer.photos.size')).toBe('250');
+  localStorage.removeItem('explorer.photos.size');
+});
+
+it('remembers the inspector setting when leaving and revisiting file workspaces', async () => {
+  render(<App />);
+  await screen.findByText('Desktop connected', { exact: false });
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search settings' }), {
+    target: { value: 'inspector width' },
+  });
+  const inspector = screen.getByLabelText('Show inspector in file workspaces');
+  expect(inspector).toBeChecked();
+  fireEvent.click(inspector);
+  fireEvent.click(screen.getByRole('button', { name: 'Explorer' }));
+  expect(screen.getByRole('button', { name: 'Toggle preview' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search settings' }), {
+    target: { value: 'inspector width' },
+  });
+  expect(screen.getByLabelText('Show inspector in file workspaces')).not.toBeChecked();
+  localStorage.removeItem('explorer.layouts.v3');
+});

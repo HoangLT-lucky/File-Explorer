@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useStoredState } from '../hooks/useStoredState';
+import { usePhotoPreferences } from '../settings/photo-preferences';
 import { PreviewDialog } from '../preview/Preview';
 import type { Images } from '../viewer/images';
 import { ContactSheet } from './ContactSheet';
@@ -77,16 +77,7 @@ function Library({
     files,
     !!session || paused,
   );
-  const [paired, pair] = useStoredState(
-    'explorer.photos.pair',
-    true,
-    (v): v is boolean => typeof v === 'boolean',
-  );
-  const [size, resize] = useStoredState(
-    'explorer.photos.size',
-    190,
-    (v): v is number => typeof v === 'number' && v >= 130 && v <= 320,
-  );
+  const { paired, pair, size, resize } = usePhotoPreferences();
   const [newName, name] = useState('');
   const [deleting, confirmDelete] = useState('');
   const [folderQuery, searchFolders] = useState('');

@@ -145,7 +145,7 @@ Trash behavior and system-file protections are unchanged.
 | 26.1  | Unified design system       | Shared primitives + semantic tokens; visual and keyboard matrix; component gallery; no duplicate library                       | Started     |
 | 26.2  | Window materials            | Solid/frosted/liquid-inspired/system; OS fallback, contrast, reduced transparency/motion, opaque file canvas                   | Started     |
 | 26.3  | Shell                       | Single reusable shell, independent panes/tabs, resize, layouts, focus and persistence                                          | Started     |
-| 26.4  | Settings                    | Dedicated searchable desktop settings, real persisted controls, schema migrations, reset semantics                             | Open        |
+| 26.4  | Settings                    | Dedicated searchable desktop settings, real persisted controls, schema migrations, reset semantics                             | Started     |
 | 26.5  | Top menu                    | Always visible/auto-hide/hidden; outside/Escape; persistent toggle; no layout shift or native menu conflict                    | Open        |
 | 26.6  | Disk selection              | Existing volume inventory, stable IDs, independent scopes, disconnect cancellation and stale result labeling                   | Open        |
 | 26.7  | Storage                     | One summary + primary distribution, interactive charts, explicit accounting; no double counting                                | Open        |
@@ -269,3 +269,40 @@ Phase 26 as complete.
   search notification"). Isolated rerun failed again. This is an open native
   watcher defect/qualification issue; its cause is not established. No Rust
   source was changed and no security settings were relaxed.
+
+## Settings checkpoint, 2026-12-19
+
+- Production Settings now uses searchable categories and shared controls. Search
+  matches category titles and control keywords, not arbitrary file contents.
+  Developer-only specimens remain separate from production settings.
+- Added persisted defaults for new Explorer/Gallery panes; existing folder
+  overrides and restored sessions retain priority. Existing photo, scan and
+  appearance keys retain their formats; the new folder-defaults key is versioned.
+  No database migration is required. Invalid or unavailable preferences fall
+  back to application defaults.
+- Photography pairing/thumbnail preferences and scan mode/exclusion names are
+  shared with their real workspaces. Settings contains the live command registry
+  and privacy/safety guidance; there are no fictional startup controls or
+  security override toggles. Scan exclusions are bounded and validated; native
+  cleanup safeguards are unchanged.
+- Section reset requires confirmation. It affects only the selected preference
+  group; layout reset restores default dimensions and single-pane mode without
+  closing tabs. No filesystem mutation is performed by resetting settings.
+- Full renderer tests: 25 files, 84 tests passed, including search, preference
+  precedence, browse and scan request integration, workspace persistence and
+  scoped reset. TypeScript, full ESLint, Rust formatting, generated IPC contracts,
+  dependency boundaries and the production renderer build passed.
+- Added Playwright specification for search, cancellation, confirmation and
+  narrow layout; execution remains blocked by sandbox localhost restrictions.
+  Previous native smoke, Rust decoder/watcher failures and Windows qualification
+  remain open. No Rust code or security controls changed.
+- macOS ARM64 release build succeeded offline; separate preview bundle was
+  ad-hoc signed and strict signature verification passed. Native UI launched.
+  Searching "hidden files" returned one section; toggling the preference,
+  opening reset, pressing Escape and switching categories preserved it.
+  Focus returned to the reset trigger. Restored the original unchecked value.
+  Reviewed the native light/compact/solid Appearance screenshot; controls and
+  navigation were aligned with no visible clipping at that window size.
+  Existing theme, tabs and photo size were retained. No file operations.
+- Rust Clippy with warnings denied passed. Local TCP bind still returns EPERM.
+  Full cross-platform visual and accessibility qualification remains pending.

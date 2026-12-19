@@ -3,12 +3,28 @@ import {
   breadcrumbs,
   CACHE_PAGES,
   defaults,
+  folderDefaultsKey,
   PageCache,
   PAGE_SIZE,
   readPreferences,
 } from './explorer-model';
 import { isSelected, nextSelection, type Selection } from './selection';
 describe('core explorer models', () => {
+  it('preserves saved folder overrides and falls back to valid new-pane defaults', () => {
+    const folderKey = 'explorer:folder:settings-test';
+    try {
+      localStorage.setItem(folderDefaultsKey, JSON.stringify({ ...defaults, hidden: true }));
+      expect(readPreferences('settings-test').hidden).toBe(true);
+      localStorage.setItem(folderKey, JSON.stringify({ ...defaults, sort: 'size' }));
+      expect(readPreferences('settings-test')).toEqual({ ...defaults, sort: 'size' });
+      localStorage.setItem(folderDefaultsKey, '{"hidden":true}');
+      localStorage.removeItem(folderKey);
+      expect(readPreferences('settings-test')).toEqual(defaults);
+    } finally {
+      localStorage.removeItem(folderDefaultsKey);
+      localStorage.removeItem(folderKey);
+    }
+  });
   it('bounds retained pages during traversal of 100,000 entries', () => {
     const cache = new PageCache();
     for (let offset = 0; offset < 100_000; offset += PAGE_SIZE) {

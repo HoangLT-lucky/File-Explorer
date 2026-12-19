@@ -1759,3 +1759,24 @@ test('split geometry and focus survive a workspace and tab switch', async ({ pag
   await expect(handle).toHaveAttribute('aria-orientation', 'vertical');
   await expect(handle).toHaveAttribute('aria-valuenow', '60');
 });
+
+test('settings search and confirmed resets remain scoped at narrow widths', async ({ page }) => {
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('searchbox', { name: 'Search settings' }).fill('hidden files');
+  await expect(page.getByRole('heading', { name: 'Search results' })).toBeVisible();
+  const hidden = page.getByLabel('Show hidden files');
+  await hidden.check();
+  const reset = page.getByRole('button', { name: 'Reset Explorer & Gallery' });
+  await reset.click();
+  const dialog = page.getByRole('dialog', { name: 'Restore defaults?' });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+  await expect(hidden).toBeChecked();
+  await page.setViewportSize({ width: 900, height: 640 });
+  await reset.click();
+  await dialog.getByRole('button', { name: 'Restore defaults' }).click();
+  await expect(hidden).not.toBeChecked();
+  await page.getByRole('searchbox', { name: 'Search settings' }).fill('not a real setting');
+  await expect(hidden).toHaveCount(0);
+});

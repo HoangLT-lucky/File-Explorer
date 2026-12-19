@@ -77,3 +77,13 @@ the stored orientation. Automatic workspace transitions preserve tab state;
 explicit layouts can restore a saved session. Storage scan scope follows the
 resolved native location of the active pane. Settings and Activity do not
 display the file-location toolbar or tab strip. See [Phase 26 validation](PHASE26_VALIDATION.md).
+
+## Phase 26 settings refinement
+
+Settings provides category search, section navigation and confirmed scoped
+resets. Folder defaults apply to new panes without saved folder preferences;
+existing session and folder overrides take precedence. Photography and storage
+share persisted keys with their owning workspaces. Layout changes apply to the
+current shell and saved Explorer/Gallery preferences. Protected-file policy is
+not configurable. The development-only Settings specimen is not the production
+route. See [Phase 26 validation](PHASE26_VALIDATION.md).

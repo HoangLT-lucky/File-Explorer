@@ -1,0 +1,187 @@
+.desktop-settings {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  background: var(--content-bg);
+}
+.settings-navigation {
+  background: var(--window-bg);
+  border-right: 1px solid var(--separator);
+  padding: 16px 12px;
+  overflow: auto;
+}
+.settings-navigation .ui-search {
+  width: 100%;
+  margin: 0 0 16px;
+}
+.settings-navigation nav {
+  display: grid;
+  gap: 3px;
+}
+.settings-navigation nav button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 34px;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  padding: 6px 10px;
+  color: var(--text-secondary);
+}
+.settings-navigation nav button svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+.settings-navigation nav button:hover {
+  background: var(--state-hover);
+}
+.settings-navigation nav button[aria-current='page'] {
+  color: var(--accent);
+  background: var(--state-selected);
+  font-weight: 600;
+}
+.settings-content {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 24px clamp(16px, 4vw, 44px) 40px;
+}
+.settings-page-heading,
+.desktop-settings-section,
+.settings-notice {
+  max-width: 780px;
+  margin-inline: auto;
+}
+.settings-page-heading {
+  margin-bottom: 20px;
+}
+.settings-page-heading h1 {
+  font-size: 24px;
+  margin: 0 0 5px;
+  letter-spacing: -0.4px;
+}
+.settings-page-heading p,
+.settings-section-head p,
+.desktop-settings-section > p {
+  color: var(--text-secondary);
+  line-height: 1.55;
+  font-size: 12px;
+  margin: 5px 0 12px;
+}
+.desktop-settings-section {
+  border: 1px solid var(--separator);
+  border-radius: var(--material-radius);
+  padding: 18px 20px;
+  margin-bottom: 14px;
+  background: var(--content-bg);
+}
+.settings-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.desktop-settings-section h2 {
+  font-size: 15px;
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+.desktop-settings-section .settings-section-head button {
+  flex: none;
+}
+.desktop-settings-section .settings-material-controls {
+  max-width: 520px;
+}
+.settings-exclusions {
+  display: grid;
+  gap: 7px;
+  margin-block: 12px;
+  max-width: 520px;
+}
+.settings-exclusions textarea {
+  min-width: 0;
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+  color: var(--text);
+  background: var(--elevated-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+  padding: 9px;
+}
+.settings-exclusions textarea[aria-invalid='true'] {
+  border-color: var(--status-danger, #c44);
+}
+.settings-shortcuts {
+  margin: 0;
+}
+.settings-shortcuts > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--separator);
+}
+.settings-shortcuts dd {
+  margin: 0;
+  flex: none;
+}
+.settings-shortcuts kbd {
+  border: 1px solid var(--separator);
+  background: var(--elevated-bg);
+  border-radius: 5px;
+  padding: 3px 7px;
+  font: inherit;
+}
+.settings-notice {
+  padding: 10px;
+  background: var(--state-selected);
+  border-radius: 7px;
+  color: var(--text);
+}
+.desktop-settings-section .profile-settings {
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+@media (max-width: 960px) {
+  .desktop-settings {
+    grid-template-columns: 180px minmax(0, 1fr);
+  }
+}
+@media (max-width: 680px) {
+  .desktop-settings {
+    display: flex;
+    flex-direction: column;
+  }
+  .settings-navigation {
+    flex: none;
+    padding: 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--separator);
+  }
+  .settings-navigation .ui-search {
+    margin-bottom: 6px;
+  }
+  .settings-navigation nav {
+    display: flex;
+    overflow-x: auto;
+  }
+  .settings-navigation nav button {
+    flex: none;
+    white-space: nowrap;
+  }
+  .settings-content {
+    padding: 16px 10px;
+  }
+  .desktop-settings-section {
+    padding: 13px;
+  }
+}
