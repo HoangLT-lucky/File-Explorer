@@ -73,7 +73,7 @@ jobs:
           if [[ "$RUNNER_OS" == "macOS" ]]; then node scripts/thumbnail-stress.mjs "$binary"; fi
       - run: pnpm bench -- --test
       - run: pnpm platform:bench -- --test
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: evidence-${{ matrix.target }}
@@ -95,7 +95,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install chromium webkit
       - run: pnpm test:e2e
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: renderer-test-report-${{ matrix.os }}
@@ -141,7 +141,7 @@ jobs:
           pnpm fs:bench -- --quick > artifacts/filesystem-benchmark.jsonl
       - name: Verify Windows 11 native services and write the client report
         run: pnpm native:validate
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: evidence-windows-arm64
