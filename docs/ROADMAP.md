@@ -96,3 +96,12 @@ Implemented named panel arrangements, six presets, reversible content maximizati
 ## Phase 09 — Tabs, windows and workspaces
 
 Tabs, native windows, independent panes, saved layouts and session recovery are implemented. Windows runtime qualification remains open. See [validation and limits](PHASE09_VALIDATION.md).
+
+## Phase 26 — Desktop UI/UX modernization and quality assurance (2026-12-19)
+
+Phase 25 is checkpointed. The user-supplied desktop modernization brief is
+renumbered to Phase 26 to preserve Search and Indexing as Phase 17. The
+[Phase 26 audit, implementation gates and validation](PHASE26_VALIDATION.md)
+track the native baseline, reference review, shared component foundation,
+and sequential workspace modernization. Foundation visual acceptance is open;
+no full application redesign is yet qualified.

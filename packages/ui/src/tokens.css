@@ -76,6 +76,15 @@
   --tab-height: 34px;
   --duration-fast: 80ms;
   --duration-normal: 140ms;
+  --ease-ui: cubic-bezier(0.2, 0, 0, 1);
+  --radius-pill: 999px;
+  --control-inset: 3px;
+  --status-neutral: var(--text-secondary);
+  --status-info: var(--accent);
+  --status-success: var(--success);
+  --status-warning: var(--warning);
+  --status-danger: var(--danger);
+  --status-tint: 12%;
   --focus-width: 2px;
   --focus-offset: 2px;
   color: var(--text);
@@ -742,6 +751,109 @@ progress:indeterminate {
 
 @media (forced-colors: active), (prefers-contrast: more) {
   button {
+    border: 1px solid currentColor;
+  }
+}
+
+/* A compact set of choices is not navigation. Keep status labels passive. */
+.ui-segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--control-inset);
+  border: var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--field-bg);
+}
+.ui-segment {
+  position: relative;
+  display: inline-flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ui-segment input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+}
+.ui-segment span {
+  display: grid;
+  place-items: center;
+  min-height: calc(var(--control-height) - 2 * var(--control-inset));
+  width: 100%;
+  padding: 0 var(--space-3);
+  color: var(--text-secondary);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  transition: background var(--duration-fast) var(--ease-ui);
+}
+.ui-segment input:checked + span {
+  background: var(--elevated-bg);
+  color: var(--text-primary);
+  border-color: var(--border-color);
+  font-weight: var(--weight-strong);
+}
+.ui-segment input:not(:disabled):not(:checked):hover + span {
+  background: var(--state-hover);
+}
+.ui-segment input:focus-visible + span {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+.ui-segment input:disabled + span {
+  opacity: 0.5;
+}
+.ui-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  padding: 0 var(--space-2);
+  border: var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--state-selected);
+  color: var(--text-primary);
+}
+.ui-status-badge {
+  --badge-color: var(--status-neutral);
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-sm);
+  line-height: 1.15;
+  font-weight: var(--weight-medium);
+  color: color-mix(in srgb, var(--badge-color) 80%, var(--text-primary));
+  background: color-mix(in srgb, var(--badge-color) var(--status-tint), var(--content-bg));
+}
+.ui-status-badge[data-tone='info'] {
+  --badge-color: var(--status-info);
+}
+.ui-status-badge[data-tone='success'] {
+  --badge-color: var(--status-success);
+}
+.ui-status-badge[data-tone='warning'] {
+  --badge-color: var(--status-warning);
+}
+.ui-status-badge[data-tone='danger'] {
+  --badge-color: var(--status-danger);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-segment span {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .ui-segment input:checked + span {
+    border-color: Highlight;
+  }
+  .ui-status-badge {
     border: 1px solid currentColor;
   }
 }

@@ -247,3 +247,24 @@ test('shared controls expose names and selected rows to accessibility', async ({
   await page.getByLabel('Appearance', { exact: true }).first().selectOption('dark');
   await expect(page.getByLabel('Appearance', { exact: true }).last()).toHaveValue('dark');
 });
+
+test('choice specimens distinguish view selection, removable filters and passive status', async ({
+  page,
+}, info) => {
+  await page.getByRole('button', { name: 'Additional actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: /component|interaction/i }).click();
+  const dialog = page.getByRole('dialog', { name: 'Interaction specimens' });
+  const group = dialog.getByRole('group', { name: 'Sample view mode' });
+  const list = group.getByRole('radio', { name: 'List' });
+  const grid = group.getByRole('radio', { name: 'Grid' });
+  await expect(list).toBeChecked();
+  await list.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(grid).toBeChecked();
+  await expect(group.getByRole('radio', { name: 'Gallery' })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Remove filter: Images' }).click();
+  await expect(dialog.getByRole('button', { name: 'Add images filter' })).toBeVisible();
+  await expect(dialog.getByText('Review required')).toBeVisible();
+  mkdirSync('artifacts/phase26', { recursive: true });
+  await dialog.screenshot({ path: `artifacts/phase26/choice-controls-${info.project.name}.png` });
+});

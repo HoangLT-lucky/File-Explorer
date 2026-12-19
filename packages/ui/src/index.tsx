@@ -2,6 +2,8 @@ import { Icon } from './Icon';
 export { Icon } from './Icon';
 export type { IconName } from './Icon';
 export { Checkbox, Radio, Switch, Slider, Select } from './controls';
+export { SegmentedControl, FilterChip, StatusBadge } from './choices';
+export type { SegmentOption } from './choices';
 import { useId, useRef, useState, useEffect, cloneElement, isValidElement } from 'react';
 import type { ReactElement } from 'react';
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode, InputHTMLAttributes } from 'react';

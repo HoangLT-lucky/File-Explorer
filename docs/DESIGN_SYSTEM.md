@@ -59,3 +59,12 @@ Affected modules: UI package, shell adapters/styles, application entry, developm
 Acceptance: all listed tokens and primitives are exported; shell consumes shared primitives; appearance/density persist; system theme follows OS; keyboard interactions and modal restoration pass in both engines; 100k grid mounts fewer than 60 cells at a time; gallery is unavailable in production; screenshots cover light/dark × compact/comfortable. Native Windows, VoiceOver/NVDA and real display-scale qualification are separate evidence gates. See PHASE07_VALIDATION.md.
 
 The implementation uses native HTML semantics and the already installed TanStack Virtual. No additional overlay library or platform APIs are required. Future complex/nested menus should adopt a qualified accessibility library instead of extending ad hoc focus rules.
+
+## Phase 26 foundation (in progress)
+
+The shared choice primitives distinguish mutually exclusive view modes
+(`SegmentedControl`, native radio group), removable selections (`FilterChip`,
+labeled button), and concise passive status (`StatusBadge`, text plus semantic
+tone). They consume semantic status, shape and motion tokens. The development
+preview's Interaction specimens dialog exercises them. The [Phase 26 evidence
+and gates](PHASE26_VALIDATION.md) document pending native visual acceptance.

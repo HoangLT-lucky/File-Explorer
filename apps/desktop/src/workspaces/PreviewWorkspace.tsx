@@ -15,6 +15,9 @@ import {
   Checkbox,
   Slider,
   Select,
+  SegmentedControl,
+  FilterChip,
+  StatusBadge,
 } from '@explorer/ui';
 import type { IconName } from '@explorer/ui';
 import { DesktopTabs } from '../shell/DesktopTabs';
@@ -76,6 +79,8 @@ export function PreviewWorkspace({ onExit }: { onExit?: () => void }) {
   });
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState(false);
+  const [specimenView, setSpecimenView] = useState<'list' | 'grid' | 'gallery'>('list');
+  const [specimenFilter, setSpecimenFilter] = useState(true);
   const [sort, setSort] = useState('name');
   const [descending, setDescending] = useState(false);
   const [thumb, setThumb] = useState(176);
@@ -700,6 +705,26 @@ export function PreviewWorkspace({ onExit }: { onExit?: () => void }) {
               <Button variant="primary">Primary action</Button>
               <Button>Secondary</Button>
               <Button disabled>Unavailable</Button>
+            </div>
+            <SegmentedControl
+              label="Sample view mode"
+              value={specimenView}
+              options={[
+                { value: 'list', label: 'List' },
+                { value: 'grid', label: 'Grid' },
+                { value: 'gallery', label: 'Gallery', disabled: true },
+              ]}
+              onChange={setSpecimenView}
+            />
+            {specimenFilter ? (
+              <FilterChip label="Images" onRemove={() => setSpecimenFilter(false)} />
+            ) : (
+              <Button onClick={() => setSpecimenFilter(true)}>Add images filter</Button>
+            )}
+            <div>
+              <StatusBadge tone="success">Ready</StatusBadge>{' '}
+              <StatusBadge tone="warning">Review required</StatusBadge>{' '}
+              <StatusBadge tone="danger">Failed</StatusBadge>
             </div>
             <Checkbox label="Selected option" defaultChecked />
             <Select label="File format">
