@@ -1,6 +1,6 @@
 import { CleanupDashboard, CleanupHistory } from '../cleanup/CleanupDashboard';
 import type { Location } from '../features/explorer-model';
-import { Distribution, ScanSummary } from './ScanSummary';
+import { Distribution, OverviewDistribution, ScanSummary } from './ScanSummary';
 import { VolumeChoices } from '../features/VolumeChoices';
 import {
   pathKey,
@@ -301,15 +301,15 @@ export function NativeStorage({
             ) : null}
           </select>
           <Button disabled={volumePhase === 'loading'} onClick={refreshVolumes}>
-            Refresh drives
+            Refresh volumes
           </Button>
         </div>
         {selectedVolume && !scopeReady && (
           <p role="status">
-            Selected volume is not verified. Refresh drives or select another scope.
+            Selected volume is not verified. Refresh volumes or select another scope.
           </p>
         )}
-        {resultRoot && data?.jobId && (
+        {section !== 'Storage Overview' && resultRoot && data?.jobId && (
           <p className="storage-result-scope">
             Results: {displayPath(resultRoot)}
             {scopeDiffers ? ' · Previous scan, not selected target' : ''}
@@ -348,26 +348,6 @@ export function NativeStorage({
         )}
         {section === 'Storage Overview' ? (
           <>
-            <p className="native-hint">
-              Cleanup scope uses the current folder and review queue, independent of disk analysis.
-            </p>
-            <CleanupDashboard
-              key={JSON.stringify(location)}
-              location={location}
-              folders={queue.filter((entry) => entry.kind === 'Directory')}
-              exclusions={exclusions}
-              invalid={invalid}
-            />
-            {data?.nodes.length ? (
-              <>
-                <h2>Latest disk analysis · {data.nodes[0]?.name}</h2>
-                <ScanSummary data={data} />
-              </>
-            ) : null}
-            <h2>Mounted volumes</h2>
-            <Button onClick={refreshVolumes} disabled={volumePhase === 'loading'}>
-              Refresh volumes
-            </Button>
             {volumePhase === 'unavailable' && <p role="alert">Volumes unavailable</p>}
             {volumePartial && (
               <p role="status">
@@ -375,17 +355,57 @@ export function NativeStorage({
               </p>
             )}
             <VolumeOverview
-              disabled={starting || running || invalid}
               volumes={volumeDetails}
               labels={volumes}
+              selected={selectedVolume}
               revision={`${data?.jobId}:${data?.state}`}
               inventoryReady={inventoryReady}
-              scan={(volume) => {
-                void startScan(volume);
-              }}
+              onSelect={setSelectedVolume}
               reveal={reveal}
             />
-            {!volumes.length && <p>Refresh volumes to discover accessible storage.</p>}
+            <section className="storage-observations-panel" aria-label="Disk analysis results">
+              <header className="storage-panel-heading">
+                <div>
+                  <h2>{data?.nodes.length ? 'Latest disk analysis' : 'Disk analysis'}</h2>
+                  {data?.nodes.length ? (
+                    <p className="storage-muted">
+                      {displayPath(data.nodes[0]!.path)}
+                      {scopeDiffers ? ' · Previous scan, not selected target' : ''}
+                    </p>
+                  ) : null}
+                </div>
+                {data?.nodes.length ? (
+                  <Button onClick={() => setSection('Disk Analyzer')}>Open disk analyzer</Button>
+                ) : null}
+              </header>
+              {data?.nodes.length ? (
+                <>
+                  <ScanSummary data={data} />
+                  <OverviewDistribution data={data} />
+                </>
+              ) : (
+                <p className="storage-muted">
+                  Analyze a folder or volume to see observed file categories, age and directory
+                  sizes.
+                </p>
+              )}
+            </section>
+            <section className="storage-cleanup-panel" aria-label="Cleanup review">
+              <header className="storage-panel-heading">
+                <h2>Cleanup review</h2>
+              </header>
+              <p className="storage-muted">
+                Cleanup scope uses the current folder and review queue, independent of disk
+                analysis. Review candidates before moving anything.
+              </p>
+              <CleanupDashboard
+                key={JSON.stringify(location)}
+                location={location}
+                folders={queue.filter((entry) => entry.kind === 'Directory')}
+                exclusions={exclusions}
+                invalid={invalid}
+              />
+            </section>
           </>
         ) : section === 'Disk Analyzer' ? (
           <>

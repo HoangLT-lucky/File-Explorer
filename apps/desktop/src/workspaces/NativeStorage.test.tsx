@@ -75,3 +75,44 @@ it('uses explicit identity, keeps results tied to their root, and cancels only c
   expect(screen.getByText(/Volume disconnected or replaced/)).toBeVisible();
   expect(controlTask).toHaveBeenCalledTimes(1);
 });
+
+it('changes capacity and analysis scope together without scanning or retargeting cleanup', async () => {
+  vi.mocked(storageUsage).mockClear();
+  vi.mocked(storageUsage).mockResolvedValue(idle);
+  const volumeA = { ...a, label: 'Drive A', total: '1000', used: '400', available: '600' };
+  const volumeB = { ...b, label: 'Drive B', total: '2000', used: '500', available: '1500' };
+  render(
+    <NativeStorage
+      root={root}
+      volumes={['Drive A', 'Drive B']}
+      volumeDetails={[volumeA, volumeB]}
+      volumePhase="ready"
+      volumePartial={false}
+      refreshVolumes={vi.fn()}
+      queue={[]}
+      onRemove={vi.fn()}
+      reveal={vi.fn()}
+      add={vi.fn()}
+      location={{ label: 'Folder', path: root }}
+      openDuplicates={vi.fn()}
+    />,
+  );
+  await screen.findByText('No saved whole-volume scan');
+  expect(screen.getByRole('progressbar', { name: 'Drive A storage utilization' })).toHaveAttribute(
+    'value',
+    '40',
+  );
+  const cleanup = screen.getByRole('combobox', { name: 'Folder to review' });
+  const cleanupValue = (cleanup as HTMLSelectElement).value;
+  fireEvent.click(screen.getByRole('button', { name: /Drive B.*\/b/ }));
+  expect(screen.getByRole('progressbar', { name: 'Drive B storage utilization' })).toHaveAttribute(
+    'value',
+    '25',
+  );
+  expect(screen.getByRole('combobox', { name: 'Disk analysis scope' })).toHaveValue(
+    volumeKey(volumeB),
+  );
+  expect(cleanup).toHaveValue(cleanupValue);
+  expect(screen.getByRole('button', { name: 'Analyze selected volume' })).toBeEnabled();
+  expect(vi.mocked(storageUsage).mock.calls.every(([path]) => path === null)).toBe(true);
+});

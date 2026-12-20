@@ -148,7 +148,7 @@ Trash behavior and system-file protections are unchanged.
 | 26.4  | Settings                    | Dedicated searchable desktop settings, real persisted controls, schema migrations, reset semantics                             | Started     |
 | 26.5  | Top menu                    | Always visible/auto-hide/hidden; outside/Escape; persistent toggle; no layout shift or native menu conflict                    | Started     |
 | 26.6  | Disk selection              | Existing volume inventory, stable IDs, independent scopes, disconnect cancellation and stale result labeling                   | Started     |
-| 26.7  | Storage                     | One summary + primary distribution, interactive charts, explicit accounting; no double counting                                | Open        |
+| 26.7  | Storage                     | One summary + primary distribution, interactive charts, explicit accounting; no double counting                                | Started     |
 | 26.8  | Explorer/Gallery            | Existing views, RAW/video supported previews, independent panes, filters, metadata and keyboard interaction                    | Open        |
 | 26.9  | Applications/System Monitor | Actual data, clear RAM vs disk distinction, supported resource metrics, shared app identity                                    | Open        |
 | 26.10 | Commands/icons              | Shared command registry; context relevance, icon consistency and shortcut/focus tests                                          | Open        |
@@ -399,3 +399,62 @@ Phase 26 as complete.
   visual cleanup items for the Storage redesign. No real hot-unplug was tested.
 - Playwright execution also encountered a missing pnpm executable on the
   current PATH. The separate localhost bind probe returned EPERM.
+
+## 26.7 — Storage Overview (started; qualification pending, 2026-12-20)
+
+- Storage Overview displays exactly one capacity visualization for a named
+  mount. Choosing a volume in the compact list changes the explicit analysis
+  scope without starting a job or retargeting cleanup. When current-folder
+  analysis is selected, the first nontechnical mount (or first technical
+  mount if necessary) is a labeled capacity preview, not an inferred physical
+  volume for that folder. A missing/replaced selected mount never silently
+  falls back to another volume. Refreshing or unavailable inventory does not
+  display stale capacity as current.
+- Available-to-user bytes and total/used bytes remain independent metrics.
+  Remaining capacity is total minus used, computed using exact integer
+  subtraction, not an estimate of cleanup savings. Invalid or unavailable
+  values remain unknown. Shared mount capacities are never summed; physical
+  container identity is not inferred from equal capacity or mount names.
+- Technical mount paths beneath `/System/Volumes/` are collapsed by default.
+  This is a presentation-only grouping, not a protection policy or physical
+  device classification. Volumes with arbitrary user-controlled labels
+  (including Recovery) are not hidden. All mounts remain selectable.
+- The latest scan has its actual root, state, exclusions, errors, logical and
+  allocated totals. The primary distribution toggles between file type and
+  modified age with the existing native radio-based segmented control. Both
+  use the same observed logical-byte denominator, not mount capacity. The
+  existing Sunburst/Treemap drill-down and separate detail/history views
+  remain intact. The scan's reported estimate is labeled private bytes, not
+  recoverable or safe-to-delete bytes. Cleanup retains its independent scope,
+  candidate review and native Trash confirmation. No Rust/IPC or destructive
+  operation policy changes were made.
+- The desktop design uses theme tokens, visible native select chevron, a
+  container-responsive grid, and text labels for all chart quantities.
+  Added tests for exact large-integer capacity, contradictory/unknown values,
+  technical path grouping, chart replacement on selection, stale/missing
+  inventory, one distribution at a time, and unchanged cleanup scope.
+- 29 renderer test files, **99 tests passed**. TypeScript, ESLint, contract
+  generation, Cargo boundaries, Rust formatting, Clippy with warnings denied,
+  production renderer build and macOS ARM64 release build passed.
+  Native preview bundle ad-hoc signing and strict signature verification passed.
+- Local TCP bind and Vite startup now succeed. With Vite started directly
+  (pnpm missing on PATH), Playwright attempted 8 Chromium/WebKit storage
+  cases; both engines aborted during browser launch before a page/test could
+  run. Added fixture coverage for one capacity chart, alternate mount,
+  technical disclosure, dark and narrow layout. These browser assertions
+  remain unqualified; no browser screenshot claimed.
+- Native macOS light and dark visuals were reviewed at the existing full-width
+  window size. Real mounted-volume list showed 11 mounts, 7 technical paths
+  collapsed; selecting Common changed the single capacity visualization and
+  analysis action while leaving the current folder and cleanup target unchanged.
+  Disclosure expanded and collapsed; original light appearance restored.
+  Opened the existing isolated `artifacts/phase26/shell-fixture` in a new tab,
+  scanned only that fixture: Succeeded, 5 entries, 3 files, 2 folders, 101 B
+  logical, 12.3 KB allocated/private, zero errors or exclusions. Overview's
+  file-type and modified-age views each showed the same 101 B. Closed the
+  test tab, confirmed the prior result was explicitly labeled as a different
+  target, and restored original Explorer tab/layout. One real fixture scan
+  summary remains in local history. No cleanup, deletion, or whole-disk scan.
+- Windows, narrow native layout, complete accessibility matrix, physical
+  hot-unplug and measured performance qualification remain open. Earlier
+  decoder/watcher and CLI smoke gates remain unchanged.

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   uniqueVolumes,
+  volumeCapacity,
+  isTechnicalMount,
   volumeAvailability,
   volumeKey,
   volumeUsage,
@@ -42,4 +44,25 @@ describe('mount selection', () => {
     expect(volumeUsage({ ...first, used: '101' })).toBeNull();
     expect(volumeUsage({ ...first, capacityError: true })).toBeNull();
   });
+});
+
+it('keeps exact subtraction above safe JS integer precision', () => {
+  expect(
+    volumeCapacity({ ...first, total: '18446744073709551615', used: '18446744073709551614' })
+      ?.remaining,
+  ).toBe('1');
+  expect(
+    volumeCapacity({ ...first, total: '10', used: '5', available: '11' })?.available,
+  ).toBeNull();
+  expect(volumeCapacity({ ...first, total: '1e9' })).toBeNull();
+});
+
+it('only groups known technical mount paths, not similar names', () => {
+  const unix = (path: string) => ({ Unix: [...new TextEncoder().encode(path)] });
+  expect(isTechnicalMount({ ...first, mount: unix('/System/Volumes/VM') })).toBe(true);
+  expect(isTechnicalMount({ ...first, mount: unix('/System/VolumesBackup') })).toBe(false);
+  expect(isTechnicalMount({ ...first, label: 'Recovery', mount: unix('/Volumes/Recovery') })).toBe(
+    false,
+  );
+  expect(isTechnicalMount({ ...first, mount: { Windows: [67, 58, 92] } })).toBe(false);
 });

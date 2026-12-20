@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { SegmentedControl } from '@explorer/ui';
 import type { UsageView } from '@explorer/contracts';
 import { formatCount, formatBytes } from '../features/file-format';
 
@@ -25,7 +27,7 @@ export function ScanSummary({ data }: { data: UsageView }) {
           Allocated size<strong>{unknown(root.allocated)}</strong>
         </div>
         <div>
-          Estimated reclaimable<strong>{unknown(data.estimatedReclaimable)}</strong>
+          Estimated private bytes<strong>{unknown(data.estimatedReclaimable)}</strong>
         </div>
         <div>
           Files<strong>{data.files}</strong>
@@ -45,9 +47,9 @@ export function ScanSummary({ data }: { data: UsageView }) {
           sharing, compression and snapshots can change actual disk use.
         </p>
         <p>
-          Reclaimable space is an estimate based on reported private bytes for single-link files. It
-          stays unknown when coverage is insufficient. {data.unknownIdentity ?? 0} files lacked
-          reliable link information.
+          Estimated private bytes describes reported private allocation for single-link files, not
+          safe-to-delete or guaranteed recoverable space. It stays unknown when coverage is
+          insufficient. {data.unknownIdentity ?? 0} files lacked reliable link information.
         </p>
         <p>
           Charts use logical size. Totals exclude folder metadata, links to other locations,
@@ -103,5 +105,63 @@ export function Distribution({ data }: { data: UsageView }) {
         </section>
       ))}
     </>
+  );
+}
+
+/** A single distribution at a time: categories and ages are alternative
+ * partitions of the same observed file bytes, never additive capacity. */
+export function OverviewDistribution({ data }: { data: UsageView }) {
+  const [group, setGroup] = useState<'categories' | 'ages'>('categories');
+  const root = Number(data.nodes[0]?.bytes ?? 0);
+  const items = [...(data[group] ?? [])].sort((a, b) => Number(b.bytes) - Number(a.bytes));
+  return (
+    <section className="storage-overview-distribution" aria-label="Observed file distribution">
+      <header className="storage-panel-heading">
+        <h3>Observed logical size</h3>
+        <SegmentedControl
+          label="Distribution by"
+          value={group}
+          onChange={setGroup}
+          options={[
+            { value: 'categories', label: 'File type' },
+            { value: 'ages', label: 'Modified age' },
+          ]}
+        />
+      </header>
+      <p className="storage-muted">
+        Share of observed logical bytes for the entire scan, not disk capacity or cleanup savings.
+      </p>
+      {items.length ? (
+        <div className="storage-distribution-rows">
+          {items.map((item) => {
+            const bytes = Number(item.bytes);
+            const valid =
+              Number.isFinite(root) &&
+              root > 0 &&
+              Number.isFinite(bytes) &&
+              bytes >= 0 &&
+              bytes <= root;
+            return (
+              <div key={item.name} className="storage-distribution-row">
+                <span>{item.name}</span>
+                {valid ? (
+                  <progress
+                    aria-label={item.name + ' share of observed logical bytes'}
+                    max={root}
+                    value={bytes}
+                  />
+                ) : (
+                  <span className="storage-muted">No share</span>
+                )}
+                <strong>{formatBytes(item.bytes)}</strong>
+                <small>{formatCount(item.files, 'file')}</small>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="storage-muted">No observations for this breakdown yet.</p>
+      )}
+    </section>
   );
 }

@@ -110,3 +110,15 @@ new explicit scans or actions on stale results. Cloud-managed roots remain
 navigation-only. Capacity bars refer to individual mounted filesystems, not
 aggregate physical disks. Refreshing a partial inventory is not evidence of
 disconnection.
+
+### Storage Overview (Phase 26.7)
+
+The overview renders one capacity panel and a compact mount selector. Folder
+analysis shows an explicitly labeled preview of the first nontechnical mount,
+not inferred folder-to-device membership. Native capacity, observed logical
+bytes, allocated/private estimate, and cleanup review are separate metrics.
+Remaining capacity uses exact integer subtraction. Technical paths under
+`/System/Volumes/` are collapsed for presentation only; no permission or
+protection rule depends on this grouping. File type and modified age switch
+between alternative observed distributions; charts retain their real scan
+root and scope. The layout stacks when the storage content container narrows.

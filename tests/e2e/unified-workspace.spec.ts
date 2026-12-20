@@ -15,6 +15,7 @@ test.beforeEach(async ({ page }, testInfo) => {
     deep: testInfo.title.includes('long breadcrumb'),
     movies: testInfo.title.includes('gallery movie'),
     oldFiles: testInfo.title.includes('shared cleanup warning'),
+    volumeOverview: testInfo.title.includes('volume capacity and filesystem'),
   };
   await page.addInitScript((input) => {
     const { thumbnailFixture, photography } = input;
@@ -142,7 +143,7 @@ test.beforeEach(async ({ page }, testInfo) => {
           return { version: 1, latestSequence: '0', resyncRequired: false, jobs: [], events: [] };
         if (command === 'shell_volumes')
           return {
-            labels: ['Test volume'],
+            labels: input.volumeOverview ? ['Test volume', 'Media drive', 'VM'] : ['Test volume'],
             managed: input.cloud ? [{ label: 'OneDrive', path: { Unix: [47, 65] } }] : [],
             volumes: [
               {
@@ -156,6 +157,32 @@ test.beforeEach(async ({ page }, testInfo) => {
                 available: '600000000',
                 capacityError: false,
               },
+              ...(input.volumeOverview
+                ? [
+                    {
+                      label: 'Media drive',
+                      mount: nativePath('/Volumes/Media'),
+                      mountIdentity: '2:20',
+                      kind: 'External',
+                      filesystem: 'APFS',
+                      total: '2000000000',
+                      used: '500000000',
+                      available: '1500000000',
+                      capacityError: false,
+                    },
+                    {
+                      label: 'VM',
+                      mount: nativePath('/System/Volumes/VM'),
+                      mountIdentity: '3:20',
+                      kind: 'Internal',
+                      filesystem: 'APFS',
+                      total: '1000000000',
+                      used: '400000000',
+                      available: '600000000',
+                      capacityError: false,
+                    },
+                  ]
+                : []),
             ],
             complete: true,
             unavailableCount: 0,
@@ -739,15 +766,41 @@ test('volume capacity and filesystem are displayed without inventing scan covera
   page,
 }) => {
   await page.getByRole('button', { name: 'Volumes', exact: true }).click();
-  await expect(page.getByText('Internal · APFS · Mounted at last refresh')).toBeVisible();
+  const capacity = page.getByRole('region', { name: 'Volume capacity' });
+  await expect(capacity.getByText('Internal · APFS · Mounted at last refresh')).toBeVisible();
   await expect(
-    page.getByRole('progressbar', { name: 'Test volume storage utilization' }),
+    capacity.getByRole('progressbar', { name: 'Test volume storage utilization' }),
   ).toHaveAttribute('value', '40');
-  await expect(page.getByText('No saved whole-volume scan')).toBeVisible();
-  const scope = page.getByRole('combobox', { name: 'Disk analysis scope' });
-  await scope.selectOption({ index: 1 });
+  await expect(capacity.getByText('No saved whole-volume scan')).toBeVisible();
+  await expect(page.getByRole('progressbar')).toHaveCount(1);
+  const mounts = page.getByRole('region', { name: 'Mounted volumes' });
+  await expect(mounts.getByRole('button', { name: /VM.*System/ })).toBeHidden();
+  await mounts.getByText('Technical mounts (1)').click();
+  await expect(mounts.getByRole('button', { name: /VM.*System/ })).toBeVisible();
+  await mounts.getByRole('button', { name: /Media drive.*Volumes/ }).click();
+  await expect(
+    capacity.getByRole('progressbar', { name: 'Media drive storage utilization' }),
+  ).toHaveAttribute('value', '25');
+  await expect(page.getByRole('progressbar')).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Analyze selected volume' })).toBeEnabled();
-  await scope.selectOption('');
+  await expect(page.getByText('Disk analysis', { exact: true })).toBeVisible();
+  await page.getByLabel('Appearance', { exact: true }).selectOption('dark');
+  await page.screenshot({
+    path: test.info().outputPath('storage-overview-dark.png'),
+    animations: 'disabled',
+  });
+  await page.setViewportSize({ width: 680, height: 580 });
+  await expect(capacity).toBeVisible();
+  await expect
+    .poll(() =>
+      page.locator('.storage-content').evaluate((el) => el.scrollWidth <= el.clientWidth + 2),
+    )
+    .toBe(true);
+  await page.screenshot({
+    path: test.info().outputPath('storage-overview-narrow.png'),
+    animations: 'disabled',
+  });
+  await page.getByRole('combobox', { name: 'Disk analysis scope' }).selectOption('');
   await expect(page.getByRole('button', { name: 'Analyze current folder' })).toBeVisible();
 });
 

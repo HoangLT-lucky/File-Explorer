@@ -1,6 +1,7 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { ScanSummary } from './ScanSummary';
+import type { UsageView } from '@explorer/contracts';
+import { OverviewDistribution, ScanSummary } from './ScanSummary';
 import { ScanComparison } from './ScanComparison';
 
 describe('Storage accounting', () => {
@@ -51,4 +52,38 @@ describe('Storage accounting', () => {
     });
     expect(screen.getByText('Choose two different scans.')).toBeVisible();
   });
+});
+
+const data: UsageView = {
+  nodes: [{ path: { Unix: [47] }, name: '/', bytes: '1000', allocated: '800' }],
+  files: '4',
+  errors: '0',
+  excluded: '1',
+  partial: true,
+  finished: true,
+  state: 'Succeeded',
+  categories: [
+    { name: 'Documents', bytes: '300', files: '2' },
+    { name: 'Images', bytes: '700', files: '2' },
+  ],
+  ages: [{ name: 'Under 30 days', bytes: '1000', files: '4' }],
+};
+it('switches alternative observed distributions without treating them as additive capacity', () => {
+  render(<OverviewDistribution data={data} />);
+  expect(screen.getAllByRole('progressbar')).toHaveLength(2);
+  expect(
+    screen.getByRole('progressbar', { name: 'Images share of observed logical bytes' }),
+  ).toHaveAttribute('max', '1000');
+  fireEvent.click(screen.getByRole('radio', { name: 'Modified age' }));
+  expect(screen.queryByText('Images')).not.toBeInTheDocument();
+  expect(screen.getAllByRole('progressbar')).toHaveLength(1);
+  expect(
+    screen.getByRole('progressbar', { name: 'Under 30 days share of observed logical bytes' }),
+  ).toHaveAttribute('value', '1000');
+});
+it('keeps unknown private allocation separate from physical capacity and cleanup', () => {
+  render(<ScanSummary data={data} />);
+  expect(screen.getByText('Partial scan')).toBeVisible();
+  expect(screen.getByText('Estimated private bytes')).toHaveTextContent('Unknown');
+  expect(screen.queryByText('Estimated reclaimable')).not.toBeInTheDocument();
 });
