@@ -167,6 +167,28 @@ test.beforeEach(async ({ page }, testInfo) => {
                 memoryWired: '1000000000',
               },
             };
+          if (request.action === 'processes')
+            return {
+              kind: 'processes',
+              data: {
+                supported: true,
+                complete: false,
+                unavailable: 2,
+                processes: [
+                  {
+                    pid: 123,
+                    name: 'Fixture helper',
+                    appKey: 'abcd',
+                    appName: 'Fixture Editor',
+                    cpuPercent: 10.5,
+                    residentBytes: '5000000',
+                    readBytesPerSecond: '2000',
+                    writeBytesPerSecond: '1000',
+                  },
+                  { pid: 456, name: 'Other process', cpuPercent: null, residentBytes: '1000000' },
+                ],
+              },
+            };
           if (request.action === 'applicationSize' && request.appKey === 'abcd')
             return {
               kind: 'applicationSize',
@@ -2111,10 +2133,16 @@ test('application inventory and system monitor expose real-shaped read-only fixt
   await apps.getByRole('button', { name: /Fixture Editor/ }).click();
   await apps.getByRole('button', { name: 'Measure bundle size' }).click();
   await expect(apps.getByText('12 MB', { exact: true })).toBeVisible();
+  await apps.getByRole('button', { name: 'Check activity' }).click();
+  await expect(apps.getByText('Fixture helper')).toBeVisible();
+  await expect(apps.getByText('Other process')).toHaveCount(0);
   await page.getByRole('button', { name: 'System Monitor', exact: true }).click();
   const monitor = page.getByRole('region', { name: 'System monitor' });
   await expect(monitor.getByText('18.5%', { exact: true })).toBeVisible();
   await expect(monitor.getByText('16 GB', { exact: true })).toBeVisible();
+  await expect(monitor.getByText('Fixture helper')).toBeVisible();
+  await monitor.getByRole('checkbox', { name: 'Matched apps only' }).check();
+  await expect(monitor.getByText('Other process')).toHaveCount(0);
   await monitor.getByRole('button', { name: 'Pause' }).click();
   await expect(monitor.getByText('Sampling paused')).toBeVisible();
   expect(await monitor.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);

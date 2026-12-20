@@ -2,6 +2,8 @@
 
 ## Phase 26 foundation · in progress
 
+Phase 26.9.2 adds bounded macOS process CPU, resident RAM and disk read/write rate sampling, searchable/sortable process activity, conservative installed-app matching and on-demand app-specific process details. No process control is exposed. Windows process inventory reports unsupported.
+
 Phase 26.9.1 adds read-only Applications inventory and on-demand logical bundle size on macOS, and native CPU / physical memory sampling with pause and clear unsupported states. No app removal or process control is included.
 
 Search supports a current-folder, favorite, mounted-drive or custom multi-location scope, with a native folder browser, direct per-location result pages, and optional nonrecursive search. Search uses a single keyword field and readable file type, size and modified-date filters, with advanced index controls collapsed. File context actions use explicitly managed top-layer menus, icons and a visible footer entry point.

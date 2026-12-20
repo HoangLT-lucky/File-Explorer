@@ -4,6 +4,7 @@ import { type SystemInventoryView, errorMessage } from '@explorer/contracts';
 import { systemInventory } from '../gateway';
 import { formatBytes } from '../features/file-format';
 import './system.css';
+import { ProcessTable, type ProcessInventory } from './ProcessTable';
 
 type Inventory = Extract<SystemInventoryView, { kind: 'applications' }>['data'];
 type Size = Extract<SystemInventoryView, { kind: 'applicationSize' }>['data'];
@@ -20,6 +21,25 @@ export function ApplicationsWorkspace() {
   const [selected, select] = useState<string>();
   const [size, setSize] = useState<{ key: string; value: Size }>();
   const [measuring, setMeasuring] = useState(false);
+  const [activity, setActivity] = useState<ProcessInventory>();
+  const [sampling, setSampling] = useState(false);
+  const [activityError, setActivityError] = useState('');
+  const [activityTime, setActivityTime] = useState<Date>();
+  const refreshActivity = async () => {
+    setSampling(true);
+    setActivityError('');
+    try {
+      const result = await systemInventory('processes');
+      if (result.kind === 'processes') {
+        setActivity(result.data);
+        setActivityTime(new Date());
+      }
+    } catch (e) {
+      setActivityError(errorMessage(e));
+    } finally {
+      setSampling(false);
+    }
+  };
   const [sizeError, setSizeError] = useState<{ key: string; message: string }>();
   useEffect(() => {
     let alive = true;
@@ -74,11 +94,14 @@ export function ApplicationsWorkspace() {
           </p>
         </div>
         <Button
-          disabled={busy || measuring}
+          disabled={busy || measuring || sampling}
           onClick={() => {
             setBusy(true);
             setError('');
             setSize(undefined);
+            setActivity(undefined);
+            setActivityTime(undefined);
+            setActivityError('');
             setSizeError(undefined);
             setIndex(0);
             refresh((n) => n + 1);
@@ -183,7 +206,7 @@ export function ApplicationsWorkspace() {
                       <dt>Location</dt>
                       <dd>{app.location}</dd>
                       <dt>Installation scope</dt>
-                      <dd>{app.scope}</dd>
+                      <dd>{app.scope === 'System' ? 'System · OS-managed location' : app.scope}</dd>
                       <dt>Bundle logical size</dt>
                       <dd>
                         {size?.key === app.key
@@ -198,7 +221,7 @@ export function ApplicationsWorkspace() {
                       </p>
                     )}
                     {sizeError?.key === app.key && <p role="alert">{sizeError.message}</p>}
-                    <Button disabled={measuring || busy} onClick={() => void measure()}>
+                    <Button disabled={measuring || busy || sampling} onClick={() => void measure()}>
                       <Icon name="analyze" />
                       {measuring ? 'Measuring…' : 'Measure bundle size'}
                     </Button>
@@ -206,6 +229,19 @@ export function ApplicationsWorkspace() {
                       Logical file bytes, not reclaimable space. Links are skipped. App data and
                       caches outside the bundle are not counted.
                     </p>
+                    <div className="system-activity">
+                      <h3>Running processes</h3>
+                      <Button
+                        disabled={sampling || measuring || busy}
+                        onClick={() => void refreshActivity()}
+                      >
+                        <Icon name="activity" />
+                        {sampling ? 'Sampling…' : 'Check activity'}
+                      </Button>
+                      {activityError && <p role="alert">{activityError}</p>}
+                      {activityTime && <p>Sampled {activityTime.toLocaleTimeString()}</p>}
+                      {activity && <ProcessTable inventory={activity} appKey={app.key} />}
+                    </div>
                   </>
                 ) : (
                   <div className="system-empty">
@@ -233,12 +269,16 @@ export function SystemMonitorWorkspace() {
   const [error, setError] = useState('');
   const [paused, setPaused] = useState(false);
   const [history, setHistory] = useState<number[]>([]);
+  const [processes, setProcesses] = useState<ProcessInventory>();
+  const [processError, setProcessError] = useState('');
+  const [processTime, setProcessTime] = useState<Date>();
   useEffect(() => {
     if (paused) return;
     let alive = true;
     let timer: ReturnType<typeof setTimeout>;
+    const visible = () => document.visibilityState !== 'hidden';
     const tick = async () => {
-      if (document.visibilityState !== 'hidden') {
+      if (visible()) {
         try {
           const result = await systemInventory('resources');
           if (alive && result.kind === 'resources') {
@@ -250,6 +290,18 @@ export function SystemMonitorWorkspace() {
           }
         } catch (e) {
           if (alive) setError(errorMessage(e));
+        }
+        if (alive && visible()) {
+          try {
+            const result = await systemInventory('processes');
+            if (alive && result.kind === 'processes') {
+              setProcesses(result.data);
+              setProcessTime(new Date());
+              setProcessError('');
+            }
+          } catch (e) {
+            if (alive) setProcessError(errorMessage(e));
+          }
         }
       }
       if (alive) timer = setTimeout(() => void tick(), 3000);
@@ -339,9 +391,25 @@ export function SystemMonitorWorkspace() {
           </p>
         </article>
       </div>
+      <section className="system-process-section" aria-label="Process activity">
+        <div className="system-process-heading">
+          <h2>Process activity</h2>
+          {processTime && <small>Sampled {processTime.toLocaleTimeString()}</small>}
+        </div>
+        {processError && (
+          <p role="alert" className="system-notice">
+            {processError}
+            {processes && ' Showing the last successful sample.'}
+          </p>
+        )}
+        {processes ? (
+          <ProcessTable inventory={processes} />
+        ) : (
+          <p className="system-footnote">Waiting for process sample…</p>
+        )}
+      </section>
       <p className="system-footnote">
-        Read-only system-wide metrics. Refreshes every 3 seconds while this workspace is visible.
-        Per-process attribution and disk activity are not yet available.
+        Read-only. Refreshes 3 seconds after each sampling cycle while visible. No process controls.
       </p>
     </section>
   );

@@ -21,6 +21,14 @@
     {
       "type": "object",
       "properties": {
+        "data": { "$ref": "#/definitions/ProcessInventory" },
+        "kind": { "type": "string", "const": "processes" }
+      },
+      "required": ["kind", "data"]
+    },
+    {
+      "type": "object",
+      "properties": {
         "data": { "$ref": "#/definitions/ApplicationSize" },
         "kind": { "type": "string", "const": "applicationSize" }
       },
@@ -61,6 +69,35 @@
       },
       "additionalProperties": false,
       "required": ["key", "name", "location", "scope"]
+    },
+    "ProcessInventory": {
+      "type": "object",
+      "properties": {
+        "complete": { "type": "boolean" },
+        "processes": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/ProcessSample" }
+        },
+        "supported": { "type": "boolean" },
+        "unavailable": { "type": "integer", "format": "uint32", "minimum": 0 }
+      },
+      "additionalProperties": false,
+      "required": ["supported", "complete", "unavailable", "processes"]
+    },
+    "ProcessSample": {
+      "type": "object",
+      "properties": {
+        "appKey": { "type": ["string", "null"] },
+        "appName": { "type": ["string", "null"] },
+        "cpuPercent": { "type": ["number", "null"], "format": "double" },
+        "name": { "type": "string" },
+        "pid": { "type": "integer", "format": "uint32", "minimum": 0 },
+        "readBytesPerSecond": { "type": ["string", "null"] },
+        "residentBytes": { "type": ["string", "null"] },
+        "writeBytesPerSecond": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false,
+      "required": ["pid", "name"]
     },
     "ResourceSample": {
       "type": "object",

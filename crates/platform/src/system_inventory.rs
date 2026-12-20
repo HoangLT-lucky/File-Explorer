@@ -1,7 +1,8 @@
 //! Bounded read-only host inventory. No user-supplied path or process action.
 use crate::NativePlatform;
 use explorer_application::system_inventory::{
-    ApplicationInventory, ApplicationSize, ResourceSample, SystemInventoryProvider,
+    ApplicationInventory, ApplicationSize, ProcessInventory, ResourceSample,
+    SystemInventoryProvider,
 };
 
 impl SystemInventoryProvider for NativePlatform {
@@ -11,10 +12,24 @@ impl SystemInventoryProvider for NativePlatform {
     fn application_size(&self, key: &str) -> Option<ApplicationSize> {
         native::application_size(key)
     }
+    fn processes(&self) -> ProcessInventory {
+        #[cfg(target_os = "macos")]
+        {
+            process_inventory::processes()
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            ProcessInventory::default()
+        }
+    }
     fn resources(&self) -> ResourceSample {
         native::resources()
     }
 }
+
+#[cfg(target_os = "macos")]
+#[path = "process_inventory.rs"]
+mod process_inventory;
 
 #[cfg(target_os = "macos")]
 mod native {
@@ -38,7 +53,7 @@ mod native {
                 out
             })
     }
-    fn roots() -> Vec<(PathBuf, &'static str)> {
+    pub(super) fn roots() -> Vec<(PathBuf, &'static str)> {
         use explorer_application::platform::{DirectoryProvider, UserDirectory};
         let mut roots = vec![
             (PathBuf::from("/Applications"), "Local"),
@@ -51,7 +66,9 @@ mod native {
         }
         roots
     }
-    fn discover(roots: &[(PathBuf, &'static str)]) -> (Vec<(InstalledApplication, PathBuf)>, bool) {
+    pub(super) fn discover(
+        roots: &[(PathBuf, &'static str)],
+    ) -> (Vec<(InstalledApplication, PathBuf)>, bool) {
         let mut result = Vec::new();
         let mut complete = true;
         let mut visited = 0usize;

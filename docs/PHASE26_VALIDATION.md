@@ -922,3 +922,38 @@ Photography, and verify cache and media handling without broadening permissions.
   completion/result assertions are covered by component and native fixture
   tests, not the live UI. Windows x64 application/platform/contracts cross-check
   passed with pure Rust BLAKE3; Windows runtime remains open.
+
+### 26.9.2 — Process activity checkpoint
+
+- macOS uses libproc to collect up to 2,048 PIDs per snapshot with two-second
+  cooperative limits, a 250 ms interval and measured per-PID elapsed time.
+  CPU is a percentage of one logical core, resident memory includes shared
+  pages, and read/write rates use OS process disk-I/O cumulative counters.
+  A PID and native start timestamp must match before calculating a rate;
+  missing/reset counters have no value. Inaccessible or exited entries and
+  partial enumeration are disclosed. No command arguments or environment
+  variables are read. No process control or filesystem mutation is exposed.
+- Application attribution uses executable path components under a freshly
+  discovered bundle's Contents directory; no process-name guessing. Paths
+  are never returned for processes; the app key joins the existing inventory.
+  Unmatched paths include helpers outside the bundle, inaccessible paths and
+  nonstandard installations. System location is labeled OS-managed; this is
+  not a generalized protection classifier.
+- System Monitor samples host and process metrics sequentially, with a
+  three-second delay after each cycle and a visibility/pause guard. Process
+  list supports search, matched-app-only filtering, metric sorting and 40-row
+  paging. Applications can check a selected app's matched process activity
+  on demand. Missing data and last successful sample timestamps are visible.
+- Four native process tests passed (counter deltas, PID reuse, path boundaries,
+  bounded live sample). Live sample measured 641 accessible entries and 356
+  unavailable in 283 ms on this machine, including the sampling delay.
+  36 Vitest files / 137 tests passed. TypeScript, Clippy, generated contracts,
+  dependency boundaries and Vite production build passed. ESLint had no
+  errors and one pre-existing Fast Refresh warning. Chromium and WebKit E2E
+  cases could not reach assertions because browser launch failed.
+  Windows x64 application/platform/contracts cross-check passed with pure
+  Rust BLAKE3; process inventory is explicitly unsupported on Windows.
+- Remaining 26.9 tasks: native app icons, app container/data/cache mapping,
+  Windows process and app inventory, and production UI/performance
+  qualification. The current process sample is not an exclusive RAM total,
+  full authoritative process inventory, or storage-reclamation estimate.

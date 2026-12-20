@@ -28,8 +28,27 @@ pub struct ResourceSample {
     pub memory_compressed: Option<u64>,
     pub memory_free: Option<u64>,
 }
+#[derive(Debug, Default)]
+pub struct ProcessInventory {
+    pub supported: bool,
+    pub complete: bool,
+    pub unavailable: u32,
+    pub processes: Vec<ProcessSample>,
+}
+#[derive(Debug)]
+pub struct ProcessSample {
+    pub pid: u32,
+    pub name: String,
+    pub app_key: Option<String>,
+    pub app_name: Option<String>,
+    pub cpu_percent: Option<f64>,
+    pub resident_bytes: Option<u64>,
+    pub read_bytes_per_second: Option<u64>,
+    pub write_bytes_per_second: Option<u64>,
+}
 pub trait SystemInventoryProvider {
     fn applications(&self) -> ApplicationInventory;
     fn application_size(&self, key: &str) -> Option<ApplicationSize>;
+    fn processes(&self) -> ProcessInventory;
     fn resources(&self) -> ResourceSample;
 }

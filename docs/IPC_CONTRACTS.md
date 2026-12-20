@@ -118,3 +118,14 @@ index maintenance remain recursive. Direct read-only search can use an accessibl
 drive root; the protected-directory, volume boundary, link and object-identity
 checks remain in force. Duplicate and cleanup scopes retain the drive-root
 prohibition.
+
+### Phase 26.9.2 — Read-only process activity
+
+The existing version-1 `system_inventory` action also accepts `processes`
+with a null appKey. Its tagged response lists bounded process samples with
+PID, name, nullable matched application key/name, CPU percent, resident
+bytes and disk read/write bytes per second (nullable decimal strings for
+byte counters). The response includes supported, complete and unavailable
+count. Process executable paths, command arguments and environment are not
+returned. The existing single-flight admission and response deadline apply.
+No new capability or mutation action is introduced.

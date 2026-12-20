@@ -13,6 +13,7 @@ pub struct SystemInventoryRequest {
 pub enum InventoryAction {
     Applications,
     Resources,
+    Processes,
     ApplicationSize,
 }
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
@@ -53,5 +54,27 @@ pub struct ResourceSample {
 pub enum SystemInventoryView {
     Applications(ApplicationInventory),
     Resources(ResourceSample),
+    Processes(ProcessInventory),
     ApplicationSize(ApplicationSize),
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ProcessInventory {
+    pub supported: bool,
+    pub complete: bool,
+    pub unavailable: u32,
+    pub processes: Vec<ProcessSample>,
+}
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ProcessSample {
+    pub pid: u32,
+    pub name: String,
+    pub app_key: Option<String>,
+    pub app_name: Option<String>,
+    pub cpu_percent: Option<f64>,
+    pub resident_bytes: Option<String>,
+    pub read_bytes_per_second: Option<String>,
+    pub write_bytes_per_second: Option<String>,
 }

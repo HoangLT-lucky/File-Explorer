@@ -220,3 +220,103 @@
     grid-row: 1;
   }
 }
+.system-process-section {
+  margin-top: 20px;
+}
+.system-process-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.system-process-heading h2,
+.system-activity h3 {
+  font-size: 15px;
+  margin: 0;
+}
+.system-process-heading small {
+  color: var(--text-secondary);
+}
+.process-table {
+  background: var(--elevated-bg);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-lg);
+  padding: 12px;
+  min-width: 0;
+}
+.process-table.compact {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.process-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.process-scroll {
+  overflow: auto;
+}
+.process-table table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  min-width: 620px;
+  font-variant-numeric: tabular-nums;
+}
+.process-table.compact table {
+  min-width: 0;
+}
+.process-table th,
+.process-table td {
+  text-align: right;
+  padding: 8px;
+  border-bottom: 1px solid var(--separator);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.process-table th {
+  color: var(--text-secondary);
+  font-weight: 500;
+  font-size: 11px;
+}
+.process-table th:first-child,
+.process-table td:first-child {
+  width: 27%;
+  text-align: left;
+}
+.process-table:not(.compact) th:nth-child(2),
+.process-table:not(.compact) td:nth-child(2) {
+  width: 22%;
+  text-align: left;
+}
+.process-table.compact th:first-child {
+  width: 44%;
+}
+.process-table.compact th,
+.process-table.compact td {
+  padding: 6px 3px;
+  font-size: 11px;
+}
+.process-table td strong,
+.process-table td small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.process-table td small {
+  color: var(--text-secondary);
+  font-size: 10px;
+  margin-top: 2px;
+}
+.system-activity {
+  border-top: 1px solid var(--separator);
+  margin-top: 16px;
+  padding-top: 12px;
+  display: grid;
+  gap: 8px;
+}

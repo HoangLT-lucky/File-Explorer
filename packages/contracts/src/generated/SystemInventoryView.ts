@@ -10,6 +10,10 @@ export type SystemInventoryView =
       kind: "resources";
     }
   | {
+      data: ProcessInventory;
+      kind: "processes";
+    }
+  | {
       data: ApplicationSize;
       kind: "applicationSize";
     };
@@ -33,6 +37,22 @@ export interface ResourceSample {
   memoryFree?: string | null;
   memoryTotal?: string | null;
   memoryWired?: string | null;
+}
+export interface ProcessInventory {
+  complete: boolean;
+  processes: ProcessSample[];
+  supported: boolean;
+  unavailable: number;
+}
+export interface ProcessSample {
+  appKey?: string | null;
+  appName?: string | null;
+  cpuPercent?: number | null;
+  name: string;
+  pid: number;
+  readBytesPerSecond?: string | null;
+  residentBytes?: string | null;
+  writeBytesPerSecond?: string | null;
 }
 export interface ApplicationSize {
   complete: boolean;

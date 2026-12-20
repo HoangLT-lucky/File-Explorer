@@ -1,7 +1,7 @@
 use explorer_application::{AppError, system_inventory::SystemInventoryProvider, validate_request};
 use explorer_contracts::{
     ApiError, ApplicationInventory, ApplicationSize, InstalledApplication, InventoryAction,
-    ResourceSample, SystemInventoryRequest, SystemInventoryView,
+    ProcessInventory, ProcessSample, ResourceSample, SystemInventoryRequest, SystemInventoryView,
 };
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::WebviewWindow;
@@ -18,7 +18,10 @@ pub async fn system_inventory(
             if !key.is_empty()
                 && key.len() <= 8192
                 && key.bytes().all(|c| c.is_ascii_hexdigit()) => {}
-        (InventoryAction::Applications | InventoryAction::Resources, None) => {}
+        (
+            InventoryAction::Applications | InventoryAction::Resources | InventoryAction::Processes,
+            None,
+        ) => {}
         _ => return Err(super::api_error(AppError::InvalidRequest)),
     }
     static BUSY: AtomicBool = AtomicBool::new(false);
@@ -66,6 +69,29 @@ pub async fn system_inventory(
                         memory_wired: text(s.memory_wired),
                         memory_compressed: text(s.memory_compressed),
                         memory_free: text(s.memory_free),
+                    })
+                }
+                InventoryAction::Processes => {
+                    let inventory = provider.processes();
+                    let text = |v: Option<u64>| v.map(|n| n.to_string());
+                    SystemInventoryView::Processes(ProcessInventory {
+                        supported: inventory.supported,
+                        complete: inventory.complete,
+                        unavailable: inventory.unavailable,
+                        processes: inventory
+                            .processes
+                            .into_iter()
+                            .map(|p| ProcessSample {
+                                pid: p.pid,
+                                name: p.name,
+                                app_key: p.app_key,
+                                app_name: p.app_name,
+                                cpu_percent: p.cpu_percent,
+                                resident_bytes: text(p.resident_bytes),
+                                read_bytes_per_second: text(p.read_bytes_per_second),
+                                write_bytes_per_second: text(p.write_bytes_per_second),
+                            })
+                            .collect(),
                     })
                 }
                 InventoryAction::ApplicationSize => {

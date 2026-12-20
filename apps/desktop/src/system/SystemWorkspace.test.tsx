@@ -50,17 +50,87 @@ it('displays unavailable for unsupported application inventory rather than an em
 it('displays native CPU and physical counters, and supports pausing sampling', async () => {
   vi.mocked(systemInventory)
     .mockReset()
-    .mockResolvedValue({
+    .mockResolvedValueOnce({
       kind: 'resources',
       data: { cpuPercent: 23.5, memoryTotal: '16000000000', memoryWired: '1000000000' },
+    })
+    .mockResolvedValueOnce({
+      kind: 'processes',
+      data: {
+        supported: true,
+        complete: false,
+        unavailable: 2,
+        processes: [
+          {
+            pid: 1,
+            name: 'Worker',
+            cpuPercent: 102.3,
+            residentBytes: '1000',
+            readBytesPerSecond: '2000',
+          },
+          {
+            pid: 2,
+            name: 'Editor helper',
+            appKey: 'aa',
+            appName: 'Editor',
+            residentBytes: '4000',
+            cpuPercent: null,
+          },
+        ],
+      },
     });
   render(<SystemMonitorWorkspace />);
   expect(await screen.findByText('23.5%')).toBeVisible();
   expect(screen.getByText('16 GB')).toBeVisible();
   expect(screen.getByText('Wired pages')).toBeVisible();
   expect(screen.queryByText('Available memory')).not.toBeInTheDocument();
+  expect(await screen.findByText('102.3%')).toBeVisible();
+  expect(screen.getByText('2 KB/s')).toBeVisible();
+  expect(screen.getByText(/2 inaccessible or exited/)).toBeVisible();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Matched apps only' }));
+  expect(screen.queryByText('Worker')).not.toBeInTheDocument();
+  expect(screen.getByText('Editor helper')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
   expect(screen.getByText('Sampling paused')).toBeVisible();
   await waitFor(() => expect(screen.getByRole('button', { name: 'Resume' })).toBeEnabled());
-  expect(systemInventory).toHaveBeenCalledTimes(1);
+  expect(systemInventory).toHaveBeenCalledTimes(2);
+});
+
+it('shows only processes matched to selected applications and labels OS-managed locations', async () => {
+  vi.mocked(systemInventory)
+    .mockReset()
+    .mockResolvedValueOnce({
+      kind: 'applications',
+      data: {
+        supported: true,
+        complete: true,
+        applications: [
+          {
+            key: 'aa',
+            name: 'Photos',
+            scope: 'System',
+            location: '/System/Applications/Photos.app',
+          },
+        ],
+      },
+    })
+    .mockResolvedValueOnce({
+      kind: 'processes',
+      data: {
+        supported: true,
+        complete: false,
+        unavailable: 1,
+        processes: [
+          { pid: 3, name: 'Photo helper', appKey: 'aa', cpuPercent: 1.5, residentBytes: '2000' },
+          { pid: 4, name: 'Other helper', appKey: 'bb', cpuPercent: 2 },
+        ],
+      },
+    });
+  render(<ApplicationsWorkspace />);
+  fireEvent.click(await screen.findByRole('button', { name: /Photos/ }));
+  expect(screen.getByText('System · OS-managed location')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Check activity' }));
+  expect(await screen.findByText('Photo helper')).toBeVisible();
+  expect(screen.queryByText('Other helper')).not.toBeInTheDocument();
+  expect(screen.getByText('1.5%')).toBeVisible();
 });

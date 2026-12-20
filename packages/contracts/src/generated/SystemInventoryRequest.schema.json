@@ -18,7 +18,7 @@
   "definitions": {
     "InventoryAction": {
       "type": "string",
-      "enum": ["applications", "resources", "applicationSize"]
+      "enum": ["applications", "resources", "processes", "applicationSize"]
     }
   }
 }
