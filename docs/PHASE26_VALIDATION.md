@@ -746,3 +746,38 @@ Photography, and verify cache and media handling without broadening permissions.
   native visual review; no file operation was executed.
 - Status: implementation checkpoint; do not mark full Phase 26.8 closed until
   native screenshot review and outstanding regression/performance gates pass.
+
+### 26.8.6 — File operations redesign and regression qualification
+
+- Replaced the undifferentiated action grid with four semantic groups: Create,
+  Clipboard, Organize and Remove. All ten actions have distinct shared vector
+  icons, original labels (including batch rename and Recycle Bin), and unchanged
+  capability, selection-count and single-link rules. Permanent deletion uses a
+  danger treatment separate from recoverable removal.
+- The opaque native modal has viewport-bounded sizing, independent body scroll,
+  fixed heading and action footer. Naming forms, conflict review, deletion
+  confirmation, progress, undo and journal remain inside the same dialog.
+  Naming focuses the first input; plan review retains safe Cancel focus.
+  Existing host-issued plans, conflict decisions, exact DELETE confirmation,
+  execution guards and protected-path behavior are unchanged.
+- Regression: 35 Vitest files / 125 tests passed, including icon uniqueness,
+  selection gating, batch rename, Windows labels, naming-to-plan routing and
+  exact confirmation. TypeScript, ESLint, generated contracts, boundaries,
+  Rust formatting and workspace Clippy passed. Two targeted native Rust
+  operations tests passed (cut/paste with single-use undo and interrupted
+  replacement recovery). Vite production build and ARM64 release build
+  (1m34s) passed.
+- Added narrow-window light/dark browser checks for modal opacity, viewport
+  fit, all action icons, visible footer and cancellation without execution.
+  Retried 18 Chromium/WebKit cases across operations, archives and popups;
+  all were blocked at browser launch, before assertions. Existing native
+  media, large-folder performance and Windows qualification remain open.
+- With user approval, refreshed and strictly ad-hoc signed the existing
+  macOS preview bundle. Relaunch retained four tabs. Native dark-mode
+  screenshot and accessibility review confirmed all four groups, ten visible
+  icons, opaque modal, separated danger action, journal and visible Close
+  footer above the Gallery. No file operation was executed. Light mode and
+  small-window native visual acceptance remain open.
+- Status: regression checkpoint, not full Phase 26.8 acceptance. Do not
+  advance to 26.9 until unresolved critical regressions and native acceptance
+  are verified.

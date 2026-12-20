@@ -1,22 +1,57 @@
-import { useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Button, Icon } from '@explorer/ui';
+import { useEffect, useImperativeHandle, useId, useRef, useState } from 'react';
+import { Button, Icon, type IconName } from '@explorer/ui';
 import { fileOperation, type FileResponse, type ConflictDecision } from '../gateway';
 import { selectedIndices, type Selection } from './selection';
 import { formatBytes } from './file-format';
 import type { PageCache } from './explorer-model';
 
-const actions = [
-  ['file', 'New file'],
-  ['folder', 'New folder'],
-  ['paste', 'Paste'],
-  ['copy', 'Copy'],
-  ['cut', 'Cut'],
-  ['duplicate', 'Duplicate'],
-  ['rename', 'Rename'],
-  ['link', 'Create symbolic link'],
-  ['trash', 'Move to Trash'],
-  ['delete', 'Delete permanently'],
-] as const;
+const groups: {
+  title: string;
+  actions: { key: string; label: string; icon: IconName; needsSelection?: boolean }[];
+}[] = [
+  {
+    title: 'Create',
+    actions: [
+      { key: 'file', label: 'New file', icon: 'newFile' },
+      { key: 'folder', label: 'New folder', icon: 'newFolder' },
+    ],
+  },
+  {
+    title: 'Clipboard',
+    actions: [
+      { key: 'copy', label: 'Copy', icon: 'copy', needsSelection: true },
+      { key: 'cut', label: 'Cut', icon: 'cut', needsSelection: true },
+      { key: 'paste', label: 'Paste', icon: 'clipboard' },
+    ],
+  },
+  {
+    title: 'Organize',
+    actions: [
+      { key: 'rename', label: 'Rename', icon: 'rename', needsSelection: true },
+      { key: 'duplicate', label: 'Duplicate', icon: 'duplicate', needsSelection: true },
+      { key: 'link', label: 'Create symbolic link', icon: 'linked', needsSelection: true },
+    ],
+  },
+  {
+    title: 'Remove',
+    actions: [
+      { key: 'trash', label: 'Move to Trash', icon: 'trash', needsSelection: true },
+      { key: 'delete', label: 'Delete permanently', icon: 'delete', needsSelection: true },
+    ],
+  },
+];
+const planIcons: Record<string, IconName> = {
+  File: 'newFile',
+  Folder: 'newFolder',
+  Copy: 'copy',
+  Move: 'cut',
+  Rename: 'rename',
+  Duplicate: 'duplicate',
+  Link: 'linked',
+  Trash: 'trash',
+  Delete: 'delete',
+  Restore: 'restore',
+};
 export type OperationShortcut = 'trash' | 'rename' | 'copy' | 'cut' | 'paste' | 'folder';
 export function FileOperations({
   shortcut,
@@ -37,6 +72,7 @@ export function FileOperations({
   cache: PageCache;
   refresh: () => void;
 }) {
+  const formId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const [indices, setIndices] = useState<number[]>([]);
   const [names, setNames] = useState<string[]>([]);
@@ -145,10 +181,23 @@ export function FileOperations({
     Restore: 'Restore',
   };
   const planLabel = planLabels[response.operation ?? ''] ?? 'Run operation';
+  const editAction = groups.flatMap((g) => g.actions).find((a) => a.key === editing);
+  const title = busy
+    ? 'Working…'
+    : response.plan
+      ? 'Review · ' + planLabel
+      : editAction
+        ? editing === 'rename' && indices.length > 1
+          ? 'Batch rename'
+          : editAction.label
+        : 'File operations';
   const cancel = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (response.plan && !busy) cancel.current?.focus();
   }, [response.plan, busy]);
+  useEffect(() => {
+    if (editing) dialog.current?.querySelector<HTMLInputElement>('form input')?.focus();
+  }, [editing]);
   const unresolved = response.items?.some((row, i) => row.conflict && !choices[i]);
   return (
     <>
@@ -171,219 +220,293 @@ export function FileOperations({
           }
         }}
       >
-        <h2>{response.plan ? 'Review · ' + planLabel : busy ? 'Working…' : 'File operations'}</h2>
-        {busy ? (
-          <div role="status">
-            <progress
-              value={
-                response.total ? response.bytes : response.count ? response.itemsDone : undefined
+        <header className="operation-header">
+          <div className="operation-heading">
+            <Icon
+              name={
+                response.plan
+                  ? (planIcons[response.operation ?? ''] ?? 'operations')
+                  : (editAction?.icon ?? 'operations')
               }
-              max={response.total || response.count || 1}
             />
-            <p>
-              {response.paused
-                ? 'Paused'
-                : response.count
-                  ? String(response.itemsDone) + ' of ' + response.count + ' items'
-                  : 'Preparing…'}{' '}
-              {response.total ? (
-                <>
-                  {' '}
-                  · {formatBytes(String(response.bytes))} of {formatBytes(String(response.total))} ·{' '}
-                  {formatBytes(String(response.speed))}/s{' '}
-                  {response.remaining != null
-                    ? ' · ' + response.remaining + ' s transfer remaining'
-                    : ''}
-                </>
-              ) : null}
-            </p>
-            <Button onClick={() => void fileOperation(response.paused ? 'resume' : 'pause')}>
-              {response.paused ? 'Resume' : 'Pause'}
-            </Button>
-            <Button onClick={() => void fileOperation('cancel')}>Cancel operation</Button>
-            {busy !== 'execute' && <Button onClick={() => dialog.current?.close()}>Close</Button>}
+            <h2>{title}</h2>
           </div>
-        ) : (
-          <>
-            {message && <p role="status">{message}</p>}
-            {editing ? (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void run(editing, editing === 'file' || editing === 'folder' ? [] : indices);
-                }}
-              >
-                {names.map((name, i) => (
-                  <label key={i}>
-                    {editing === 'rename'
-                      ? (cache.get(indices[i]!)?.name ?? 'Item ' + (indices[i]! + 1))
-                      : 'Name'}{' '}
-                    <input
-                      required
-                      maxLength={255}
-                      value={name}
-                      onChange={(e) =>
-                        setNames(names.map((v, j) => (j === i ? e.target.value : v)))
-                      }
-                    />
-                  </label>
-                ))}
-                <Button type="submit">Review plan</Button>
-              </form>
-            ) : response.plan ? (
-              <div>
-                {response.items && (
-                  <p>
-                    {response.items.length} {response.items.length === 1 ? 'item' : 'items'}
-                  </p>
-                )}
-                {response.transferBytes && response.transferBytes !== '0' && (
-                  <p>
-                    {formatBytes(response.transferBytes)} before conflict decisions. Only metadata
-                    supported by the destination can be preserved.
-                    {response.operation === 'Move'
-                      ? ' The source is removed after verification.'
+          <Button
+            className="icon-button"
+            aria-label="Dismiss file operations"
+            title="Close"
+            disabled={busy === 'execute'}
+            onClick={() => dialog.current?.close()}
+          >
+            <Icon name="close" />
+          </Button>
+        </header>
+        <div className="operation-body">
+          {busy ? (
+            <div role="status" className="operation-progress">
+              <progress
+                value={
+                  response.total ? response.bytes : response.count ? response.itemsDone : undefined
+                }
+                max={response.total || response.count || 1}
+              />
+              <p>
+                {response.paused
+                  ? 'Paused'
+                  : response.count
+                    ? String(response.itemsDone) + ' of ' + response.count + ' items'
+                    : 'Preparing…'}{' '}
+                {response.total ? (
+                  <>
+                    {' '}
+                    · {formatBytes(String(response.bytes))} of {formatBytes(String(response.total))}{' '}
+                    · {formatBytes(String(response.speed))}/s{' '}
+                    {response.remaining != null
+                      ? ' · ' + response.remaining + ' s transfer remaining'
                       : ''}
-                  </p>
-                )}
-                {response.items?.map((row, i) => (
-                  <div key={i} className="operation-row">
-                    <bdi>{row.from}</bdi>
-                    {row.from && row.to ? ' → ' : ''}
-                    <bdi>{row.to}</bdi>
-                    {row.conflict && (
-                      <>
-                        <label>
-                          Already exists{' '}
-                          <select
-                            value={choices[i]?.choice ?? ''}
-                            onChange={(e) =>
-                              setChoices({
-                                ...choices,
-                                [i]: {
-                                  index: i,
-                                  choice: e.target.value as ConflictDecision['choice'],
-                                  remaining: false,
-                                },
-                              })
-                            }
-                          >
-                            <option disabled value="">
-                              Choose…
-                            </option>
-                            <option value="skip">Skip</option>
-                            <option value="both">Keep both</option>
-                            <option value="rename">Rename</option>
-                            <option value="replace">
-                              Replace permanently (including contents)
-                            </option>
-                          </select>
-                        </label>
-                        {choices[i]?.choice === 'rename' ? (
-                          <input
-                            aria-label="Conflict name"
-                            value={choices[i]?.name ?? ''}
-                            onChange={(e) =>
-                              setChoices({
-                                ...choices,
-                                [i]: { ...choices[i]!, name: e.target.value },
-                              })
-                            }
-                          />
-                        ) : (
-                          choices[i] && (
-                            <Button
-                              onClick={() => {
-                                const next = { ...choices };
-                                response.items?.forEach((v, j) => {
-                                  if (j >= i && v.conflict)
-                                    next[j] = { ...choices[i]!, index: j, remaining: i === j };
-                                });
-                                setChoices(next);
-                              }}
-                            >
-                              Apply to remaining conflicts
-                            </Button>
-                          )
-                        )}
-                      </>
-                    )}
-                  </div>
-                ))}
-                {permanent && (
-                  <label>
-                    This permanently deletes the listed items and their contents. This cannot be
-                    undone. Type DELETE to confirm.
-                    <input value={confirmation} onChange={(e) => setConfirmation(e.target.value)} />
-                  </label>
-                )}
-                <Button
-                  disabled={
-                    !!unresolved ||
-                    Object.values(choices).some((c) => c.choice === 'rename' && !c.name) ||
-                    (permanent && confirmation !== 'DELETE')
-                  }
-                  variant={permanent ? 'danger' : 'primary'}
-                  onClick={() => void run('execute')}
-                >
-                  {planLabel}
-                </Button>
-              </div>
-            ) : (
-              <>
-                <p>
-                  {indices.length > 256
-                    ? 'Select at most 256 items.'
-                    : indices.length + ' selected'}
-                </p>
-                {provider?.write === false && (
-                  <p>Read-only location. Copy files to a writable folder to edit them.</p>
-                )}
-                <div className="operation-actions">
-                  {actions.map(([key, label], i) => (
-                    <Button
-                      key={key}
-                      disabled={
-                        !supported(key) ||
-                        (i > 2 && !selected) ||
-                        (key === 'link' && indices.length !== 1) ||
-                        dirty
-                      }
-                      onClick={() => begin(key)}
-                    >
-                      {key === 'trash' && windows
-                        ? 'Move to Recycle Bin'
-                        : key === 'rename' && indices.length > 1
-                          ? 'Batch rename'
-                          : label}
-                    </Button>
-                  ))}
-                </div>
-                {response.undo && <Button onClick={() => begin('undo')}>{response.undo}</Button>}
-                {response.interrupted ? (
-                  <p role="alert">
-                    {response.interrupted} unfinished journal items appear first. Compare the
-                    source, destination and any partial or previous copies before retrying. Nothing
-                    was replayed.
-                  </p>
+                  </>
                 ) : null}
-                {response.history ? (
-                  <details>
-                    <summary>Operation journal</summary>
-                    {response.history.map((v, i) => (
-                      <p key={i}>{v}</p>
-                    ))}
-                  </details>
-                ) : (
-                  <Button onClick={() => void run('history', [])}>View journal</Button>
-                )}
-              </>
-            )}
-            <button ref={cancel} onClick={() => dialog.current?.close()}>
-              {response.plan ? 'Cancel' : 'Close'}
+              </p>
+              <Button onClick={() => void fileOperation(response.paused ? 'resume' : 'pause')}>
+                <Icon name={response.paused ? 'play' : 'pause'} />
+                {response.paused ? 'Resume' : 'Pause'}
+              </Button>
+              <Button onClick={() => void fileOperation('cancel')}>
+                <Icon name="close" />
+                Cancel operation
+              </Button>
+            </div>
+          ) : (
+            <>
+              {message && (
+                <p className="operation-message" role="status">
+                  <Icon name="info" />
+                  {message}
+                </p>
+              )}
+              {editing ? (
+                <form
+                  id={formId}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void run(editing, editing === 'file' || editing === 'folder' ? [] : indices);
+                  }}
+                >
+                  {names.map((name, i) => (
+                    <label key={i}>
+                      {editing === 'rename'
+                        ? (cache.get(indices[i]!)?.name ?? 'Item ' + (indices[i]! + 1))
+                        : 'Name'}{' '}
+                      <input
+                        required
+                        maxLength={255}
+                        value={name}
+                        onChange={(e) =>
+                          setNames(names.map((v, j) => (j === i ? e.target.value : v)))
+                        }
+                      />
+                    </label>
+                  ))}
+                </form>
+              ) : response.plan ? (
+                <div className="operation-review">
+                  {response.items && (
+                    <p>
+                      {response.items.length} {response.items.length === 1 ? 'item' : 'items'}
+                    </p>
+                  )}
+                  {response.transferBytes && response.transferBytes !== '0' && (
+                    <p>
+                      {formatBytes(response.transferBytes)} before conflict decisions. Only metadata
+                      supported by the destination can be preserved.
+                      {response.operation === 'Move'
+                        ? ' The source is removed after verification.'
+                        : ''}
+                    </p>
+                  )}
+                  {response.items?.map((row, i) => (
+                    <div key={i} className="operation-row">
+                      <bdi>{row.from}</bdi>
+                      {row.from && row.to ? ' → ' : ''}
+                      <bdi>{row.to}</bdi>
+                      {row.conflict && (
+                        <>
+                          <label>
+                            Already exists{' '}
+                            <select
+                              value={choices[i]?.choice ?? ''}
+                              onChange={(e) =>
+                                setChoices({
+                                  ...choices,
+                                  [i]: {
+                                    index: i,
+                                    choice: e.target.value as ConflictDecision['choice'],
+                                    remaining: false,
+                                  },
+                                })
+                              }
+                            >
+                              <option disabled value="">
+                                Choose…
+                              </option>
+                              <option value="skip">Skip</option>
+                              <option value="both">Keep both</option>
+                              <option value="rename">Rename</option>
+                              <option value="replace">
+                                Replace permanently (including contents)
+                              </option>
+                            </select>
+                          </label>
+                          {choices[i]?.choice === 'rename' ? (
+                            <input
+                              aria-label="Conflict name"
+                              value={choices[i]?.name ?? ''}
+                              onChange={(e) =>
+                                setChoices({
+                                  ...choices,
+                                  [i]: { ...choices[i]!, name: e.target.value },
+                                })
+                              }
+                            />
+                          ) : (
+                            choices[i] && (
+                              <Button
+                                onClick={() => {
+                                  const next = { ...choices };
+                                  response.items?.forEach((v, j) => {
+                                    if (j >= i && v.conflict)
+                                      next[j] = { ...choices[i]!, index: j, remaining: i === j };
+                                  });
+                                  setChoices(next);
+                                }}
+                              >
+                                Apply to remaining conflicts
+                              </Button>
+                            )
+                          )}
+                        </>
+                      )}
+                    </div>
+                  ))}
+                  {permanent && (
+                    <label className="operation-danger-note">
+                      <Icon name="warning" /> This permanently deletes the listed items and their
+                      contents. This cannot be undone. Type DELETE to confirm.
+                      <input
+                        value={confirmation}
+                        onChange={(e) => setConfirmation(e.target.value)}
+                      />
+                    </label>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <div className="operation-selection">
+                    <Icon name="checklist" />
+                    <span>
+                      {indices.length > 256
+                        ? 'Select at most 256 items.'
+                        : indices.length === 1
+                          ? '1 item selected'
+                          : indices.length + ' items selected'}
+                    </span>
+                  </div>
+                  {provider?.write === false && (
+                    <p className="operation-message">
+                      <Icon name="lock" />
+                      Read-only location. Copy files to a writable folder to edit them.
+                    </p>
+                  )}
+                  {groups.map((group) => (
+                    <section className="operation-group" key={group.title} aria-label={group.title}>
+                      <h3>{group.title}</h3>
+                      <div className="operation-action-grid">
+                        {group.actions.map(({ key, label, icon, needsSelection }) => (
+                          <Button
+                            key={key}
+                            className={key === 'delete' ? 'operation-destructive' : ''}
+                            disabled={
+                              !supported(key) ||
+                              (!!needsSelection && !selected) ||
+                              (key === 'link' && indices.length !== 1) ||
+                              dirty
+                            }
+                            onClick={() => begin(key)}
+                          >
+                            <Icon name={icon} />
+                            <span>
+                              {key === 'trash' && windows
+                                ? 'Move to Recycle Bin'
+                                : key === 'rename' && indices.length > 1
+                                  ? 'Batch rename'
+                                  : label}
+                            </span>
+                          </Button>
+                        ))}
+                      </div>
+                    </section>
+                  ))}
+                  {response.undo && (
+                    <Button className="operation-undo" onClick={() => begin('undo')}>
+                      <Icon name="restore" />
+                      {response.undo}
+                    </Button>
+                  )}
+                  {response.interrupted ? (
+                    <p role="alert">
+                      {response.interrupted} unfinished journal items appear first. Compare the
+                      source, destination and any partial or previous copies before retrying.
+                      Nothing was replayed.
+                    </p>
+                  ) : null}
+                  {response.history ? (
+                    <details className="operation-journal">
+                      <summary>
+                        <Icon name="journal" />
+                        Operation journal
+                      </summary>
+                      {response.history.map((v, i) => (
+                        <p key={i}>{v}</p>
+                      ))}
+                    </details>
+                  ) : (
+                    <Button onClick={() => void run('history', [])}>
+                      <Icon name="journal" />
+                      View journal
+                    </Button>
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </div>
+        <footer className="operation-footer">
+          {busy !== 'execute' && (
+            <button className="button" ref={cancel} onClick={() => dialog.current?.close()}>
+              {response.plan || editing ? 'Cancel' : 'Close'}
             </button>
-          </>
-        )}
+          )}
+          {!busy && editing && (
+            <Button type="submit" form={formId} variant="primary">
+              <Icon name="forward" />
+              Review plan
+            </Button>
+          )}
+          {!busy && response.plan && (
+            <Button
+              disabled={
+                !!unresolved ||
+                Object.values(choices).some((c) => c.choice === 'rename' && !c.name) ||
+                (permanent && confirmation !== 'DELETE')
+              }
+              variant={permanent ? 'danger' : 'primary'}
+              onClick={() => void run('execute')}
+            >
+              <Icon name={planIcons[response.operation ?? ''] ?? 'check'} />
+              {planLabel}
+            </Button>
+          )}
+        </footer>
       </dialog>
     </>
   );

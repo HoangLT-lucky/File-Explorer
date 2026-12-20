@@ -217,23 +217,146 @@ body,
     display: none;
   }
 }
+/* File operations is a modal, not an overlay inside a file pane. */
 .file-operations {
-  background: var(--content-bg);
+  box-sizing: border-box;
+  background: var(--elevated-bg);
   color: var(--text-primary);
   border: 1px solid var(--separator);
-  border-radius: 12px;
-  width: min(540px, 90vw);
-  max-height: 76vh;
-  overflow: auto;
+  border-radius: 14px;
+  width: min(600px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
   overflow-wrap: anywhere;
-  padding: 18px;
+  box-shadow: var(--shadow-dialog);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.file-operations[open] {
+  display: flex;
+  flex-direction: column;
 }
 .file-operations::backdrop {
   background: #0005;
 }
+.operation-header,
+.operation-footer {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  padding: 12px 16px;
+}
+.operation-header {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--separator);
+}
+.operation-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.operation-heading > .ui-icon {
+  color: var(--accent);
+  width: 20px;
+  height: 20px;
+}
 .file-operations h2 {
   font-size: 16px;
+  margin: 0;
+}
+.operation-body {
+  padding: 14px 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+}
+.operation-footer {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--separator);
+}
+.operation-footer:empty {
+  display: none;
+}
+.operation-selection,
+.operation-message {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--content-bg);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+  padding: 9px 11px;
   margin: 0 0 12px;
+}
+.operation-selection > .ui-icon,
+.operation-message > .ui-icon {
+  color: var(--accent);
+}
+.operation-group + .operation-group {
+  margin-top: 12px;
+}
+.operation-group h3 {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin: 0 0 6px;
+}
+.operation-action-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(156px, 100%), 1fr));
+  gap: 6px;
+}
+.operation-action-grid > .button {
+  justify-content: flex-start;
+  text-align: left;
+  gap: 9px;
+  min-height: 38px;
+  min-width: 0;
+  padding: 8px 11px;
+  border: 1px solid var(--separator);
+  background: var(--content-bg);
+  white-space: normal;
+}
+.operation-action-grid > .button:not(:disabled):hover {
+  background: var(--state-hover);
+  border-color: var(--accent);
+}
+.operation-action-grid .ui-icon {
+  width: 17px;
+  height: 17px;
+  color: var(--accent);
+}
+.operation-action-grid .operation-destructive,
+.operation-action-grid .operation-destructive .ui-icon {
+  color: var(--danger);
+}
+.operation-journal {
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+  padding: 8px 10px;
+}
+.operation-journal summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.operation-journal summary > .ui-icon {
+  vertical-align: middle;
+  margin: 0 6px 0 3px;
+  color: var(--text-secondary);
+}
+.operation-journal p {
+  padding-top: 8px;
+  border-top: 1px solid var(--separator);
+}
+.operation-undo {
+  margin-top: 12px;
 }
 .file-operations label,
 .file-operations details,
@@ -241,8 +364,34 @@ body,
   display: block;
   margin-block: 12px;
 }
-.file-operations button {
-  margin: 3px;
+.operation-row {
+  padding: 10px;
+  background: var(--content-bg);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+}
+.operation-danger-note {
+  padding: 12px;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-md);
+  color: var(--danger);
+}
+.operation-danger-note .ui-icon {
+  vertical-align: middle;
+}
+.file-operations label > :is(input, select) {
+  display: block;
+  margin-top: 6px;
+}
+.operation-progress .button + .button {
+  margin-left: 6px;
+}
+@media (max-width: 430px) {
+  .operation-header,
+  .operation-body,
+  .operation-footer {
+    padding-inline: 12px;
+  }
 }
 .operation-actions {
   display: grid;
@@ -250,12 +399,14 @@ body,
 }
 .file-operations progress,
 .file-operations input {
+  box-sizing: border-box;
   width: 100%;
 }
 .file-operations input,
 .file-operations select {
   background: var(--window-bg);
   color: inherit;
+  box-sizing: border-box;
   max-width: 100%;
   border: 1px solid var(--separator);
   border-radius: 5px;

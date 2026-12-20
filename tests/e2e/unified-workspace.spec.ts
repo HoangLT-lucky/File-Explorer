@@ -2000,3 +2000,40 @@ test('archive browser create dialog fits a narrow window with advanced limits op
     await expect(dialog).toBeHidden();
   }
 });
+
+for (const theme of ['light', 'dark']) {
+  test(`file operations groups remain usable in a narrow modal ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 500 });
+    await page.getByLabel('Appearance', { exact: true }).selectOption(theme);
+    await page.locator('[data-file-index="0"]').first().click();
+    await page.getByRole('button', { name: 'File operations', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'File operations' });
+    await expect(dialog.getByRole('region', { name: 'Create' })).toBeVisible();
+    await expect(dialog.locator('.operation-action-grid button svg')).toHaveCount(10);
+    const geometry = await dialog.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      return {
+        fits:
+          bounds.left >= 0 &&
+          bounds.top >= 0 &&
+          bounds.right <= innerWidth &&
+          bounds.bottom <= innerHeight,
+        modal: element.matches(':modal'),
+        background: getComputedStyle(element).backgroundColor,
+        horizontalOverflow: element.scrollWidth > element.clientWidth,
+      };
+    });
+    expect(geometry.fits).toBe(true);
+    expect(geometry.modal).toBe(true);
+    expect(geometry.background).not.toMatch(/transparent|rgba\(/);
+    expect(geometry.horizontalOverflow).toBe(false);
+    await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toBeInViewport();
+    const remove = dialog.getByRole('region', { name: 'Remove' });
+    await remove.getByRole('button', { name: 'Delete permanently' }).scrollIntoViewIfNeeded();
+    await remove.getByRole('button', { name: 'Delete permanently' }).click();
+    await expect(dialog.getByRole('button', { name: 'Permanently delete' })).toBeDisabled();
+    await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeInViewport();
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(dialog).toBeHidden();
+  });
+}
