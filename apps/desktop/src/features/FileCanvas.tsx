@@ -349,6 +349,7 @@ export function FileCanvas({
                   className={grid ? 'thumbnail-item' : 'file-detail-row'}
                   style={grid ? undefined : { gridTemplateColumns: template }}
                   onClick={(e) => {
+                    if (e.button !== 0 || (e.ctrlKey && /Mac/.test(navigator.platform))) return;
                     parent.current?.focus();
                     select(i, e.shiftKey, e.metaKey || e.ctrlKey);
                   }}

@@ -66,6 +66,7 @@ export function App() {
     anchor?: HTMLElement;
   }>(null);
   const [advancedQuery, setAdvancedQuery] = useState('');
+  const [submitSearchOnOpen, setSubmitSearchOnOpen] = useState(false);
   const [workspace, changeWorkspace] = useState('Explorer');
   const [layouts, setLayouts] = useStoredState<Record<string, WorkspaceLayout>>(
     'explorer.layouts.v3',
@@ -334,6 +335,7 @@ export function App() {
   if (import.meta.env.DEV && previewDesign)
     return <PreviewWorkspace onExit={() => setPreviewDesign(false)} />;
   const openWorkspace = (name: string) => {
+    setSubmitSearchOnOpen(false);
     setWorkspace(name);
     if (name === 'Storage' && workspace !== 'Storage') void controller.refreshVolumes();
   };
@@ -369,6 +371,7 @@ export function App() {
         if (!e.nativeEvent.isComposing && e.key === 'Enter' && workspace !== 'Search') {
           e.preventDefault();
           setAdvancedQuery(right ? secondQuery : state.query);
+          setSubmitSearchOnOpen(true);
           setWorkspace('Search');
         }
       }}
@@ -588,7 +591,8 @@ export function App() {
                   controller.commands.execute('preview');
                 }}
               >
-                <Icon name="inspect" />
+                <Icon name="inspector" />
+                <span className="inspector-toggle-label">Inspector</span>
               </button>
             )}
             <button
@@ -606,11 +610,7 @@ export function App() {
               workspace={workspace}
             />
           </header>
-          {workspace === 'Search' ? (
-            <div className="toolbar search-context-toolbar">
-              {searchField(sourceIndex === 1, true, source.history[source.cursor]!.label)}
-            </div>
-          ) : (
+          {workspace !== 'Search' &&
             (!browser || state.phase !== 'ready') &&
             !['Settings', 'Activity', 'Storage', 'Duplicates'].includes(workspace) && (
               <nav className="toolbar" aria-label="Navigation toolbar">
@@ -663,8 +663,7 @@ export function App() {
                 </form>
                 {searchField(false, true, location)}
               </nav>
-            )
-          )}
+            )}
           {!state.online && (
             <div className="banner" role="status">
               Offline · Local work remains available. Network volumes may be unreachable.
@@ -727,6 +726,8 @@ export function App() {
                     key={active.id}
                     location={source.history[source.cursor]!}
                     query={advancedQuery}
+                    submitOnOpen={submitSearchOnOpen}
+                    consumeSubmit={() => setSubmitSearchOnOpen(false)}
                     edit={setAdvancedQuery}
                     open={(hit) => {
                       const previous = source;

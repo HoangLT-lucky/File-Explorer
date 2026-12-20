@@ -1115,14 +1115,20 @@
 }
 
 .file-context-menu {
-  width: min(220px, calc(100vw - 16px));
+  z-index: 1000;
+  width: min(240px, calc(100vw - 16px));
   padding: 5px;
 }
-.file-context-menu:popover-open {
+.file-context-menu:popover-open,
+.file-context-menu:not([popover]) {
   display: grid;
   gap: 2px;
 }
 .file-context-menu > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
   text-align: left;
   justify-content: flex-start;
   background: transparent;
@@ -1130,6 +1136,12 @@
   border-radius: var(--radius-sm);
   padding: 6px 10px;
   color: var(--text);
+}
+.file-context-menu > button .ui-icon {
+  color: var(--accent);
+}
+.file-context-menu > button[data-action='trash'] {
+  border-top: 1px solid var(--separator);
 }
 .file-context-menu > button:is(:hover, :focus-visible) {
   background: var(--state-hover);
@@ -1173,4 +1185,14 @@
 .sidebar-drive:disabled {
   opacity: 0.55;
   cursor: default;
+}
+
+.inspector-toggle-label {
+  font-size: 12px;
+  margin-left: 4px;
+}
+@media (max-width: 850px) {
+  .inspector-toggle-label {
+    display: none;
+  }
 }

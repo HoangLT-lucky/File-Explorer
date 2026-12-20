@@ -1,19 +1,53 @@
 .file-search {
   overflow: auto;
   flex: 1;
+  min-width: 0;
   font-size: 13px;
   background: var(--content-bg);
 }
 .search-head {
-  padding: 18px 20px 8px;
+  padding: 20px clamp(12px, 3vw, 28px) 14px;
   border-bottom: 1px solid var(--separator);
 }
 .file-search h1 {
-  font-size: 18px;
-  margin: 5px 0 14px;
-  overflow-wrap: anywhere;
+  font-size: 20px;
+  font-weight: 650;
+  margin: 0 0 14px;
 }
-.file-search form,
+.search-scope {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-lg);
+  background: var(--elevated-bg);
+  margin-bottom: 16px;
+}
+.search-scope > .ui-icon {
+  color: var(--accent);
+  width: 20px;
+  height: 20px;
+}
+.search-scope > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.search-scope span,
+.search-scope small {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+.search-scope bdi {
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+.search-query-row,
+.search-filters,
+.search-library,
 .search-actions,
 .search-examples,
 .search-hits li {
@@ -21,72 +55,146 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  min-width: 0;
+}
+.search-query-row .ui-search {
+  box-sizing: border-box;
+  flex: 1 1 240px;
+  min-width: 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  background: var(--elevated-bg);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+  padding-inline: 10px;
+}
+.search-query-row .ui-search:focus-within {
+  border-color: var(--accent);
+}
+.search-query-row .ui-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  padding-inline: 0;
+  box-shadow: none;
+  outline: none;
+  background: transparent;
+  min-height: 36px;
+}
+.search-query-row .button {
+  min-height: 38px;
+}
+.search-filters {
+  align-items: end;
+  gap: 10px;
+  margin: 14px 0;
+}
+.search-filters label {
+  display: grid;
+  flex: 1 1 128px;
+  min-width: 0;
+  gap: 5px;
+  color: var(--text-secondary);
+  font-size: 12px;
 }
 .file-search select,
-.file-search input:not([type='checkbox']) {
+.file-search details input:not([type='checkbox']) {
   font: inherit;
-  padding: 5px 8px;
-  max-width: min(200px, 100%);
-  color: inherit;
-  background: var(--window-bg);
+  box-sizing: border-box;
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  color: var(--text-primary);
+  background: var(--elevated-bg);
   border: 1px solid var(--separator);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
 }
-.file-search button.search-submit {
-  background: var(--accent);
-  color: white;
-  padding: 6px 14px;
+.search-filters select {
+  width: 100%;
+  min-height: 34px;
+}
+.search-library {
+  border-top: 1px solid var(--separator);
+  padding-top: 12px;
+}
+.search-library select {
+  flex: 1 1 160px;
 }
 .search-examples {
   margin: 10px 0;
-  gap: 4px;
+  gap: 5px;
 }
 .search-examples button {
   font:
     12px ui-monospace,
     monospace;
-  background: var(--window-bg);
+  background: var(--elevated-bg);
   border: 1px solid var(--separator);
+  overflow-wrap: anywhere;
 }
 .file-search details {
-  margin: 12px 0;
+  margin: 14px 0 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
 }
-.file-search summary {
+.file-search details summary {
   cursor: pointer;
+  font-weight: 550;
+}
+.file-search details summary .ui-icon {
+  vertical-align: middle;
+  margin: 0 6px;
   color: var(--accent);
 }
-.file-search label {
-  display: inline-flex;
-  gap: 5px;
+.file-search details label {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  margin: 0 12px 8px 0;
+  gap: 7px;
+  margin: 10px 0;
 }
 .file-search p,
 .search-actions,
 .search-hits small {
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: 12px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 .file-search [role='alert'] {
-  color: var(--text-primary);
+  color: var(--danger);
   font-weight: 600;
 }
 .search-empty {
   text-align: center;
-  padding: 42px 20px;
+  padding: 52px 20px;
+  color: var(--text-muted);
+}
+.search-empty > .ui-icon {
+  width: 32px;
+  height: 32px;
+  color: var(--text-secondary);
+}
+.search-empty h2 {
+  font-size: 16px;
+  color: var(--text-primary);
+  margin: 12px 0 6px;
 }
 .search-pages {
   position: sticky;
   top: 0;
-  padding: 8px 20px;
-  background: var(--window-bg);
+  padding: 10px clamp(12px, 3vw, 28px);
+  background: var(--elevated-bg);
   border-bottom: 1px solid var(--separator);
+  z-index: 1;
 }
 .search-pages strong,
 .search-hits li div {
   flex: 1;
-  min-width: 100px;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 .search-hits {
@@ -95,11 +203,11 @@
   padding: 0;
 }
 .search-hits li {
-  padding: 10px 20px;
+  padding: 12px clamp(12px, 3vw, 28px);
   border-bottom: 1px solid var(--separator);
 }
 .search-hits li:hover {
-  background: var(--state-selected);
+  background: var(--state-hover);
 }
 .search-hits small {
   display: block;

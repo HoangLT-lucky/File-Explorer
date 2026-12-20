@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { Button, Icon, SearchField } from '@explorer/ui';
 import {
   errorMessage,
   type BrowsePage,
@@ -67,14 +68,29 @@ export function SearchWorkspace({
   query,
   edit,
   open,
+  submitOnOpen = false,
+  consumeSubmit,
 }: {
   location: Location;
   query: string;
   edit: (s: string) => void;
   open: (hit: Hit) => void;
+  submitOnOpen?: boolean;
+  consumeSubmit?: () => void;
 }) {
   const [scope, setScope] = useState<BrowsePage>();
   const [mode, setMode] = useState<Mode>('direct');
+  const [kind, setKind] = useState('');
+  const [size, setSize] = useState('');
+  const [modified, setModified] = useState('');
+  const effectiveQuery = [
+    query.trim(),
+    kind && 'type:' + kind,
+    size && 'size:' + size,
+    modified && 'modified:' + modified,
+  ]
+    .filter(Boolean)
+    .join(' ');
   const [history, setHistory] = useStoredState('explorer.search.history', [], validList);
   const [saved, setSaved] = useStoredState('explorer.search.saved', [], validList);
   const [exclusions, setExclusions] = useStoredState(
@@ -98,6 +114,8 @@ export function SearchWorkspace({
     setPage(undefined);
     setError('');
     setDirty(false);
+    setResult(undefined);
+    setBusy(false);
     void browseDirectory(
       { location: label, path, offset: 0, query: '', sort: 'name', descending: false },
       abort.signal,
@@ -120,13 +138,15 @@ export function SearchWorkspace({
     return () => {
       unsubscribe();
       abort.abort();
-      job.current?.abort();
+      const pending = job.current;
+      job.current = null;
+      pending?.abort();
       if (snapshot) void releaseDirectory(snapshot).catch(() => {});
     };
   }, [label, path]);
 
   const run = async (action: Mode, offset = 0) => {
-    if (!scope || busy) return;
+    if (!scope || busy || job.current) return;
     const abort = new AbortController();
     job.current = abort;
     setError('');
@@ -134,7 +154,7 @@ export function SearchWorkspace({
     setBusy(true);
     const find = ['indexed', 'direct', 'native'].includes(action);
     if (action === 'refresh' || action === 'rebuild') setDirty(false);
-    setResult(find ? { query, offset, mode: action } : undefined);
+    setResult(find ? { query: effectiveQuery, offset, mode: action } : undefined);
     try {
       const marks =
         action === 'indexed' || action === 'clear'
@@ -145,7 +165,7 @@ export function SearchWorkspace({
           snapshot: scope.snapshot,
           mode: action,
           offset,
-          query,
+          query: effectiveQuery,
           content,
           marks,
           exclusions: exclusions
@@ -154,11 +174,16 @@ export function SearchWorkspace({
             .filter(Boolean),
         },
         abort.signal,
-        setPage,
+        (progress) => {
+          if (!abort.signal.aborted && job.current === abort) setPage(progress);
+        },
       );
       if (abort.signal.aborted) return;
       setPage(next);
-      if (find) setHistory((old) => [query, ...old.filter((s) => s !== query)].slice(0, 20));
+      if (find)
+        setHistory((old) =>
+          [effectiveQuery, ...old.filter((s) => s !== effectiveQuery)].slice(0, 20),
+        );
       else setMode(action === 'clear' ? 'direct' : 'indexed');
     } catch (e) {
       if (!abort.signal.aborted) {
@@ -176,21 +201,36 @@ export function SearchWorkspace({
       }
     }
   };
+  const launchInitial = useEffectEvent(() => {
+    consumeSubmit?.();
+    if (effectiveQuery && effectiveQuery.length <= 1024) void run(mode);
+  });
+  useEffect(() => {
+    if (submitOnOpen && scope && !busy) launchInitial();
+  }, [submitOnOpen, scope, busy]);
   const apply = (s: string) => {
+    // Saved queries already contain their filter clauses.
+    setKind('');
+    setSize('');
+    setModified('');
     edit(s);
     document.getElementById('search')?.focus();
   };
-  const tail = query.split(/\s+/).at(-1) ?? '';
-  const suggestions = examples.filter(
-    (s) => s.toLowerCase().startsWith(tail.toLowerCase()) && s !== tail,
-  );
-  const current = result && result.query === query && result.mode === mode;
+  const current = result && result.query === effectiveQuery && result.mode === mode;
   const canRun = !!scope && !busy;
+  const hasFilters = !!(kind || size || modified);
   return (
     <section className="file-search" aria-label="File search">
       <div className="search-head">
-        <div className="eyebrow">Search folder and subfolders</div>
-        <h1>{scope ? displayPath(scope.path) : label}</h1>
+        <h1>Search files</h1>
+        <div className="search-scope" title={scope ? displayPath(scope.path) : label}>
+          <Icon name="folder" />
+          <div>
+            <span>Search in</span>
+            <bdi>{scope ? displayPath(scope.path) : label}</bdi>
+          </div>
+          <small>Includes subfolders</small>
+        </div>
         <form
           id="file-search"
           onSubmit={(e) => {
@@ -198,38 +238,98 @@ export function SearchWorkspace({
             void run(mode);
           }}
         >
-          <select
-            aria-label="Search source"
-            value={mode}
-            disabled={busy}
-            onChange={(e) => {
-              setMode(e.target.value as Mode);
-              setPage(undefined);
-            }}
-          >
-            <option value="direct">Direct filesystem</option>
-            <option value="indexed">Local index</option>
-            <option value="native">Operating system</option>
-          </select>
-          <button className="search-submit" disabled={!canRun || !query.trim()}>
-            Find files
-          </button>
-          {busy && (
-            <button type="button" onClick={() => job.current?.abort()}>
-              Cancel
-            </button>
-          )}
-          <button
-            type="button"
-            disabled={!query.trim() || busy || (!saved.includes(query) && saved.length >= 40)}
+          <div className="search-query-row">
+            <SearchField
+              id="search"
+              label="Global search"
+              placeholder="Enter a file name or keyword"
+              value={query}
+              maxLength={1024}
+              onChange={(e) => edit(e.target.value)}
+            />
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={!canRun || !effectiveQuery || effectiveQuery.length > 1024}
+            >
+              <Icon name="search" />
+              Find files
+            </Button>
+            {busy && (
+              <Button onClick={() => job.current?.abort()}>
+                <Icon name="close" />
+                Cancel
+              </Button>
+            )}
+          </div>
+          <div className="search-filters" aria-label="Search filters">
+            <label>
+              File type
+              <select value={kind} disabled={busy} onChange={(e) => setKind(e.target.value)}>
+                <option value="">All files</option>
+                <option value="image">Images & RAW</option>
+                <option value="video">Videos</option>
+                <option value="audio">Audio</option>
+                <option value="document">Documents</option>
+                <option value="archive">Archives</option>
+                <option value="other">Other files</option>
+              </select>
+            </label>
+            <label>
+              File size
+              <select value={size} disabled={busy} onChange={(e) => setSize(e.target.value)}>
+                <option value="">Any size</option>
+                <option value=">10MB">Over 10 MB</option>
+                <option value=">100MB">Over 100 MB</option>
+                <option value=">1GB">Over 1 GB</option>
+              </select>
+            </label>
+            <label>
+              Modified
+              <select
+                value={modified}
+                disabled={busy}
+                onChange={(e) => setModified(e.target.value)}
+              >
+                <option value="">Any time</option>
+                <option value="last7days">Last 7 days</option>
+                <option value="last30days">Last 30 days</option>
+                <option value="last90days">Last 90 days</option>
+              </select>
+            </label>
+            {hasFilters && (
+              <Button
+                disabled={busy}
+                onClick={() => {
+                  setKind('');
+                  setSize('');
+                  setModified('');
+                }}
+              >
+                Clear filters
+              </Button>
+            )}
+          </div>
+        </form>
+        <div className="search-library">
+          <Button
+            disabled={
+              !effectiveQuery ||
+              busy ||
+              effectiveQuery.length > 1024 ||
+              (!saved.includes(effectiveQuery) && saved.length >= 40)
+            }
             onClick={() =>
               setSaved((old) =>
-                old.includes(query) ? old.filter((s) => s !== query) : [query, ...old],
+                old.includes(effectiveQuery)
+                  ? old.filter((s) => s !== effectiveQuery)
+                  : [effectiveQuery, ...old],
               )
             }
           >
-            {saved.includes(query) ? 'Unsave search' : 'Save search'}
-          </button>
+            <Icon name="star" />
+            {saved.includes(effectiveQuery) ? 'Unsave search' : 'Save search'}
+          </Button>
           <select
             aria-label="Saved searches and history"
             value=""
@@ -251,24 +351,37 @@ export function SearchWorkspace({
             </optgroup>
           </select>
           {history.length > 0 && (
-            <button type="button" onClick={() => setHistory([])}>
+            <Button disabled={busy} onClick={() => setHistory([])}>
+              <Icon name="journal" />
               Clear history
-            </button>
+            </Button>
           )}
-        </form>
-        <div className="search-examples" aria-label="Query suggestions">
-          {suggestions.slice(0, 6).map((s) => (
-            <button
-              key={s}
-              disabled={busy}
-              onClick={() => apply(query.slice(0, query.length - tail.length) + s + ' ')}
-            >
-              {s}
-            </button>
-          ))}
         </div>
         <details>
-          <summary>Index settings and search syntax</summary>
+          <summary>
+            <Icon name="sliders" />
+            Advanced search &amp; index settings
+          </summary>
+          <label>
+            Search method
+            <select
+              aria-label="Search source"
+              value={mode}
+              disabled={busy}
+              onChange={(e) => {
+                setMode(e.target.value as Mode);
+                setPage(undefined);
+              }}
+            >
+              <option value="direct">Direct filesystem (no index needed)</option>
+              <option value="indexed">Local index</option>
+              <option value="native">Operating system</option>
+            </select>
+          </label>
+          <p>
+            Direct search works without setup. Use the local index for repeated searches of large
+            folders.
+          </p>
           <p>
             Combine filters with spaces. Quote values with spaces. Use one word for content or fuzzy
             matching. Paths are relative to this folder.
@@ -337,6 +450,9 @@ export function SearchWorkspace({
             )}
           </div>
         )}
+        {page && result && !current && (
+          <p role="status">Search options changed. Find files again to update these results.</p>
+        )}
         {error && <p role="alert">{error}</p>}
         <div className="search-actions" role="status">
           {busy && <progress aria-label="Searching" />}
@@ -352,9 +468,11 @@ export function SearchWorkspace({
         </div>
       </div>
       {!page && !busy && !error && (
-        <p className="search-empty">
-          Enter a query in Global search or choose a suggestion. Press Enter to search.
-        </p>
+        <div className="search-empty">
+          <Icon name="search" />
+          <h2>Find files in this folder</h2>
+          <p>Enter a name, or use the file type, size and date filters above.</p>
+        </div>
       )}
       {page && result && (
         <>
@@ -396,7 +514,10 @@ export function SearchWorkspace({
                     {hit.rating > 0 && ` · ★ ${hit.rating}`}
                   </small>
                 </div>
-                <button onClick={() => open(hit)}>Open folder</button>
+                <Button onClick={() => open(hit)}>
+                  <Icon name="folder" />
+                  Open folder
+                </Button>
               </li>
             ))}
           </ul>

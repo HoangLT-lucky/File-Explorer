@@ -2037,3 +2037,33 @@ for (const theme of ['light', 'dark']) {
     await expect(dialog).toBeHidden();
   });
 }
+
+test('context menu fits the gallery edge and selected file actions offer a second entry point', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 800, height: 500 });
+  await page.getByLabel('View mode').selectOption('gallery');
+  const tile = page.locator('[data-file-index="0"]').first();
+  await tile.click({ button: 'right' });
+  const menu = page.getByRole('menu', { name: 'File actions' });
+  await expect(menu).toBeVisible();
+  expect(
+    await menu.evaluate((node) => {
+      const b = node.getBoundingClientRect();
+      const hit = document.elementFromPoint(b.left + 12, b.top + 12);
+      return (
+        b.left >= 0 &&
+        b.top >= 0 &&
+        b.right <= innerWidth &&
+        b.bottom <= innerHeight &&
+        (node === hit || node.contains(hit))
+      );
+    }),
+  ).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await page.getByRole('button', { name: 'Selected file actions' }).click();
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Copy selected' })).toBeVisible();
+  await page.keyboard.press('Escape');
+});

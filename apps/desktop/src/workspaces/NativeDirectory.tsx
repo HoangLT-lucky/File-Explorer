@@ -616,6 +616,12 @@ export function NativeDirectory({
     command,
     focused: () => paneActive,
   }));
+  const openContext = (i: number, point: ContextPoint) => {
+    const candidate = cache.get(i);
+    if (!page || busy || error || !candidate) return;
+    setSelection((s) => (isSelected(s, i) ? { ...s, focus: i } : nextSelection(s, i)));
+    setContext({ snapshot: page.snapshot, index: i, entryId: candidate.id, point });
+  };
   const contextActions: ContextAction[] = [];
   const contextCurrent =
     context &&
@@ -1132,12 +1138,7 @@ export function NativeDirectory({
                 setContext(undefined);
                 setSelection((s) => ({ ...s, focus: i }));
               }}
-              onContext={(i, point) => {
-                const candidate = cache.get(i);
-                if (!candidate) return;
-                setSelection((s) => (isSelected(s, i) ? { ...s, focus: i } : nextSelection(s, i)));
-                setContext({ snapshot: page.snapshot, index: i, entryId: candidate.id, point });
-              }}
+              onContext={openContext}
               onOpen={open}
               onSort={sort}
               sort={preferences.sort}
@@ -1174,6 +1175,25 @@ export function NativeDirectory({
             : 'No snapshot'}
         </span>
         {count > 0 && <span>{count.toLocaleString()} selected</span>}
+        {entry && (
+          <Button
+            aria-label="Selected file actions"
+            title="Selected file actions (Shift+F10)"
+            aria-haspopup="menu"
+            aria-expanded={!!contextCurrent}
+            onClick={(event) => {
+              if (contextCurrent) {
+                setContext(undefined);
+                return;
+              }
+              const bounds = event.currentTarget.getBoundingClientRect();
+              openContext(index, { x: bounds.left, y: bounds.top - 8 });
+            }}
+          >
+            <Icon name="more" />
+          </Button>
+        )}
+
         {page &&
           entry &&
           isResident(entry) &&

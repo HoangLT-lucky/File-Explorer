@@ -360,3 +360,22 @@ test('address editing, selection and search follow the active pane', async ({ pa
   await expect(page.getByRole('searchbox')).toHaveValue('holiday');
   await expect(page.getByRole('region', { name: 'File search' })).toContainText('/right');
 });
+
+test('search uses one input and readable basic filters in narrow light and dark layouts', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 850, height: 550 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const search = page.getByRole('region', { name: 'File search' });
+  for (const theme of ['light', 'dark']) {
+    await page.getByLabel('Appearance', { exact: true }).selectOption(theme);
+    await expect(page.getByRole('searchbox')).toHaveCount(1);
+    await expect(search.getByRole('searchbox')).toBeVisible();
+    await expect(search.getByLabel('File type')).toBeVisible();
+    await expect(search.getByLabel('File size')).toBeVisible();
+    await expect(search.getByLabel('Modified')).toBeVisible();
+    await expect(search.getByLabel('Search source')).toBeHidden();
+    expect(await search.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  }
+});

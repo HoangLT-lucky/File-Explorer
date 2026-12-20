@@ -781,3 +781,45 @@ Photography, and verify cache and media handling without broadening permissions.
 - Status: regression checkpoint, not full Phase 26.8 acceptance. Do not
   advance to 26.9 until unresolved critical regressions and native acceptance
   are verified.
+
+### 26.8.7 — Context actions and search usability
+
+- Reported missing right-click menu: replaced automatic popover dismissal with
+  a manual top-layer lifecycle and explicit outside-pointer, Escape, Tab and
+  scroll dismissal. Position is clamped to viewport edges; fallback portal
+  remains usable without native popover support. Actions now have icons and
+  maintain snapshot/entry identity and existing selection/capability checks.
+  Added a selected-file actions button to the footer and explicit Inspector
+  toggle text at desktop widths. The original native failure mechanism is
+  suspected, not independently reproduced.
+- Search now has one in-workspace keyword input, visible current search scope
+  including subfolders, plain-language type/size/modified dropdowns, one Find
+  files action and a saved/recent row. Filters compose the existing native
+  grammar, not a second search engine. Advanced methods, index maintenance,
+  exclusions, content opt-in and raw syntax remain available under disclosure.
+  Enter from Explorer submits once after the scope resolves; direct search
+  needs no index. Saved searches retain effective clauses. Stale results and
+  cancellation remain labeled; old scope progress is rejected.
+- 35 Vitest files / 129 tests passed, including viewport geometry, menu
+  dismissal, filtered queries, saved query restore and one-time Search
+  submission. TypeScript, contracts, boundaries, Rust formatting and Clippy
+  passed. ESLint reported no errors and one Fast Refresh warning for the
+  context geometry helper export. Vite and macOS ARM64 release build (1m32s)
+  passed. Ten targeted Chromium/WebKit cases were blocked before assertions
+  by browser process launch permissions. Native visual qualification pending.
+
+### 26.9 — Pre-implementation audit
+
+- Existing monitoring modules watch filesystem snapshots and volumes; they
+  are not system CPU/RAM monitoring. Development-only storage examples are
+  not an installed-application inventory. Native diagnostics include some
+  benchmark process counters but no production aggregate app-resource API.
+- Next work: add typed, read-only application identity/inventory and
+  capability-aware resource sampling behind platform ports; distinguish
+  installed bytes from live memory and disk activity. Expose separate
+  sidebar destinations only when supported, include unavailable/permission
+  states, and bound enumeration and refresh. Do not invent metrics, sum
+  overlapping storage, or introduce uninstall/process termination actions
+  without a reviewed plan. Use synthetic fixtures plus native validation.
+- 26.9 implementation is not started; remaining 26.8 UI and regression
+  qualification must be recorded before advancing.

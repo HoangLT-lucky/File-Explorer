@@ -34,11 +34,13 @@ function Fixture() {
     <SearchWorkspace location={{ label: 'A', path: null }} query={query} edit={edit} open={open} />
   );
 }
-it('suggests queries, highlights results, saves history and pages within the snapshot', async () => {
+it('accepts plain keywords, highlights results, saves history and pages within the snapshot', async () => {
   localStorage.clear();
   vi.mocked(searchFiles).mockResolvedValue(page);
   render(<Fixture />);
-  fireEvent.click(screen.getAllByRole('button', { name: 'name:holiday' })[0]!);
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Global search' }), {
+    target: { value: 'holiday' },
+  });
   fireEvent.click(screen.getByText('Save search'));
   const submit = screen.getByRole('button', { name: 'Find files' });
   await waitFor(() => expect(submit).toBeEnabled());
@@ -65,7 +67,9 @@ it('shows a progressive hit, cancels a search and exposes watcher invalidation',
     return new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error())));
   });
   render(<Fixture />);
-  fireEvent.click(screen.getAllByRole('button', { name: 'name:holiday' })[0]!);
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Global search' }), {
+    target: { value: 'holiday' },
+  });
   const submit = screen.getByText('Find files');
   await waitFor(() => expect(submit).toBeEnabled());
   fireEvent.click(submit);
@@ -74,4 +78,62 @@ it('shows a progressive hit, cancels a search and exposes watcher invalidation',
   expect(await screen.findByRole('alert')).toHaveTextContent('Cancelled');
   act(() => directoryChanged(['7']));
   expect(await screen.findByText(/Folder changed/)).toBeVisible();
+});
+
+it('builds native search clauses from readable filters, and resets filters when restoring a saved query', async () => {
+  localStorage.clear();
+  vi.mocked(searchFiles).mockReset().mockResolvedValue(page);
+  render(<Fixture />);
+  fireEvent.change(screen.getByLabelText('File type'), { target: { value: 'image' } });
+  fireEvent.change(screen.getByLabelText('File size'), { target: { value: '>100MB' } });
+  fireEvent.change(screen.getByLabelText('Modified'), { target: { value: 'last30days' } });
+  const submit = screen.getByRole('button', { name: 'Find files' });
+  await waitFor(() => expect(submit).toBeEnabled());
+  expect(screen.getByLabelText('Search source').closest('details')).not.toHaveAttribute('open');
+  fireEvent.click(screen.getByText('Save search'));
+  fireEvent.click(submit);
+  await screen.findByText('Open folder');
+  expect(searchFiles).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      query: 'type:image size:>100MB modified:last30days',
+      mode: 'direct',
+      snapshot: '7',
+    }),
+    expect.anything(),
+    expect.anything(),
+  );
+  fireEvent.change(screen.getByLabelText('Saved searches and history'), {
+    target: { value: 'type:image size:>100MB modified:last30days' },
+  });
+  expect(screen.getByLabelText('File type')).toHaveValue('');
+  expect(screen.getByLabelText('File size')).toHaveValue('');
+  expect(screen.getByLabelText('Modified')).toHaveValue('');
+  expect(screen.getByRole('searchbox')).toHaveValue('type:image size:>100MB modified:last30days');
+});
+
+it('submits once when Enter in Explorer opens search, after the folder resolves', async () => {
+  localStorage.clear();
+  vi.mocked(searchFiles).mockReset().mockResolvedValue(page);
+  function FromExplorer() {
+    const [query, edit] = useState('holiday');
+    const [pending, consume] = useState(true);
+    return (
+      <SearchWorkspace
+        location={{ label: 'A', path: null }}
+        query={query}
+        edit={edit}
+        open={open}
+        submitOnOpen={pending}
+        consumeSubmit={() => consume(false)}
+      />
+    );
+  }
+  render(<FromExplorer />);
+  await screen.findByText('Open folder');
+  expect(searchFiles).toHaveBeenCalledTimes(1);
+  expect(searchFiles).toHaveBeenCalledWith(
+    expect.objectContaining({ query: 'holiday', mode: 'direct', snapshot: '7' }),
+    expect.anything(),
+    expect.anything(),
+  );
 });
