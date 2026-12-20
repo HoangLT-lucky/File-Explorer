@@ -1166,3 +1166,19 @@ Photography, and verify cache and media handling without broadening permissions.
   Native preview verification pending restart approval. Storage redesign
   remains Phase 27; Phase 26 final review and outstanding UI acceptance
   follow this activity monitor milestone.
+- macOS release compiled in 1m 29s and installed after approval. Signature
+  verification passed. Native wide/light view reported 107 discovered
+  apps, 23 observed apps, and 28 matched ChatGPT processes. One-shot then
+  live sampling produced five readings, about 2.5 GB summed resident RAM,
+  variable CPU (22.9%, 11.1%, 39.2%), and observed zero I/O. Pausing
+  restored the bundle measure button; observed-only reduced the list to
+  23 apps and RAM sorting placed ChatGPT, Zalo and GitHub Desktop at the
+  top. Verified zero-I/O axis no longer duplicates the midpoint label.
+  The app was left paused. The lower inspector content was accessible
+  but needed substantial scrolling, and a transient/persistent visual
+  row paint overlap was observed at the bottom of the scrolled list
+  (Calendar label with overlapping Zalo metadata), despite correct
+  earlier accessibility ranking. Root cause not verified. Do not mark
+  UI acceptance complete; reproduce and fix during Phase 26 final
+  layout/scroll QA before Phase 27. Native narrow/dark and Windows
+  runtime remain unverified; no process or file mutation performed.
