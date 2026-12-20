@@ -957,3 +957,10 @@ Photography, and verify cache and media handling without broadening permissions.
   Windows process and app inventory, and production UI/performance
   qualification. The current process sample is not an exclusive RAM total,
   full authoritative process inventory, or storage-reclamation estimate.
+- Native preview (first release): actual host CPU/RAM and 643 process rows
+  (344 inaccessible or exited) displayed, including matched applications and
+  resident RAM / disk rate columns. A visual sanity check identified
+  understated CPU rates on Apple Silicon. A controlled 300 ms busy-thread
+  regression reproduced 2.4% before correction; converting the Mach timebase
+  before computing rates returned 105.7% (process-wide, one core = 100%).
+  All five process tests and Clippy passed after the correction.

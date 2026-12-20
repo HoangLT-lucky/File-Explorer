@@ -42,6 +42,21 @@ fn task(pid: i32) -> Option<libc::proc_taskallinfo> {
 fn identity(info: &libc::proc_taskallinfo) -> (u64, u64) {
     (info.pbsd.pbi_start_tvsec, info.pbsd.pbi_start_tvusec)
 }
+#[allow(deprecated)] // Stable Darwin ABI via libc.
+fn cpu_ns(ticks: u64) -> Option<u64> {
+    static TIMEBASE: std::sync::OnceLock<Option<(u32, u32)>> = std::sync::OnceLock::new();
+    let (numer, denom) = (*TIMEBASE.get_or_init(|| {
+        let mut info = std::mem::MaybeUninit::<libc::mach_timebase_info>::zeroed();
+        // SAFETY: writable buffer for the Darwin timebase struct.
+        if unsafe { libc::mach_timebase_info(info.as_mut_ptr()) } != 0 {
+            return None;
+        }
+        // SAFETY: success initializes the structure.
+        let info = unsafe { info.assume_init() };
+        (info.numer > 0 && info.denom > 0).then_some((info.numer, info.denom))
+    }))?;
+    u64::try_from(u128::from(ticks) * u128::from(numer) / u128::from(denom)).ok()
+}
 fn read(pid: i32, with_path: bool) -> Option<Counters> {
     let info = task(pid)?;
     let mut usage = std::mem::MaybeUninit::<libc::rusage_info_v2>::zeroed();
@@ -52,7 +67,9 @@ fn read(pid: i32, with_path: bool) -> Option<Counters> {
         // SAFETY: success initializes the requested flavor.
         let u = unsafe { usage.assume_init() };
         (
-            u.ri_user_time.checked_add(u.ri_system_time),
+            u.ri_user_time
+                .checked_add(u.ri_system_time)
+                .and_then(cpu_ns),
             Some((u.ri_diskio_bytesread, u.ri_diskio_byteswritten)),
         )
     } else {
@@ -264,6 +281,24 @@ mod tests {
         assert_eq!(result.read_bytes_per_second, None);
         assert_eq!(result.write_bytes_per_second, None);
         assert_eq!(result.resident_bytes, Some(42));
+    }
+    #[test]
+    fn cpu_units_against_busy_current_thread() {
+        let pid = std::process::id() as i32;
+        let before = read(pid, false).expect("current process");
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_millis(300) {
+            std::hint::black_box(start.elapsed());
+        }
+        let after = read(pid, false).expect("current process");
+        let measured = sample(pid, Some(&before), after, &[])
+            .cpu_percent
+            .expect("CPU rate");
+        eprintln!("Busy thread CPU: {measured:.1}%");
+        assert!(
+            (20.0..=200.0).contains(&measured),
+            "unexpected busy thread rate {measured}"
+        );
     }
     #[test]
     fn live_sample_is_bounded() {
