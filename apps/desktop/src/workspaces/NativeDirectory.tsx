@@ -1,3 +1,4 @@
+import { useAnchoredPopover } from '../shell/use-anchored-popover';
 import { useStoredState } from '../hooks/useStoredState';
 import { FolderTrail } from './FolderTrail';
 import { VolumeChoices } from '../features/VolumeChoices';
@@ -19,6 +20,11 @@ import { DownloadItem, ProviderStatus } from './ProviderStatus';
 import { availabilityLabel, isResident } from '../features/availability';
 import { errorMessage, type BrowsePage, type ShellVolumes } from '@explorer/contracts';
 import { browseDirectory, loadVolumes, releaseDirectory } from '../gateway';
+import {
+  FileContextMenu,
+  type ContextPoint,
+  type ContextAction,
+} from '../features/FileContextMenu';
 import { FileCanvas, type FileView } from '../features/FileCanvas';
 import type { FileItem } from '../features/demo-data';
 import { isSelected, selectionCount, nextSelection, type Selection } from '../features/selection';
@@ -188,6 +194,17 @@ export function NativeDirectory({
   const [busy, setBusy] = useState(true);
   const [address, setAddress] = useState(savedState?.history[savedState.cursor]?.label ?? location);
   const optionsId = useId();
+  const [context, setContext] = useState<{
+    snapshot: string;
+    index: number;
+    entryId: string;
+    point: ContextPoint;
+  }>();
+  const {
+    trigger: folderTrigger,
+    popup: folderPopup,
+    position: positionFolder,
+  } = useAnchoredPopover();
   const addressDirty = useRef(false);
   const [selection, setSelection] = useState<Selection>(() =>
     savedState?.selection
@@ -599,6 +616,35 @@ export function NativeDirectory({
     command,
     focused: () => paneActive,
   }));
+  const contextActions: ContextAction[] = [];
+  const contextCurrent =
+    context &&
+    page &&
+    entry &&
+    !busy &&
+    !error &&
+    context.snapshot === page.snapshot &&
+    context.index === index &&
+    context.entryId === entry.id;
+  if (contextCurrent && entry) {
+    if (count === 1) {
+      if (entry.kind === 'Directory' && isResident(entry))
+        contextActions.push({ label: 'Open folder', id: 'folder' });
+      else if (entry.kind === 'File' && preview?.previewAllowed)
+        contextActions.push({ label: 'Quick preview', id: 'preview' });
+      if (preview?.systemAllowed) contextActions.push({ label: 'System actions', id: 'describe' });
+      contextActions.push({ label: 'Add to review queue', id: 'queue' });
+    }
+    if (page.provider?.read !== false && count <= 256)
+      contextActions.push({ label: 'Copy selected', id: 'copy' });
+    if (count === 1 && page.provider?.rename !== false)
+      contextActions.push({ label: 'Rename…', id: 'rename' });
+    if (count <= 256 && page.provider?.trash !== false)
+      contextActions.push({
+        label: windows ? 'Move to Recycle Bin…' : 'Move to Trash…',
+        id: 'trash',
+      });
+  }
   const sort = (key: string) => {
     if (key === 'tag' || key === 'rating') return;
     configure({
@@ -866,6 +912,7 @@ export function NativeDirectory({
         {navigationRef && (
           <button
             className="more-tools"
+            ref={folderTrigger}
             popoverTarget={optionsId}
             title="More folder options"
             aria-label="More folder options"
@@ -917,8 +964,10 @@ export function NativeDirectory({
       </div>
       <div
         id={optionsId}
+        ref={folderPopup}
+        onToggle={positionFolder}
         popover={navigationRef ? 'auto' : undefined}
-        className={navigationRef ? 'folder-options' : 'explorer-toolbar'}
+        className={navigationRef ? 'desktop-popover folder-options' : 'explorer-toolbar'}
       >
         {navigationRef && <strong>Folder options</strong>}
         <select
@@ -1073,9 +1122,22 @@ export function NativeDirectory({
               configuredColumns={preferences.columns}
               onColumnsChange={(columns) => configure({ columns })}
               selection={selection}
-              select={(i, shift, toggle) => setSelection((s) => nextSelection(s, i, shift, toggle))}
+              select={(i, shift, toggle) => {
+                setContext(undefined);
+                setSelection((s) => nextSelection(s, i, shift, toggle));
+              }}
               thumbnailSize={thumbnailSize}
               onPreview={quick}
+              onFocusIndex={(i) => {
+                setContext(undefined);
+                setSelection((s) => ({ ...s, focus: i }));
+              }}
+              onContext={(i, point) => {
+                const candidate = cache.get(i);
+                if (!candidate) return;
+                setSelection((s) => (isSelected(s, i) ? { ...s, focus: i } : nextSelection(s, i)));
+                setContext({ snapshot: page.snapshot, index: i, entryId: candidate.id, point });
+              }}
               onOpen={open}
               onSort={sort}
               sort={preferences.sort}
@@ -1090,6 +1152,20 @@ export function NativeDirectory({
             </div>
           )}
         </div>
+      )}
+      {contextCurrent && context && contextActions.length > 0 && (
+        <FileContextMenu
+          point={context.point}
+          actions={contextActions}
+          close={() => setContext(undefined)}
+          onAction={(action) => {
+            if (!contextCurrent || !entry) return;
+            if (action === 'folder') open(file(index));
+            else if (action === 'preview') quick();
+            else if (action === 'queue') onQueue(entry);
+            else command(action);
+          }}
+        />
       )}
       <footer className="directory-pagination">
         <span>

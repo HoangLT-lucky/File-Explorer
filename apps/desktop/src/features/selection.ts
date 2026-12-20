@@ -35,3 +35,22 @@ export function selectionCount(s: Selection, total: number) {
   }
   return s.inverted ? total - count : count;
 }
+
+// Enumerate at most the operation cap (+ one overflow marker), skipping gaps
+// rather than walking an entire directory when only a late item is selected.
+export function selectedIndices(s: Selection, total: number, limit: number): number[] {
+  const start = Math.max(0, Math.min(total, s.start));
+  const end = Math.max(start, Math.min(total, s.end + 1));
+  const ranges = s.inverted
+    ? [
+        [0, start],
+        [end, total],
+      ]
+    : [[start, end]];
+  const indices: number[] = [];
+  for (const [a, b] of ranges) {
+    for (let i = a!; i < b! && indices.length < limit; i++) if (!s.toggles.has(i)) indices.push(i);
+  }
+  for (const i of s.toggles) if (i >= 0 && i < total && isSelected(s, i)) indices.push(i);
+  return indices.sort((a, b) => a - b).slice(0, limit);
+}

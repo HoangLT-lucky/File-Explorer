@@ -1,7 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Button, Icon } from '@explorer/ui';
 import { fileOperation, type FileResponse, type ConflictDecision } from '../gateway';
-import { isSelected, type Selection } from './selection';
+import { selectedIndices, type Selection } from './selection';
 import { formatBytes } from './file-format';
 import type { PageCache } from './explorer-model';
 
@@ -95,9 +95,7 @@ export function FileOperations({
   useImperativeHandle(shortcut, () => (action) => open(action));
   function open(action?: OperationShortcut) {
     if (busy || dialog.current?.open) return;
-    const next: number[] = [];
-    for (let i = 0; i < total && next.length <= 256; i++)
-      if (isSelected(selection, i)) next.push(i);
+    const next = selectedIndices(selection, total, 257);
     setIndices(next);
     setNames([]);
     setChoices({});

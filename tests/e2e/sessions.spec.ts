@@ -257,7 +257,7 @@ test('concurrent windows share new layouts and retain migrated snapshots', async
   await Promise.all(
     windows.map(async (win, i) => {
       await expect(win.getByRole('grid')).toBeVisible();
-      await win.locator('.layout-controls summary').click();
+      await win.locator('.layout-controls > button').click();
       await expect(win.getByRole('button', { name: 'Legacy', exact: true })).toBeVisible();
       await win.getByLabel('Layout name', { exact: true }).fill('Snapshot ' + i);
     }),
@@ -273,7 +273,7 @@ test('concurrent windows share new layouts and retain migrated snapshots', async
   await other.getByRole('button', { name: 'Remove layout Snapshot 0' }).click();
   await expect(page.getByRole('button', { name: 'Snapshot 0', exact: true })).toHaveCount(0);
   await page.reload();
-  await page.locator('.layout-controls summary').click();
+  await page.locator('.layout-controls > button').click();
   await expect(page.getByRole('button', { name: 'Snapshot 1', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Legacy', exact: true })).toBeVisible();
   await other.close();

@@ -1,6 +1,7 @@
 import { Icon } from '@explorer/ui';
 import { addLayout, layoutNames, loadLayout, removeLayout } from './layout-store';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { useAnchoredPopover } from './use-anchored-popover';
 import { layoutPresets, type WorkspaceLayout } from './layouts';
 export function LayoutControls({
   current,
@@ -58,39 +59,30 @@ export function LayoutControls({
       setPending(false);
     }
   };
-  const menu = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    const close = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && menu.current?.open) {
-        event.preventDefault();
-        menu.current.open = false;
-        menu.current.querySelector('summary')?.focus();
-      }
-    };
-    const outside = (event: PointerEvent) => {
-      if (event.target instanceof Node && menu.current && !menu.current.contains(event.target))
-        menu.current.open = false;
-    };
-    document.addEventListener('keydown', close, true);
-    document.addEventListener('pointerdown', outside);
-    return () => {
-      document.removeEventListener('keydown', close, true);
-      document.removeEventListener('pointerdown', outside);
-    };
-  }, []);
+  const menuId = useId();
+  const { trigger, popup, position } = useAnchoredPopover();
+  const [expanded, setExpanded] = useState(false);
   return (
-    <details
-      className="layout-controls"
-      ref={menu}
-      onToggle={(e) => {
-        if (e.currentTarget.open) refresh();
-      }}
-    >
-      <summary>
+    <div className="layout-controls">
+      <button type="button" ref={trigger} popoverTarget={menuId} aria-expanded={expanded}>
         Layouts
         <Icon name="down" />
-      </summary>
-      <div className="layout-menu" aria-label="Workspace layouts">
+      </button>
+      <div
+        id={menuId}
+        ref={popup}
+        popover="auto"
+        className="desktop-popover layout-menu"
+        aria-label="Workspace layouts"
+        onToggle={(event) => {
+          const open = event.currentTarget.matches(':popover-open');
+          setExpanded(open);
+          if (open) {
+            position();
+            refresh();
+          }
+        }}
+      >
         <strong>{workspace} layout</strong>
         <p>Tabs, pane locations, view settings and panel arrangement. Saved on this device.</p>
         <label>
@@ -181,6 +173,6 @@ export function LayoutControls({
         </button>
         <div role="status">{message}</div>
       </div>
-    </details>
+    </div>
   );
 }

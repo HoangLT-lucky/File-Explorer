@@ -7,6 +7,7 @@ import type { FileItem } from './demo-data';
 export type FileView = 'details' | 'list' | 'grid' | 'gallery' | 'columns' | 'compact';
 import { isSelected } from './selection';
 import type { Selection } from './selection';
+import type { ContextPoint } from './FileContextMenu';
 export function FileCanvas({
   initialScroll = 0,
   onScrollPosition,
@@ -25,6 +26,8 @@ export function FileCanvas({
   onRange,
   onSelectAll,
   onPreview,
+  onContext,
+  onFocusIndex,
 }: {
   initialScroll?: number;
   onScrollPosition?: (offset: number) => void;
@@ -32,6 +35,8 @@ export function FileCanvas({
   onColumnsChange?: (columns: string[]) => void;
   onRange?: (start: number, end: number) => void;
   onPreview?: () => void;
+  onContext?: (index: number, point: ContextPoint) => void;
+  onFocusIndex?: (index: number) => void;
   onSelectAll?: () => void;
   count: number;
   getFile: (i: number) => FileItem;
@@ -179,6 +184,17 @@ export function FileCanvas({
           onSelectAll?.();
           return;
         }
+        if (onContext && count && (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) {
+          e.preventDefault();
+          e.stopPropagation();
+          const row = document.getElementById(`${gridId}-file-row-${selection.focus}`);
+          const rect = (row ?? e.currentTarget).getBoundingClientRect();
+          onContext(selection.focus, {
+            x: rect.left + 12,
+            y: Math.min(rect.bottom, innerHeight - 8),
+          });
+          return;
+        }
         let next = selection.focus;
         const step = grid ? columns : 1;
         if (e.key === 'ArrowDown') next += step;
@@ -204,7 +220,8 @@ export function FileCanvas({
         e.preventDefault();
         if (!count) return;
         next = Math.max(0, Math.min(count - 1, next));
-        select(next, e.shiftKey, e.ctrlKey || e.metaKey);
+        if (!e.shiftKey && (e.ctrlKey || e.metaKey) && onFocusIndex) onFocusIndex(next);
+        else select(next, e.shiftKey, e.ctrlKey || e.metaKey);
         virtualizer.scrollToIndex(Math.floor(next / columns), { align: 'auto' });
       }}
     >
@@ -221,10 +238,20 @@ export function FileCanvas({
               aria-label={labels[key]}
               aria-sort={sort === key ? (descending ? 'descending' : 'ascending') : 'none'}
               draggable
-              onDragStart={(e) => e.dataTransfer.setData('application/x-explorer-column', key)}
-              onDragOver={(e) => e.preventDefault()}
+              onDragStart={(e) => {
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('application/x-explorer-column', key);
+              }}
+              onDragOver={(e) => {
+                if (e.dataTransfer.types.includes('application/x-explorer-column')) {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                }
+              }}
               onDrop={(e) => {
+                if (!e.dataTransfer.types.includes('application/x-explorer-column')) return;
                 e.preventDefault();
+                e.stopPropagation();
                 moveColumn(e.dataTransfer.getData('application/x-explorer-column'), key);
               }}
             >
@@ -234,6 +261,7 @@ export function FileCanvas({
                 onKeyDown={(e) => {
                   if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
                     e.preventDefault();
+                    e.stopPropagation();
                     const target = (configuredColumns ?? columnOrder)[
                       (configuredColumns ?? columnOrder).indexOf(key) +
                         (e.key === 'ArrowRight' ? 1 : -1)
@@ -324,6 +352,16 @@ export function FileCanvas({
                     parent.current?.focus();
                     select(i, e.shiftKey, e.metaKey || e.ctrlKey);
                   }}
+                  onContextMenu={
+                    onContext
+                      ? (event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          parent.current?.focus();
+                          onContext(i, { x: event.clientX, y: event.clientY });
+                        }
+                      : undefined
+                  }
                   onDoubleClick={() => onOpen(file)}
                 >
                   {grid ? (

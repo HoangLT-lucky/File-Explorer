@@ -73,7 +73,7 @@
 .flat-shell[data-platform='mac'] .native-workspace-tools button span {
   display: none;
 }
-.flat-shell .layout-controls summary {
+.flat-shell .layout-controls > button {
   font-size: 12px;
   color: var(--text-secondary);
   padding: 6px;
@@ -390,7 +390,7 @@
   font-size: 12px;
 }
 .toolbar-choice,
-.flat-shell .layout-controls summary {
+.flat-shell .layout-controls > button {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -403,15 +403,15 @@
   cursor: pointer;
   font-weight: 500;
 }
-.flat-shell .layout-controls summary::-webkit-details-marker {
+.flat-shell .layout-controls > button::-webkit-details-marker {
   display: none;
 }
 .toolbar-choice .choice-chevron,
-.layout-controls summary .ui-icon {
+.layout-controls > button .ui-icon {
   width: 13px;
   height: 13px;
 }
-.layout-controls[open] summary .ui-icon {
+.layout-controls > button[aria-expanded='true'] .ui-icon {
   transform: rotate(180deg);
 }
 .native-directory .toolbar-choice select {
@@ -426,7 +426,7 @@
   padding: 0;
 }
 .toolbar-choice:hover,
-.flat-shell .layout-controls summary:hover {
+.flat-shell .layout-controls > button:hover {
   background: var(--state-hover);
   color: var(--text-primary);
 }
@@ -451,16 +451,33 @@
 .folder-tools > button:focus-visible {
   outline-offset: -2px;
 }
-.folder-options {
-  max-height: 80dvh;
-  width: min(320px, 90vw);
+/* Translucent chrome must never be inherited by popup surfaces. Native
+   popovers enter the top layer, outside sticky rows and split-pane stacking. */
+.desktop-popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  width: min(320px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
   overflow: auto;
+  overscroll-behavior: contain;
   border: var(--border);
   border-radius: var(--radius-lg);
   padding: 14px;
   background: var(--elevated-bg);
   color: var(--text);
   box-shadow: var(--shadow-menu);
+  isolation: isolate;
+}
+.desktop-popover::backdrop {
+  background: transparent;
+}
+.desktop-popover :is(select, input, button) {
+  min-height: var(--control-height);
+}
+.folder-options {
+  width: min(320px, calc(100vw - 16px));
 }
 .folder-options:popover-open {
   display: grid;
@@ -477,6 +494,7 @@
 }
 .folder-options .explorer-options {
   position: static;
+  background: var(--elevated-bg);
   width: 100%;
   box-shadow: none;
 }
@@ -1094,4 +1112,25 @@
   text-overflow: ellipsis;
   color: var(--text-secondary);
   font-size: 12px;
+}
+
+.file-context-menu {
+  width: min(220px, calc(100vw - 16px));
+  padding: 5px;
+}
+.file-context-menu:popover-open {
+  display: grid;
+  gap: 2px;
+}
+.file-context-menu > button {
+  text-align: left;
+  justify-content: flex-start;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  color: var(--text);
+}
+.file-context-menu > button:is(:hover, :focus-visible) {
+  background: var(--state-hover);
 }

@@ -821,7 +821,7 @@ test('named layouts preserve panels, restore content and keep workspace dual pan
     'false',
   );
   await page.getByRole('button', { name: 'Toggle sidebar', exact: true }).click();
-  await page.locator('.layout-controls summary').click();
+  await page.locator('.layout-controls > button').click();
   await page.getByLabel('Layout preset', { exact: true }).selectOption('Dual-pane productivity');
   await expect(page.getByRole('grid', { name: 'Files' })).toHaveCount(2);
   await page.getByLabel('Layout name', { exact: true }).fill('My comparison');
@@ -833,18 +833,18 @@ test('named layouts preserve panels, restore content and keep workspace dual pan
   await expect(page.getByRole('grid', { name: 'Files' })).toHaveCount(1);
   await page.getByRole('button', { name: 'My comparison', exact: true }).click();
   await page.keyboard.press('Escape');
-  await expect(page.locator('.layout-controls')).not.toHaveAttribute('open', '');
+  await expect(page.locator('.layout-menu')).toBeHidden();
   await page.getByRole('button', { name: 'Gallery', exact: true }).click();
   await page.getByRole('button', { name: 'Explorer', exact: true }).click();
   await expect(page.getByRole('grid', { name: 'Files' })).toHaveCount(2);
   await page.reload();
-  await page.locator('.layout-controls summary').click();
+  await page.locator('.layout-controls > button').click();
   await page.getByRole('button', { name: 'My comparison', exact: true }).click();
   await expect(page.getByRole('grid', { name: 'Files' })).toHaveCount(2);
   await page.getByRole('button', { name: 'Remove layout My comparison' }).click();
   await expect(page.getByText('Removed My comparison.')).toBeVisible();
   await page.reload();
-  await page.locator('.layout-controls summary').click();
+  await page.locator('.layout-controls > button').click();
   await expect(page.getByRole('button', { name: 'My comparison', exact: true })).toHaveCount(0);
 });
 
@@ -858,7 +858,7 @@ test('layout storage failures are visible and malformed saved layouts are ignore
     ),
   );
   await page.reload();
-  await page.locator('.layout-controls summary').click();
+  await page.locator('.layout-controls > button').click();
   await expect(page.getByRole('button', { name: 'Invalid', exact: true })).toHaveCount(0);
   await page.evaluate(() => {
     IDBObjectStore.prototype.add = function () {
@@ -875,7 +875,7 @@ for (const theme of ['light', 'dark'])
   test(`workspace layout controls fit 1024 viewport ${theme}`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.getByLabel('Appearance', { exact: true }).selectOption(theme);
-    await page.locator('.layout-controls summary').click();
+    await page.locator('.layout-controls > button').click();
     const menu = page.locator('.layout-menu');
     await expect(menu).toBeVisible();
     const bounds = await menu.boundingBox();
@@ -1892,4 +1892,73 @@ test('Storage duplicate detection retains the Storage view and independent scan 
   await expect(page.getByLabel('Disk analysis scope')).toHaveCount(0);
   await nav.selectOption('Exclusions and Protected Files');
   await expect(page.getByRole('textbox', { name: /Additional file/ })).toBeVisible();
+});
+
+test('folder and layout popups stay opaque above gallery tiles and dismiss correctly', async ({
+  page,
+}) => {
+  await page.evaluate(() => localStorage.setItem('explorer.material.v1', JSON.stringify('glass')));
+  await page.reload();
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await page.getByLabel('View mode').selectOption('gallery');
+  const folder = page.locator('.folder-options');
+  const layout = page.locator('.layout-menu');
+  for (const theme of ['light', 'dark']) {
+    await page.getByLabel('Appearance', { exact: true }).selectOption(theme);
+    await page.getByRole('button', { name: 'More folder options' }).click();
+    await expect(folder).toBeVisible();
+    expect(
+      await folder.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        const hit = document.elementFromPoint(bounds.left + 12, bounds.top + 12);
+        const style = getComputedStyle(element);
+        return {
+          topLayer: element.matches(':popover-open'),
+          opaque: /^rgb\(/.test(style.backgroundColor),
+          hit: hit === element || element.contains(hit),
+          fits:
+            bounds.left >= 0 &&
+            bounds.top >= 0 &&
+            bounds.right <= innerWidth &&
+            bounds.bottom <= innerHeight,
+        };
+      }),
+    ).toEqual({ topLayer: true, opaque: true, hit: true, fits: true });
+    await page.getByRole('button', { name: 'Layouts', exact: true }).click();
+    await expect(folder).toBeHidden();
+    await expect(layout).toBeVisible();
+    await expect(layout).toHaveCSS(
+      'background-color',
+      theme === 'dark' ? 'rgb(36, 36, 41)' : 'rgb(255, 255, 255)',
+    );
+    await page.keyboard.press('Escape');
+    await expect(layout).toBeHidden();
+  }
+});
+
+test('file context actions preserve multi-selection and support keyboard invocation', async ({
+  page,
+}) => {
+  const grid = page.getByRole('grid', { name: 'Files' });
+  const first = grid.locator('[data-file-index="0"]');
+  const second = grid.locator('[data-file-index="1"]');
+  await first.click();
+  await second.click({ modifiers: ['Shift'] });
+  await first.click({ button: 'right' });
+  const menu = page.getByRole('menu', { name: 'File actions' });
+  await expect(menu).toBeVisible();
+  await expect(first).toHaveAttribute('aria-selected', 'true');
+  await expect(second).toHaveAttribute('aria-selected', 'true');
+  await expect(menu.getByRole('menuitem', { name: 'Copy selected' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Rename…' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await second.click();
+  await grid.press('Shift+F10');
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Quick preview' })).toBeVisible();
+  await page.keyboard.press('End');
+  await expect(menu.getByRole('menuitem').last()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
 });

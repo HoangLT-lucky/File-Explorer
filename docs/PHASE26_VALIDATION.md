@@ -660,3 +660,46 @@ Photography, and verify cache and media handling without broadening permissions.
 - Status: implementation checkpoint, pending native visual and media
   qualification. Resume with synthetic JPEG/RAW, online-only entries and
   narrow/wide light/dark Inspector checks before full 26.8 acceptance.
+
+### 26.8.4 — Explorer & Gallery interactions and popup layering
+
+- Fixed the reported folder-options ghosting/overlap: transient popups now use an
+  opaque elevated surface in all materials, without the glass gradient or
+  transparent tint. Folder options and workspace layouts use native auto
+  popovers (top layer), anchored in viewport coordinates and clamped/flipped
+  to available space. Opening another auto popover dismisses the previous one;
+  native Escape and outside-click dismissal replace the layout-specific listener.
+- Added a read-only contextual command surface for Explorer/Gallery rows and
+  thumbnails (right-click, Context Menu key or Shift+F10). Right-clicking a
+  selected item retains the range; an unselected item becomes the selection.
+  Actions are bound to the current snapshot, index and file identity. Single
+  item preview/system/review actions and permitted copy/rename/Trash commands
+  reuse existing handlers; file mutation plans and confirmations remain
+  unchanged. Arrow/Home/End navigate the menu. Primary-modifier grid navigation
+  moves focus without toggling intervening selections where no OS shortcut owns
+  the combination.
+- File operations now enumerate capped selected indices without scanning an
+  entire virtual directory. Tests include a sparse selection near index 100
+  million, inverted range exceptions and overflow. Existing column reordering
+  accepts only the internal column drag type and prevents its keyboard shortcut
+  bubbling into folder navigation. Direct filesystem drag/drop is intentionally
+  not introduced; it still requires an explicit, permission-checked plan and
+  cross-provider qualification.
+- Validation: all 33 frontend test files (116 tests) passed, including popup
+  geometry, menu routing/keyboard traversal (jsdom control tests, not native
+  top-layer rendering) and bounded selection enumeration. TypeScript, ESLint,
+  contract/dependency-boundary checks, Rust format and workspace Clippy passed.
+  Vite build and ARM64 release build passed (1m38s); preview bundle replaced
+  and strict ad-hoc signature verified. No Rust code changed.
+- Added browser regressions for popup top-layer/opacity/hit-testing in light
+  and dark, viewport fit, dismissal and contextual multi-selection. Chromium
+  and WebKit failed before assertions at browser launch in all eight selected
+  cases. Rebuilt native app relaunched and exposed the updated Layouts button;
+  a temporary tab was created but native automation reported a state change
+  and timed out before fixture navigation. Visual popup acceptance and cleanup
+  of that temporary tab were not verified. No filesystem mutation was invoked.
+  The earlier video, scroll, Inspector and Windows runtime gates remain open.
+- Status: committed implementation checkpoint, not full visual acceptance.
+  Verify Folder options, Layouts and right-click over a synthetic gallery in
+  all materials, at narrow and wide viewport sizes, then complete remaining
+  Explorer/Gallery qualification.
