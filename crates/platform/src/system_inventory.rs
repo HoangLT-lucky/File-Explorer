@@ -32,6 +32,10 @@ impl SystemInventoryProvider for NativePlatform {
 mod process_inventory;
 
 #[cfg(target_os = "macos")]
+#[path = "hardware_monitor.rs"]
+mod hardware_monitor;
+
+#[cfg(target_os = "macos")]
 mod native {
     use super::*;
     use explorer_application::system_inventory::InstalledApplication;
@@ -261,8 +265,12 @@ mod native {
     }
     pub(super) fn resources() -> ResourceSample {
         let before = cpu();
+        let network_before = hardware_monitor::network_snapshot();
         std::thread::sleep(Duration::from_millis(250));
         let cpu_percent = before.zip(cpu()).and_then(|(a, b)| cpu_delta(a, b));
+        let network = network_before
+            .zip(hardware_monitor::network_snapshot())
+            .and_then(|(a, b)| hardware_monitor::network_rate(a, b));
         let mut total = 0u64;
         let mut len = std::mem::size_of::<u64>();
         // SAFETY: sysctl writes at most len bytes to the initialized u64; no input value.
@@ -303,6 +311,12 @@ mod native {
             sample.memory_compressed = Some(bytes(info.compressor_page_count));
             sample.memory_free = Some(bytes(info.free_count));
         }
+        if let Some((receive, send, count)) = network {
+            sample.network_receive_bytes_per_second = Some(receive);
+            sample.network_send_bytes_per_second = Some(send);
+            sample.network_interface_count = Some(count);
+        }
+        hardware_monitor::power_and_thermal(&mut sample);
         sample
     }
     #[cfg(test)]
@@ -407,11 +421,30 @@ mod native {
         };
         // SAFETY: the native struct is initialized and its length is set.
         let valid = unsafe { GlobalMemoryStatusEx(&mut memory) }.is_ok();
-        ResourceSample {
+        let mut sample = ResourceSample {
             cpu_percent,
             memory_total: valid.then_some(memory.ullTotalPhys),
             memory_available: valid.then_some(memory.ullAvailPhys),
             ..Default::default()
+        };
+        use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+        let mut power = SYSTEM_POWER_STATUS::default();
+        // SAFETY: initialized writable native power status structure.
+        if unsafe { GetSystemPowerStatus(&mut power) }.is_ok() {
+            sample.on_ac_power = match power.ACLineStatus {
+                0 => Some(false),
+                1 => Some(true),
+                _ => None,
+            };
+            if power.BatteryFlag != 255 {
+                sample.battery_present = Some(power.BatteryFlag & 128 == 0);
+                if sample.battery_present == Some(true) {
+                    sample.battery_percent = (power.BatteryLifePercent <= 100)
+                        .then_some(f64::from(power.BatteryLifePercent));
+                    sample.battery_charging = Some(power.BatteryFlag & 8 != 0);
+                }
+            }
         }
+        sample
     }
 }

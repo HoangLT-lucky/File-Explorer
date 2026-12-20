@@ -102,15 +102,37 @@
     "ResourceSample": {
       "type": "object",
       "properties": {
+        "batteryCharging": { "type": ["boolean", "null"] },
+        "batteryPercent": { "type": ["number", "null"], "format": "double" },
+        "batteryPresent": { "type": ["boolean", "null"] },
         "cpuPercent": { "type": ["number", "null"], "format": "double" },
+        "gpuPercent": { "type": ["number", "null"], "format": "double" },
         "memoryActive": { "type": ["string", "null"] },
         "memoryAvailable": { "type": ["string", "null"] },
         "memoryCompressed": { "type": ["string", "null"] },
         "memoryFree": { "type": ["string", "null"] },
         "memoryTotal": { "type": ["string", "null"] },
-        "memoryWired": { "type": ["string", "null"] }
+        "memoryWired": { "type": ["string", "null"] },
+        "networkInterfaceCount": {
+          "type": ["integer", "null"],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "networkReceiveBytesPerSecond": { "type": ["string", "null"] },
+        "networkSendBytesPerSecond": { "type": ["string", "null"] },
+        "onAcPower": { "type": ["boolean", "null"] },
+        "thermalState": {
+          "anyOf": [
+            { "$ref": "#/definitions/ThermalState" },
+            { "type": "null" }
+          ]
+        }
       },
       "additionalProperties": false
+    },
+    "ThermalState": {
+      "type": "string",
+      "enum": ["nominal", "fair", "serious", "critical"]
     }
   }
 }

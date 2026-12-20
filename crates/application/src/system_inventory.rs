@@ -21,12 +21,28 @@ pub struct ApplicationSize {
 #[derive(Debug, Default)]
 pub struct ResourceSample {
     pub cpu_percent: Option<f64>,
+    pub gpu_percent: Option<f64>,
     pub memory_total: Option<u64>,
     pub memory_available: Option<u64>,
     pub memory_active: Option<u64>,
     pub memory_wired: Option<u64>,
     pub memory_compressed: Option<u64>,
     pub memory_free: Option<u64>,
+    pub network_receive_bytes_per_second: Option<u64>,
+    pub network_send_bytes_per_second: Option<u64>,
+    pub network_interface_count: Option<u32>,
+    pub battery_present: Option<bool>,
+    pub battery_percent: Option<f64>,
+    pub battery_charging: Option<bool>,
+    pub on_ac_power: Option<bool>,
+    pub thermal_state: Option<ThermalState>,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ThermalState {
+    Nominal,
+    Fair,
+    Serious,
+    Critical,
 }
 #[derive(Debug, Default)]
 pub struct ProcessInventory {

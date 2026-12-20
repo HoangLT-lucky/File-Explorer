@@ -163,6 +163,15 @@ test.beforeEach(async ({ page }, testInfo) => {
               kind: 'resources',
               data: {
                 cpuPercent: 18.5,
+                gpuPercent: 24,
+                networkReceiveBytesPerSecond: '42000',
+                networkSendBytesPerSecond: '12000',
+                networkInterfaceCount: 2,
+                batteryPresent: true,
+                batteryPercent: 80,
+                batteryCharging: false,
+                onAcPower: true,
+                thermalState: 'nominal',
                 memoryTotal: '16000000000',
                 memoryWired: '1000000000',
               },
@@ -2141,6 +2150,12 @@ test('application inventory and system monitor expose real-shaped read-only fixt
   await expect(monitor.getByText('18.5%', { exact: true })).toBeVisible();
   await expect(monitor.getByText('16 GB', { exact: true })).toBeVisible();
   await expect(monitor.getByRole('img', { name: /CPU utilization history/ })).toBeVisible();
+  await expect(
+    monitor.getByRole('img', { name: /Network interface throughput history/ }),
+  ).toBeVisible();
+  await expect(monitor.getByRole('img', { name: /Battery charge history/ })).toBeVisible();
+  await expect(monitor.getByText('Plugged in · Not charging')).toBeVisible();
+  await expect(monitor.getByRole('img', { name: /GPU driver utilization history/ })).toBeVisible();
   const activity = monitor.getByRole('region', { name: 'Process activity' });
   await expect(activity.getByText('Fixture helper')).toBeVisible();
   await monitor.getByRole('checkbox', { name: 'Matched apps only' }).check();

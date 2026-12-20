@@ -4,6 +4,7 @@
   --chart-memory: light-dark(#7950b5, #b49aef);
   --chart-disk: light-dark(#986317, #e1b568);
   --chart-write: light-dark(#167e78, #62c3b9);
+  --chart-network-send: light-dark(#9b4e92, #e29cd6);
   --chart-network: light-dark(#167c99, #6ac9e0);
   --chart-gpu: light-dark(#5056b9, #a0a5ef);
   --chart-battery: var(--success);
@@ -28,6 +29,9 @@
 }
 :is(.ui-trend, .ui-metric-bars) [data-tone='network'] {
   --chart-color: var(--chart-network);
+}
+:is(.ui-trend, .ui-metric-bars) [data-tone='networkSend'] {
+  --chart-color: var(--chart-network-send);
 }
 :is(.ui-trend, .ui-metric-bars) [data-tone='gpu'] {
   --chart-color: var(--chart-gpu);

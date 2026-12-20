@@ -27,14 +27,14 @@ crc32fast = "=1.5.6"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "=0.6.5"
-objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSArray", "NSDictionary", "NSData", "NSError", "NSFileManager", "NSPathUtilities", "NSString", "NSURL", "NSValue", "NSUserDefaults"] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSArray", "NSDictionary", "NSData", "NSError", "NSFileManager", "NSPathUtilities", "NSString", "NSURL", "NSValue", "NSUserDefaults", "NSProcessInfo"] }
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSWorkspace", "NSImage", "NSImageRep", "NSBitmapImageRep", "NSPasteboard", "NSPasteboardItem", "NSAccessibility", "NSGraphicsContext", "objc2-core-graphics"] }
 libc = "=0.2.191"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-core = "=0.101.0"
 serde_json.workspace = true
-windows = { version = "=0.101.0", features = ["Storage_Search", "Win32_Devices_DeviceAndDriverInstallation", "Win32_System_WinRT", "Data_Pdf", "Storage_Streams", "Storage_Provider", "Win32_Storage_CloudFilters", "Graphics_Imaging", "Win32_Foundation", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging", "Win32_UI_Controls", "Win32_UI_Accessibility", "Win32_System_Com", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_Ole", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Registry", "Win32_System_SystemServices", "Win32_Storage_FileSystem", "Win32_Security", "Win32_Security_Authorization", "Win32_Graphics_Gdi", "Win32_Graphics_Imaging", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_SystemInformation", "Win32_System_Console"] }
+windows = { version = "=0.101.0", features = ["Storage_Search", "Win32_Devices_DeviceAndDriverInstallation", "Win32_System_WinRT", "Data_Pdf", "Storage_Streams", "Storage_Provider", "Win32_Storage_CloudFilters", "Graphics_Imaging", "Win32_Foundation", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging", "Win32_UI_Controls", "Win32_UI_Accessibility", "Win32_System_Com", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_Ole", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Registry", "Win32_System_SystemServices", "Win32_Storage_FileSystem", "Win32_Security", "Win32_Security_Authorization", "Win32_Graphics_Gdi", "Win32_Graphics_Imaging", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_SystemInformation", "Win32_System_Console", "Win32_System_Power"] }
 
 [[bin]]
 name = "platform-probe"

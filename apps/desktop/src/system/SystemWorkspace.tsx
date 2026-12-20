@@ -5,7 +5,15 @@ import { systemInventory } from '../gateway';
 import { formatBytes } from '../features/file-format';
 import './system.css';
 import { ProcessTable, type ProcessInventory } from './ProcessTable';
-import { appendPoint, numberValue, observedRate, topProcesses } from './monitor-model';
+import {
+  appendPoint,
+  numberValue,
+  observedRate,
+  topProcesses,
+  appendHostSample,
+  emptyHostHistory,
+} from './monitor-model';
+import { HardwareCards } from './HardwareCards';
 
 type Inventory = Extract<SystemInventoryView, { kind: 'applications' }>['data'];
 type Size = Extract<SystemInventoryView, { kind: 'applicationSize' }>['data'];
@@ -268,7 +276,6 @@ const percent = (value: number) => `${value.toFixed(1)}%`;
 const bytes = (value: number) => formatBytes(String(Math.round(value)));
 const rate = (value: number | null) => (value == null ? 'Unavailable' : bytes(value) + '/s');
 
-type HostHistory = { cpu: ChartPoint[]; available: ChartPoint[]; free: ChartPoint[] };
 type DiskHistory = { read: ChartPoint[]; write: ChartPoint[] };
 
 export function SystemMonitorWorkspace() {
@@ -276,7 +283,7 @@ export function SystemMonitorWorkspace() {
   const [last, setLast] = useState<Date>();
   const [error, setError] = useState('');
   const [paused, setPaused] = useState(false);
-  const [history, setHistory] = useState<HostHistory>({ cpu: [], available: [], free: [] });
+  const [history, setHistory] = useState(emptyHostHistory);
   const [diskHistory, setDiskHistory] = useState<DiskHistory>({ read: [], write: [] });
   const [processes, setProcesses] = useState<ProcessInventory>();
   const [processError, setProcessError] = useState('');
@@ -296,21 +303,13 @@ export function SystemMonitorWorkspace() {
             setSample(result.data);
             setLast(new Date(at));
             setError('');
-            setHistory((old) => ({
-              cpu: appendPoint(old.cpu, at, numberValue(result.data.cpuPercent)),
-              available: appendPoint(old.available, at, numberValue(result.data.memoryAvailable)),
-              free: appendPoint(old.free, at, numberValue(result.data.memoryFree)),
-            }));
+            setHistory((old) => appendHostSample(old, at, result.data));
           }
         } catch (e) {
           if (alive) {
             const at = Date.now();
             setError(errorMessage(e));
-            setHistory((old) => ({
-              cpu: appendPoint(old.cpu, at, null),
-              available: appendPoint(old.available, at, null),
-              free: appendPoint(old.free, at, null),
-            }));
+            setHistory((old) => appendHostSample(old, at));
           }
         }
         if (alive && visible()) {
@@ -399,11 +398,7 @@ export function SystemMonitorWorkspace() {
           onClick={() => {
             if (!paused) {
               const at = Date.now();
-              setHistory((old) => ({
-                cpu: appendPoint(old.cpu, at, null),
-                available: appendPoint(old.available, at, null),
-                free: appendPoint(old.free, at, null),
-              }));
+              setHistory((old) => appendHostSample(old, at));
               setDiskHistory((old) => ({
                 read: appendPoint(old.read, at, null),
                 write: appendPoint(old.write, at, null),
@@ -506,6 +501,7 @@ export function SystemMonitorWorkspace() {
           </div>
         </article>
       </div>
+      <HardwareCards sample={sample} history={history} />
       <div className="monitor-analysis">
         <article className="monitor-card monitor-detail" data-metric="memory">
           <div className="monitor-detail-heading">

@@ -61,15 +61,33 @@ pub async fn system_inventory(
                 InventoryAction::Resources => {
                     let s = provider.resources();
                     let text = |v: Option<u64>| v.map(|n| n.to_string());
-                    SystemInventoryView::Resources(ResourceSample {
+                    SystemInventoryView::Resources(Box::new(ResourceSample {
                         cpu_percent: s.cpu_percent,
+                        gpu_percent: s.gpu_percent,
                         memory_total: text(s.memory_total),
                         memory_available: text(s.memory_available),
                         memory_active: text(s.memory_active),
                         memory_wired: text(s.memory_wired),
                         memory_compressed: text(s.memory_compressed),
                         memory_free: text(s.memory_free),
-                    })
+                        network_receive_bytes_per_second: text(s.network_receive_bytes_per_second),
+                        network_send_bytes_per_second: text(s.network_send_bytes_per_second),
+                        network_interface_count: s.network_interface_count,
+                        battery_present: s.battery_present,
+                        battery_percent: s.battery_percent,
+                        battery_charging: s.battery_charging,
+                        on_ac_power: s.on_ac_power,
+                        thermal_state: s.thermal_state.map(|state| {
+                            use explorer_application::system_inventory::ThermalState as A;
+                            use explorer_contracts::ThermalState as C;
+                            match state {
+                                A::Nominal => C::Nominal,
+                                A::Fair => C::Fair,
+                                A::Serious => C::Serious,
+                                A::Critical => C::Critical,
+                            }
+                        }),
+                    }))
                 }
                 InventoryAction::Processes => {
                     let inventory = provider.processes();

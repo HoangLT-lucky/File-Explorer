@@ -997,3 +997,40 @@ Photography, and verify cache and media handling without broadening permissions.
   by the environment, before any assertions.
 - macOS native release build succeeded (1m 26s). Installation and native
   visual verification are pending approval to restart the running preview.
+
+### 26.9.4 — Hardware and connectivity monitor
+
+- Added read-only host network, battery/power, thermal pressure and GPU
+  observations to the existing resource IPC. No new Tauri command, elevated
+  privilege, external process, packet capture, address disclosure or file
+  mutation. Sampling remains visibility/pause gated, sequential and bounded.
+- macOS network uses 64-bit routing interface counters over the existing
+  250 ms CPU sampling window, excludes loopback and checks for counter resets,
+  changed interface sets and invalid records. The aggregate describes active
+  interfaces, including virtual/VPN traffic that may be counted more than
+  once; it is not unique Internet throughput.
+- Battery uses IOKit power-source descriptions for an internal battery,
+  distinguishes AC power from charging, and distinguishes no battery from
+  unavailable measurements. Thermal uses the public Foundation thermal state
+  (normal/elevated/high/critical), not sensor degrees or fan speed.
+- GPU uses public IOKit registry enumeration and property-copy APIs, with a
+  best-effort read of the driver's undocumented IOAccelerator
+  PerformanceStatistics/Device Utilization % property. Only a single
+  accelerator with a valid 0–100 value is displayed; missing/unsupported
+  drivers, multi-GPU configurations and invalid values remain unavailable.
+  The value is driver-reported, not a guaranteed system-wide measurement.
+- Windows uses GetSystemPowerStatus for battery/AC; GPU/network/thermal
+  are explicitly unavailable in this adapter. x64 application, platform
+  and contracts cross-check passed (pure Rust BLAKE3); no Windows runtime.
+- Shared chart primitives now cover network receive/send, GPU and battery
+  history; thermal uses categorical levels. Cards reflow to four, two or
+  one column. Existing CPU/memory/disk/process views remain intact.
+  No Storage redesign in this phase (reserved for Phase 27).
+- 12 native inventory tests passed, including network resets/interface changes,
+  malformed routing record, battery/GPU bounds and live sample. Native sample
+  read network, internal battery, AC, thermal and driver GPU on this Mac;
+  elapsed about 258 ms. 143 frontend tests passed; TypeScript, Clippy,
+  generated contracts, dependency boundaries and Vite production build passed.
+  Playwright Chromium/WebKit were attempted again but environment browser
+  launch restrictions prevented any assertions. Native preview visual check
+  remains pending restart approval.

@@ -17,6 +17,7 @@ export type SystemInventoryView =
       data: ApplicationSize;
       kind: "applicationSize";
     };
+export type ThermalState = "nominal" | "fair" | "serious" | "critical";
 
 export interface ApplicationInventory {
   applications: InstalledApplication[];
@@ -30,13 +31,22 @@ export interface InstalledApplication {
   scope: string;
 }
 export interface ResourceSample {
+  batteryCharging?: boolean | null;
+  batteryPercent?: number | null;
+  batteryPresent?: boolean | null;
   cpuPercent?: number | null;
+  gpuPercent?: number | null;
   memoryActive?: string | null;
   memoryAvailable?: string | null;
   memoryCompressed?: string | null;
   memoryFree?: string | null;
   memoryTotal?: string | null;
   memoryWired?: string | null;
+  networkInterfaceCount?: number | null;
+  networkReceiveBytesPerSecond?: string | null;
+  networkSendBytesPerSecond?: string | null;
+  onAcPower?: boolean | null;
+  thermalState?: ThermalState | null;
 }
 export interface ProcessInventory {
   complete: boolean;

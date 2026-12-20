@@ -42,18 +42,35 @@ pub struct ApplicationSize {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ResourceSample {
     pub cpu_percent: Option<f64>,
+    pub gpu_percent: Option<f64>,
     pub memory_total: Option<String>,
     pub memory_available: Option<String>,
     pub memory_active: Option<String>,
     pub memory_wired: Option<String>,
     pub memory_compressed: Option<String>,
     pub memory_free: Option<String>,
+    pub network_receive_bytes_per_second: Option<String>,
+    pub network_send_bytes_per_second: Option<String>,
+    pub network_interface_count: Option<u32>,
+    pub battery_present: Option<bool>,
+    pub battery_percent: Option<f64>,
+    pub battery_charging: Option<bool>,
+    pub on_ac_power: Option<bool>,
+    pub thermal_state: Option<ThermalState>,
+}
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum ThermalState {
+    Nominal,
+    Fair,
+    Serious,
+    Critical,
 }
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", tag = "kind", content = "data")]
 pub enum SystemInventoryView {
     Applications(ApplicationInventory),
-    Resources(ResourceSample),
+    Resources(Box<ResourceSample>),
     Processes(ProcessInventory),
     ApplicationSize(ApplicationSize),
 }

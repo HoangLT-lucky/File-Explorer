@@ -1,4 +1,5 @@
-export type ChartTone = 'cpu' | 'memory' | 'disk' | 'write' | 'network' | 'gpu' | 'battery';
+export type ChartTone =
+  'cpu' | 'memory' | 'disk' | 'write' | 'network' | 'networkSend' | 'gpu' | 'battery';
 export type ChartPoint = { at: number; value: number | null };
 export type ChartSeries = { label: string; tone: ChartTone; points: readonly ChartPoint[] };
 const LIMIT = 60;

@@ -433,3 +433,70 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.monitor-hardware {
+  margin-top: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.monitor-hardware .monitor-card:last-child {
+  grid-column: auto;
+}
+@container (min-width: 1120px) {
+  .monitor-hardware {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@container (max-width: 540px) {
+  .monitor-hardware {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.monitor-card[data-metric='network'] {
+  --metric-color: var(--chart-network);
+}
+.monitor-card[data-metric='battery'] {
+  --metric-color: var(--chart-battery);
+}
+.monitor-card[data-metric='thermal'] {
+  --metric-color: var(--warning);
+}
+.monitor-card[data-metric='network'] .monitor-rate-pair > div:nth-child(2) .ui-icon {
+  color: var(--chart-network-send);
+}
+.monitor-hardware-status .monitor-value[data-thermal='nominal'] {
+  color: var(--success);
+}
+.monitor-hardware-status .monitor-value[data-thermal='fair'] {
+  color: var(--warning);
+}
+.monitor-hardware-status .monitor-value:is([data-thermal='serious'], [data-thermal='critical']) {
+  color: var(--danger);
+}
+.monitor-thermal-levels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+.monitor-thermal-levels span {
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 11px;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-sm);
+  padding: 4px;
+}
+.monitor-thermal-levels [data-active='true'] {
+  font-weight: 650;
+  border-color: currentColor;
+  color: var(--warning);
+  background: var(--state-hover);
+}
+.monitor-thermal-levels [data-level='nominal'][data-active='true'] {
+  color: var(--success);
+}
+.monitor-thermal-levels :is([data-level='serious'], [data-level='critical'])[data-active='true'] {
+  color: var(--danger);
+}
+.monitor-card[data-metric='gpu'] {
+  --metric-color: var(--chart-gpu);
+}

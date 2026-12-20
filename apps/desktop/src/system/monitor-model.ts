@@ -39,3 +39,37 @@ export function topProcesses(
     .sort((a, b) => b.value - a.value || a.process.pid - b.process.pid)
     .slice(0, limit);
 }
+
+type HostSample = Extract<SystemInventoryView, { kind: 'resources' }>['data'];
+export type HostHistory = Record<
+  'cpu' | 'available' | 'free' | 'receive' | 'send' | 'battery' | 'gpu',
+  ChartPoint[]
+>;
+export const emptyHostHistory: HostHistory = {
+  cpu: [],
+  available: [],
+  free: [],
+  receive: [],
+  send: [],
+  battery: [],
+  gpu: [],
+};
+export function validGpu(sample: HostSample | undefined) {
+  const value = numberValue(sample?.gpuPercent);
+  return value != null && value <= 100 ? value : null;
+}
+export function validBattery(sample: HostSample | undefined) {
+  const value = numberValue(sample?.batteryPercent);
+  return sample?.batteryPresent === true && value != null && value <= 100 ? value : null;
+}
+export function appendHostSample(old: HostHistory, at: number, sample?: HostSample): HostHistory {
+  return {
+    cpu: appendPoint(old.cpu, at, numberValue(sample?.cpuPercent)),
+    available: appendPoint(old.available, at, numberValue(sample?.memoryAvailable)),
+    free: appendPoint(old.free, at, numberValue(sample?.memoryFree)),
+    receive: appendPoint(old.receive, at, numberValue(sample?.networkReceiveBytesPerSecond)),
+    send: appendPoint(old.send, at, numberValue(sample?.networkSendBytesPerSecond)),
+    battery: appendPoint(old.battery, at, validBattery(sample)),
+    gpu: appendPoint(old.gpu, at, validGpu(sample)),
+  };
+}
