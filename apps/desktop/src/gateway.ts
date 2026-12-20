@@ -489,3 +489,15 @@ export async function nativeItem<A extends NativeAction>(target: NativeTarget, a
   }
   return value as Result;
 }
+
+import { parseSystemInventory, type SystemInventoryRequest } from '@explorer/contracts';
+export async function systemInventory(action: SystemInventoryRequest['action'], appKey?: string) {
+  if (!isTauri()) throw new Error('Native desktop required');
+  const response = parseSystemInventory(
+    await invoke<unknown>('system_inventory', {
+      request: { ...request(), action, appKey: appKey ?? null },
+    }),
+  );
+  if (response.kind !== action) throw new Error('Unexpected system inventory response.');
+  return response;
+}

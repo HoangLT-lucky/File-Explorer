@@ -1,0 +1,79 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "SystemInventoryView",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "data": { "$ref": "#/definitions/ApplicationInventory" },
+        "kind": { "type": "string", "const": "applications" }
+      },
+      "required": ["kind", "data"]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "data": { "$ref": "#/definitions/ResourceSample" },
+        "kind": { "type": "string", "const": "resources" }
+      },
+      "required": ["kind", "data"]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "data": { "$ref": "#/definitions/ApplicationSize" },
+        "kind": { "type": "string", "const": "applicationSize" }
+      },
+      "required": ["kind", "data"]
+    }
+  ],
+  "definitions": {
+    "ApplicationInventory": {
+      "type": "object",
+      "properties": {
+        "applications": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/InstalledApplication" }
+        },
+        "complete": { "type": "boolean" },
+        "supported": { "type": "boolean" }
+      },
+      "additionalProperties": false,
+      "required": ["supported", "complete", "applications"]
+    },
+    "ApplicationSize": {
+      "type": "object",
+      "properties": {
+        "complete": { "type": "boolean" },
+        "files": { "type": "integer", "format": "uint64", "minimum": 0 },
+        "logicalBytes": { "type": "string" }
+      },
+      "additionalProperties": false,
+      "required": ["logicalBytes", "files", "complete"]
+    },
+    "InstalledApplication": {
+      "type": "object",
+      "properties": {
+        "key": { "type": "string" },
+        "location": { "type": "string" },
+        "name": { "type": "string" },
+        "scope": { "type": "string" }
+      },
+      "additionalProperties": false,
+      "required": ["key", "name", "location", "scope"]
+    },
+    "ResourceSample": {
+      "type": "object",
+      "properties": {
+        "cpuPercent": { "type": ["number", "null"], "format": "double" },
+        "memoryActive": { "type": ["string", "null"] },
+        "memoryAvailable": { "type": ["string", "null"] },
+        "memoryCompressed": { "type": ["string", "null"] },
+        "memoryFree": { "type": ["string", "null"] },
+        "memoryTotal": { "type": ["string", "null"] },
+        "memoryWired": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false
+    }
+  }
+}

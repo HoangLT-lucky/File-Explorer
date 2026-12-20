@@ -48,5 +48,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     write::<explorer_contracts::CleanupPage>(&dir, "CleanupPage")?;
     write::<explorer_contracts::DuplicateRequest>(&dir, "DuplicateRequest")?;
     write::<explorer_contracts::DuplicatePage>(&dir, "DuplicatePage")?;
+    write::<explorer_contracts::SystemInventoryRequest>(&dir, "SystemInventoryRequest")?;
+    write::<explorer_contracts::SystemInventoryView>(&dir, "SystemInventoryView")?;
     write::<explorer_contracts::ApiError>(&dir, "ApiError")
 }

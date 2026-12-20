@@ -10,6 +10,7 @@ mod previews;
 mod providers;
 mod search;
 mod shell;
+mod system_inventory;
 mod thumbnails;
 #[cfg(feature = "signed-updates")]
 mod updates;
@@ -276,6 +277,7 @@ fn run() -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
             usage::storage_history,
             providers::download_item,
             shell::shell_volumes,
+            system_inventory::system_inventory,
             shell::shell_probe,
             shell::shell_restore,
             shell::shell_save,

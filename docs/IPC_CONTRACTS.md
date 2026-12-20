@@ -95,3 +95,14 @@ rejected. `UsageView.volumeIdentity` echoes the requested identity for that
 scan, not a fresh verification or physical UUID. The bounded scan worker
 checks the root before each step and completion; history is still path-based
 and must not be treated as device-verified. No command or capability is added.
+
+### Phase 26.9.1 — System inventory (read only)
+
+`system_inventory(SystemInventoryRequest)` uses version 1, request ID,
+`action` (applications, resources, applicationSize), and nullable appKey. Only
+applicationSize accepts a key, a bounded hexadecimal opaque identity matched to
+current fixed-root inventory. No decoded user path, content, process control or
+mutation is accepted. The tagged SystemInventoryView returns inventory
+(supported/complete), resource sample (nullable native values) or bundle size
+(logical bytes as a decimal string, file count, complete). Single-flight
+admission and an eight-second response bound prevent concurrent worker buildup.

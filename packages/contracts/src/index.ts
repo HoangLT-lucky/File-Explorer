@@ -122,3 +122,12 @@ export function parseArchive(value: unknown): ArchivePage {
   if (!validateArchive(value)) throw new Error('Invalid archive response.');
   return value as ArchivePage;
 }
+
+import type { SystemInventoryView } from './generated/SystemInventoryView';
+import { validateSystemInventory } from './generated/validators.js';
+export type { SystemInventoryView };
+export type { SystemInventoryRequest } from './generated/SystemInventoryRequest';
+export function parseSystemInventory(value: unknown): SystemInventoryView {
+  if (!validateSystemInventory(value)) throw new Error('Invalid system inventory response.');
+  return value as SystemInventoryView;
+}

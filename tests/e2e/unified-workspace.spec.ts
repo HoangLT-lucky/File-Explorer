@@ -141,6 +141,39 @@ test.beforeEach(async ({ page }, testInfo) => {
           };
         if (command === 'task_manager_status')
           return { version: 1, latestSequence: '0', resyncRequired: false, jobs: [], events: [] };
+        if (command === 'system_inventory') {
+          if (request.action === 'applications')
+            return {
+              kind: 'applications',
+              data: {
+                supported: true,
+                complete: true,
+                applications: [
+                  {
+                    key: 'abcd',
+                    name: 'Fixture Editor',
+                    location: '/Applications/Fixture Editor.app',
+                    scope: 'Local',
+                  },
+                ],
+              },
+            };
+          if (request.action === 'resources')
+            return {
+              kind: 'resources',
+              data: {
+                cpuPercent: 18.5,
+                memoryTotal: '16000000000',
+                memoryWired: '1000000000',
+              },
+            };
+          if (request.action === 'applicationSize' && request.appKey === 'abcd')
+            return {
+              kind: 'applicationSize',
+              data: { logicalBytes: '12000000', files: 7, complete: true },
+            };
+          throw Error('Unexpected system inventory request');
+        }
         if (command === 'shell_volumes')
           return {
             labels: input.volumeOverview ? ['Test volume', 'Media drive', 'VM'] : ['Test volume'],
@@ -2066,4 +2099,23 @@ test('context menu fits the gallery edge and selected file actions offer a secon
   await expect(menu).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: 'Copy selected' })).toBeVisible();
   await page.keyboard.press('Escape');
+});
+
+test('application inventory and system monitor expose real-shaped read-only fixture data', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 650 });
+  await page.getByRole('button', { name: 'Applications', exact: true }).click();
+  const apps = page.getByRole('region', { name: 'Applications inventory' });
+  await expect(apps.getByText('Fixture Editor', { exact: true })).toBeVisible();
+  await apps.getByRole('button', { name: /Fixture Editor/ }).click();
+  await apps.getByRole('button', { name: 'Measure bundle size' }).click();
+  await expect(apps.getByText('12 MB', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'System Monitor', exact: true }).click();
+  const monitor = page.getByRole('region', { name: 'System monitor' });
+  await expect(monitor.getByText('18.5%', { exact: true })).toBeVisible();
+  await expect(monitor.getByText('16 GB', { exact: true })).toBeVisible();
+  await monitor.getByRole('button', { name: 'Pause' }).click();
+  await expect(monitor.getByText('Sampling paused')).toBeVisible();
+  expect(await monitor.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
 });

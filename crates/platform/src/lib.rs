@@ -25,3 +25,5 @@ mod thumbnail_archive;
 pub mod providers;
 
 pub mod desktop;
+
+pub mod system_inventory;

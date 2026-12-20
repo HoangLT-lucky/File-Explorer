@@ -90,3 +90,5 @@ pub mod duplicates;
 pub mod operations;
 pub mod preview;
 pub mod search;
+
+pub mod system_inventory;

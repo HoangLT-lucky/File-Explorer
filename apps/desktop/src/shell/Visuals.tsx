@@ -45,6 +45,8 @@ export function NavigationIcon({
   name: string;
   fallback?: IconName;
 }) {
+  if (name === 'Applications') return <Icon name="app" />;
+  if (name === 'System Monitor') return <Icon name="activity" />;
   return symbols[name] ? <Glyph path={'navigation/' + symbols[name]} /> : <Icon name={fallback} />;
 }
 

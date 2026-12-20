@@ -28,6 +28,7 @@ fn main() {
                 "release_browse",
                 "download_item",
                 "shell_volumes",
+                "system_inventory",
                 "shell_probe",
                 "shell_restore",
                 "shell_save",

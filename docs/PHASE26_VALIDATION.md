@@ -823,3 +823,58 @@ Photography, and verify cache and media handling without broadening permissions.
   without a reviewed plan. Use synthetic fixtures plus native validation.
 - 26.9 implementation is not started; remaining 26.8 UI and regression
   qualification must be recorded before advancing.
+
+### 26.9.1 — Application inventory and host resource sample
+
+- Added first-class Applications and System Monitor sidebar views. Applications
+  discovers real directory bundles in standard macOS local/system/user roots
+  and one nested directory level, with 512 apps / 8,192 entries / two-second
+  cooperative bounds. Inventory uses a lossless path-derived opaque key, not
+  the displayed name. List filtering, location scope and 50-item paging are
+  local. Selected bundle logical size is explicit and bounded (50,000 entries,
+  depth 64, three-second cooperative budget); links and other devices are
+  skipped, errors or limits report partial results. Logical bytes include
+  possible aliases and are not physical/reclaimable size. No content reads,
+  uninstall, force-quit or deletion action is exposed. This is a directory
+  inventory, not authoritative Launch Services or package-manager inventory.
+- System Monitor samples CPU tick deltas over 250 ms and native physical RAM
+  counters (macOS Mach/sysctl; Windows GetSystemTimes/GlobalMemoryStatusEx).
+  Missing counters are null and no simulated numbers are used in production.
+  Sampling is single-flight every three seconds while the workspace is
+  mounted and document visible; pause and stale/error states are available.
+  History retains only 30 samples in memory. Mac VM fields are independent
+  observations, not a summed memory breakdown.
+- Typed version-1 IPC system_inventory is scoped to local authorized windows,
+  validates action/key shape, and matches app keys to fresh fixed-root
+  discovery before any walk; it never accepts or decodes an arbitrary target
+  path. One admission permit and an eight-second response timeout bound
+  blocking work. A syscall can outlast its cooperative budget, so the worker
+  retains admission until it exits. Metadata enumeration uses no-follow checks
+  but is not a race-proof sandbox against concurrent directory replacement;
+  no destructive operation or content read is permitted.
+- Validation: 36 Vitest files / 132 tests passed (new filtering, size request,
+  unsupported inventory and pause cases). Three native platform tests passed
+  using isolated fixtures and real read-only host samples. The live probe
+  observed 107 applications (complete within configured scope, 3.52 ms), CPU
+  and RAM/VM counters available (255.34 ms including sample interval). Contracts
+  Rust tests (2), generated contracts, typecheck, boundaries, formatting and
+  Clippy passed. ESLint no errors, one existing Fast Refresh warning. Vite
+  production build passed. Both new Playwright cases blocked before assertions
+  at Chromium/WebKit launch. Windows x64 application/platform cross-check
+  passed with pure Rust BLAKE3; initial default check lacked ml64. Native
+  Windows runtime remains unverified and existing Windows CI is required.
+- Status: 26.9.1 implementation checkpoint. Windows installed-app inventory,
+  process-to-app identity / CPU / RAM attribution, disk activity, cache and
+  application-data mapping remain 26.9 follow-ups. They must distinguish
+  exclusive/reclaimable storage from logical bytes. Prior 26.8 native
+  right-click and search visual checks remain open until preview verification.
+- Native desktop release built successfully, preview bundle updated and ad-hoc
+  signature verified. On macOS, Applications displayed 107 applications;
+  Calculator measurement returned 5 MB, 20 files, complete traversal. System
+  Monitor displayed real CPU (23.2% in one sample) and physical RAM (34.4 GB,
+  decimal units), native VM counters, and working Pause/Resume control state.
+  Previous 26.8.7 right-click menu displayed above the Details table with icons,
+  and Escape dismissed it. Search displayed folder scope, name input, three
+  simple filters and collapsed advanced settings without clipping in the
+  inspected full-size dark/compact window. A native search execution and the
+  other Explorer view modes were not re-tested in this checkpoint.

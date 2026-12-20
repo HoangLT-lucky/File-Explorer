@@ -36,6 +36,12 @@ import { ErrorBoundary } from './ErrorBoundary';
 const DuplicateWorkspace = deferred(() =>
   import('./duplicates/DuplicateWorkspace').then((m) => m.DuplicateWorkspace),
 );
+const ApplicationsWorkspace = deferred(() =>
+  import('./system/SystemWorkspace').then((m) => m.ApplicationsWorkspace),
+);
+const SystemMonitorWorkspace = deferred(() =>
+  import('./system/SystemWorkspace').then((m) => m.SystemMonitorWorkspace),
+);
 const SearchWorkspace = deferred(() =>
   import('./search/SearchWorkspace').then((m) => m.SearchWorkspace),
 );
@@ -98,7 +104,9 @@ export function App() {
   const setSecondQuery = (value: string) => controller.patchTab({ secondQuery: value });
   const [selectedCount, setSelectedCount] = useState(0);
   const browser = ['Explorer', 'Gallery'].includes(workspace);
-  const locationTabs = !['Settings', 'Activity'].includes(workspace);
+  const locationTabs = !['Settings', 'Activity', 'Applications', 'System Monitor'].includes(
+    workspace,
+  );
   const dual = active.split !== 'none';
   const sourceIndex = dual && active.activePane === 1 ? 1 : 0;
   const second = browser && sourceIndex === 1;
@@ -612,7 +620,14 @@ export function App() {
           </header>
           {workspace !== 'Search' &&
             (!browser || state.phase !== 'ready') &&
-            !['Settings', 'Activity', 'Storage', 'Duplicates'].includes(workspace) && (
+            ![
+              'Settings',
+              'Activity',
+              'Storage',
+              'Duplicates',
+              'Applications',
+              'System Monitor',
+            ].includes(workspace) && (
               <nav className="toolbar" aria-label="Navigation toolbar">
                 <div className="navigation-cluster" role="group" aria-label="Folder navigation">
                   <button
@@ -820,6 +835,10 @@ export function App() {
                       ) : undefined
                     }
                   />
+                ) : workspace === 'Applications' ? (
+                  <ApplicationsWorkspace />
+                ) : workspace === 'System Monitor' ? (
+                  <SystemMonitorWorkspace />
                 ) : workspace === 'Activity' ? (
                   <section className="activity-workspace">
                     <div className="workspace-heading">

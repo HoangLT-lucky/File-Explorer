@@ -1,0 +1,222 @@
+.system-workspace {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: clamp(12px, 2vw, 24px);
+  background: var(--content-bg);
+  color: var(--text-primary);
+  font-size: 13px;
+}
+.system-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.system-heading h1 {
+  margin: 0;
+  font-size: 21px;
+}
+.system-heading p,
+.system-footnote,
+.system-inspector p,
+.system-card p {
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 6px 0;
+}
+.system-toolbar,
+.system-pages {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.system-toolbar {
+  margin-bottom: 12px;
+}
+.system-toolbar .ui-search {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.system-toolbar .ui-search input {
+  width: 100%;
+  min-width: 0;
+}
+.system-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 290px);
+  gap: 16px;
+}
+.system-list,
+.system-inspector,
+.system-card {
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-lg);
+  background: var(--elevated-bg);
+  min-width: 0;
+}
+.system-list-heading {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--separator);
+}
+.system-app-row {
+  width: 100%;
+  border-radius: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 10px 12px;
+  background: transparent;
+  border-bottom: 1px solid var(--separator);
+}
+.system-app-row[aria-pressed='true'] {
+  background: var(--state-selected);
+}
+.system-app-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 9px;
+  color: var(--accent);
+  background: var(--state-selected);
+}
+.system-app-icon.large {
+  width: 48px;
+  height: 48px;
+}
+.system-app-icon.large .ui-icon {
+  width: 28px;
+  height: 28px;
+}
+.system-app-name {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.system-app-name strong,
+.system-app-name small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.system-app-name small,
+.system-scope {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+.system-pages {
+  padding: 10px 12px;
+}
+.system-pages > span {
+  margin-right: auto;
+  color: var(--text-secondary);
+}
+.system-inspector,
+.system-card {
+  padding: 16px;
+  align-self: start;
+  overflow-wrap: anywhere;
+}
+.system-inspector h2,
+.system-empty h2 {
+  font-size: 16px;
+  margin: 12px 0;
+}
+.system-inspector dt,
+.memory-values dt {
+  color: var(--text-secondary);
+}
+.system-inspector dd {
+  margin: 4px 0 12px;
+}
+.system-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding: 30px 10px;
+  color: var(--text-secondary);
+}
+.system-empty .ui-icon {
+  width: 32px;
+  height: 32px;
+}
+.system-notice {
+  padding: 10px;
+  color: var(--text-secondary);
+}
+.system-notice[role='alert'] {
+  color: var(--danger);
+}
+.system-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 16px;
+}
+.metric-title {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--text-secondary);
+}
+.metric-title .ui-icon {
+  color: var(--accent);
+}
+.system-card > strong {
+  display: block;
+  font-size: 27px;
+  font-variant-numeric: tabular-nums;
+  margin: 14px 0;
+}
+.system-card progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.cpu-history {
+  height: 72px;
+  display: flex;
+  align-items: end;
+  gap: 3px;
+  margin: 12px 0;
+  background: var(--content-bg);
+  border-radius: var(--radius-md);
+  padding: 6px;
+}
+.cpu-history span {
+  flex: 1;
+  background: var(--accent);
+  border-radius: 2px;
+  min-width: 0;
+}
+.memory-values > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid var(--separator);
+  padding: 9px 0;
+}
+.memory-values dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.system-footnote {
+  margin-top: 14px;
+}
+@media (max-width: 1000px) {
+  .system-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .system-inspector {
+    grid-row: 1;
+  }
+}

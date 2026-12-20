@@ -2,6 +2,8 @@
 
 ## Phase 26 foundation · in progress
 
+Phase 26.9.1 adds read-only Applications inventory and on-demand logical bundle size on macOS, and native CPU / physical memory sampling with pause and clear unsupported states. No app removal or process control is included.
+
 Search uses a single keyword field and readable file type, size and modified-date filters, with advanced index controls collapsed. File context actions use explicitly managed top-layer menus, icons and a visible footer entry point.
 
 File operations now uses grouped icon actions, a viewport-bounded opaque modal, a separate danger treatment for permanent deletion, and a fixed review/cancellation footer. Existing file safety checks and host planning remain unchanged.

@@ -1,0 +1,400 @@
+//! Bounded read-only host inventory. No user-supplied path or process action.
+use crate::NativePlatform;
+use explorer_application::system_inventory::{
+    ApplicationInventory, ApplicationSize, ResourceSample, SystemInventoryProvider,
+};
+
+impl SystemInventoryProvider for NativePlatform {
+    fn applications(&self) -> ApplicationInventory {
+        native::applications()
+    }
+    fn application_size(&self, key: &str) -> Option<ApplicationSize> {
+        native::application_size(key)
+    }
+    fn resources(&self) -> ResourceSample {
+        native::resources()
+    }
+}
+
+#[cfg(target_os = "macos")]
+mod native {
+    use super::*;
+    use explorer_application::system_inventory::InstalledApplication;
+    use std::{
+        fs,
+        os::unix::{ffi::OsStrExt, fs::MetadataExt},
+        path::{Path, PathBuf},
+        time::{Duration, Instant},
+    };
+    const CAP: usize = 512;
+    const ENTRY_CAP: usize = 8192;
+    fn key(path: &Path) -> String {
+        use std::fmt::Write;
+        path.as_os_str()
+            .as_bytes()
+            .iter()
+            .fold(String::new(), |mut out, b| {
+                let _ = write!(out, "{b:02x}");
+                out
+            })
+    }
+    fn roots() -> Vec<(PathBuf, &'static str)> {
+        use explorer_application::platform::{DirectoryProvider, UserDirectory};
+        let mut roots = vec![
+            (PathBuf::from("/Applications"), "Local"),
+            (PathBuf::from("/System/Applications"), "System"),
+        ];
+        if let Ok(home) = NativePlatform::default().directory(UserDirectory::Home)
+            && let Ok(path) = crate::to_path(&home)
+        {
+            roots.push((path.join("Applications"), "User"));
+        }
+        roots
+    }
+    fn discover(roots: &[(PathBuf, &'static str)]) -> (Vec<(InstalledApplication, PathBuf)>, bool) {
+        let mut result = Vec::new();
+        let mut complete = true;
+        let mut visited = 0usize;
+        let start = Instant::now();
+        let mut pending: Vec<_> = roots
+            .iter()
+            .map(|(path, scope)| (path.clone(), *scope, 0))
+            .collect();
+        while let Some((root, scope, depth)) = pending.pop() {
+            if start.elapsed() >= Duration::from_secs(2)
+                || visited >= ENTRY_CAP
+                || result.len() >= CAP
+            {
+                complete = false;
+                break;
+            }
+            let meta = match fs::symlink_metadata(&root) {
+                Ok(m) => m,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound && depth == 0 => continue,
+                Err(_) => {
+                    complete = false;
+                    continue;
+                }
+            };
+            if !meta.is_dir() || meta.file_type().is_symlink() {
+                complete = false;
+                continue;
+            }
+            let Ok(entries) = fs::read_dir(&root) else {
+                complete = false;
+                continue;
+            };
+            for entry in entries {
+                if start.elapsed() >= Duration::from_secs(2)
+                    || visited >= ENTRY_CAP
+                    || result.len() >= CAP
+                {
+                    complete = false;
+                    break;
+                }
+                visited += 1;
+                let Ok(entry) = entry else {
+                    complete = false;
+                    continue;
+                };
+                let Ok(kind) = entry.file_type() else {
+                    complete = false;
+                    continue;
+                };
+                if !kind.is_dir() || kind.is_symlink() {
+                    continue;
+                }
+                let path = entry.path();
+                if path
+                    .extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("app"))
+                {
+                    let id = key(&path);
+                    if id.len() > 8192 {
+                        complete = false;
+                        continue;
+                    }
+                    let name = path
+                        .file_stem()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into_owned();
+                    result.push((
+                        InstalledApplication {
+                            key: id,
+                            name,
+                            location: path.to_string_lossy().into_owned(),
+                            scope,
+                        },
+                        path,
+                    ));
+                } else if depth < 1 && path.extension().is_none() {
+                    pending.push((path, scope, depth + 1));
+                }
+            }
+        }
+        result.sort_by(|a, b| {
+            a.0.name
+                .to_lowercase()
+                .cmp(&b.0.name.to_lowercase())
+                .then(a.0.key.cmp(&b.0.key))
+        });
+        (result, complete)
+    }
+    pub(super) fn applications() -> ApplicationInventory {
+        let (found, complete) = discover(&roots());
+        ApplicationInventory {
+            supported: true,
+            complete,
+            applications: found.into_iter().map(|(a, _)| a).collect(),
+        }
+    }
+    fn measure(root: &Path, cap: usize, duration: Duration) -> Option<ApplicationSize> {
+        let root_meta = fs::symlink_metadata(root).ok()?;
+        if !root_meta.is_dir() || root_meta.file_type().is_symlink() {
+            return None;
+        }
+        let device = root_meta.dev();
+        let start = Instant::now();
+        let mut size = ApplicationSize {
+            logical_bytes: 0,
+            files: 0,
+            complete: true,
+        };
+        let mut stack = vec![fs::read_dir(root).ok()?];
+        let mut visited = 0;
+        // One iterator per depth; do not enqueue an entire directory tree.
+        while let Some(entries) = stack.last_mut() {
+            if visited >= cap || start.elapsed() >= duration {
+                size.complete = false;
+                break;
+            }
+            let Some(entry) = entries.next() else {
+                stack.pop();
+                continue;
+            };
+            visited += 1;
+            let Ok(entry) = entry else {
+                size.complete = false;
+                continue;
+            };
+            let Ok(meta) = fs::symlink_metadata(entry.path()) else {
+                size.complete = false;
+                continue;
+            };
+            if meta.file_type().is_symlink() {
+                continue;
+            }
+            if meta.dev() != device {
+                size.complete = false;
+                continue;
+            }
+            if meta.is_file() {
+                size.files += 1;
+                size.logical_bytes = size.logical_bytes.saturating_add(meta.len());
+            } else if meta.is_dir() {
+                if stack.len() >= 64 {
+                    size.complete = false;
+                    continue;
+                }
+                match fs::read_dir(entry.path()) {
+                    Ok(dir) => stack.push(dir),
+                    Err(_) => size.complete = false,
+                }
+            }
+        }
+        Some(size)
+    }
+    pub(super) fn application_size(id: &str) -> Option<ApplicationSize> {
+        // Re-discover allowed roots; never decode an IPC key into a path.
+        let (found, _) = discover(&roots());
+        let (_, path) = found.into_iter().find(|(a, _)| a.key == id)?;
+        measure(&path, 50_000, Duration::from_secs(3))
+    }
+    // Keep one Mach host send right for the lifetime of the process.
+    #[allow(deprecated)] // Stable Darwin ABI via the existing libc dependency.
+    fn host() -> libc::mach_port_t {
+        static HOST: std::sync::OnceLock<libc::mach_port_t> = std::sync::OnceLock::new();
+        // SAFETY: mach_host_self returns a host send right; cached once.
+        *HOST.get_or_init(|| unsafe { libc::mach_host_self() })
+    }
+    fn cpu() -> Option<[u32; 4]> {
+        let mut info = std::mem::MaybeUninit::<libc::host_cpu_load_info>::zeroed();
+        let mut count = libc::HOST_CPU_LOAD_INFO_COUNT;
+        // SAFETY: buffer is sized for the specified Mach flavor; count is in integer units.
+        let result = unsafe {
+            libc::host_statistics(
+                host(),
+                libc::HOST_CPU_LOAD_INFO,
+                info.as_mut_ptr().cast(),
+                &mut count,
+            )
+        };
+        if result != 0 || count < libc::HOST_CPU_LOAD_INFO_COUNT {
+            return None;
+        }
+        // SAFETY: successful call initialized the requested structure.
+        Some(unsafe { info.assume_init() }.cpu_ticks)
+    }
+    fn cpu_delta(a: [u32; 4], b: [u32; 4]) -> Option<f64> {
+        let delta = std::array::from_fn::<_, 4, _>(|i| u64::from(b[i].wrapping_sub(a[i])));
+        let total: u64 = delta.iter().sum();
+        (total > 0)
+            .then(|| 100.0 * (total - delta[libc::CPU_STATE_IDLE as usize]) as f64 / total as f64)
+    }
+    pub(super) fn resources() -> ResourceSample {
+        let before = cpu();
+        std::thread::sleep(Duration::from_millis(250));
+        let cpu_percent = before.zip(cpu()).and_then(|(a, b)| cpu_delta(a, b));
+        let mut total = 0u64;
+        let mut len = std::mem::size_of::<u64>();
+        // SAFETY: sysctl writes at most len bytes to the initialized u64; no input value.
+        let code = unsafe {
+            libc::sysctlbyname(
+                c"hw.memsize".as_ptr(),
+                (&mut total as *mut u64).cast(),
+                &mut len,
+                std::ptr::null_mut(),
+                0,
+            )
+        };
+        let memory_total = (code == 0 && len == 8 && total > 0).then_some(total);
+        let mut sample = ResourceSample {
+            cpu_percent,
+            memory_total,
+            ..Default::default()
+        };
+        let mut info = std::mem::MaybeUninit::<libc::vm_statistics64>::zeroed();
+        let mut count = libc::HOST_VM_INFO64_COUNT;
+        // SAFETY: buffer matches HOST_VM_INFO64 and count is its Mach integer count.
+        let result = unsafe {
+            libc::host_statistics64(
+                host(),
+                libc::HOST_VM_INFO64,
+                info.as_mut_ptr().cast(),
+                &mut count,
+            )
+        };
+        // SAFETY: sysconf has no pointer arguments.
+        let pagesize = unsafe { libc::sysconf(libc::_SC_PAGESIZE) };
+        if result == 0 && count >= libc::HOST_VM_INFO64_COUNT && pagesize > 0 {
+            // SAFETY: success and full count initialize the requested VM stats.
+            let info = unsafe { info.assume_init() };
+            let bytes = |pages: u32| u64::from(pages) * pagesize as u64;
+            sample.memory_active = Some(bytes(info.active_count));
+            sample.memory_wired = Some(bytes(info.wire_count));
+            sample.memory_compressed = Some(bytes(info.compressor_page_count));
+            sample.memory_free = Some(bytes(info.free_count));
+        }
+        sample
+    }
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        #[test]
+        fn fixed_roots_never_follow_links_or_descend_into_bundle_inventory() {
+            let tmp = tempfile::tempdir().unwrap();
+            let root = tmp.path().join("Applications");
+            fs::create_dir_all(root.join("Utilities/A.app/Contents/B.app")).unwrap();
+            fs::write(root.join("Utilities/A.app/data"), b"hello").unwrap();
+            std::os::unix::fs::symlink(tmp.path(), root.join("Utilities/A.app/loop")).unwrap();
+            std::os::unix::fs::symlink(tmp.path(), root.join("Other.app")).unwrap();
+            let (apps, complete) = discover(&[(root, "Local")]);
+            assert!(complete);
+            assert_eq!(apps.len(), 1);
+            assert_eq!(apps[0].0.name, "A");
+            let size = measure(&apps[0].1, 100, Duration::from_secs(1)).unwrap();
+            assert_eq!(size.logical_bytes, 5);
+            assert!(size.complete);
+            assert!(
+                !measure(&apps[0].1, 1, Duration::from_secs(1))
+                    .unwrap()
+                    .complete
+            );
+        }
+        #[test]
+        fn native_resource_sample_reports_supported_values_or_absence() {
+            let start = Instant::now();
+            let sample = resources();
+            assert!(
+                sample
+                    .cpu_percent
+                    .is_none_or(|v| v.is_finite() && (0.0..=100.0).contains(&v))
+            );
+            assert!(sample.memory_total.is_none_or(|v| v > 0));
+            println!(
+                "Resource sample: CPU available={}, RAM total available={}, VM counters available={}, elapsed={:?}",
+                sample.cpu_percent.is_some(),
+                sample.memory_total.is_some(),
+                sample.memory_active.is_some(),
+                start.elapsed()
+            );
+            let start = Instant::now();
+            let inventory = applications();
+            assert!(inventory.supported);
+            assert!(inventory.applications.len() <= CAP);
+            println!(
+                "Inventory: {} applications, complete={}, elapsed={:?}",
+                inventory.applications.len(),
+                inventory.complete,
+                start.elapsed()
+            );
+        }
+        #[test]
+        fn cpu_deltas_are_bounded_and_zero_is_unknown() {
+            assert_eq!(cpu_delta([0; 4], [0; 4]), None);
+            assert_eq!(cpu_delta([0; 4], [20, 20, 60, 0]), Some(40.0));
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+mod native {
+    use super::*;
+    pub(super) fn applications() -> ApplicationInventory {
+        ApplicationInventory {
+            supported: false,
+            complete: false,
+            applications: vec![],
+        }
+    }
+    pub(super) fn application_size(_: &str) -> Option<ApplicationSize> {
+        None
+    }
+    fn cpu() -> Option<(u64, u64)> {
+        use windows::Win32::{Foundation::FILETIME, System::Threading::GetSystemTimes};
+        let (mut idle, mut kernel, mut user) = (
+            FILETIME::default(),
+            FILETIME::default(),
+            FILETIME::default(),
+        );
+        // SAFETY: all three pointers refer to initialized FILETIME output buffers.
+        unsafe { GetSystemTimes(Some(&mut idle), Some(&mut kernel), Some(&mut user)) }.ok()?;
+        let ticks = |t: FILETIME| (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime);
+        Some((ticks(idle), ticks(kernel).checked_add(ticks(user))?))
+    }
+    pub(super) fn resources() -> ResourceSample {
+        use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+        let first = cpu();
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        let cpu_percent = first
+            .zip(cpu())
+            .and_then(|((idle_a, total_a), (idle_b, total_b))| {
+                let idle = idle_b.checked_sub(idle_a)?;
+                let total = total_b.checked_sub(total_a)?;
+                (total > 0 && idle <= total).then(|| (total - idle) as f64 * 100.0 / total as f64)
+            });
+        let mut memory = MEMORYSTATUSEX {
+            dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
+            ..Default::default()
+        };
+        // SAFETY: the native struct is initialized and its length is set.
+        let valid = unsafe { GlobalMemoryStatusEx(&mut memory) }.is_ok();
+        ResourceSample {
+            cpu_percent,
+            memory_total: valid.then_some(memory.ullTotalPhys),
+            memory_available: valid.then_some(memory.ullAvailPhys),
+            ..Default::default()
+        }
+    }
+}

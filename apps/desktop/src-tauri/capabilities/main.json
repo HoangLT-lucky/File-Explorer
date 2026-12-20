@@ -32,6 +32,7 @@
     "allow-release-browse",
     "allow-download-item",
     "allow-shell-volumes",
+    "allow-system-inventory",
     "allow-shell-probe",
     "allow-shell-restore",
     "allow-shell-save",

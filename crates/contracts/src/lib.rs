@@ -79,3 +79,6 @@ mod cleanup;
 pub use cleanup::*;
 mod archive;
 pub use archive::*;
+
+mod system_inventory;
+pub use system_inventory::*;
