@@ -4,8 +4,6 @@ import type { Profile } from './shell/LocalProfile';
 import { DesktopSettings } from './settings/DesktopSettings';
 import './settings/settings.css';
 import { WorkspaceLinks } from './shell/WorkspaceLinks';
-import { TopWorkspaceMenu } from './shell/TopWorkspaceMenu';
-import { topMenuKey, validTopMenuMode, type TopMenuMode } from './shell/top-menu';
 import { usePanelVisibility } from './shell/usePanelVisibility';
 import { materialPlatform, useWindowMaterial } from './shell/material';
 import './shell/flat.css';
@@ -67,7 +65,6 @@ export function App() {
     y: number;
     anchor?: HTMLElement;
   }>(null);
-  const [topMenu, setTopMenu] = useStoredState<TopMenuMode>(topMenuKey, 'always', validTopMenuMode);
   const [advancedQuery, setAdvancedQuery] = useState('');
   const [workspace, changeWorkspace] = useState('Explorer');
   const [layouts, setLayouts] = useStoredState<Record<string, WorkspaceLayout>>(
@@ -133,9 +130,8 @@ export function App() {
     if (!panelsOnly && layout.session)
       controller.restoreLayout(layout.session, layout.activeTab ?? 0);
     controller.workspace({
-      sidebarWidth: layout.sidebarWidth,
+      ...(panelsOnly ? {} : { sidebarWidth: layout.sidebarWidth, sidebarOpen: layout.sidebarOpen }),
       previewWidth: layout.previewWidth,
-      sidebarOpen: layout.sidebarOpen,
       previewOpen: layout.previewOpen,
     });
     if (!panelsOnly) {
@@ -151,7 +147,7 @@ export function App() {
   const setWorkspace = (next: string) => {
     panels.close();
     if (next === workspace) return;
-    if (workspace === 'Photography') activatePane(0);
+    if (workspace === 'Photography' || next === 'Photography') activatePane(0);
     // Automatic workspace changes restore only panel chrome, not tab state.
     setLayouts((old) => ({ ...old, [workspace]: currentLayout }));
     if (layouts[next]) applyLayout(layouts[next], true);
@@ -338,7 +334,7 @@ export function App() {
     return <PreviewWorkspace onExit={() => setPreviewDesign(false)} />;
   const openWorkspace = (name: string) => {
     setWorkspace(name);
-    if (name === 'Storage') void controller.refreshVolumes();
+    if (name === 'Storage' && workspace !== 'Storage') void controller.refreshVolumes();
   };
   const searchField = (right: boolean, paneActive: boolean, folder: string) => (
     <SearchField
@@ -385,10 +381,8 @@ export function App() {
       data-platform={platform === 'windows' ? 'windows' : 'mac'}
       aria-busy={state.phase === 'closing'}
     >
-      {!panels.sidebar && topMenu === 'always' && (
-        <WorkspaceLinks current={workspace} open={openWorkspace} compact />
-      )}
       <div className="desktop-body">
+        {!panels.sidebar && <WorkspaceLinks current={workspace} open={openWorkspace} compact />}
         {panels.sidebar && (
           <>
             <div
@@ -397,7 +391,16 @@ export function App() {
               style={{ width: w.sidebarWidth }}
             >
               <NavigationSidebar
-                shell={{ profile, current: workspace, open: openWorkspace }}
+                shell={{
+                  profile,
+                  current: workspace,
+                  open: openWorkspace,
+                  storageSection,
+                  openStorage: (section) => {
+                    setStorageSection(section);
+                    openWorkspace('Storage');
+                  },
+                }}
                 location={location}
                 navigate={(name) => {
                   panels.close();
@@ -468,14 +471,6 @@ export function App() {
             >
               <Icon name="menu" />
             </button>
-            {!panels.sidebar && topMenu !== 'always' && (
-              <TopWorkspaceMenu
-                key={topMenu}
-                mode={topMenu}
-                current={workspace}
-                openWorkspace={openWorkspace}
-              />
-            )}
             {locationTabs ? (
               <DesktopTabs
                 windowTargets={state.windowTargets}
@@ -735,8 +730,8 @@ export function App() {
                   />
                 ) : workspace === 'Storage' ? (
                   <NativeStorage
-                    key={storageSection}
-                    initialSection={storageSection}
+                    section={storageSection}
+                    onSectionChange={setStorageSection}
                     location={source.history[source.cursor]!}
                     root={source.history[source.cursor]!.path ?? undefined}
                     volumes={state.volumes?.labels ?? []}
@@ -772,9 +767,11 @@ export function App() {
                     profile={profile}
                     changeProfile={setProfile}
                     material={material}
-                    layout={layouts.Explorer ?? currentLayout}
-                    topMenu={topMenu}
-                    setTopMenu={setTopMenu}
+                    layout={{
+                      ...(layouts.Explorer ?? currentLayout),
+                      sidebarWidth: w.sidebarWidth,
+                      sidebarOpen: w.sidebarOpen,
+                    }}
                     updatePanels={(patch) => {
                       setContentMaximized(false);
                       controller.workspace(patch);
@@ -889,7 +886,7 @@ export function App() {
                             key={`second:${active.id}`}
                             location={location}
                             query={secondQuery}
-                            gallery={false}
+                            gallery={workspace === 'Gallery'}
                             onSelectionCount={setSelectedCount}
                             onInspect={inspect}
                             onQueue={addToQueue}
@@ -1082,11 +1079,6 @@ export function App() {
             .concat(
               menu.kind === 'application'
                 ? [
-                    {
-                      id: 'top-menu-visibility',
-                      label: topMenu === 'always' ? 'Hide top menu' : 'Show top menu',
-                      run: () => setTopMenu(topMenu === 'always' ? 'hidden' : 'always'),
-                    },
                     {
                       id: 'open-settings',
                       label: 'Open Settings',

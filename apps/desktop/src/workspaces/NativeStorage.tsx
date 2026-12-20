@@ -20,18 +20,7 @@ import type { BrowsePage, UsageView, ShellVolumes } from '@explorer/contracts';
 import { storageUsage, controlTask } from '../gateway';
 import type { NativeEntry } from './NativeDirectory';
 import { formatCount, formatBytes, displayPath } from '../features/file-format';
-const storageViews = {
-  Storage: ['Storage Overview', 'Disk Analyzer', 'Storage History'],
-  Files: [
-    'Large Files',
-    'Largest Folders',
-    'File Types and Age',
-    'Unused Files',
-    'Duplicate Files',
-    'Forgotten Downloads',
-  ],
-  Cleanup: ['Review Queue', 'Cleanup History', 'Exclusions and Protected Files'],
-};
+import { storageViews } from '../features/storage-views';
 const colors = ['#7973cb', '#5b97b0', '#5c9c8a', '#bd9560', '#bc7c89', '#888eaa'];
 function arc(start: number, end: number, inner: number, outer: number) {
   end = Math.min(end, start + Math.PI * 2 - 0.0001);
@@ -51,6 +40,8 @@ export function NativeStorage({
   reveal,
   add,
   initialSection = 'Storage Overview',
+  section: controlledSection,
+  onSectionChange,
   location,
 }: {
   root: BrowsePage['path'] | undefined;
@@ -64,9 +55,16 @@ export function NativeStorage({
   reveal: (path: BrowsePage['path']) => void;
   add: (entry: NativeEntry) => void;
   initialSection?: string;
+  section?: string;
+  onSectionChange?: (section: string) => void;
   location: Location;
 }) {
-  const [section, setSection] = useState(initialSection);
+  const [localSection, setLocalSection] = useState(initialSection);
+  const section = controlledSection ?? localSection;
+  const setSection = (next: string) => {
+    if (onSectionChange) onSectionChange(next);
+    else setLocalSection(next);
+  };
   const analysisSection = !['Duplicate Files', 'Review Queue', 'Cleanup History'].includes(section);
   const [data, setData] = useState<UsageView>();
   const [mode, setMode] = useState<'Sunburst' | 'Treemap'>('Sunburst');

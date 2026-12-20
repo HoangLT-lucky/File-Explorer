@@ -24,7 +24,6 @@ import { usePhotoPreferences } from './photo-preferences';
 import { useScanPreferences } from './scan-preferences';
 import type { WorkspaceLayout } from '../shell/layouts';
 import type { Command } from '../shell/commands';
-import { topMenuOptions, validTopMenuMode, type TopMenuMode } from '../shell/top-menu';
 
 type SectionId =
   | 'all'
@@ -71,7 +70,7 @@ const categories: Category[] = [
     label: 'Workspace & layouts',
     icon: 'split',
     keywords:
-      'sidebar inspector preview panel width reset default split tabs workspace top menu visibility always auto-hide hidden',
+      'sidebar inspector preview panel width reset default split tabs workspace navigation sidebar collapsed rail',
   },
   {
     id: 'storage',
@@ -110,7 +109,7 @@ const resetMessages: Record<ResetId, string> = {
   photography:
     'Restore RAW + JPEG pairing and the default thumbnail size. Albums, ratings and file metadata will remain unchanged.',
   workspace:
-    'Restore default sidebar and inspector dimensions, always-visible top menu and single-pane mode. Tabs and folder histories remain.',
+    'Restore default sidebar and inspector dimensions, expanded sidebar and single-pane mode. Tabs and folder histories remain.',
   storage:
     'Restore the default disk-analysis mode and remove custom exclusion names. Built-in cleanup safeguards remain enabled.',
 };
@@ -151,8 +150,6 @@ export function DesktopSettings({
   changeProfile,
   material,
   layout,
-  topMenu,
-  setTopMenu,
   updatePanels,
   restoreLayout,
   commands,
@@ -164,8 +161,6 @@ export function DesktopSettings({
   changeProfile: (value: Profile) => void;
   material: ReturnType<typeof useWindowMaterial>;
   layout: WorkspaceLayout;
-  topMenu: TopMenuMode;
-  setTopMenu: (value: TopMenuMode) => void;
   updatePanels: (
     patch: Partial<
       Pick<WorkspaceLayout, 'sidebarOpen' | 'previewOpen' | 'sidebarWidth' | 'previewWidth'>
@@ -214,7 +209,6 @@ export function DesktopSettings({
     }
     if (reset === 'workspace') {
       restoreLayout();
-      setTopMenu('always');
     }
     if (reset === 'storage') {
       scan.setConservative(false);
@@ -415,23 +409,10 @@ export function DesktopSettings({
           <Section
             id="workspace"
             title="Workspace & layouts"
-            description="The top menu replaces workspace links when the sidebar is closed. Auto-hide reveals it on hover; Hidden requires a click. Panel preferences apply to Explorer and Gallery."
+            description="Navigation stays on the left. Collapsing the sidebar keeps an icon rail accessible. Panel preferences apply to Explorer and Gallery."
             reset={() => setReset('workspace')}
           >
             <div className="settings-material-controls">
-              <Select
-                label="Top menu visibility"
-                value={topMenu}
-                onChange={(event) => {
-                  if (validTopMenuMode(event.target.value)) setTopMenu(event.target.value);
-                }}
-              >
-                {topMenuOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
               <Checkbox
                 label="Show sidebar in file workspaces"
                 checked={layout.sidebarOpen}

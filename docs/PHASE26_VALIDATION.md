@@ -146,10 +146,10 @@ Trash behavior and system-file protections are unchanged.
 | 26.2  | Window materials            | Solid/frosted/liquid-inspired/system; OS fallback, contrast, reduced transparency/motion, opaque file canvas                   | Started     |
 | 26.3  | Shell                       | Single reusable shell, independent panes/tabs, resize, layouts, focus and persistence                                          | Started     |
 | 26.4  | Settings                    | Dedicated searchable desktop settings, real persisted controls, schema migrations, reset semantics                             | Started     |
-| 26.5  | Top menu                    | Always visible/auto-hide/hidden; outside/Escape; persistent toggle; no layout shift or native menu conflict                    | Started     |
+| 26.5  | Top menu                    | Superseded by user-requested left-only navigation in 26.8                                                                     | Superseded  |
 | 26.6  | Disk selection              | Existing volume inventory, stable IDs, independent scopes, disconnect cancellation and stale result labeling                   | Started     |
 | 26.7  | Storage                     | One summary + primary distribution, interactive charts, explicit accounting; no double counting                                | Started     |
-| 26.8  | Explorer/Gallery            | Existing views, RAW/video supported previews, independent panes, filters, metadata and keyboard interaction                    | Open        |
+| 26.8  | Explorer/Gallery            | Existing views, RAW/video supported previews, independent panes, filters, metadata and keyboard interaction                    | Started     |
 | 26.9  | Applications/System Monitor | Actual data, clear RAM vs disk distinction, supported resource metrics, shared app identity                                    | Open        |
 | 26.10 | Commands/icons              | Shared command registry; context relevance, icon consistency and shortcut/focus tests                                          | Open        |
 | 26.11 | File management             | Reuse Rust planning/revalidation, native Trash by default, no forced deletion of protected objects, isolated destructive tests | Open        |
@@ -500,3 +500,66 @@ Phase 26 as complete.
   interaction or tab cleanup was attempted. Fixture tab/scan history may remain.
   No file was moved, deleted, or added to review. Other detail views, dark/narrow
   native layouts and Windows remain pending hands-on visual qualification.
+
+## 26.8.1 — Explorer/Gallery layout and left navigation (started, 2026-12-20)
+
+User requested retaining left menu, eliminating the horizontal workspace
+menu, adding more left-menu items, and adding drive access to Photography.
+
+- Replaced horizontal fallback with compact left icon rail; expanded sidebar
+  contains full labels, places, and Storage analysis/file/cleanup subviews.
+  No top workspace disclosure or visibility setting remains. An older
+  persisted top menu preference is ignored without modifying it. Location tabs,
+  native OS application menus, and contextual application command menu remain.
+  Narrow expanded sidebar continues to use the existing overlay. Native review
+  caught the old per-workspace layout collapsing the sidebar; automatic workspace
+  restoration now changes preview chrome only, preserving the current global
+  sidebar width and visibility. Explicit named layouts can still restore panels.
+- Storage uses the same section model for the in-page picker and sidebar.
+  Switching subsections does not remount the Storage workspace or reset its
+  selected disk, scan lifecycle, or directory focus.
+- Photography shares the mounted-drive choice renderer and native path routing,
+  handles loading/error states and includes independent volume refresh. It
+  remains in Photography when opening a mount; its first pane is the source,
+  and entering Photography normalizes the active pane to that pane. No new
+  permissions, native volume access, or destructive operations were introduced.
+- Gallery has a separate persisted view mode (default gallery), independent of
+  Explorer's folder view. Both Gallery panes use Gallery presentation.
+  Grid/Gallery thumbnail sizes are adjustable from 100–320 px; each view's
+  last saved size initializes new panes. Existing virtualization, pagination,
+  thumbnail prioritization and native preview pipeline remain. Refined the
+  shared detail header, selected thumbnail treatment, gallery preview and
+  empty-state presentation without cloning a proprietary interface.
+- Replaced retired top-menu tests with left-navigation/application-menu regression;
+  added direct mounted-path navigation from Photography including inaccessible
+  original folder, independent Gallery view/scale, and global sidebar
+  persistence regressions. 29 renderer files, 101 tests passed (obsolete top-menu component tests were removed).
+  TypeScript, ESLint, generated contracts, Cargo boundaries, Rust formatting,
+  Clippy with warnings denied and Vite build passed.
+- Remaining subphases: thumbnail/RAW/video decode qualification, inspector,
+  multi-pane navigation and filtering/selection audit, Gallery image workflows,
+  dialogs/context menus and accessibility/performance qualification.
+
+- Playwright selected ten Chromium/WebKit cases covering both themes, gallery
+  toolbar, left navigation and Photography drive selection. Both browser
+  engines failed during launch before running a page assertion.
+- First native ARM64 release bundle built, ad-hoc signed and verified.
+  Native full-width light-mode visual review confirmed vertical collapsed
+  rail, unchanged tabs and file table, expanded navigation and Gallery view
+  with thumbnail scale. Photography drive picker listed live internal,
+  removable, network and managed roots. Selecting Common navigated to
+  that mount while remaining in Photography, with a contact sheet and
+  metadata populated; no file changes or storage scan were initiated by
+  this validation. Automatic workspace panel restoration was adjusted
+  after the native review as documented above.
+- Final ARM64 release rebuilt after the sidebar fix, copied to the Phase 26
+  preview bundle and strict signature verification passed. Native accessibility
+  inspection confirmed all Storage navigation sections, direct Large Files
+  navigation within Storage, and the expanded sidebar remaining expanded when
+  switching from Storage to Gallery and Photography. Gallery retained its
+  220 px view-specific scale. Photography retained the mounted drive selector
+  and /Volumes/Common as its source. Three location tabs remained; the selected
+  fixture tab was navigated to Common during drive validation. No scan, file
+  deletion, move, or photo edit was initiated in this final review. Windows,
+  dark/narrow native visual review and outstanding decoder/performance checks
+  remain unqualified.

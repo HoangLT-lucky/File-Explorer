@@ -88,17 +88,26 @@ current shell and saved Explorer/Gallery preferences. Protected-file policy is
 not configurable. The development-only Settings specimen is not the production
 route. See [Phase 26 validation](PHASE26_VALIDATION.md).
 
-## Phase 26 top menu refinement
+## Phase 26.8 left-side workspace navigation
 
-With the sidebar closed, the workspace rail is visible by default. In Settings >
-Workspace & layouts, choose Always visible, Auto-hide or Hidden. Auto-hide opens
-on hover or click; Hidden requires clicking or keyboard activation of the grid
-button next to Application menu. Both floating modes overlay the file canvas
-and dismiss on Escape or outside interaction. ArrowDown focuses the first
-workspace. With the sidebar open, use its existing workspace links. The
-Application menu provides a Show/Hide shortcut and Open Settings; its commands
-are filtered to the current workspace. Native OS menus and accelerators are
-unchanged. See [Phase 26 validation](PHASE26_VALIDATION.md).
+Workspace navigation is exclusively on the left. The expanded sidebar
+contains labeled workspace links, favorites and drives; Storage adds grouped
+Analysis, Files and Cleanup links while active. Collapsing the sidebar
+retains a vertical icon rail with accessible names and Settings. Sidebar visibility and width stay global across automatic workspace switches; explicitly applying a saved layout may still change them. The former
+horizontal top navigation and Auto-hide/Hidden preference are retired; any
+old `explorer.top-menu.v1` value is ignored. The location tabs and contextual
+Application command menu remain separate from workspace navigation. Narrow
+windows still use the existing overlaid full sidebar.
+
+Photography now offers the same native-path mounted-volume and managed-root
+picker as Explorer, plus refresh and the current folder path. It remains
+available if directory browsing fails, independently of Storage scan scope.
+Photography uses the first pane of the active tab; Gallery supports both panes.
+
+Gallery remembers its own view without replacing Explorer's saved view.
+Grid and Gallery offer 100–320 px thumbnail scale controls, with validated
+device-local preferences and existing virtualized rendering. Changing the
+scale does not change file content, preview permissions or browsing snapshots.
 
 ### Independent disk-analysis scope
 

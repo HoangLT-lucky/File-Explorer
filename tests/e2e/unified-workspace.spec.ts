@@ -1840,56 +1840,38 @@ test('settings search and confirmed resets remain scoped at narrow widths', asyn
   await expect(hidden).toHaveCount(0);
 });
 
-test('top workspace menu visibility is persistent and floating modes do not resize panes', async ({
-  page,
-}) => {
+test('workspace navigation stays on the left when collapsed and expanded', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole('button', { name: 'Toggle sidebar' }).click();
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  const mode = page.getByLabel('Top menu visibility');
-  await mode.selectOption('auto');
-  const trigger = page.getByRole('button', { name: 'Workspace menu' });
   const nav = page.getByRole('navigation', { name: 'Workspaces' });
-  const content = page.locator('#content');
-  await mode.hover();
-  const before = await content.boundingBox();
-  await trigger.hover();
-  await expect(nav).toBeVisible();
-  await expect(
-    nav.getByRole('button', { name: 'Settings', exact: true }).getByText('Settings'),
-  ).toBeVisible();
-  expect(await content.boundingBox()).toEqual(before);
-  await mode.hover();
-  await expect(nav).toHaveCount(0);
-  await mode.selectOption('hidden');
-  await trigger.hover();
-  await expect(nav).toHaveCount(0);
-  await trigger.focus();
-  await page.keyboard.press('ArrowDown');
-  await expect(nav.getByRole('button', { name: 'Explorer', exact: true })).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(trigger).toBeFocused();
-  await expect(nav).toHaveCount(0);
-  await trigger.click();
-  await nav.getByRole('button', { name: 'Explorer', exact: true }).click();
-  await expect(nav).toHaveCount(0);
-  const appMenu = page.getByRole('button', { name: 'Application menu' });
-  await appMenu.click();
-  await expect(page.getByRole('menuitem', { name: 'Toggle preview' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(appMenu).toBeFocused();
-  await page.setViewportSize({ width: 680, height: 480 });
-  await trigger.click();
-  await expect(nav).toBeVisible();
+  await expect(nav).toHaveClass('workspace-rail');
   const bounds = (await nav.boundingBox())!;
-  expect(bounds.x).toBeGreaterThanOrEqual(0);
-  expect(bounds.x + bounds.width).toBeLessThanOrEqual(680);
+  expect(bounds.width).toBeLessThan(65);
+  expect(bounds.height).toBeGreaterThan(bounds.width);
   await nav.getByRole('button', { name: 'Settings', exact: true }).click();
-  await expect(page.getByLabel('Top menu visibility')).toHaveValue('hidden');
-  await appMenu.click();
-  await expect(page.getByRole('menuitem', { name: 'Toggle preview' })).toHaveCount(0);
-  await page.getByRole('menuitem', { name: 'Show top menu' }).click();
-  await expect(nav).toBeVisible();
+  await expect(page.getByLabel('Top menu visibility')).toHaveCount(0);
+  await nav.getByRole('button', { name: 'Explorer', exact: true }).click();
+  await page.getByRole('button', { name: 'Toggle sidebar' }).click();
+  await expect(page.getByRole('complementary', { name: 'Navigation sidebar' })).toBeVisible();
+  await nav.getByRole('button', { name: 'Storage', exact: true }).click();
+  await nav.getByRole('button', { name: 'Large Files', exact: true }).click();
+  await expect(page.getByLabel('Storage view')).toHaveValue('Large Files');
+});
+
+test('Photography drive selector is available without leaving Photography', async ({ page }) => {
+  await page.getByRole('button', { name: 'Photography', exact: true }).click();
+  const photo = page.getByRole('region', { name: 'Photo browser' });
+  const drives = photo.getByRole('combobox', { name: 'Mounted drives' });
+  await expect(drives).toBeEnabled();
+  const target = await drives.locator('option').nth(1).getAttribute('value');
+  await drives.selectOption(target!);
+  await expect(photo).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Photography', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await photo.getByRole('button', { name: 'Refresh mounted drives' }).click();
+  await expect(drives).toBeEnabled();
 });
 
 test('Storage duplicate detection retains the Storage view and independent scan scope', async ({

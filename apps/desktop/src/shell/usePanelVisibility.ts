@@ -11,7 +11,7 @@ export function usePanelVisibility(
   const [width, setWidth] = useState(window.innerWidth);
   const [drawer, setDrawer] = useState<'sidebar' | 'preview'>();
   const small = width < 900;
-  const floatingPreview = small || width - previewWidth - (sidebarOpen ? sidebarWidth : 0) < 490;
+  const floatingPreview = small || width - previewWidth - (sidebarOpen ? sidebarWidth : 50) < 490;
   useEffect(() => {
     const resize = () => {
       setWidth(window.innerWidth);

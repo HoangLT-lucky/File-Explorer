@@ -7,12 +7,14 @@ export function WorkspaceLinks({
   compact = false,
   profile,
   children,
+  afterStorage,
 }: {
   current: string;
   open: (name: string) => void;
   compact?: boolean;
   profile?: React.ReactNode;
   children?: React.ReactNode;
+  afterStorage?: React.ReactNode;
 }) {
   const places = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -45,16 +47,16 @@ export function WorkspaceLinks({
       onClick={() => open(name)}
     >
       <NavigationIcon name={name} />
-      <span>{name}</span>
+      <span className="workspace-link-label">{name}</span>
     </button>
   );
   return (
     <nav className={compact ? 'workspace-rail' : 'workspace-links'} aria-label="Workspaces">
       <div ref={places} className="workspace-places">
         {!compact && <div className="workspace-label">Workspace</div>}
-        {['Explorer', 'Gallery', 'Photography', 'Search', 'Storage', 'Duplicates', 'Activity'].map(
-          link,
-        )}
+        {['Explorer', 'Gallery', 'Photography', 'Search', 'Storage'].map(link)}
+        {['Duplicates', 'Activity'].map(link)}
+        {!compact && afterStorage}
         {children}
       </div>
       <div className="settings-link">

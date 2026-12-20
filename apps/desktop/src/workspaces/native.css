@@ -1441,3 +1441,43 @@
     border-top: 1px solid var(--separator);
   }
 }
+
+/* Explorer & Gallery: a content-first, consistently selectable file canvas. */
+.native-directory .details-canvas .file-column-header {
+  background: var(--field-bg);
+  font-weight: 500;
+  border-radius: 6px 6px 0 0;
+}
+.native-directory .file-detail-row {
+  border-radius: 5px;
+}
+.native-directory .thumbnail-canvas {
+  padding-block: 6px;
+}
+.native-directory .thumbnail-item {
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+.native-directory .thumbnail-item[aria-selected='true'] {
+  border-color: var(--accent);
+  background: var(--state-selected);
+}
+.native-directory .thumbnail-item .thumbnail-image {
+  background: var(--field-bg);
+  border-radius: 6px;
+}
+.native-directory .explorer-gallery-preview {
+  background: var(--field-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  margin: 8px 10px;
+  padding: 8px 12px;
+}
+.native-directory .explorer-gallery-caption {
+  min-width: 0;
+}
+.native-directory .explorer-content > .empty-state h2 {
+  font-size: 14px;
+  font-weight: 500;
+}

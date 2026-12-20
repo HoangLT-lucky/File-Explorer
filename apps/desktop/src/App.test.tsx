@@ -347,39 +347,124 @@ it('remembers the inspector setting when leaving and revisiting file workspaces'
   localStorage.removeItem('explorer.layouts.v3');
 });
 
-it('persists top menu visibility and exposes contextual application commands', async () => {
-  localStorage.removeItem('explorer.top-menu.v1');
+it('keeps workspace links in a left rail and exposes contextual application commands', async () => {
+  localStorage.setItem('explorer.top-menu.v1', '"always"');
   localStorage.removeItem('explorer.layouts.v3');
   vi.mocked(gateway.restoreShell).mockResolvedValue({ ...defaultWorkspace(), sidebarOpen: false });
-  const { unmount } = render(<App />);
+  render(<App />);
   try {
     await screen.findByText('Desktop connected', { exact: false });
+    const nav = screen.getByRole('navigation', { name: 'Workspaces' });
+    expect(nav).toHaveClass('workspace-rail');
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    fireEvent.change(screen.getByLabelText('Top menu visibility'), { target: { value: 'hidden' } });
-    expect(screen.queryByRole('navigation', { name: 'Workspaces' })).not.toBeInTheDocument();
-    expect(localStorage.getItem('explorer.top-menu.v1')).toBe('"hidden"');
+    expect(screen.queryByLabelText('Top menu visibility')).toBeNull();
     const appMenu = screen.getByRole('button', { name: 'Application menu' });
     fireEvent.click(appMenu);
     expect(screen.queryByRole('menuitem', { name: /Toggle preview/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('menuitem', { name: 'Show top menu' })).toBeVisible();
-    fireEvent.pointerDown(appMenu);
-    fireEvent.click(appMenu);
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-    const trigger = screen.getByRole('button', { name: 'Workspace menu' });
-    fireEvent.click(trigger);
+    expect(screen.queryByRole('menuitem', { name: 'Show top menu' })).toBeNull();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     fireEvent.click(screen.getByRole('button', { name: 'Explorer' }));
     fireEvent.click(appMenu);
     expect(screen.getByRole('menuitem', { name: /Toggle preview/ })).toBeVisible();
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
-    unmount();
-    render(<App />);
-    await screen.findByText('Desktop connected', { exact: false });
-    expect(screen.getByRole('button', { name: 'Workspace menu' })).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Application menu' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Show top menu' }));
-    expect(screen.getByRole('navigation', { name: 'Workspaces' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle sidebar' }));
+    expect(screen.getByRole('complementary', { name: 'Navigation sidebar' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Storage' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Large Files' }));
+    expect(await screen.findByRole('heading', { name: 'Large Files' })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: 'Storage view' })).toHaveValue('Large Files');
   } finally {
     localStorage.removeItem('explorer.top-menu.v1');
     localStorage.removeItem('explorer.layouts.v3');
   }
+});
+
+it('navigates a native mounted path in Photography even when the original folder failed', async () => {
+  const mount = { Unix: [47, 109] };
+  vi.mocked(gateway.loadVolumes).mockResolvedValueOnce({
+    labels: ['Photo disk'],
+    complete: true,
+    unavailableCount: 0,
+    volumes: [
+      { label: 'Photo disk', mount, mountIdentity: '9:7', kind: 'External', capacityError: false },
+    ],
+  });
+  render(<App />);
+  await screen.findByText('Desktop connected', { exact: false });
+  // The application and directory both load inventory; supply a fresh result to the photo pane.
+  vi.mocked(gateway.loadVolumes).mockResolvedValueOnce({
+    labels: ['Photo disk'],
+    complete: true,
+    unavailableCount: 0,
+    volumes: [
+      { label: 'Photo disk', mount, mountIdentity: '9:7', kind: 'External', capacityError: false },
+    ],
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Photography' }));
+  const select = await screen.findByRole('combobox', { name: 'Mounted drives' });
+  await waitFor(() => expect(select).toBeEnabled());
+  const option = screen.getByRole('option', { name: /Photo disk/ });
+  fireEvent.change(select, { target: { value: (option as HTMLOptionElement).value } });
+  await waitFor(() =>
+    expect(gateway.browseDirectory).toHaveBeenCalledWith(
+      expect.objectContaining({ path: mount }),
+      expect.anything(),
+    ),
+  );
+  expect(screen.getByRole('button', { name: 'Photography' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+});
+
+it('keeps Gallery view separate from Explorer and remembers grid thumbnail size', async () => {
+  localStorage.removeItem('explorer.gallery-view.v1');
+  localStorage.removeItem('explorer.grid-thumbnail-size.v1');
+  render(<App />);
+  await screen.findByText('Desktop connected', { exact: false });
+  const view = () => screen.getByRole('combobox', { name: 'View mode' });
+  fireEvent.change(view(), { target: { value: 'grid' } });
+  fireEvent.change(screen.getByRole('slider', { name: 'Explorer thumbnail size' }), {
+    target: { value: '240' },
+  });
+  expect(localStorage.getItem('explorer.grid-thumbnail-size.v1')).toBe('240');
+  fireEvent.click(screen.getByRole('button', { name: 'Gallery' }));
+  expect(view()).toHaveValue('gallery');
+  fireEvent.change(view(), { target: { value: 'details' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Explorer' }));
+  expect(view()).toHaveValue('grid');
+  expect(screen.getByRole('slider', { name: 'Explorer thumbnail size' })).toHaveValue('240');
+  localStorage.removeItem('explorer.gallery-view.v1');
+  localStorage.removeItem('explorer.grid-thumbnail-size.v1');
+});
+
+it('preserves global sidebar visibility and width across workspace switches', async () => {
+  localStorage.setItem(
+    'explorer.layouts.v3',
+    JSON.stringify({
+      Gallery: {
+        sidebarWidth: 140,
+        previewWidth: 260,
+        sidebarOpen: false,
+        previewOpen: false,
+        dual: false,
+      },
+    }),
+  );
+  render(<App />);
+  await screen.findByText('Desktop connected', { exact: false });
+  expect(screen.getByRole('complementary', { name: 'Navigation sidebar' })).toBeVisible();
+  const width = screen
+    .getByRole('separator', { name: 'Resize sidebar' })
+    .getAttribute('aria-valuenow');
+  fireEvent.click(screen.getByRole('button', { name: 'Gallery' }));
+  expect(screen.getByRole('complementary', { name: 'Navigation sidebar' })).toBeVisible();
+  expect(screen.getByRole('separator', { name: 'Resize sidebar' })).toHaveAttribute(
+    'aria-valuenow',
+    width,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Toggle sidebar' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Explorer' }));
+  expect(screen.getByRole('navigation', { name: 'Workspaces' })).toHaveClass('workspace-rail');
+  localStorage.removeItem('explorer.layouts.v3');
 });

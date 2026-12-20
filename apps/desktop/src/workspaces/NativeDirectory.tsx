@@ -1,3 +1,4 @@
+import { useStoredState } from '../hooks/useStoredState';
 import { FolderTrail } from './FolderTrail';
 import { VolumeChoices } from '../features/VolumeChoices';
 import { managedKey, volumeKey } from '../features/volume-model';
@@ -156,10 +157,26 @@ export function NativeDirectory({
   const [cursor, setCursor] = useState(savedState?.cursor ?? 0);
   const target = history[cursor]!;
   const preferenceKey = JSON.stringify(target.path ?? target.label);
-  const [preferences, setPreferences] = useState<FolderPreferences>(() => ({
-    ...(savedState?.preferences ?? readPreferences(preferenceKey)),
-    ...(gallery ? { view: 'gallery' as const } : {}),
-  }));
+  const [preferences, setPreferences] = useState<FolderPreferences>(
+    () => savedState?.preferences ?? readPreferences(preferenceKey),
+  );
+  const [galleryView, setGalleryView] = useStoredState<FileView>(
+    'explorer.gallery-view.v1',
+    'gallery',
+    (value): value is FileView => typeof value === 'string' && Object.hasOwn(viewIcons, value),
+  );
+  const view = gallery ? galleryView : preferences.view;
+  const [gridSize, setGridSize] = useStoredState<number>(
+    'explorer.grid-thumbnail-size.v1',
+    160,
+    (v): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 100 && v <= 320,
+  );
+  const [gallerySize, setGallerySize] = useStoredState<number>(
+    'explorer.gallery-thumbnail-size.v1',
+    220,
+    (v): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 100 && v <= 320,
+  );
+  const thumbnailSize = view === 'gallery' ? gallerySize : gridSize;
   const downloadDialog = useRef<HTMLDialogElement>(null);
   const [page, setPage] = useState<BrowsePage>();
   const [cache, setCache] = useState(() => new PageCache());
@@ -369,7 +386,13 @@ export function NativeDirectory({
     }
   }, [favorites, recent]);
   const configure = (patch: Partial<FolderPreferences>) => {
-    const next = { ...preferences, ...patch };
+    const updates = { ...patch };
+    if (gallery && updates.view) {
+      setGalleryView(updates.view);
+      delete updates.view;
+      if (!Object.keys(updates).length) return;
+    }
+    const next = { ...preferences, ...updates };
     setPreferences(next);
     try {
       localStorage.setItem(`explorer:folder:${preferenceKey}`, JSON.stringify(next));
@@ -387,9 +410,8 @@ export function NativeDirectory({
     setBusy(true);
     if (column !== 'sibling') {
       if (retained.current) void client.releaseDirectory(retained.current).catch(() => {});
-      retained.current =
-        column === 'child' && preferences.view === 'columns' && page ? page.snapshot : null;
-      setColumnParent(column === 'child' && preferences.view === 'columns' ? page : undefined);
+      retained.current = column === 'child' && view === 'columns' && page ? page.snapshot : null;
+      setColumnParent(column === 'child' && view === 'columns' ? page : undefined);
     }
     setHistory([...resolvedHistory.slice(0, cursor + 1), next].slice(-100));
     setCursor(Math.min(cursor + 1, 99));
@@ -575,9 +597,55 @@ export function NativeDirectory({
     });
   };
 
+  const drivePicker = (
+    <ToolbarChoice
+      label="Mounted drives"
+      icon="drive"
+      text={volumeLoading ? 'Refreshing drives…' : volumeError ? 'Drives unavailable' : 'Drives'}
+    >
+      <select
+        aria-label="Mounted drives"
+        value=""
+        disabled={volumeLoading || volumeError}
+        onChange={(e) => {
+          if (volumeLoading || volumeError) return;
+          const managed = volumes?.managed?.find((v) => managedKey(v) === e.target.value);
+          if (managed) {
+            navigate(managed);
+            return;
+          }
+          const v = volumes?.volumes?.find((v) => volumeKey(v) === e.target.value);
+          if (v) navigate({ label: v.label, path: v.mount });
+        }}
+      >
+        <option value="">
+          {volumeLoading ? 'Refreshing drives…' : volumeError ? 'Drives unavailable' : 'Drives'}
+        </option>
+        <VolumeChoices volumes={volumes?.volumes} managed={volumes?.managed} />
+      </select>
+    </ToolbarChoice>
+  );
+
   if (photography)
     return (
       <section className="native-directory" aria-label="Photo browser" aria-busy={busy}>
+        <div className="explorer-toolbar folder-tools photography-location-tools">
+          {drivePicker}
+          <Button
+            disabled={volumeLoading}
+            title="Refresh mounted drives"
+            aria-label="Refresh mounted drives"
+            onClick={() => {
+              setVolumeLoading(true);
+              setVolumeRevision((n) => n + 1);
+            }}
+          >
+            <Icon name="refresh" />
+          </Button>
+          <span className="photography-current-path" title={resolved.label}>
+            {resolved.label}
+          </span>
+        </div>
         {busy ? (
           <div className="empty-state" role="status">
             Reading directory…
@@ -730,14 +798,10 @@ export function NativeDirectory({
         {searchField}
       </nav>
       <div className="explorer-toolbar folder-tools">
-        <ToolbarChoice
-          label="View mode"
-          icon={viewIcons[preferences.view]}
-          text={viewName(preferences.view)}
-        >
+        <ToolbarChoice label="View mode" icon={viewIcons[view]} text={viewName(view)}>
           <select
             aria-label="View mode"
-            value={preferences.view}
+            value={view}
             onChange={(e) => configure({ view: e.target.value as FileView })}
           >
             {(Object.keys(viewIcons) as FileView[]).map((v) => (
@@ -770,34 +834,24 @@ export function NativeDirectory({
         >
           <Icon name="sort" style={{ transform: preferences.descending ? 'none' : 'scaleY(-1)' }} />
         </Button>
-        <ToolbarChoice
-          label="Mounted drives"
-          icon="drive"
-          text={
-            volumeLoading ? 'Refreshing drives…' : volumeError ? 'Drives unavailable' : 'Drives'
-          }
-        >
-          <select
-            aria-label="Mounted drives"
-            value=""
-            disabled={volumeLoading || volumeError}
-            onChange={(e) => {
-              if (volumeLoading || volumeError) return;
-              const managed = volumes?.managed?.find((v) => managedKey(v) === e.target.value);
-              if (managed) {
-                navigate(managed);
-                return;
+        {drivePicker}
+        {(view === 'grid' || view === 'gallery') && (
+          <label className="thumbnail-size-control" title="Thumbnail size">
+            <Icon name="image" />
+            <input
+              aria-label="Explorer thumbnail size"
+              type="range"
+              min={100}
+              max={320}
+              step={10}
+              value={thumbnailSize}
+              onChange={(e) =>
+                (view === 'gallery' ? setGallerySize : setGridSize)(e.target.valueAsNumber)
               }
-              const v = volumes?.volumes?.find((v) => volumeKey(v) === e.target.value);
-              if (v) navigate({ label: v.label, path: v.mount });
-            }}
-          >
-            <option value="">
-              {volumeLoading ? 'Refreshing drives…' : volumeError ? 'Drives unavailable' : 'Drives'}
-            </option>
-            <VolumeChoices volumes={volumes?.volumes} managed={volumes?.managed} />
-          </select>
-        </ToolbarChoice>
+            />
+            <output>{thumbnailSize} px</output>
+          </label>
+        )}
 
         {navigationRef && (
           <button
@@ -975,8 +1029,8 @@ export function NativeDirectory({
           <Button onClick={() => setRevision((n) => n + 1)}>Retry</Button>
         </div>
       ) : (
-        <div className={`explorer-content explorer-${preferences.view}`}>
-          {preferences.view === 'columns' && columnParent && (
+        <div className={`explorer-content explorer-${view}`}>
+          {view === 'columns' && columnParent && (
             <DirectoryColumn
               key={columnParent.snapshot}
               page={columnParent}
@@ -984,7 +1038,7 @@ export function NativeDirectory({
               navigate={(next) => navigate(next, 'sibling')}
             />
           )}
-          {preferences.view === 'gallery' && entry && (
+          {view === 'gallery' && entry && (
             <div className="explorer-gallery-preview">
               <FileVisual file={file(selection.focus)} thumbnail pixels={512} />
               <div className="explorer-gallery-caption">
@@ -1005,12 +1059,12 @@ export function NativeDirectory({
               onScrollPosition={setScroll}
               count={page.total}
               getFile={file}
-              view={preferences.view}
+              view={view}
               configuredColumns={preferences.columns}
               onColumnsChange={(columns) => configure({ columns })}
               selection={selection}
               select={(i, shift, toggle) => setSelection((s) => nextSelection(s, i, shift, toggle))}
-              thumbnailSize={preferences.view === 'gallery' ? 220 : 160}
+              thumbnailSize={thumbnailSize}
               onPreview={quick}
               onOpen={open}
               onSort={sort}
@@ -1021,7 +1075,8 @@ export function NativeDirectory({
             />
           ) : (
             <div className="empty-state">
-              {query ? 'No matching files' : 'This folder is empty'}
+              <Icon name={query ? 'search' : 'folder'} />
+              <h2>{query ? 'No matching files' : 'This folder is empty'}</h2>
             </div>
           )}
         </div>
