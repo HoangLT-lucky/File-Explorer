@@ -964,3 +964,8 @@ Photography, and verify cache and media handling without broadening permissions.
   regression reproduced 2.4% before correction; converting the Mach timebase
   before computing rates returned 105.7% (process-wide, one core = 100%).
   All five process tests and Clippy passed after the correction.
+- Corrected native release rebuilt (1m 42s), copied into the preview bundle,
+  ad-hoc signed and signature verified. The reopened System Monitor displayed
+  641 accessible processes, 344 inaccessible or exited, and core-relative CPU
+  values above 100% for multithreaded activity, as expected. The native app
+  inspector activity interaction was not re-tested; its component test passed.
