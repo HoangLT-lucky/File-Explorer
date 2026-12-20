@@ -1,3 +1,4 @@
+import { fileExtension, isRawExtension } from '../features/media-formats';
 import { isImage, type Info, type Photo } from '../viewer/images';
 import type { NativeEntry } from '../workspaces/NativeDirectory';
 
@@ -33,18 +34,7 @@ export function shot(entry: NativeEntry, index: number): Shot | undefined {
     .at(-1)!
     .toUpperCase()
     .replace(/^JP(E?G|E)$/, 'JPEG');
-  const raw = ![
-    'JPEG',
-    'PNG',
-    'TIF',
-    'TIFF',
-    'WEBP',
-    'HEIC',
-    'HEIF',
-    'AVIF',
-    'GIF',
-    'BMP',
-  ].includes(format);
+  const raw = isRawExtension(fileExtension(entry.name));
   // The catalog is scoped by the lossless parent path. A label is never a key.
   const windows = 'Windows' in entry.path;
   const units = 'Windows' in entry.path ? entry.path.Windows : entry.path.Unix;

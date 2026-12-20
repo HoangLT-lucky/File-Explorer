@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useLayoutEffect, useId } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Icon } from '@explorer/ui';
 import { FileVisual } from './FileVisual';
+import { fileExtension, thumbnailBadge, thumbnailPixels } from './media-formats';
 import type { FileItem } from './demo-data';
 export type FileView = 'details' | 'list' | 'grid' | 'gallery' | 'columns' | 'compact';
 import { isSelected } from './selection';
@@ -150,8 +151,7 @@ export function FileCanvas({
   };
   const rows = virtualizer.getVirtualItems();
   const viewTop = virtualizer.scrollOffset ?? initialScroll;
-  const targetPixels = (thumbnailSize - 12) * Math.min(3, globalThis.devicePixelRatio || 1);
-  const pixels = targetPixels <= 128 ? 128 : targetPixels <= 256 ? 256 : 512;
+  const pixels = thumbnailPixels(thumbnailSize - 12);
   const first = (rows[0]?.index ?? 0) * columns;
   const last = Math.min(count - 1, ((rows.at(-1)?.index ?? 0) + 1) * columns - 1);
   useEffect(() => {
@@ -335,7 +335,11 @@ export function FileCanvas({
                           pixels={pixels}
                           prefetch={row.end <= viewTop || row.start >= viewTop + size.height}
                         />
-                        {file.kind === 'RAW image' && <span className="raw-label">RAW</span>}
+                        {thumbnailBadge(fileExtension(file.name, file.extension)) && (
+                          <span className="raw-label">
+                            {thumbnailBadge(fileExtension(file.name, file.extension))}
+                          </span>
+                        )}
                       </div>
                       <div className="thumbnail-name">{file.name}</div>
                       {view === 'gallery' || file.rating || file.tag ? (

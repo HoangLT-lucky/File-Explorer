@@ -563,3 +563,66 @@ menu, adding more left-menu items, and adding drive access to Photography.
   deletion, move, or photo edit was initiated in this final review. Windows,
   dark/narrow native visual review and outstanding decoder/performance checks
   remain unqualified.
+
+## 26.8.2 — Format-aware thumbnail delivery and media qualification (2026-12-20)
+
+Scope: distinguish real content from artwork, avoid needless decoder admission,
+keep Gallery geometry stable while images load, apply visible/overscan priority to
+Photography, and verify cache and media handling without broadening permissions.
+
+- Shared renderer format policy across file artwork, image navigation and photo
+  classification. RAW tags now use the real extension even when hidden. Grid
+  and Photography use the same DPI-aware 128/256/512 px buckets. Unsupported
+  types (including Windows PDF/video thumbnails) retain distinct local type
+  artwork without a thumbnail IPC request. Native thumbnail jobs now return
+  content only, not OS type icons that can be mistaken for decoded media.
+- Failed content keeps its format icon with a Preview unavailable tooltip;
+  a failed single-use resource delivery retries exactly once. No decoded URL
+  is retained beyond the existing mounted tile lifecycle. Gallery keeps its
+  preview stage geometry stable between pending and loaded content. Photography
+  contact-sheet overscan is speculative like Explorer grid; cancellations and
+  rejected tasks release queue slots. The existing four-slot admission and
+  one delayed speculative request remain in effect.
+- macOS video thumbnail generation tries the first frame if the representative
+  0.5-second frame fails, within the same 3-second helper deadline, read budget
+  and sandbox. Video cache policy version incremented. No unsandboxed fallback,
+  new dependencies, path IPC, or permanent file mutations added. RAW thumbnails
+  remain embedded previews, not sensor-developed images.
+- 31 frontend test files, 107 tests passed; TypeScript, ESLint, generated
+  contracts, Cargo boundaries, Vite production build, rustfmt and workspace
+  Clippy with warnings denied passed. Three cache tests pass, including new
+  memory-only negative result and source-version regression. Actual BMP and
+  synthetic RAF worker subprocesses passed (128/256/512 px and malformed RAW
+  offset rejection, no input mutation). New deterministic 160×96, 0.16-second
+  video fixture and native regression are included for the existing macOS CI.
+- The local command runner aborts the signed sandboxed helper (SIGABRT), both
+  before and after the change; the short-video worker test therefore failed.
+  Chromium and WebKit each failed to launch before assertions in the two
+  selected scroll/image workspace tests. These are not passing qualifications.
+  No security restrictions were relaxed. Windows runtime and broader camera,
+  codec, high-DPI and scroll acceptance remain open.
+- Release ARM64 build passed (1m41s); updated the Phase 26 preview app and
+  verified its strict ad-hoc signature. Native full-width light visual review
+  in a separate seven-file generated fixture tab showed real JPEG, PNG and
+  embedded RAF thumbnails; damaged RAF, plain text and unsupported MKV kept
+  distinct format artwork. The short MP4 also retained its video artwork, so
+  video frame delivery remains unqualified in the actual app. Photography
+  showed four photos, real raster/RAF thumbs, damaged RAW fallback and metadata
+  processing 4/4. Closed the generated tab and restored three existing tabs and
+  Disk Analyzer view. Restart reset transient workspace data; prior scan results
+  were not verified after restart. No new scan, delete, move, mark or XMP edit
+  was initiated. No personal image contents were changed.
+- 11-entry same-corpus release benchmark (9 raster/JPEG and 2 Sony ARW entries
+  from the earlier Phase 12 test corpus; disposable cache, OS cache uncontrolled).
+  Baseline/final cold first-image 26.96/25.96 ms, throughput 44.60/48.30 images/s;
+  both 11/11 successful. Disk-warm throughput 4,835/5,055 images/s, memory-warm
+  17,033/19,074 images/s; both passes 100% hits in both builds. Final process
+  peak RSS approximately 26.8 MiB, largest child 31.3 MiB. These small samples
+  only confirm no obvious decoder/cache regression; no scroll latency or
+  application-wide performance claim. 1,024-entry generated native scroll
+  stress timed out after 30s before frontend ready (system XPC connection
+  errors), so PERF-04 remains open. Local logs are in ignored artifacts/phase26.
+- Status: implementation checkpoint committed, not full Phase 26.8.2 acceptance.
+  Rerun the signed-helper short-video regression and scroll tests in an ordinary
+  unrestricted macOS test session/CI; qualify Windows WIC and remaining codecs
+  before closing video and large-library performance gates.

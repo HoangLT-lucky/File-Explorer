@@ -16,11 +16,17 @@ function start(task: Task) {
   const prefetch = task.prefetch;
   active++;
   if (prefetch) background++;
-  void task.run(prefetch, task.controller.signal).finally(() => {
-    active--;
-    if (prefetch) background--;
-    pump();
-  });
+  // A failed provider must release its admission slot without an unhandled rejection.
+  void Promise.resolve()
+    .then(() => {
+      if (!task.controller.signal.aborted) return task.run(prefetch, task.controller.signal);
+    })
+    .catch(() => {})
+    .finally(() => {
+      active--;
+      if (prefetch) background--;
+      pump();
+    });
 }
 
 function pump() {
@@ -49,8 +55,8 @@ export function scheduleThumbnail(prefetch: boolean, run: Task['run']) {
       task.prefetch = next;
       if (!next && !task.started && !task.controller.signal.aborted) {
         queue.add(task);
-        pump();
       }
+      pump();
     },
     cancel() {
       queue.delete(task);

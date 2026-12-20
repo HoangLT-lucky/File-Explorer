@@ -281,6 +281,9 @@ fn render_image(
     cache: &StorageHandle,
     cancelled: &impl Fn() -> bool,
 ) -> Option<(Arc<[u8]>, bool)> {
+    if cancelled() {
+        return None;
+    }
     let metadata = source.entry.metadata.as_ref().ok()?;
     if metadata.kind != FileKind::File || !metadata.resident() {
         return None;
@@ -290,7 +293,7 @@ fn render_image(
     let observed = version(&file)?;
     let mut identity = id.volume.to_be_bytes().to_vec();
     identity.extend(id.file.to_be_bytes());
-    let revision = if mode(ext) == 1 { 3 } else { 2 };
+    let revision = if matches!(mode(ext), 1 | 5) { 3 } else { 2 };
     let policy = format!("native-v{revision}-{}-{ext}", std::env::consts::OS);
     let key = Arc::new(ThumbnailCacheKey::new(
         &identity,
@@ -345,27 +348,13 @@ fn generate(
         .filter(|x| x.len() <= 24 && x.bytes().all(|b| b.is_ascii_alphanumeric()))
         .unwrap_or("")
         .to_ascii_lowercase();
-    if mode(&ext) != 2
-        && let Some((image, _)) = render_image(&source, &leaf, &ext, size, cache, &cancelled)
-    {
-        return Some(image);
-    }
-    if cancelled() {
+    // Return content only. An empty result leaves the renderer's format-specific
+    // artwork intact; an OS type icon must not masquerade as a decoded preview.
+    let provider = mode(&ext);
+    if provider == 2 || (cfg!(windows) && matches!(provider, 4 | 5)) || cancelled() {
         return None;
     }
-    let icon_size = ThumbnailSize::Small;
-    let key = Arc::new(ThumbnailCacheKey::new(
-        ext.as_bytes(),
-        b"1",
-        icon_size,
-        b"native-type-icon",
-    ));
-    if let Some(bytes) = cached(cache, key.clone(), icon_size) {
-        return Some(bytes);
-    }
-    let bytes: Arc<[u8]> = worker(None, icon_size, &ext, 2, cancelled)?.into();
-    remember(cache, key, bytes.clone());
-    Some(bytes)
+    render_image(&source, &leaf, &ext, size, cache, &cancelled).map(|(image, _)| image)
 }
 
 #[tauri::command]

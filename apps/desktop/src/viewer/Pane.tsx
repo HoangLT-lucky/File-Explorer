@@ -10,15 +10,18 @@ export function Miniature({
   photo,
   snapshot,
   pixels = 128,
+  prefetch = false,
 }: {
   photo: Photo;
   snapshot: string;
   pixels?: number;
+  prefetch?: boolean;
 }) {
   return (
     <FileVisual
       thumbnail
       pixels={pixels}
+      prefetch={prefetch}
       file={{
         thumbnailSnapshot: snapshot,
         id: photo.index,

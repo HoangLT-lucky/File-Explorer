@@ -1,5 +1,7 @@
 # Phase 12 thumbnail generation
 
+> Phase 26.8.2 supersedes the OS type-icon fallback for grid and gallery thumbnail jobs: the renderer displays format-specific artwork and the broker returns only decoded content. See [Phase 26 verification and open gates](PHASE26_VALIDATION.md#2682--format-aware-thumbnail-delivery-and-media-qualification-2026-12-20).
+
 Native Grid and Gallery request 128, 256 or 512 pixel thumbnails from the retained browse snapshot. The gallery preview can request its own size. Visible rows enter the interactive queue before the virtualizer's overscan rows. The renderer admits at most four requests at once and starts speculative work after 90 ms of idle time. Unmounting a tile or changing its source or size cancels its pending work.
 
 The desktop broker shares CPU, disk and memory admission with the existing job manager. It admits at most 32 requests, budgets 120 MiB per decoder, and enforces a four second decoder deadline. macOS samples decoder memory footprint and also sets a worker CPU limit. Windows runs the WIC worker under a Job Object with a 120 MiB process allocation limit. The broker can terminate workers on cancellation, timeout or observed memory pressure.

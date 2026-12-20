@@ -353,19 +353,26 @@ static NSData *renderVideo(const char *extension, int64_t length, size_t side) {
     AVAssetImageGenerator *generator = [AVAssetImageGenerator assetImageGeneratorWithAsset:asset];
     generator.appliesPreferredTrackTransform = YES;
     generator.maximumSize = CGSizeMake(side, side);
-    dispatch_semaphore_t finished = dispatch_semaphore_create(0);
-    __block NSData *result = nil;
-    [generator generateCGImageAsynchronouslyForTime:CMTimeMake(1, 2)
-                                 completionHandler:^(CGImageRef image, CMTime actual, NSError *error) {
-        (void)actual; (void)error;
-        if (image) result = encode(image, side);
-        dispatch_semaphore_signal(finished);
-    }];
-    if (dispatch_semaphore_wait(finished, dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC))) {
-        [generator cancelAllCGImageGeneration];
-        return nil;
+    // Prefer a representative moment, then try the first frame for very short
+    // clips. Both attempts share the existing three-second deadline and read cap.
+    dispatch_time_t deadline = dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC);
+    CMTime moments[] = { CMTimeMake(1, 2), kCMTimeZero };
+    for (size_t i = 0; i < sizeof(moments) / sizeof(moments[0]); i++) {
+        dispatch_semaphore_t finished = dispatch_semaphore_create(0);
+        __block NSData *result = nil;
+        [generator generateCGImageAsynchronouslyForTime:moments[i]
+                                     completionHandler:^(CGImageRef image, CMTime actual, NSError *error) {
+            (void)actual; (void)error;
+            if (image) result = encode(image, side);
+            dispatch_semaphore_signal(finished);
+        }];
+        if (dispatch_semaphore_wait(finished, deadline)) {
+            [generator cancelAllCGImageGeneration];
+            return nil;
+        }
+        if (result) return result;
     }
-    return result;
+    return nil;
 }
 #endif
 

@@ -1,3 +1,4 @@
+import { fileExtension, isImageExtension } from '../features/media-formats';
 import { isResident } from '../features/availability';
 import type { NativeEntry } from '../workspaces/NativeDirectory';
 import type { PreviewView } from '@explorer/contracts';
@@ -10,13 +11,7 @@ export interface Images {
 }
 
 export function isImage(entry: NativeEntry) {
-  return (
-    entry.kind === 'File' &&
-    isResident(entry) &&
-    /\.(jpe?g|jpe|png|tiff?|webp|heic|heif|avif|gif|bmp|arw|sr2|srf|cr2|cr3|crw|nef|nrw|raf|dng|orf|rw2|pef|rwl|srw|3fr|iiq|mos|raw)$/i.test(
-      entry.name,
-    )
-  );
+  return entry.kind === 'File' && isResident(entry) && isImageExtension(fileExtension(entry.name));
 }
 
 // Scanning for neighbours must never evict the selected grid page.

@@ -1,6 +1,7 @@
 import { folderSymbols } from './folder-marks';
 import { Icon, type IconName } from '@explorer/ui';
 import type { FileItem } from '../features/demo-data';
+import { fileExtension, rawExtensions } from '../features/media-formats';
 
 const assets = import.meta.glob<string>(
   ['../ui-assets/{navigation,files,formats}/*.svg', '!../ui-assets/files/folder-*.svg'],
@@ -81,8 +82,8 @@ const formats = {
   audio: 'mp3 m4a wav flac aif aiff ogg opus aac wma alac mid midi',
   video: 'mp4 mov mkv webm avi m4v mpg mpeg wmv 3gp mts m2ts',
   code: 'js ts jsx tsx py rs swift html htm css scss c h cpp hpp cs go sh rb php java kt sql lua vue svelte json xml yaml yml',
-  raw: 'dng cr2 cr3 nef arw raf orf rw2 raw pef srw',
-  photo: 'jpg jpeg png webp gif bmp tif tiff avif heic heif jxl ico',
+  raw: rawExtensions,
+  photo: 'jpg jpeg jpe png webp gif bmp tif tiff avif heic heif jxl ico',
   vector: 'svg ai eps sketch fig',
   presentation: 'ppt pptx odp key',
   database: 'db sqlite sqlite3 mdb accdb',
@@ -117,11 +118,7 @@ export function FileArtwork({ file }: { file: FileItem; thumbnail: boolean }) {
         name={file.folderMark === undefined ? '' : file.name}
       />
     );
-  const ext = (
-    file.extension ??
-    (file.name.lastIndexOf('.') > 0 ? file.name.split('.').at(-1) : '') ??
-    ''
-  ).toLowerCase();
+  const ext = fileExtension(file.name, file.extension);
   const format = byExtension.get(ext);
   const kind = format ?? documents.get(ext) ?? 'document';
   const directory = format || kind === 'document' ? 'formats' : 'files';

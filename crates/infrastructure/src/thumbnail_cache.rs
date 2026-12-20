@@ -128,6 +128,23 @@ mod tests {
         }
     }
     #[test]
+    fn negative_results_are_versioned_and_never_persisted() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("cache.db");
+        let key = ThumbnailCacheKey::new(b"file", b"old", ThumbnailSize::Small, b"decoder");
+        let changed = ThumbnailCacheKey::new(b"file", b"new", ThumbnailSize::Small, b"decoder");
+        {
+            let mut cache = CacheManager::open(&path, CacheConfig::default()).unwrap();
+            key.mark_negative(&mut cache);
+            assert!(key.get(&mut cache).unwrap().unwrap().is_empty());
+            assert!(changed.get(&mut cache).unwrap().is_none());
+            key.mark_negative(&mut cache);
+            assert_eq!(cache.disk.stats().entries, 0);
+        }
+        let mut cache = CacheManager::open(&path, CacheConfig::default()).unwrap();
+        assert!(key.get(&mut cache).unwrap().is_none());
+    }
+    #[test]
     fn length_prefix_prevents_ambiguous_inputs() {
         assert_ne!(
             digest_fields(b"x", &[b"ab", b"c"]),

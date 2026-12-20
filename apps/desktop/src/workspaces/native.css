@@ -668,13 +668,18 @@
   font-size: 12px;
   color: var(--text-secondary);
 }
-.explorer-gallery-preview:has(> .file-thumbnail) {
+.explorer-gallery-preview:has(> .file-thumbnail, > [data-preview-state]) {
   grid-template-columns: minmax(0, 1fr) auto;
 }
-.explorer-gallery-preview > .file-thumbnail {
+.explorer-gallery-preview > :is(.file-thumbnail, [data-preview-state]) {
   grid-column: 1/-1;
   object-fit: contain;
   height: clamp(60px, 20vh, 220px);
+  width: 100%;
+}
+.explorer-gallery-preview > [data-preview-state] :is(.folder-art, .file-art) {
+  width: 56px;
+  height: 56px;
 }
 @container directory (width < 480px) {
   .explorer-gallery-preview {
@@ -686,10 +691,10 @@
   }
 }
 @media (max-height: 600px) {
-  .explorer-gallery-preview:has(> .file-thumbnail) {
+  .explorer-gallery-preview:has(> .file-thumbnail, > [data-preview-state]) {
     grid-template-columns: 52px minmax(0, 1fr) auto;
   }
-  .explorer-gallery-preview > .file-thumbnail {
+  .explorer-gallery-preview > :is(.file-thumbnail, [data-preview-state]) {
     grid-column: auto;
     height: 52px;
   }

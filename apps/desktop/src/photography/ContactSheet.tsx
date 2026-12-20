@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, useId } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { thumbnailPixels } from '../features/media-formats';
 import { Miniature } from '../viewer/Pane';
 import { empty, shortcut, type Mark, type Shot } from './model';
 export function ContactSheet({
@@ -53,6 +54,8 @@ export function ContactSheet({
     if (position >= 0) rows.scrollToIndex(Math.floor(position / columns), { align: 'auto' });
   }, [position, columns, rows]);
   const visible = rows.getVirtualItems();
+  const scroll = rows.scrollOffset ?? 0;
+  const viewport = rows.scrollRect?.height ?? 0;
   const first = (visible[0]?.index ?? 0) * columns;
   const tiles = files.slice(first, first + visible.length * columns);
   useLayoutEffect(() => prioritize([active?.index ?? -1, ...tiles.map((f) => f.index)]));
@@ -125,7 +128,8 @@ export function ContactSheet({
                     <Miniature
                       photo={file.jpeg ?? file}
                       snapshot={snapshot}
-                      pixels={size > 180 ? 512 : 256}
+                      pixels={thumbnailPixels(size - 16)}
+                      prefetch={row.end <= scroll || row.start >= scroll + viewport}
                     />
                     <span>
                       {file.format}
