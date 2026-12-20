@@ -1,14 +1,14 @@
 import { expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
-import type { SearchPage } from '@explorer/contracts';
+import type { BrowsePage, SearchPage, ShellVolumes } from '@explorer/contracts';
 import { SearchWorkspace } from './SearchWorkspace';
-import { searchFiles } from '../gateway';
+import { browseDirectory, releaseDirectory, searchFiles } from '../gateway';
 import { directoryChanged } from '../monitoring';
 
 vi.mock('../gateway', () => ({
-  browseDirectory: async () => ({ snapshot: '7', path: { Unix: [47, 65] } }),
-  releaseDirectory: async () => {},
+  browseDirectory: vi.fn(async () => ({ snapshot: '7', path: { Unix: [47, 65] } })),
+  releaseDirectory: vi.fn(async () => {}),
   searchFiles: vi.fn(),
 }));
 const hit = {
@@ -133,6 +133,154 @@ it('submits once when Enter in Explorer opens search, after the folder resolves'
   expect(searchFiles).toHaveBeenCalledTimes(1);
   expect(searchFiles).toHaveBeenCalledWith(
     expect.objectContaining({ query: 'holiday', mode: 'direct', snapshot: '7' }),
+    expect.anything(),
+    expect.anything(),
+  );
+});
+
+const unix = (s: string) => ({ Unix: [...new TextEncoder().encode(s)] });
+const external = (name: string, type = 'External') => ({
+  label: name,
+  mount: unix('/Volumes/' + name),
+  kind: type,
+  capacityError: false,
+});
+const inventory: ShellVolumes = {
+  labels: ['One', 'Two'],
+  volumes: [external('One'), external('Two')],
+  complete: true,
+  unavailableCount: 0,
+};
+function Scopes() {
+  const [query, edit] = useState('holiday');
+  return (
+    <SearchWorkspace
+      inventory={inventory}
+      location={{ label: 'A', path: unix('/A') }}
+      query={query}
+      edit={edit}
+      open={open}
+    />
+  );
+}
+const browsed = (path: BrowsePage['path'], snapshot: string): BrowsePage => ({
+  path,
+  snapshot,
+  entries: [],
+  errors: '0',
+  location: '',
+  offset: 0,
+  partial: false,
+  total: 0,
+});
+it('searches each selected drive separately, uses the selected snapshot, and pages within each result group', async () => {
+  localStorage.clear();
+  vi.mocked(browseDirectory).mockImplementation(async (req) =>
+    browsed(
+      req.path ?? unix('/A'),
+      req.location === 'One' ? '11' : req.location === 'Two' ? '12' : '7',
+    ),
+  );
+  vi.mocked(searchFiles)
+    .mockReset()
+    .mockImplementation(async (req) => ({
+      ...page,
+      hits: [
+        {
+          ...hit,
+          relative: req.snapshot + '.raf',
+          parent: req.snapshot === '11' ? unix('/Volumes/One') : unix('/Volumes/Two'),
+        },
+      ],
+    }));
+  render(<Scopes />);
+  fireEvent.click(screen.getByText('Choose locations'));
+  fireEvent.click(screen.getByText('All mounted drives'));
+  fireEvent.click(screen.getByText('Done'));
+  fireEvent.click(screen.getByText('Find files'));
+  await screen.findByLabelText('Results by location');
+  expect(searchFiles).toHaveBeenCalledTimes(2);
+  expect(vi.mocked(searchFiles).mock.calls.map(([req]) => req.snapshot)).toEqual(['11', '12']);
+  expect(releaseDirectory).toHaveBeenCalledWith('11');
+  expect(releaseDirectory).toHaveBeenCalledWith('12');
+  fireEvent.change(screen.getByLabelText('Results by location'), { target: { value: '1' } });
+  expect(screen.getByText('12.raf')).toBeVisible();
+  fireEvent.click(screen.getByText('Next'));
+  await waitFor(() =>
+    expect(searchFiles).toHaveBeenLastCalledWith(
+      expect.objectContaining({ snapshot: '12', offset: 50 }),
+      expect.anything(),
+      expect.anything(),
+    ),
+  );
+  await screen.findByText('Open folder');
+  fireEvent.click(screen.getByText('Open folder'));
+  expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ parent: unix('/Volumes/Two') }));
+});
+it('continues after an inaccessible location and allows clearing or choosing a single drive', async () => {
+  vi.mocked(browseDirectory).mockImplementation(async (req) => {
+    if (req.location === 'One') throw Error('Disconnected');
+    return browsed(req.path ?? unix('/A'), '12');
+  });
+  vi.mocked(searchFiles).mockReset().mockResolvedValue(page);
+  render(<Scopes />);
+  fireEvent.click(screen.getByText('Choose locations'));
+  fireEvent.click(screen.getByText('All mounted drives'));
+  fireEvent.click(screen.getByText('Find files'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('/Volumes/One');
+  expect(searchFiles).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByText('Clear selection'));
+  await waitFor(() => expect(screen.getByText('Find files')).toBeDisabled());
+  fireEvent.click(
+    within(screen.getByRole('group', { name: 'Drives & locations' })).getByRole('checkbox', {
+      name: /Two/,
+    }),
+  );
+  await waitFor(() => expect(screen.getByText('Find files')).toBeEnabled());
+  fireEvent.click(screen.getByText('Find files'));
+  await screen.findByText('Open folder');
+  expect(searchFiles).toHaveBeenLastCalledWith(
+    expect.objectContaining({ snapshot: '12' }),
+    expect.anything(),
+    expect.anything(),
+  );
+});
+it('validates a custom folder through native browsing and remembers it', async () => {
+  localStorage.clear();
+  vi.mocked(browseDirectory).mockImplementation(async (req) =>
+    browsed(req.path ?? unix(req.location), '20'),
+  );
+  vi.mocked(searchFiles).mockReset().mockResolvedValue(page);
+  render(<Scopes />);
+  fireEvent.click(screen.getByText('Choose locations'));
+  fireEvent.click(screen.getByText('Clear selection'));
+  fireEvent.change(screen.getByLabelText('Custom folder path'), {
+    target: { value: '/Volumes/One/Photos' },
+  });
+  fireEvent.click(screen.getByText('Browse path'));
+  await waitFor(() => expect(screen.getByText('Add this folder')).toBeEnabled());
+  fireEvent.click(screen.getByText('Add this folder'));
+  await waitFor(() => expect(screen.getByText('Find files')).toBeEnabled());
+  expect(localStorage.getItem('explorer.search.locations')).toContain('/Volumes/One/Photos');
+  fireEvent.click(screen.getByText('Find files'));
+  await screen.findByText('Open folder');
+  expect(browseDirectory).toHaveBeenCalledWith(
+    expect.objectContaining({ path: unix('/Volumes/One/Photos') }),
+    expect.anything(),
+  );
+});
+
+it('can search only immediate files and requires direct mode for nonrecursive search', async () => {
+  vi.mocked(browseDirectory).mockResolvedValue(browsed(unix('/A'), '7'));
+  vi.mocked(searchFiles).mockReset().mockResolvedValue(page);
+  render(<Scopes />);
+  fireEvent.click(screen.getByLabelText('Include subfolders'));
+  expect(screen.getByLabelText('Search source')).toBeDisabled();
+  await waitFor(() => expect(screen.getByText('Find files')).toBeEnabled());
+  fireEvent.click(screen.getByText('Find files'));
+  await screen.findByText('Open folder');
+  expect(searchFiles).toHaveBeenLastCalledWith(
+    expect.objectContaining({ mode: 'direct', includeSubfolders: false }),
     expect.anything(),
     expect.anything(),
   );

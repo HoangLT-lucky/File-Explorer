@@ -379,3 +379,23 @@ test('search uses one input and readable basic filters in narrow light and dark 
     expect(await search.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
   }
 });
+
+test('search can select multiple favorite locations and narrow to immediate files', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.getByRole('button', { name: 'Choose locations' }).click();
+  await page.getByRole('button', { name: 'Clear selection' }).click();
+  const favorites = page.getByRole('group', { name: 'Favorites', exact: true });
+  await favorites.getByRole('checkbox', { name: 'Desktop', exact: true }).check();
+  await favorites.getByRole('checkbox', { name: 'Documents', exact: true }).check();
+  await page.getByRole('checkbox', { name: 'Include subfolders' }).uncheck();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.getByRole('searchbox', { name: 'Global search' }).fill('name:holiday');
+  await page.getByRole('button', { name: 'Find files' }).click();
+  const groups = page.getByLabel('Results by location');
+  await expect(groups.locator('option')).toHaveCount(2);
+  await groups.selectOption('1');
+  await expect(page.locator('mark')).toHaveText('Holiday');
+});

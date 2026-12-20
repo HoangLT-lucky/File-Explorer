@@ -165,7 +165,20 @@ impl Scope {
         Ok(scope)
     }
     pub fn new(path: &Path, id: ObjectId, policy: Policy) -> Result<Self> {
-        if !path.is_absolute() || path.components().any(|c| c == Component::ParentDir) {
+        Self::new_scoped(path, id, policy, false)
+    }
+    /// Drive roots are allowed only for direct, read-only file search. Duplicate and
+    /// cleanup scopes retain the original root prohibition.
+    pub fn for_direct_file_search(path: &Path, id: ObjectId, policy: Policy) -> Result<Self> {
+        Self::new_scoped(path, id, policy, true)
+    }
+    fn new_scoped(
+        path: &Path,
+        id: ObjectId,
+        policy: Policy,
+        allow_drive_root: bool,
+    ) -> Result<Self> {
+        if !crate::paths::valid_root(path) || path.components().any(|c| c == Component::ParentDir) {
             return Err(DENIED);
         }
         if inspect(path)?.object_id != Some(id) {
@@ -176,7 +189,10 @@ impl Scope {
             Component::Normal(name) => name.to_str().is_none_or(Policy::protected),
             _ => false,
         });
-        if root.parent().is_none() || protected || root.as_os_str().len() > 4096 {
+        if (!allow_drive_root && root.parent().is_none())
+            || protected
+            || root.as_os_str().len() > 4096
+        {
             return Err(DENIED);
         }
         let scope = Self {
@@ -300,6 +316,23 @@ impl Scope {
         &self,
         cancel: &dyn Fn() -> bool,
         include_empty: bool,
+        visit: impl FnMut(Candidate) -> Result<bool>,
+    ) -> Result<u64> {
+        self.walk_with_depth(cancel, include_empty, true, visit)
+    }
+    /// A nonrecursive, read-only search visits files immediately within the scope.
+    pub fn walk_shallow(
+        &self,
+        cancel: &dyn Fn() -> bool,
+        visit: impl FnMut(Candidate) -> Result<bool>,
+    ) -> Result<u64> {
+        self.walk_with_depth(cancel, false, false, visit)
+    }
+    fn walk_with_depth(
+        &self,
+        cancel: &dyn Fn() -> bool,
+        include_empty: bool,
+        recursive: bool,
         mut visit: impl FnMut(Candidate) -> Result<bool>,
     ) -> Result<u64> {
         self.check()?;
@@ -327,6 +360,9 @@ impl Scope {
                 continue;
             };
             if m.kind == FileKind::Directory {
+                if !recursive {
+                    continue;
+                }
                 let parent_id = *parent;
                 if stack.len() < 64
                     && let Ok(sub) = fs::read_dir(&path)

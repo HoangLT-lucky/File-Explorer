@@ -106,3 +106,15 @@ mutation is accepted. The tagged SystemInventoryView returns inventory
 (supported/complete), resource sample (nullable native values) or bundle size
 (logical bytes as a decimal string, file count, complete). Single-flight
 admission and an eight-second response bound prevent concurrent worker buildup.
+
+### Phase 26.9.1 — Search location selection
+
+The renderer resolves each location with the existing window-owned
+`browse_directory` snapshot, then calls `file_search` sequentially. No new
+filesystem IPC command or arbitrary search-root parameter was introduced.
+`SearchRequest.includeSubfolders` is optional and defaults to recursive when
+absent or null. False is accepted only in direct mode; native/index modes and
+index maintenance remain recursive. Direct read-only search can use an accessible
+drive root; the protected-directory, volume boundary, link and object-identity
+checks remain in force. Duplicate and cleanup scopes retain the drive-root
+prohibition.

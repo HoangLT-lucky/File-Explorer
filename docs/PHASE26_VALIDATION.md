@@ -878,3 +878,47 @@ Photography, and verify cache and media handling without broadening permissions.
   simple filters and collapsed advanced settings without clipping in the
   inspected full-size dark/compact window. A native search execution and the
   other Explorer view modes were not re-tested in this checkpoint.
+
+### 26.9.1 — Search scope enhancement (follow-up)
+
+- Search in defaults to the active pane. An inline chooser supports individual
+  mounted drives, local/all-drive presets, known user folders and saved Explorer
+  favorites, recent native locations, and an absolute-path/navigable folder
+  browser. Selection is capped at 16; the user can clear, remove or reset
+  locations. Technical system mounts are excluded from broad presets. On macOS
+  the broad presets include Home with the startup volume because APFS system/data
+  mount boundaries are not crossed. The presets are not a complete system-wide
+  inventory or a search of protected files.
+- Native path units are retained. Multi-location search obtains one window-owned
+  browse snapshot at a time, searches directly with the existing cancellable
+  broker, and releases it before starting the next. An inaccessible drive is
+  reported per location without preventing other searches. Exact duplicate
+  resolved roots are skipped; overlapping roots can still produce the same
+  file in different result groups. Up to 50 hits per location, shown one group
+  at a time, limit result memory to 800 hits. Pagination searches the selected
+  result group again; filesystem changes can change subsequent pages.
+- Direct-only shallow search is supported via optional includeSubfolders.
+  Default remains recursive. Scope::for_direct_file_search permits drive roots
+  for read-only search; Scope::new and cleanup still prohibit them. Existing
+  path/identity, protected-name, user-excluded-name, cloud and no-follow checks
+  remain intact. Native/index search and index maintenance are single-folder
+  recursive only. Exclusions remain basename-based rather than per-path rules.
+  Saved searches remain query/filter-only, rather than storing a scope.
+- Frontend: 36 files / 136 tests passed, including multi-root snapshot and
+  pagination, inaccessible scope, custom folder and nonrecursive cases.
+  TypeScript, contract generation/check, dependency boundaries, formatting,
+  Clippy and production frontend build passed. ESLint had no errors and one
+  pre-existing fast-refresh warning. Two targeted Rust search tests passed,
+  including root-policy separation and isolation of shallow traversal. The
+  existing camera/image-worker test still failed under the host environment as
+  documented in previous checkpoints. Four Chromium/WebKit E2E cases could
+  not reach assertions because browser launch failed. Windows runtime not
+  tested.
+- macOS release build passed (1m 39s); updated preview was ad-hoc signed and
+  verified. Interactive preview showed the real drive list, favorites,
+  checkboxes, browse controls, selected locations and progress for a running
+  multi-location search. The interactive isolated-fixture result check was
+  interrupted by a UI automation timeout while the app was in use, so
+  completion/result assertions are covered by component and native fixture
+  tests, not the live UI. Windows x64 application/platform/contracts cross-check
+  passed with pure Rust BLAKE3; Windows runtime remains open.

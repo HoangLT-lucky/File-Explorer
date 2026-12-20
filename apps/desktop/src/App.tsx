@@ -741,6 +741,8 @@ export function App() {
                     key={active.id}
                     location={source.history[source.cursor]!}
                     query={advancedQuery}
+                    inventory={state.volumes}
+                    refreshVolumes={() => void controller.refreshVolumes()}
                     submitOnOpen={submitSearchOnOpen}
                     consumeSubmit={() => setSubmitSearchOnOpen(false)}
                     edit={setAdvancedQuery}

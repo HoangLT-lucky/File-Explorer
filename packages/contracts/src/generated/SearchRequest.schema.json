@@ -5,6 +5,10 @@
   "properties": {
     "content": { "type": "boolean" },
     "exclusions": { "type": "array", "items": { "type": "string" } },
+    "includeSubfolders": {
+      "description": "Omitted means recursive, for compatibility with existing clients.",
+      "type": ["boolean", "null"]
+    },
     "marks": {
       "type": "array",
       "items": { "$ref": "#/definitions/SearchMark" }

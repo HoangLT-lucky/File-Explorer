@@ -5,13 +5,21 @@ import {
   type BrowsePage,
   type SearchPage,
   type SearchRequest,
+  type ShellVolumes,
 } from '@explorer/contracts';
 import { browseDirectory, releaseDirectory, searchFiles } from '../gateway';
-import { displayPath, formatBytes } from '../features/file-format';
+import { formatBytes } from '../features/file-format';
 import type { Location } from '../features/explorer-model';
 import { useStoredState } from '../hooks/useStoredState';
 import { transact } from '../photography/catalog';
 import { subscribeChanges } from '../monitoring';
+import { SearchLocations } from './SearchLocations';
+import {
+  distinctLocations,
+  locationKey,
+  locationTitle,
+  maxSearchLocations,
+} from './location-model';
 import './search.css';
 
 const examples = [
@@ -70,6 +78,8 @@ export function SearchWorkspace({
   open,
   submitOnOpen = false,
   consumeSubmit,
+  inventory,
+  refreshVolumes,
 }: {
   location: Location;
   query: string;
@@ -77,8 +87,32 @@ export function SearchWorkspace({
   open: (hit: Hit) => void;
   submitOnOpen?: boolean;
   consumeSubmit?: () => void;
+  inventory?: ShellVolumes | null;
+  refreshVolumes?: () => void;
 }) {
+  const [selected, setSelected] = useState<Location[] | null>(null);
+  const locations = selected ?? [location];
+  const multi = locations.length > 1;
+  const scopeKey = JSON.stringify(locations.map(locationKey));
   const [scope, setScope] = useState<BrowsePage>();
+  const rootOnly = [
+    ...locations,
+    ...(scope ? [{ label: scope.location, path: scope.path }] : []),
+  ].some(
+    (v) =>
+      v.path &&
+      ('Unix' in v.path
+        ? v.path.Unix.length === 1 && v.path.Unix[0] === 47
+        : v.path.Windows.length === 3 && v.path.Windows[1] === 58),
+  );
+  const [includeSubfolders, setIncludeSubfolders] = useState(true);
+  const directOnly = multi || rootOnly || !includeSubfolders;
+  const [multiResults, setMultiResults] = useState<
+    { location: Location; page?: SearchPage; error?: string; offset: number }[]
+  >([]);
+  const [activeResult, setActiveResult] = useState(0);
+  const [multiStatus, setMultiStatus] = useState('');
+  const [multiProgress, setMultiProgress] = useState(0);
   const [mode, setMode] = useState<Mode>('direct');
   const [kind, setKind] = useState('');
   const [size, setSize] = useState('');
@@ -105,8 +139,8 @@ export function SearchWorkspace({
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ query: string; offset: number; mode: Mode }>();
   const job = useRef<AbortController | null>(null);
-  const label = location.label,
-    path = location.path;
+  const label = locations[0]?.label ?? '',
+    path = locations[0]?.path ?? null;
   useEffect(() => {
     const abort = new AbortController();
     let snapshot: string | undefined;
@@ -116,6 +150,14 @@ export function SearchWorkspace({
     setDirty(false);
     setResult(undefined);
     setBusy(false);
+    setMultiResults([]);
+    setMultiStatus('');
+    setActiveResult(0);
+    if (multi || !label)
+      return () => {
+        job.current?.abort();
+        job.current = null;
+      };
     void browseDirectory(
       { location: label, path, offset: 0, query: '', sort: 'name', descending: false },
       abort.signal,
@@ -143,9 +185,120 @@ export function SearchWorkspace({
       pending?.abort();
       if (snapshot) void releaseDirectory(snapshot).catch(() => {});
     };
-  }, [label, path]);
+  }, [label, path, multi, scopeKey]);
+
+  const runMulti = async (offset = 0, group?: number) => {
+    if (!multi || busy || job.current || locations.length > maxSearchLocations) return;
+    const abort = new AbortController();
+    job.current = abort;
+    setBusy(true);
+    setError('');
+    setPage(undefined);
+    setResult({ query: effectiveQuery, offset, mode: 'direct' });
+    const results = group === undefined ? [] : [...multiResults];
+    if (group === undefined) {
+      setMultiResults([]);
+      setActiveResult(0);
+    }
+    const targets =
+      group === undefined ? distinctLocations(locations) : [multiResults[group]!.location];
+    const seen = new Set<string>();
+    try {
+      for (const [index, target] of targets.entries()) {
+        if (abort.signal.aborted) break;
+        setMultiProgress(0);
+        setMultiStatus(
+          'Searching ' + locationTitle(target) + ' (' + (index + 1) + '/' + targets.length + ')',
+        );
+        let resolved: BrowsePage | undefined;
+        let entry: (typeof results)[number] = { location: target, offset };
+        try {
+          resolved = await browseDirectory(
+            {
+              location: target.label,
+              path: target.path,
+              offset: 0,
+              query: '',
+              sort: 'name',
+              descending: false,
+            },
+            abort.signal,
+          );
+          if (abort.signal.aborted) break;
+          const identity = JSON.stringify(resolved.path);
+          if (seen.has(identity)) continue;
+          seen.add(identity);
+          entry = { location: { label: target.label, path: resolved.path }, offset };
+          const marks = await photoMarks(resolved.path).catch(() => []);
+          if (abort.signal.aborted) break;
+          const next = await searchFiles(
+            {
+              snapshot: resolved.snapshot,
+              mode: 'direct',
+              offset,
+              query: effectiveQuery,
+              content,
+              includeSubfolders,
+              marks,
+              exclusions: exclusions
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean),
+            },
+            abort.signal,
+            (progress) => {
+              if (!abort.signal.aborted && job.current === abort)
+                setMultiProgress(progress.visited);
+            },
+          );
+          entry.page = next;
+        } catch (e) {
+          if (!abort.signal.aborted) entry.error = errorMessage(e);
+        } finally {
+          if (resolved) await releaseDirectory(resolved.snapshot).catch(() => {});
+        }
+        if (abort.signal.aborted || job.current !== abort) break;
+        if (group === undefined) results.push(entry);
+        else results[group] = entry;
+        setMultiResults([...results]);
+      }
+      if (!abort.signal.aborted && job.current === abort) {
+        const nextGroup =
+          group ??
+          Math.max(
+            0,
+            results.findIndex((v) => v.page),
+          );
+        setActiveResult(nextGroup);
+        setPage(results[nextGroup]?.page);
+        setResult({
+          query: effectiveQuery,
+          offset: results[nextGroup]?.offset ?? 0,
+          mode: 'direct',
+        });
+        setHistory((old) =>
+          [effectiveQuery, ...old.filter((s) => s !== effectiveQuery)].slice(0, 20),
+        );
+      }
+    } finally {
+      if (job.current === abort) {
+        job.current = null;
+        setBusy(false);
+        setMultiStatus('');
+        if (abort.signal.aborted) {
+          setMultiResults([]);
+          setPage(undefined);
+          setError('Cancelled.');
+        }
+      }
+    }
+  };
 
   const run = async (action: Mode, offset = 0) => {
+    if (multi) {
+      if (action === 'direct') await runMulti(offset);
+      return;
+    }
     if (!scope || busy || job.current) return;
     const abort = new AbortController();
     job.current = abort;
@@ -167,6 +320,7 @@ export function SearchWorkspace({
           offset,
           query: effectiveQuery,
           content,
+          includeSubfolders,
           marks,
           exclusions: exclusions
             .split(',')
@@ -217,25 +371,41 @@ export function SearchWorkspace({
     document.getElementById('search')?.focus();
   };
   const current = result && result.query === effectiveQuery && result.mode === mode;
-  const canRun = !!scope && !busy;
+  const canRun = (multi ? locations.length <= maxSearchLocations : !!scope) && !busy;
   const hasFilters = !!(kind || size || modified);
   return (
     <section className="file-search" aria-label="File search">
       <div className="search-head">
         <h1>Search files</h1>
-        <div className="search-scope" title={scope ? displayPath(scope.path) : label}>
-          <Icon name="folder" />
-          <div>
-            <span>Search in</span>
-            <bdi>{scope ? displayPath(scope.path) : label}</bdi>
-          </div>
-          <small>Includes subfolders</small>
-        </div>
+        <SearchLocations
+          includeSubfolders={includeSubfolders}
+          onRecursiveChange={(value) => {
+            setIncludeSubfolders(value);
+            setMode('direct');
+            setPage(undefined);
+            setResult(undefined);
+            setMultiResults([]);
+          }}
+          current={
+            scope && selected === null ? { label: location.label, path: scope.path } : location
+          }
+          selected={selected}
+          change={(value) => {
+            setSelected(value);
+            setPage(undefined);
+            setResult(undefined);
+            setMultiResults([]);
+            setMode('direct');
+          }}
+          inventory={inventory}
+          refresh={refreshVolumes}
+          busy={busy}
+        />
         <form
           id="file-search"
           onSubmit={(e) => {
             e.preventDefault();
-            void run(mode);
+            if (canRun && effectiveQuery && effectiveQuery.length <= 1024) void run(mode);
           }}
         >
           <div className="search-query-row">
@@ -367,7 +537,7 @@ export function SearchWorkspace({
             <select
               aria-label="Search source"
               value={mode}
-              disabled={busy}
+              disabled={busy || directOnly}
               onChange={(e) => {
                 setMode(e.target.value as Mode);
                 setPage(undefined);
@@ -378,6 +548,12 @@ export function SearchWorkspace({
               <option value="native">Operating system</option>
             </select>
           </label>
+          {directOnly && (
+            <p>
+              Multiple locations and drive roots use direct search. Select one folder to manage its
+              index.
+            </p>
+          )}
           <p>
             Direct search works without setup. Use the local index for repeated searches of large
             folders.
@@ -407,6 +583,8 @@ export function SearchWorkspace({
               onChange={(e) => {
                 setExclusions(e.target.value);
                 setPage(undefined);
+                setResult(undefined);
+                setMultiResults([]);
               }}
             />
           </label>
@@ -418,18 +596,20 @@ export function SearchWorkspace({
               onChange={(e) => {
                 setContent(e.target.checked);
                 setPage(undefined);
+                setResult(undefined);
+                setMultiResults([]);
               }}
             />{' '}
             Include document text
           </label>
           <div className="search-actions">
-            <button disabled={!canRun} onClick={() => void run('refresh')}>
+            <button disabled={!canRun || directOnly} onClick={() => void run('refresh')}>
               Build or refresh index
             </button>
-            <button disabled={!canRun} onClick={() => void run('rebuild')}>
+            <button disabled={!canRun || directOnly} onClick={() => void run('rebuild')}>
               Rebuild index
             </button>
-            <button disabled={!canRun} onClick={() => void run('clear')}>
+            <button disabled={!canRun || directOnly} onClick={() => void run('clear')}>
               Remove local index
             </button>
           </div>
@@ -444,7 +624,7 @@ export function SearchWorkspace({
           <div className="search-actions" role="status">
             Folder changed. Results may be stale.{' '}
             {mode === 'indexed' && (
-              <button disabled={!canRun} onClick={() => void run('refresh')}>
+              <button disabled={!canRun || directOnly} onClick={() => void run('refresh')}>
                 Refresh index
               </button>
             )}
@@ -455,7 +635,16 @@ export function SearchWorkspace({
         )}
         {error && <p role="alert">{error}</p>}
         <div className="search-actions" role="status">
-          {busy && <progress aria-label="Searching" />}
+          {busy && (
+            <>
+              <progress aria-label="Searching" />
+              {multiStatus && (
+                <span>
+                  {multiStatus} · {multiProgress.toLocaleString()} checked
+                </span>
+              )}
+            </>
+          )}
           {page && (
             <span>
               {page.source} · {page.visited.toLocaleString()} checked
@@ -467,10 +656,47 @@ export function SearchWorkspace({
           )}
         </div>
       </div>
-      {!page && !busy && !error && (
+      {multiResults.length > 0 && !busy && (
+        <div className="search-multi-results">
+          <label>
+            Results by location{' '}
+            <select
+              aria-label="Results by location"
+              value={activeResult}
+              onChange={(e) => {
+                const index = Number(e.target.value);
+                const group = multiResults[index]!;
+                setActiveResult(index);
+                setPage(group.page);
+                setResult((old) => old && { ...old, offset: group.offset });
+              }}
+            >
+              {multiResults.map((group, index) => (
+                <option key={locationKey(group.location)} value={index}>
+                  {locationTitle(group.location)} —{' '}
+                  {group.error
+                    ? 'Unavailable'
+                    : group.offset +
+                      (group.page?.hits.length ?? 0) +
+                      (group.page?.more ? '+' : '') +
+                      ' matches'}
+                </option>
+              ))}
+            </select>
+          </label>
+          {multiResults
+            .filter((v) => v.error)
+            .map((v) => (
+              <p role="alert" key={locationKey(v.location)}>
+                {locationTitle(v.location)}: {v.error}
+              </p>
+            ))}
+        </div>
+      )}
+      {!page && !busy && !error && !multiResults.length && (
         <div className="search-empty">
           <Icon name="search" />
-          <h2>Find files in this folder</h2>
+          <h2>Find files in selected locations</h2>
           <p>Enter a name, or use the file type, size and date filters above.</p>
         </div>
       )}
@@ -487,13 +713,21 @@ export function SearchWorkspace({
             </strong>
             <button
               disabled={busy || !current || !result.offset}
-              onClick={() => void run(mode, result.offset - 50)}
+              onClick={() =>
+                void (multi
+                  ? runMulti(result.offset - 50, activeResult)
+                  : run(mode, result.offset - 50))
+              }
             >
               Previous
             </button>
             <button
               disabled={busy || !current || !page.more}
-              onClick={() => void run(mode, result.offset + 50)}
+              onClick={() =>
+                void (multi
+                  ? runMulti(result.offset + 50, activeResult)
+                  : run(mode, result.offset + 50))
+              }
             >
               Next
             </button>

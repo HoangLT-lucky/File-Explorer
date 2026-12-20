@@ -29,6 +29,8 @@ pub struct SearchRequest {
     pub offset: usize,
     pub exclusions: Vec<String>,
     pub content: bool,
+    /// Omitted means recursive, for compatibility with existing clients.
+    pub include_subfolders: Option<bool>,
     pub marks: Vec<SearchMark>,
 }
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]

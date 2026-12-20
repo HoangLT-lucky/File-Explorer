@@ -74,7 +74,8 @@ pub async fn file_search(
 ) -> Result<SearchPage, ApiError> {
     validate_request(window.label(), request.version, &request.request_id).map_err(api_error)?;
     let invalid = || api_error(AppError::InvalidRequest);
-    if request.offset > 10_000_000
+    if (request.include_subfolders == Some(false) && request.mode != SearchMode::Direct)
+        || request.offset > 10_000_000
         || request.query.len() > 1024
         || request.marks.len() > 4096
         || request
@@ -122,11 +123,12 @@ pub async fn file_search(
         let cancel = || drain.stopped() || stop.load(Ordering::Acquire) || slot.strong_count() == 0;
         let run = || -> SearchResult<SearchPage> {
             let root = to_path(&path).map_err(|_| "Invalid folder.")?;
-            let scope = Scope::new(
-                &root,
-                identity,
-                Policy::new(request.exclusions.clone(), request.content)?,
-            )?;
+            let policy = Policy::new(request.exclusions.clone(), request.content)?;
+            let scope = if matches!(request.mode, SearchMode::Direct) {
+                Scope::for_direct_file_search(&root, identity, policy)?
+            } else {
+                Scope::new(&root, identity, policy)?
+            };
             let catalog = Catalog::new(
                 &service.base,
                 scope.path().as_os_str().as_encoded_bytes(),
@@ -342,7 +344,11 @@ fn execute(
             }
             out.page.source = "Direct fallback".into();
         }
-        let skipped = scope.walk(cancel, |file| visit(&mut out, file))?;
+        let skipped = if r.include_subfolders == Some(false) {
+            scope.walk_shallow(cancel, |file| visit(&mut out, file))?
+        } else {
+            scope.walk(cancel, |file| visit(&mut out, file))?
+        };
         out.page.skipped += skipped;
     }
     Ok(out.page)
@@ -442,6 +448,22 @@ mod tests {
     }
 
     #[test]
+    fn direct_drive_root_is_read_only_and_protected_scope_stays_denied() {
+        let cwd = std::env::current_dir().unwrap();
+        let root = cwd.ancestors().last().unwrap();
+        let id = NativePlatform::default()
+            .identity(root, &fs::symlink_metadata(root).unwrap())
+            .unwrap();
+        let policy = || Policy::new(vec![], false).unwrap();
+        assert!(Scope::new(root, id, policy()).is_err());
+        assert!(Scope::for_cleanup(root, id, policy()).is_err());
+        let direct = Scope::for_direct_file_search(root, id, policy()).unwrap();
+        assert!(direct.check().is_ok());
+        assert!(direct.resolve("../protected").is_err());
+        // No whole-drive traversal is performed by this test.
+    }
+
+    #[test]
     fn filesystem_to_projection_and_back() {
         let dir = tempfile::Builder::new()
             .prefix("search-fixture")
@@ -466,6 +488,15 @@ mod tests {
         assert!(scope.resolve("../Photos/file1.txt").is_err());
         assert!(scope.resolve("ignored/notes.txt").is_err());
         assert!(scope.resolve("loop/file2.txt").is_err());
+        let mut immediate = Vec::new();
+        scope
+            .walk_shallow(&|| false, |candidate| {
+                immediate.push(candidate.entry.path);
+                Ok(true)
+            })
+            .unwrap();
+        assert_eq!(immediate.len(), 55);
+        assert!(immediate.iter().all(|name| !name.contains('/')));
         let catalog = Catalog::new(&cache, b"folder", b"policy");
         let pulses = Cell::new(0);
         let run = |mode, query: &str, offset, cancelled| {
@@ -480,6 +511,7 @@ mod tests {
                     snapshot: "1".into(),
                     exclusions: vec![],
                     content: true,
+                    include_subfolders: None,
                     marks: vec![],
                 },
                 &catalog,

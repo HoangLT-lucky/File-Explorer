@@ -5,6 +5,10 @@ export type SearchMode = "direct" | "native" | "indexed" | "refresh" | "rebuild"
 export interface SearchRequest {
   content: boolean;
   exclusions: string[];
+  /**
+   * Omitted means recursive, for compatibility with existing clients.
+   */
+  includeSubfolders?: boolean | null;
   marks: SearchMark[];
   mode: SearchMode;
   offset: number;
