@@ -995,3 +995,5 @@ Photography, and verify cache and media handling without broadening permissions.
 - Chromium/WebKit E2E with normal and narrow viewport and light/dark
   glass checks was attempted; all six cases were blocked at browser launch
   by the environment, before any assertions.
+- macOS native release build succeeded (1m 26s). Installation and native
+  visual verification are pending approval to restart the running preview.
