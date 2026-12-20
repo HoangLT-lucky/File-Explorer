@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Icon, SearchField } from '@explorer/ui';
+import { Button, Icon, SearchField, TrendChart, MetricBars, type ChartPoint } from '@explorer/ui';
 import { type SystemInventoryView, errorMessage } from '@explorer/contracts';
 import { systemInventory } from '../gateway';
 import { formatBytes } from '../features/file-format';
 import './system.css';
 import { ProcessTable, type ProcessInventory } from './ProcessTable';
+import { appendPoint, numberValue, observedRate, topProcesses } from './monitor-model';
 
 type Inventory = Extract<SystemInventoryView, { kind: 'applications' }>['data'];
 type Size = Extract<SystemInventoryView, { kind: 'applicationSize' }>['data'];
@@ -263,15 +264,24 @@ export function ApplicationsWorkspace() {
   );
 }
 
+const percent = (value: number) => `${value.toFixed(1)}%`;
+const bytes = (value: number) => formatBytes(String(Math.round(value)));
+const rate = (value: number | null) => (value == null ? 'Unavailable' : bytes(value) + '/s');
+
+type HostHistory = { cpu: ChartPoint[]; available: ChartPoint[]; free: ChartPoint[] };
+type DiskHistory = { read: ChartPoint[]; write: ChartPoint[] };
+
 export function SystemMonitorWorkspace() {
   const [sample, setSample] = useState<Sample>();
   const [last, setLast] = useState<Date>();
   const [error, setError] = useState('');
   const [paused, setPaused] = useState(false);
-  const [history, setHistory] = useState<number[]>([]);
+  const [history, setHistory] = useState<HostHistory>({ cpu: [], available: [], free: [] });
+  const [diskHistory, setDiskHistory] = useState<DiskHistory>({ read: [], write: [] });
   const [processes, setProcesses] = useState<ProcessInventory>();
   const [processError, setProcessError] = useState('');
   const [processTime, setProcessTime] = useState<Date>();
+  const [ranking, setRanking] = useState<'cpuPercent' | 'residentBytes'>('cpuPercent');
   useEffect(() => {
     if (paused) return;
     let alive = true;
@@ -282,25 +292,57 @@ export function SystemMonitorWorkspace() {
         try {
           const result = await systemInventory('resources');
           if (alive && result.kind === 'resources') {
+            const at = Date.now();
             setSample(result.data);
-            setLast(new Date());
+            setLast(new Date(at));
             setError('');
-            if (result.data.cpuPercent != null)
-              setHistory((old) => [...old.slice(-29), result.data.cpuPercent!]);
+            setHistory((old) => ({
+              cpu: appendPoint(old.cpu, at, numberValue(result.data.cpuPercent)),
+              available: appendPoint(old.available, at, numberValue(result.data.memoryAvailable)),
+              free: appendPoint(old.free, at, numberValue(result.data.memoryFree)),
+            }));
           }
         } catch (e) {
-          if (alive) setError(errorMessage(e));
+          if (alive) {
+            const at = Date.now();
+            setError(errorMessage(e));
+            setHistory((old) => ({
+              cpu: appendPoint(old.cpu, at, null),
+              available: appendPoint(old.available, at, null),
+              free: appendPoint(old.free, at, null),
+            }));
+          }
         }
         if (alive && visible()) {
           try {
             const result = await systemInventory('processes');
             if (alive && result.kind === 'processes') {
+              const at = Date.now();
               setProcesses(result.data);
-              setProcessTime(new Date());
+              setProcessTime(new Date(at));
               setProcessError('');
+              setDiskHistory((old) => ({
+                read: appendPoint(
+                  old.read,
+                  at,
+                  observedRate(result.data, 'readBytesPerSecond').value,
+                ),
+                write: appendPoint(
+                  old.write,
+                  at,
+                  observedRate(result.data, 'writeBytesPerSecond').value,
+                ),
+              }));
             }
           } catch (e) {
-            if (alive) setProcessError(errorMessage(e));
+            if (alive) {
+              const at = Date.now();
+              setProcessError(errorMessage(e));
+              setDiskHistory((old) => ({
+                read: appendPoint(old.read, at, null),
+                write: appendPoint(old.write, at, null),
+              }));
+            }
           }
         }
       }
@@ -312,29 +354,64 @@ export function SystemMonitorWorkspace() {
       clearTimeout(timer);
     };
   }, [paused]);
-  const cpu = sample?.cpuPercent;
+
+  const cpu = numberValue(sample?.cpuPercent);
+  const ram = numberValue(sample?.memoryTotal);
+  const available = numberValue(sample?.memoryAvailable);
+  const free = numberValue(sample?.memoryFree);
   const memory = [
-    ['Available memory', sample?.memoryAvailable],
-    ['Active pages', sample?.memoryActive],
-    ['Wired pages', sample?.memoryWired],
-    ['Compressed physical pages', sample?.memoryCompressed],
-    ['Free pages', sample?.memoryFree],
-  ] as const;
-  const shown = memory.filter(([, value]) => value != null);
+    { label: 'Available memory', value: available },
+    { label: 'Active pages', value: numberValue(sample?.memoryActive) },
+    { label: 'Wired pages', value: numberValue(sample?.memoryWired) },
+    { label: 'Compressed physical pages', value: numberValue(sample?.memoryCompressed) },
+    { label: 'Free pages', value: free },
+  ].filter((row) => row.value != null);
+  const read = observedRate(processes, 'readBytesPerSecond');
+  const write = observedRate(processes, 'writeBytesPerSecond');
+  const rank = useMemo(() => topProcesses(processes, ranking), [processes, ranking]);
+  const status = paused
+    ? 'Sampling paused'
+    : error || processError
+      ? 'Last successful sample'
+      : last
+        ? 'Live sampling'
+        : 'Waiting for native sample…';
+
   return (
-    <section className="system-workspace" aria-label="System monitor">
-      <header className="system-heading">
+    <section className="system-workspace monitor-workspace" aria-label="System monitor">
+      <header className="system-heading monitor-heading">
         <div>
           <h1>System Monitor</h1>
           <p>
-            {paused
-              ? 'Sampling paused'
-              : last
-                ? `Last sampled ${last.toLocaleTimeString()}`
-                : 'Waiting for native sample…'}
+            <span
+              className="monitor-status"
+              data-state={
+                paused ? 'paused' : error || processError ? 'error' : last ? 'live' : 'waiting'
+              }
+            >
+              <i />
+              {status}
+            </span>
+            {last && <span className="monitor-timestamp"> · {last.toLocaleTimeString()}</span>}
           </p>
         </div>
-        <Button onClick={() => setPaused((v) => !v)}>
+        <Button
+          onClick={() => {
+            if (!paused) {
+              const at = Date.now();
+              setHistory((old) => ({
+                cpu: appendPoint(old.cpu, at, null),
+                available: appendPoint(old.available, at, null),
+                free: appendPoint(old.free, at, null),
+              }));
+              setDiskHistory((old) => ({
+                read: appendPoint(old.read, at, null),
+                write: appendPoint(old.write, at, null),
+              }));
+            }
+            setPaused(!paused);
+          }}
+        >
           <Icon name={paused ? 'play' : 'pause'} />
           {paused ? 'Resume' : 'Pause'}
         </Button>
@@ -345,49 +422,144 @@ export function SystemMonitorWorkspace() {
           {sample && ' Showing the last successful sample.'}
         </p>
       )}
-      <div className="system-metrics">
-        <article className="system-card">
-          <div className="metric-title">
-            <Icon name="activity" />
-            CPU utilization
+      <div className="monitor-metrics">
+        <article className="monitor-card" data-metric="cpu">
+          <div className="monitor-card-title">
+            <span className="monitor-icon">
+              <Icon name="activity" />
+            </span>
+            <h2>CPU utilization</h2>
+            <small>Host</small>
           </div>
-          <strong>{cpu == null ? 'Unavailable' : `${cpu.toFixed(1)}%`}</strong>
-          {cpu != null && (
-            <>
-              <progress value={cpu} max={100} aria-label="CPU utilization" />
-              <div className="cpu-history" aria-label="Recent CPU samples">
-                {history.map((value, i) => (
-                  <span
-                    key={i}
-                    style={{ height: `${Math.max(1, value)}%` }}
-                    title={`${value.toFixed(1)}%`}
-                  />
-                ))}
-              </div>
-            </>
-          )}
-          <p>System CPU busy time reported by the OS. Sampled over 250 ms.</p>
+          <strong className="monitor-value">{cpu == null ? 'Unavailable' : percent(cpu)}</strong>
+          <div className="monitor-caption">System-wide CPU busy time</div>
+          <TrendChart
+            label="CPU utilization history"
+            series={[{ label: 'CPU', tone: 'cpu', points: history.cpu }]}
+            format={percent}
+            maximum={100}
+          />
         </article>
-        <article className="system-card">
-          <div className="metric-title">
-            <Icon name="desktop" />
-            Physical RAM
+        <article className="monitor-card" data-metric="memory">
+          <div className="monitor-card-title">
+            <span className="monitor-icon">
+              <Icon name="desktop" />
+            </span>
+            <h2>Physical RAM</h2>
+            <small>Host</small>
           </div>
-          <strong>
-            {sample?.memoryTotal == null ? 'Unavailable' : formatBytes(sample.memoryTotal)}
-          </strong>
-          <dl className="memory-values">
-            {shown.map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{formatBytes(value)}</dd>
-              </div>
-            ))}
-          </dl>
-          <p>
-            {shown.length
-              ? 'Native memory counters. These are not a complete RAM allocation breakdown.'
-              : 'Memory detail is not available.'}
+          <strong className="monitor-value">{ram == null ? 'Unavailable' : bytes(ram)}</strong>
+          <div className="monitor-caption">
+            {available != null
+              ? `Available · ${bytes(available)}`
+              : free != null
+                ? `Free pages · ${bytes(free)}`
+                : 'Capacity only'}
+          </div>
+          <TrendChart
+            label={available != null ? 'Available memory history' : 'Free memory pages history'}
+            series={[
+              {
+                label: available != null ? 'Available memory' : 'Free pages',
+                tone: 'memory',
+                points: available != null ? history.available : history.free,
+              },
+            ]}
+            format={bytes}
+            maximum={ram ?? undefined}
+          />
+        </article>
+        <article className="monitor-card" data-metric="disk">
+          <div className="monitor-card-title">
+            <span className="monitor-icon">
+              <Icon name="drive" />
+            </span>
+            <h2>Observed disk I/O</h2>
+            <small>Processes</small>
+          </div>
+          <div className="monitor-rate-pair">
+            <div>
+              <span>
+                <Icon name="down" /> Read
+              </span>
+              <strong>{rate(read.value)}</strong>
+            </div>
+            <div>
+              <span>
+                <Icon name="up" /> Write
+              </span>
+              <strong>{rate(write.value)}</strong>
+            </div>
+          </div>
+          <TrendChart
+            label="Observed process disk throughput history"
+            series={[
+              { label: 'Read', tone: 'disk', points: diskHistory.read },
+              { label: 'Write', tone: 'write', points: diskHistory.write },
+            ]}
+            format={rate}
+          />
+          <div className="monitor-caption">
+            {processes?.supported
+              ? `Read: ${read.known}/${read.count} · Write: ${write.known}/${write.count} accessible processes`
+              : 'Process I/O unavailable'}
+          </div>
+        </article>
+      </div>
+      <div className="monitor-analysis">
+        <article className="monitor-card monitor-detail" data-metric="memory">
+          <div className="monitor-detail-heading">
+            <h2>Memory counters</h2>
+            <small>Native observations</small>
+          </div>
+          {memory.length ? (
+            <MetricBars
+              label="Independent memory counters"
+              rows={memory.map((row) => ({ id: row.label, ...row, tone: 'memory' }))}
+              format={bytes}
+              maximum={ram ?? undefined}
+            />
+          ) : (
+            <div className="ui-chart-empty">Memory counters unavailable</div>
+          )}
+          <p className="system-footnote">
+            Independent OS counters may overlap; not a complete RAM breakdown.
+          </p>
+        </article>
+        <article
+          className="monitor-card monitor-detail"
+          data-metric={ranking === 'cpuPercent' ? 'cpu' : 'memory'}
+        >
+          <div className="monitor-detail-heading">
+            <h2>Top processes</h2>
+            <select
+              aria-label="Rank processes by"
+              value={ranking}
+              onChange={(e) => setRanking(e.target.value as typeof ranking)}
+            >
+              <option value="cpuPercent">CPU</option>
+              <option value="residentBytes">Resident RAM</option>
+            </select>
+          </div>
+          {rank.length ? (
+            <MetricBars
+              label="Top observed processes"
+              rows={rank.map(({ process, value }) => ({
+                id: String(process.pid),
+                label: process.name,
+                detail: `PID ${process.pid}`,
+                value,
+                tone: ranking === 'cpuPercent' ? 'cpu' : 'memory',
+              }))}
+              format={ranking === 'cpuPercent' ? percent : bytes}
+            />
+          ) : (
+            <div className="ui-chart-empty">No process metrics available</div>
+          )}
+          <p className="system-footnote">
+            {ranking === 'cpuPercent'
+              ? '100% equals one logical core; multi-core processes can exceed 100%.'
+              : 'Resident RAM may include shared pages; values are not additive.'}
           </p>
         </article>
       </div>
@@ -409,7 +581,8 @@ export function SystemMonitorWorkspace() {
         )}
       </section>
       <p className="system-footnote">
-        Read-only. Refreshes 3 seconds after each sampling cycle while visible. No process controls.
+        Read-only · Last 60 samples per chart, in memory · Sampling every 3 seconds after each cycle
+        while visible. Disk rates cover observed accessible processes, not whole-drive activity.
       </p>
     </section>
   );

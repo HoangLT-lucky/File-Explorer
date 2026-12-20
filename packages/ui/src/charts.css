@@ -1,0 +1,180 @@
+/* Shared chart palette. Distinct series are named, not encoded by color alone. */
+:root {
+  --chart-cpu: light-dark(#2169bb, #78b8ff);
+  --chart-memory: light-dark(#7950b5, #b49aef);
+  --chart-disk: light-dark(#986317, #e1b568);
+  --chart-write: light-dark(#167e78, #62c3b9);
+  --chart-network: light-dark(#167c99, #6ac9e0);
+  --chart-gpu: light-dark(#5056b9, #a0a5ef);
+  --chart-battery: var(--success);
+}
+.ui-trend,
+.ui-metric-bars {
+  color: var(--text-primary);
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+:is(.ui-trend, .ui-metric-bars) [data-tone='cpu'] {
+  --chart-color: var(--chart-cpu);
+}
+:is(.ui-trend, .ui-metric-bars) [data-tone='memory'] {
+  --chart-color: var(--chart-memory);
+}
+:is(.ui-trend, .ui-metric-bars) [data-tone='disk'] {
+  --chart-color: var(--chart-disk);
+}
+:is(.ui-trend, .ui-metric-bars) [data-tone='write'] {
+  --chart-color: var(--chart-write);
+}
+:is(.ui-trend, .ui-metric-bars) [data-tone='network'] {
+  --chart-color: var(--chart-network);
+}
+:is(.ui-trend, .ui-metric-bars) [data-tone='gpu'] {
+  --chart-color: var(--chart-gpu);
+}
+:is(.ui-trend, .ui-metric-bars) [data-tone='battery'] {
+  --chart-color: var(--chart-battery);
+}
+.ui-trend-chart {
+  display: grid;
+  grid-template-columns: minmax(42px, max-content) minmax(0, 1fr);
+  gap: 10px;
+  height: 108px;
+}
+.ui-chart-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: right;
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+.ui-chart-plot {
+  position: relative;
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--separator) 0px,
+    var(--separator) 1px,
+    transparent 1px,
+    transparent 50%
+  );
+  background-color: var(--content-bg);
+  border-bottom: 1px solid var(--separator);
+  overflow: hidden;
+}
+.ui-chart-series,
+.ui-chart-area,
+.ui-chart-line {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ui-chart-area {
+  background: var(--chart-color);
+  opacity: 0.16;
+}
+.ui-chart-line {
+  background: var(--chart-color);
+}
+.ui-chart-dot {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--chart-color);
+}
+.ui-chart-time,
+.ui-chart-legend {
+  display: flex;
+  gap: 14px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  margin-top: 6px;
+}
+.ui-chart-time {
+  justify-content: space-between;
+  padding-left: 52px;
+}
+.ui-chart-legend {
+  flex-wrap: wrap;
+}
+.ui-chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ui-chart-legend i {
+  width: 12px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--chart-color);
+}
+.ui-chart-empty {
+  min-height: 108px;
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+  font-size: 12px;
+  border: 1px dashed var(--separator);
+  border-radius: var(--radius-md);
+}
+.ui-metric-bars {
+  list-style: none;
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+}
+.ui-bar-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+  font-size: 12px;
+}
+.ui-bar-label > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-bar-label small {
+  margin-left: 6px;
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+.ui-bar-label strong {
+  white-space: nowrap;
+  font-weight: 600;
+}
+.ui-bar-track {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--state-hover);
+  overflow: hidden;
+}
+.ui-bar-track span {
+  display: block;
+  background: var(--chart-color);
+  width: var(--chart-fill);
+  height: 100%;
+  border-radius: inherit;
+}
+@media (forced-colors: active) {
+  .ui-chart-area {
+    opacity: 0;
+  }
+  .ui-chart-line,
+  .ui-chart-dot,
+  .ui-bar-track span,
+  .ui-chart-legend i {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+  .ui-chart-plot,
+  .ui-bar-track {
+    border: 1px solid CanvasText;
+  }
+}

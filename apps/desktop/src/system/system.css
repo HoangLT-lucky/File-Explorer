@@ -158,57 +158,6 @@
 .system-notice[role='alert'] {
   color: var(--danger);
 }
-.system-metrics {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
-  gap: 16px;
-}
-.metric-title {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  color: var(--text-secondary);
-}
-.metric-title .ui-icon {
-  color: var(--accent);
-}
-.system-card > strong {
-  display: block;
-  font-size: 27px;
-  font-variant-numeric: tabular-nums;
-  margin: 14px 0;
-}
-.system-card progress {
-  width: 100%;
-  accent-color: var(--accent);
-}
-.cpu-history {
-  height: 72px;
-  display: flex;
-  align-items: end;
-  gap: 3px;
-  margin: 12px 0;
-  background: var(--content-bg);
-  border-radius: var(--radius-md);
-  padding: 6px;
-}
-.cpu-history span {
-  flex: 1;
-  background: var(--accent);
-  border-radius: 2px;
-  min-width: 0;
-}
-.memory-values > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  border-top: 1px solid var(--separator);
-  padding: 9px 0;
-}
-.memory-values dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
 .system-footnote {
   margin-top: 14px;
 }
@@ -319,4 +268,168 @@
   padding-top: 12px;
   display: grid;
   gap: 8px;
+}
+
+/* Phase 26.9.3: genuine telemetry, independent charts and bounded rankings. */
+.monitor-workspace {
+  container-type: inline-size;
+  background: var(--content-bg);
+}
+.monitor-heading {
+  margin-bottom: 16px;
+}
+.monitor-status {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+}
+.monitor-status i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-secondary);
+}
+.monitor-status[data-state='live'] i {
+  background: var(--success);
+}
+.monitor-status[data-state='error'] i {
+  background: var(--warning);
+}
+.monitor-timestamp {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.monitor-metrics,
+.monitor-analysis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.monitor-analysis {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 12px;
+}
+.monitor-card {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-lg);
+  background: var(--elevated-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.monitor-card[data-metric='cpu'] {
+  --metric-color: var(--chart-cpu);
+}
+.monitor-card[data-metric='memory'] {
+  --metric-color: var(--chart-memory);
+}
+.monitor-card[data-metric='disk'] {
+  --metric-color: var(--chart-disk);
+}
+.monitor-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.monitor-card-title h2,
+.monitor-detail-heading h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.monitor-card-title small {
+  margin-left: auto;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+.monitor-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  color: var(--metric-color);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--metric-color) 11%, transparent);
+}
+.monitor-value {
+  font-size: clamp(20px, 3cqi, 30px);
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+.monitor-caption {
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.35;
+}
+.monitor-rate-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.monitor-rate-pair > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.monitor-rate-pair span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+.monitor-rate-pair .ui-icon {
+  width: 13px;
+  height: 13px;
+  color: var(--metric-color);
+}
+.monitor-rate-pair > div:nth-child(2) .ui-icon {
+  color: var(--chart-write);
+}
+.monitor-rate-pair strong {
+  font-variant-numeric: tabular-nums;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.monitor-card > .ui-trend {
+  margin-top: auto;
+}
+.monitor-detail-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 28px;
+}
+.monitor-detail-heading small {
+  color: var(--text-secondary);
+}
+.monitor-detail .system-footnote {
+  margin: auto 0 0;
+  padding-top: 6px;
+}
+.monitor-workspace .system-process-section {
+  margin-top: 16px;
+}
+@container (max-width: 850px) {
+  .monitor-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .monitor-metrics .monitor-card:last-child {
+    grid-column: 1 / -1;
+  }
+}
+@container (max-width: 540px) {
+  .monitor-metrics,
+  .monitor-analysis {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

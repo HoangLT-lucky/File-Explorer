@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { ApplicationsWorkspace, SystemMonitorWorkspace } from './SystemWorkspace';
 import { systemInventory } from '../gateway';
@@ -84,12 +84,23 @@ it('displays native CPU and physical counters, and supports pausing sampling', a
   expect(screen.getByText('16 GB')).toBeVisible();
   expect(screen.getByText('Wired pages')).toBeVisible();
   expect(screen.queryByText('Available memory')).not.toBeInTheDocument();
-  expect(await screen.findByText('102.3%')).toBeVisible();
-  expect(screen.getByText('2 KB/s')).toBeVisible();
+  const activity = screen.getByRole('region', { name: 'Process activity' });
+  expect(await within(activity).findByText('102.3%')).toBeVisible();
+  expect(within(activity).getByText('2 KB/s')).toBeVisible();
+  expect(screen.getByRole('img', { name: /CPU utilization history/ })).toBeVisible();
+  expect(
+    screen.getByRole('img', { name: /Observed process disk throughput history/ }),
+  ).toBeVisible();
+  fireEvent.change(screen.getByRole('combobox', { name: 'Rank processes by' }), {
+    target: { value: 'residentBytes' },
+  });
+  expect(
+    within(screen.getByRole('list', { name: 'Top observed processes' })).getByText('Editor helper'),
+  ).toBeVisible();
   expect(screen.getByText(/2 inaccessible or exited/)).toBeVisible();
   fireEvent.click(screen.getByRole('checkbox', { name: 'Matched apps only' }));
-  expect(screen.queryByText('Worker')).not.toBeInTheDocument();
-  expect(screen.getByText('Editor helper')).toBeVisible();
+  expect(within(activity).queryByText('Worker')).not.toBeInTheDocument();
+  expect(within(activity).getByText('Editor helper')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
   expect(screen.getByText('Sampling paused')).toBeVisible();
   await waitFor(() => expect(screen.getByRole('button', { name: 'Resume' })).toBeEnabled());

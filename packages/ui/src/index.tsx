@@ -402,3 +402,5 @@ export function StatusCard({ label, children }: { label: string; children: React
     </section>
   );
 }
+export { TrendChart, MetricBars } from './charts';
+export type { ChartPoint, ChartSeries, ChartBar, ChartTone } from './charts';

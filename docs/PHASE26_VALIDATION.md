@@ -969,3 +969,29 @@ Photography, and verify cache and media handling without broadening permissions.
   641 accessible processes, 344 inaccessible or exited, and core-relative CPU
   values above 100% for multithreaded activity, as expected. The native app
   inspector activity interaction was not re-tested; its component test passed.
+
+### 26.9.3 — System Monitor dashboard and shared charts
+
+- Shared `@explorer/ui` chart primitives: time-series area/line, independent
+  comparison bars, common semantic palette for light/dark appearances,
+  explicit units, bounded histories, accessible text summaries and legends.
+  Missing data is not rendered as zero; interrupted sampling breaks the line.
+- Monitor cards show host CPU utilization, physical RAM capacity and native
+  free/available memory, and observed process read/write rates with coverage.
+  Independent memory counters are not a stacked RAM total. Process I/O is
+  not drive-wide throughput. Ranking supports CPU (one logical core = 100%)
+  or resident RAM; the detailed process table keeps its separate filters.
+- Responsive three-, two- and single-column card layouts; opaque data
+  surfaces inside the existing material shell; pause/resume preserves samples.
+  No new native permissions, process controls, or file mutations.
+- Future chart consumers: storage categories, large files, duplicate
+  candidates, scan/cleanup history and native network/GPU/battery metrics.
+  Use the shared palette, consistent units, accessible labels and explicit
+  unavailable states; add real native counters before showing any new metric.
+- TypeScript, generated contracts, dependency boundaries, Vite production
+  build and 141 component/unit tests passed. Added tests cover missing and
+  zero values, bounded history, sampling gaps, partial disk coverage,
+  multi-core CPU rankings and keyboard-selectable ranking.
+- Chromium/WebKit E2E with normal and narrow viewport and light/dark
+  glass checks was attempted; all six cases were blocked at browser launch
+  by the environment, before any assertions.

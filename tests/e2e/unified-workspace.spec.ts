@@ -2140,10 +2140,14 @@ test('application inventory and system monitor expose real-shaped read-only fixt
   const monitor = page.getByRole('region', { name: 'System monitor' });
   await expect(monitor.getByText('18.5%', { exact: true })).toBeVisible();
   await expect(monitor.getByText('16 GB', { exact: true })).toBeVisible();
-  await expect(monitor.getByText('Fixture helper')).toBeVisible();
+  await expect(monitor.getByRole('img', { name: /CPU utilization history/ })).toBeVisible();
+  const activity = monitor.getByRole('region', { name: 'Process activity' });
+  await expect(activity.getByText('Fixture helper')).toBeVisible();
   await monitor.getByRole('checkbox', { name: 'Matched apps only' }).check();
-  await expect(monitor.getByText('Other process')).toHaveCount(0);
+  await expect(activity.getByText('Other process')).toHaveCount(0);
   await monitor.getByRole('button', { name: 'Pause' }).click();
   await expect(monitor.getByText('Sampling paused')).toBeVisible();
+  expect(await monitor.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await page.setViewportSize({ width: 800, height: 600 });
   expect(await monitor.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
 });
