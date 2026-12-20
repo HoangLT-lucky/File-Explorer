@@ -17,10 +17,24 @@ import { HardwareCards } from './HardwareCards';
 import { ResourceDetails } from './ResourceDetails';
 import { ProcessDetails } from './ProcessDetails';
 import { selectProcess, updateProcess, type ProcessSelection } from './process-model';
+import { useApplicationActivity } from './useApplicationActivity';
+import { ApplicationActivity } from './ApplicationActivity';
+import type { Field, AppObservation } from './application-model';
 
 type Inventory = Extract<SystemInventoryView, { kind: 'applications' }>['data'];
 type Size = Extract<SystemInventoryView, { kind: 'applicationSize' }>['data'];
 type Sample = Extract<SystemInventoryView, { kind: 'resources' }>['data'];
+function appMetric(group: AppObservation | undefined, field: Field) {
+  const metric = group?.metrics[field];
+  if (metric?.total == null) return '—';
+  const text =
+    field === 'cpuPercent'
+      ? percent(metric.total)
+      : field === 'residentBytes'
+        ? bytes(metric.total)
+        : rate(metric.total);
+  return text + (metric.known !== group?.count ? ' *' : '');
+}
 
 export function ApplicationsWorkspace() {
   const [inventory, setInventory] = useState<Inventory>();
@@ -33,25 +47,10 @@ export function ApplicationsWorkspace() {
   const [selected, select] = useState<string>();
   const [size, setSize] = useState<{ key: string; value: Size }>();
   const [measuring, setMeasuring] = useState(false);
-  const [activity, setActivity] = useState<ProcessInventory>();
-  const [sampling, setSampling] = useState(false);
-  const [activityError, setActivityError] = useState('');
-  const [activityTime, setActivityTime] = useState<Date>();
-  const refreshActivity = async () => {
-    setSampling(true);
-    setActivityError('');
-    try {
-      const result = await systemInventory('processes');
-      if (result.kind === 'processes') {
-        setActivity(result.data);
-        setActivityTime(new Date());
-      }
-    } catch (e) {
-      setActivityError(errorMessage(e));
-    } finally {
-      setSampling(false);
-    }
-  };
+  const activity = useApplicationActivity(busy || measuring);
+  const [observedOnly, setObservedOnly] = useState(false);
+  const [sort, setSort] = useState<'name' | Field>('name');
+  const sampling = activity.sampling;
   const [sizeError, setSizeError] = useState<{ key: string; message: string }>();
   useEffect(() => {
     let alive = true;
@@ -71,16 +70,28 @@ export function ApplicationsWorkspace() {
   }, [revision]);
   const filtered = useMemo(
     () =>
-      (inventory?.applications ?? []).filter(
-        (app) =>
-          (!scope || app.scope === scope) &&
-          (app.name + ' ' + app.location).toLowerCase().includes(query.toLowerCase()),
-      ),
-    [inventory, scope, query],
+      (inventory?.applications ?? [])
+        .filter(
+          (app) =>
+            (!scope || app.scope === scope) &&
+            (!observedOnly || activity.state.groups.has(app.key)) &&
+            (app.name + ' ' + app.location).toLowerCase().includes(query.toLowerCase()),
+        )
+        .sort((a, b) => {
+          if (sort !== 'name') {
+            const difference =
+              (activity.state.groups.get(b.key)?.metrics[sort].total ?? -1) -
+              (activity.state.groups.get(a.key)?.metrics[sort].total ?? -1);
+            if (difference) return difference;
+          }
+          return a.name.localeCompare(b.name);
+        }),
+    [inventory, scope, query, observedOnly, sort, activity.state.groups],
   );
+  const pageIndex = Math.min(index, Math.max(0, Math.floor((filtered.length - 1) / 50) * 50));
   const app = inventory?.applications.find((a) => a.key === selected);
   const measure = async () => {
-    if (!app || measuring) return;
+    if (!app || measuring || sampling || activity.live) return;
     const key = app.key;
     setSize(undefined);
     setSizeError(undefined);
@@ -95,7 +106,10 @@ export function ApplicationsWorkspace() {
     }
   };
   return (
-    <section className="system-workspace" aria-label="Applications inventory">
+    <section
+      className="system-workspace applications-workspace"
+      aria-label="Applications inventory"
+    >
       <header className="system-heading">
         <div>
           <h1>Applications</h1>
@@ -106,14 +120,14 @@ export function ApplicationsWorkspace() {
           </p>
         </div>
         <Button
-          disabled={busy || measuring || sampling}
+          disabled={busy || measuring || sampling || activity.live}
           onClick={() => {
             setBusy(true);
             setError('');
             setSize(undefined);
-            setActivity(undefined);
-            setActivityTime(undefined);
-            setActivityError('');
+            activity.reset();
+            setObservedOnly(false);
+            if (selected) activity.select(selected);
             setSizeError(undefined);
             setIndex(0);
             refresh((n) => n + 1);
@@ -161,20 +175,82 @@ export function ApplicationsWorkspace() {
                 <option value="System">System applications</option>
                 <option value="User">User applications</option>
               </select>
+              <select
+                aria-label="Sort applications by"
+                value={sort}
+                onChange={(e) => {
+                  setSort(e.target.value as typeof sort);
+                  setIndex(0);
+                }}
+              >
+                <option value="name">Name</option>
+                <option value="cpuPercent">CPU usage</option>
+                <option value="residentBytes">Resident RAM</option>
+                <option value="readBytesPerSecond">Disk read</option>
+                <option value="writeBytesPerSecond">Disk write</option>
+              </select>
+              <label className="process-check">
+                <input
+                  type="checkbox"
+                  disabled={!activity.state.inventory?.supported}
+                  checked={observedOnly}
+                  onChange={(e) => {
+                    setObservedOnly(e.target.checked);
+                    setIndex(0);
+                  }}
+                />{' '}
+                Observed only
+              </label>
             </div>
+            <div className="application-monitor-bar">
+              <div>
+                <strong>
+                  {activity.state.inventory?.supported
+                    ? `${inventory.applications.filter((a) => activity.state.groups.has(a.key)).length} observed applications`
+                    : 'Application activity'}
+                </strong>
+                <small>
+                  {activity.live ? 'Live · ' : ''}
+                  {activity.state.at
+                    ? `Sampled ${new Date(activity.state.at).toLocaleTimeString()}`
+                    : 'Sampling is off by default'}
+                </small>
+              </div>
+              <Button
+                disabled={sampling || measuring || busy || activity.live}
+                onClick={activity.refresh}
+              >
+                <Icon name="activity" />
+                {sampling ? 'Sampling…' : 'Check activity'}
+              </Button>
+              <Button disabled={sampling || measuring || busy} onClick={activity.toggle}>
+                <Icon name={activity.live ? 'pause' : 'play'} />
+                {activity.live ? 'Pause live' : 'Start live'}
+              </Button>
+            </div>
+            {activity.error && (
+              <p role="alert" className="system-notice">
+                {activity.error} · Last successful sample retained.
+              </p>
+            )}
             <div className="system-layout">
               <div className="system-list">
                 <div className="system-list-heading">
                   <span>Application</span>
-                  <span>Location</span>
+                  <span>
+                    {activity.state.inventory?.supported
+                      ? `Location · ${sort === 'name' ? 'CPU' : sort === 'cpuPercent' ? 'CPU' : sort === 'residentBytes' ? 'Resident RAM' : sort === 'readBytesPerSecond' ? 'Disk read' : 'Disk write'}`
+                      : 'Location'}
+                  </span>
                 </div>
-                {filtered.slice(index, index + 50).map((a) => (
+                {filtered.slice(pageIndex, pageIndex + 50).map((a) => (
                   <button
                     key={a.key}
                     className="system-app-row"
                     aria-pressed={selected === a.key}
                     onClick={() => {
                       select(a.key);
+                      activity.select(a.key);
                       setSizeError(undefined);
                     }}
                   >
@@ -186,21 +262,38 @@ export function ApplicationsWorkspace() {
                       <small title={a.location}>{a.location}</small>
                     </span>
                     <span className="system-scope">{a.scope}</span>
+                    {activity.state.inventory?.supported && (
+                      <span className="application-row-activity">
+                        <strong>
+                          {activity.state.groups.has(a.key)
+                            ? appMetric(
+                                activity.state.groups.get(a.key),
+                                sort === 'name' ? 'cpuPercent' : sort,
+                              )
+                            : '—'}
+                        </strong>
+                        <small>
+                          {activity.state.groups.has(a.key)
+                            ? `${activity.state.groups.get(a.key)?.count} observed`
+                            : 'Not observed'}
+                        </small>
+                      </span>
+                    )}
                   </button>
                 ))}
                 {!filtered.length && <p className="system-notice">No matching applications.</p>}
                 <footer className="system-pages">
                   <span>
-                    {filtered.length ? index + 1 : 0}–{Math.min(index + 50, filtered.length)} of{' '}
-                    {filtered.length}
+                    {filtered.length ? pageIndex + 1 : 0}–
+                    {Math.min(pageIndex + 50, filtered.length)} of {filtered.length}
                   </span>
-                  <Button disabled={!index} onClick={() => setIndex((n) => n - 50)}>
+                  <Button disabled={!pageIndex} onClick={() => setIndex(pageIndex - 50)}>
                     <Icon name="back" />
                     Previous
                   </Button>
                   <Button
-                    disabled={index + 50 >= filtered.length}
-                    onClick={() => setIndex((n) => n + 50)}
+                    disabled={pageIndex + 50 >= filtered.length}
+                    onClick={() => setIndex(pageIndex + 50)}
                   >
                     Next
                     <Icon name="forward" />
@@ -233,7 +326,10 @@ export function ApplicationsWorkspace() {
                       </p>
                     )}
                     {sizeError?.key === app.key && <p role="alert">{sizeError.message}</p>}
-                    <Button disabled={measuring || busy || sampling} onClick={() => void measure()}>
+                    <Button
+                      disabled={measuring || busy || sampling || activity.live}
+                      onClick={() => void measure()}
+                    >
                       <Icon name="analyze" />
                       {measuring ? 'Measuring…' : 'Measure bundle size'}
                     </Button>
@@ -242,17 +338,14 @@ export function ApplicationsWorkspace() {
                       caches outside the bundle are not counted.
                     </p>
                     <div className="system-activity">
-                      <h3>Running processes</h3>
-                      <Button
-                        disabled={sampling || measuring || busy}
-                        onClick={() => void refreshActivity()}
-                      >
-                        <Icon name="activity" />
-                        {sampling ? 'Sampling…' : 'Check activity'}
-                      </Button>
-                      {activityError && <p role="alert">{activityError}</p>}
-                      {activityTime && <p>Sampled {activityTime.toLocaleTimeString()}</p>}
-                      {activity && <ProcessTable inventory={activity} appKey={app.key} />}
+                      <h3>Running activity</h3>
+                      {activity.live && (
+                        <p>
+                          Live · every 5 seconds after each sample. Pause live to measure bundle
+                          size.
+                        </p>
+                      )}
+                      <ApplicationActivity key={app.key} state={activity.state} appKey={app.key} />
                     </div>
                   </>
                 ) : (
@@ -265,8 +358,9 @@ export function ApplicationsWorkspace() {
               </aside>
             </div>
             <p className="system-footnote">
-              Scans standard macOS application folders and one nested folder level. Apps installed
-              elsewhere may not appear.
+              * Partial metric. Only matched accessible processes are included. Scans standard macOS
+              application folders and one nested folder level. Apps installed elsewhere may not
+              appear.
             </p>
           </>
         )

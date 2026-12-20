@@ -2153,6 +2153,14 @@ test('application inventory and system monitor expose real-shaped read-only fixt
   await apps.getByRole('button', { name: 'Check activity' }).click();
   await expect(apps.getByText('Fixture helper')).toBeVisible();
   await expect(apps.getByText('Other process')).toHaveCount(0);
+  await expect(apps.getByRole('img', { name: /Application CPU history/ })).toBeVisible();
+  await expect(apps.getByRole('img', { name: /Application resident RAM history/ })).toBeVisible();
+  await apps.getByRole('checkbox', { name: 'Observed only' }).check();
+  await apps.getByRole('combobox', { name: 'Sort applications by' }).selectOption('residentBytes');
+  await apps.getByRole('button', { name: 'Start live' }).click();
+  await expect(apps.getByRole('button', { name: 'Pause live' })).toBeEnabled();
+  await apps.getByRole('button', { name: 'Pause live' }).click();
+  expect(await apps.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
   await page.getByRole('button', { name: 'System Monitor', exact: true }).click();
   const monitor = page.getByRole('region', { name: 'System monitor' });
   await expect(monitor.getByText('18.5%', { exact: true })).toBeVisible();

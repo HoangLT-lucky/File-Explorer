@@ -154,5 +154,8 @@ it('shows only processes matched to selected applications and labels OS-managed 
   fireEvent.click(screen.getByRole('button', { name: 'Check activity' }));
   expect(await screen.findByText('Photo helper')).toBeVisible();
   expect(screen.queryByText('Other helper')).not.toBeInTheDocument();
-  expect(screen.getByText('1.5%')).toBeVisible();
+  expect(
+    within(screen.getByRole('table', { name: 'Application processes' })).getByText('1.5%'),
+  ).toBeVisible();
+  expect(screen.getByRole('img', { name: /Application CPU history.*1.5%/ })).toBeVisible();
 });

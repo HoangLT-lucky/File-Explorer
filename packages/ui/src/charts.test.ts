@@ -86,3 +86,16 @@ it('inspects the selected recorded sample including missing values', async () =>
   fireEvent.change(select, { target: { value: '1' } });
   expect(screen.getAllByText('0%').some((el) => el.tagName === 'DD')).toBe(true);
 });
+
+it('does not repeat rounded midpoint axis labels for all-zero byte histories', () => {
+  const { container } = render(
+    createElement(TrendChart, {
+      label: 'Disk idle',
+      series: [{ label: 'Read', tone: 'disk', points: [{ at: 1, value: 0 }] }],
+      format: (value) => Math.round(value) + ' B/s',
+    }),
+  );
+  expect(
+    Array.from(container.querySelectorAll('.ui-chart-axis span')).map((e) => e.textContent),
+  ).toEqual(['1 B/s', '', '0 B/s']);
+});

@@ -1129,3 +1129,40 @@ Photography, and verify cache and media handling without broadening permissions.
   browser assertions remain unverified. Minor chart polish: all-zero I/O
   history uses a 1 B/s fallback axis and rounds midpoint to the same label;
   address in follow-up shared chart refinement. No process was terminated.
+
+### 26.9.7 — Advanced application monitor
+
+- Application inventory retains its standard-folder discovery and logical
+  bundle measurement. Added explicit one-shot Check activity and opt-in
+  Start live / Pause live controls, 5 seconds after each sample. Polling
+  is sequential, visibility-gated and stopped on workspace unmount.
+  Refresh and bundle measurement are disabled during live sampling to
+  respect the existing single-flight native admission.
+- Exact native app-key grouping of accessible matched processes. App list
+  shows observed counts and selected resource metric; filter by observed
+  applications and rank by CPU, resident RAM, read rate or write rate.
+  Search and location filtering remain, with page clamping as results change.
+- Application inspector: observed CPU, sum of resident RAM, read/write rates,
+  shared interactive charts and a bounded scrollable process list. Partial
+  metric values are labeled and omitted from trend lines; missing/absent
+  groups are never treated as proof that an application is closed. Resident
+  sums may double-count shared pages; aggregate CPU can exceed 100%.
+  History records only the selected app (60 readings per four series),
+  resetting on app switch. No new IPC, privileged action, file mutation,
+  termination, or persistent activity history. Existing native matching
+  cannot discover arbitrary non-bundle processes.
+- Shared TrendChart suppresses duplicate rounded midpoint axis labels
+  without changing the scale or plotted data, including all-zero I/O.
+- 154 frontend tests passed, including grouping, unknown/partial metrics,
+  bounded trends, selected app switching, explicit live sampling and
+  pause/unmount, and duplicate axis labels. 14 native inventory tests
+  passed, with 649 accessible and 357 inaccessible/exited processes in
+  ~272 ms in the terminal environment. TypeScript, targeted ESLint, Rust
+  formatting, Clippy, schema check, boundaries and Windows x64 library
+  cross-check passed. Windows process inventory remains unsupported.
+- Targeted Playwright app inspector, sorting/filter/live and overflow
+  assertions added; Chromium/WebKit launch denied before test assertions.
+  Vite build passed with 506.10 kB main chunk warning (500 kB advisory).
+  Native preview verification pending restart approval. Storage redesign
+  remains Phase 27; Phase 26 final review and outstanding UI acceptance
+  follow this activity monitor milestone.

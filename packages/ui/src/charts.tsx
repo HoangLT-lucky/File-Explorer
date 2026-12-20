@@ -38,6 +38,7 @@ export function TrendChart({
     maximum && Number.isFinite(maximum) && maximum > 0
       ? Math.max(maximum, peak)
       : Math.max(1, peak);
+  const middleLabel = format(max / 2);
   const x = (at: number) => (start === end ? 50 : 1 + ((at - start) / duration) * 98);
   const y = (value: number) => 98 - percentage((value / max) * 100) * 0.96;
   const summary = series
@@ -53,7 +54,7 @@ export function TrendChart({
       <div className="ui-trend-chart" role="img" aria-label={`${label}. ${summary}`}>
         <div className="ui-chart-axis" aria-hidden="true">
           <span>{format(max)}</span>
-          <span>{format(max / 2)}</span>
+          <span>{middleLabel === format(max) || middleLabel === format(0) ? '' : middleLabel}</span>
           <span>{format(0)}</span>
         </div>
         <div className="ui-chart-plot" aria-hidden="true">
