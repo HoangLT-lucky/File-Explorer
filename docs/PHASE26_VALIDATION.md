@@ -1076,3 +1076,7 @@ Photography, and verify cache and media handling without broadening permissions.
   Windows per-core, physical device I/O, swap and pressure remain unavailable.
   Playwright Chromium/WebKit could not launch in the environment; native
   visual verification for this newer build is pending restart approval.
+- Vite production build and macOS release build passed (1m 42s). Vite
+  warned that the main minified chunk is 505.75 kB, above its 500 kB
+  advisory threshold; record for performance audit. The 26.9.4 preview
+  remains running, while the 26.9.5 release is ready for installation.
