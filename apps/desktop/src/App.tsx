@@ -159,7 +159,8 @@ export function App() {
   const inspect = useCallback(
     (target: PreviewTarget | undefined, open = false) => {
       setSelected(target);
-      if (!target || open) setQuick(!!target && open);
+      if (!target || target.previewAllowed === false || open)
+        setQuick(!!target && target.previewAllowed !== false && open);
     },
     [setQuick, setSelected],
   );
@@ -948,6 +949,9 @@ export function App() {
                           target={selected}
                           open={() => setQuick(true)}
                           queue={() => addToQueue(selected.entry)}
+                          {...(selected.systemAllowed
+                            ? { system: () => currentPane.current?.command('describe') }
+                            : {})}
                         />
                         {selected.entry.kind === 'Directory' && (
                           <label className="folder-symbol">
@@ -995,9 +999,12 @@ export function App() {
           </div>
         </div>
       </div>{' '}
-      {quick && selected && ['Explorer', 'Gallery'].includes(workspace) && (
-        <PreviewDialog target={selected} close={() => setQuick(false)} />
-      )}
+      {quick &&
+        selected &&
+        selected.previewAllowed !== false &&
+        ['Explorer', 'Gallery'].includes(workspace) && (
+          <PreviewDialog target={selected} close={() => setQuick(false)} />
+        )}
       {state.tasksOpen && (
         <section className="task-panel" aria-label="Background tasks">
           <h2>Background tasks</h2>

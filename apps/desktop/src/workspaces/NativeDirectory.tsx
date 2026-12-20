@@ -75,6 +75,9 @@ const fileDateFormatter = new Intl.DateTimeFormat(undefined, {
 
 export type NativeEntry = BrowsePage['entries'][number];
 export interface PreviewTarget {
+  // Properties remain available when a provider cannot read the content.
+  previewAllowed?: boolean;
+  systemAllowed?: boolean;
   images?: Images;
   snapshot: string;
   index: number;
@@ -455,8 +458,15 @@ export function NativeDirectory({
   const index = selection.focus;
   const entry = busy || error || !isSelected(selection, index) ? undefined : cache.get(index);
   const preview = useMemo<PreviewTarget | undefined>(() => {
-    if (!entry || !page || !isResident(entry) || page.provider?.preview === false) return;
+    if (!entry || !page) return;
+    const previewAllowed =
+      isResident(entry) && page.provider?.preview !== false && page.provider?.read !== false;
     return {
+      previewAllowed,
+      systemAllowed:
+        isResident(entry) &&
+        page.provider?.read !== false &&
+        ['File', 'Directory', 'Package', 'Application'].includes(entry.kind),
       entry,
       index,
       total: page.total,
@@ -522,7 +532,7 @@ export function NativeDirectory({
   }, [count, paneActive, onSelectionCount]);
   const quick = () => {
     if (downloadDialog.current) downloadDialog.current.showModal();
-    else if (preview) onInspect(preview, true);
+    else if (preview?.previewAllowed) onInspect(preview, true);
   };
   const resolved = page && !busy && !error ? { label: page.location, path: page.path } : target;
 

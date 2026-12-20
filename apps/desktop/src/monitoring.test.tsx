@@ -3,6 +3,24 @@ import { expect, it, vi } from 'vitest';
 import { directoryChanged, volumesChanged } from './monitoring';
 import { NativeDirectory } from './workspaces/NativeDirectory';
 
+// Selection forwarding is tested here independently of the virtualized canvas layout.
+vi.mock('./features/FileCanvas', () => ({
+  FileCanvas: ({
+    count,
+    getFile,
+    select,
+  }: {
+    count: number;
+    getFile: (index: number) => { name: string };
+    select: (index: number) => void;
+  }) =>
+    Array.from({ length: count }, (_, index) => (
+      <button key={index} onClick={() => select(index)}>
+        {getFile(index).name}
+      </button>
+    )),
+}));
+
 it('refreshes matching panes, ignores malformed and stale batches, and releases watches', async () => {
   let count = 0;
   const client = {
@@ -148,4 +166,53 @@ it('lets navigation leave a stalled share and discards its late page', async () 
   expect(client.releaseDirectory).toHaveBeenCalledWith('1');
   expect(client.releaseDirectory).not.toHaveBeenCalledWith('2');
   view.unmount();
+});
+
+it('inspects online-only selections without permitting a content preview or system action', async () => {
+  const entry = {
+    id: '1',
+    name: 'Offline.ARW',
+    kind: 'File' as const,
+    availability: 'CloudOnly' as const,
+    path: { Unix: [47, 65] },
+    bytes: '1024',
+  };
+  const client = {
+    browseDirectory: vi.fn(async () => ({
+      snapshot: '1',
+      location: '/fixture',
+      path: { Unix: [47] },
+      total: 1,
+      entries: [entry],
+      partial: false,
+      offset: 0,
+      errors: '0',
+    })),
+    loadVolumes: vi.fn(async () => ({ labels: [], complete: true, unavailableCount: 0 })),
+    releaseDirectory: vi.fn(async (_id: string) => {}),
+  };
+  const inspect = vi.fn();
+  const view = render(
+    <NativeDirectory
+      location="Home"
+      query=""
+      gallery={false}
+      client={client}
+      onRoot={() => {}}
+      onInspect={inspect}
+      onQueue={() => {}}
+    />,
+  );
+  const file = await view.findByText('Offline.ARW');
+  act(() => file.click());
+  await waitFor(() =>
+    expect(inspect).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        entry,
+        snapshot: '1',
+        previewAllowed: false,
+        systemAllowed: false,
+      }),
+    ),
+  );
 });

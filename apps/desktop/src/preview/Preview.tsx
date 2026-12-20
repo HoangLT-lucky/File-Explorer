@@ -2,7 +2,11 @@ import { FolderIcon } from '../shell/Visuals';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Button, Icon, IconButton } from '@explorer/ui';
 import { loadPreview, enterPreviewFullscreen } from '../gateway';
-import { formatBytes } from '../features/file-format';
+import { formatBytes, displayPath } from '../features/file-format';
+import { availabilityLabel, isResident } from '../features/availability';
+import { FileVisual } from '../features/FileVisual';
+import { fileExtension } from '../features/media-formats';
+import { InspectorMetadata } from './InspectorMetadata';
 import type { PreviewTarget, NativeEntry } from '../workspaces/NativeDirectory';
 import { ImageViewer, type Review } from '../viewer/ImageViewer';
 import { isImage } from '../viewer/images';
@@ -11,7 +15,7 @@ import './preview.css';
 
 function Properties({ entry }: { entry: NativeEntry }) {
   const date = (value: number | null | undefined) =>
-    value == null || Math.abs(value) > 8.64e12
+    value == null || !Number.isFinite(value) || Math.abs(value) > 8.64e12
       ? 'Unknown'
       : new Date(value * 1000).toLocaleString();
   return (
@@ -20,6 +24,12 @@ function Properties({ entry }: { entry: NativeEntry }) {
       <dd>{entry.kind}</dd>
       <dt>Logical size</dt>
       <dd>{formatBytes(entry.bytes)}</dd>
+      {entry.availability && (
+        <>
+          <dt>Availability</dt>
+          <dd>{availabilityLabel(entry) || 'Local'}</dd>
+        </>
+      )}
       <dt>Modified</dt>
       <dd>{date(entry.modified)}</dd>
       <dt>Created</dt>
@@ -239,7 +249,7 @@ function Viewer({
       event.ctrlKey
     )
       return;
-    if (event.key === ' ' && !source.closest('button')) {
+    if (event.key === ' ' && !source.closest('button') && (close || open)) {
       event.preventDefault();
       if (!event.repeat) (close ?? open)?.();
     }
@@ -309,22 +319,91 @@ export function PreviewPanel({
   target,
   open,
   queue,
+  system,
 }: {
   target: PreviewTarget;
   open: () => void;
   mark?: string;
   queue: () => void;
+  system?: () => void;
 }) {
+  const { entry, snapshot, index } = target;
+  const allowed = target.previewAllowed !== false && isResident(entry);
+  const image = allowed && isImage(entry);
+  const file = entry.kind === 'File';
+  const extension = fileExtension(entry.name);
+  const artwork = {
+    id: index,
+    name: entry.name,
+    kind: entry.kind,
+    extension,
+    size: formatBytes(entry.bytes),
+    icon: 'document' as const,
+    bytes: 0,
+    modified: '',
+    windows: 'Windows' in entry.path,
+    ...(image ? { thumbnailSnapshot: snapshot } : {}),
+  };
   return (
-    <div className="native-inspector">
-      {target.entry.kind === 'Directory' ? (
-        <FolderIcon name={target.entry.name} windows={'Windows' in target.entry.path} mark={mark} />
+    <div className="native-inspector inspector-panel" key={`${snapshot}:${index}`}>
+      {entry.kind === 'Directory' ? (
+        <div className="inspector-media">
+          <FolderIcon name={entry.name} windows={'Windows' in entry.path} mark={mark} />
+        </div>
+      ) : image || !allowed || !file ? (
+        <div className="inspector-media">
+          <FileVisual file={artwork} thumbnail pixels={512} />
+        </div>
       ) : (
-        <Viewer target={target} open={open} />
+        <Viewer target={target} />
       )}
-      <h3>{target.entry.name}</h3>
-      <Properties entry={target.entry} />
-      <Button onClick={queue}>Add to review queue</Button>
+      <div className="inspector-identity-block">
+        <h3 title={entry.name}>
+          <bdi>{entry.name}</bdi>
+        </h3>
+        <p>
+          {entry.kind === 'Directory'
+            ? 'Folder'
+            : extension
+              ? extension.toUpperCase() + ' file'
+              : entry.kind}
+          {entry.bytes != null && ` · ${formatBytes(entry.bytes)}`}
+        </p>
+        {!allowed && (
+          <p className="inspector-note" role="status">
+            {availabilityLabel(entry) || 'Preview not available for this location.'}
+          </p>
+        )}
+      </div>
+      <div className="inspector-actions" role="group" aria-label="Selected item actions">
+        {allowed && file && (
+          <Button onClick={open} title="Space">
+            <Icon name="quickPreview" />
+            {image ? 'Open image viewer' : 'Quick preview'}
+          </Button>
+        )}
+        {system && (
+          <Button onClick={system} aria-label="Selected item system actions">
+            <Icon name="more" />
+            System actions
+          </Button>
+        )}
+        <Button onClick={queue}>
+          <Icon name="checklist" />
+          Add to review queue
+        </Button>
+      </div>
+      <section className="inspector-section" aria-label="File properties">
+        <h4>Details</h4>
+        <Properties entry={entry} />
+        <details className="inspector-metadata-group">
+          <summary>Location</summary>
+          <p className="inspector-path" title={displayPath(entry.path)}>
+            <bdi>{displayPath(entry.path)}</bdi>
+          </p>
+        </details>
+      </section>
+      {image && <InspectorMetadata key={`${snapshot}:${index}`} target={target} />}
     </div>
   );
 }

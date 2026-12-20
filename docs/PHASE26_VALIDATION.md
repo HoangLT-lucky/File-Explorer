@@ -146,7 +146,7 @@ Trash behavior and system-file protections are unchanged.
 | 26.2  | Window materials            | Solid/frosted/liquid-inspired/system; OS fallback, contrast, reduced transparency/motion, opaque file canvas                   | Started     |
 | 26.3  | Shell                       | Single reusable shell, independent panes/tabs, resize, layouts, focus and persistence                                          | Started     |
 | 26.4  | Settings                    | Dedicated searchable desktop settings, real persisted controls, schema migrations, reset semantics                             | Started     |
-| 26.5  | Top menu                    | Superseded by user-requested left-only navigation in 26.8                                                                     | Superseded  |
+| 26.5  | Top menu                    | Superseded by user-requested left-only navigation in 26.8                                                                      | Superseded  |
 | 26.6  | Disk selection              | Existing volume inventory, stable IDs, independent scopes, disconnect cancellation and stale result labeling                   | Started     |
 | 26.7  | Storage                     | One summary + primary distribution, interactive charts, explicit accounting; no double counting                                | Started     |
 | 26.8  | Explorer/Gallery            | Existing views, RAW/video supported previews, independent panes, filters, metadata and keyboard interaction                    | Started     |
@@ -626,3 +626,37 @@ Photography, and verify cache and media handling without broadening permissions.
   Rerun the signed-helper short-video regression and scroll tests in an ordinary
   unrestricted macOS test session/CI; qualify Windows WIC and remaining codecs
   before closing video and large-library performance gates.
+
+### 26.8.3 — Explorer & Gallery Inspector
+
+- Redesigned the selected-item inspector around a cached image card or existing
+  bounded document/media preview, compact file identity, contextual actions,
+  file details and expandable location. The panel follows the active pane.
+  Nonresident and preview-disabled entries retain their properties without
+  requesting content or initiating a download. Native system actions still
+  use the existing permission-checked command surface; the review queue does
+  not initiate any filesystem mutation.
+- Image selection requests only metadata, after a 100 ms admission delay.
+  Selection changes cancel obsolete requests; thumbnail and metadata failures
+  remain independent. Capture details reuse the Photography parser. Dimensions,
+  orientation, color profile and available camera/exposure tags are displayed;
+  EXIF/IPTC/XMP remain collapsible and GPS is not exposed in the summary.
+  Existing isolated decoders, snapshot addressing and permissions are unchanged.
+- Validation: TypeScript, ESLint, all 31 Vitest files (111 tests), contract and
+  dependency-boundary checks, Rust formatting and workspace Clippy passed.
+  Two targeted Rust image validation tests passed. The frontend and ARM64
+  release build passed (1m34s); the preview bundle was refreshed and its
+  ad-hoc signature verified. New tests cover cancellation, failure/retry,
+  cloud-only properties and command availability. The monitoring integration
+  test substitutes the virtual canvas so its selection contract is tested
+  independently of jsdom layout.
+- Playwright Chromium and WebKit each failed to launch before assertions in
+  the universal preview and image workspace tests (four blocked cases).
+  App relaunch succeeded, but a live user state change interrupted the
+  isolated native fixture visual review; no native EXIF or narrow/dark
+  Inspector visual acceptance is claimed. Further native performance and
+  Windows runtime validation remain open, as do the earlier video/scroll
+  gates. No personal file operations were initiated.
+- Status: implementation checkpoint, pending native visual and media
+  qualification. Resume with synthetic JPEG/RAW, online-only entries and
+  narrow/wide light/dark Inspector checks before full 26.8 acceptance.
