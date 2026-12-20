@@ -1,3 +1,4 @@
+import { PhotoShortcuts } from './PhotoShortcuts';
 import { useMemo, useState } from 'react';
 import { usePhotoPreferences } from '../settings/photo-preferences';
 import { PreviewDialog } from '../preview/Preview';
@@ -456,14 +457,7 @@ function Library({
                 ) : (
                   <p>{metadata.has(active.index) ? 'Metadata unavailable' : 'Reading metadata…'}</p>
                 )}
-                <details>
-                  <summary>Keyboard shortcuts</summary>
-                  <p>
-                    Arrows to browse · Shift to extend · Space to review · C to compare · F for full
-                    screen · 0–5 stars · P pick · X reject · U unflag · 6–9 and V label · B clear
-                    label
-                  </p>
-                </details>
+                <PhotoShortcuts />
               </>
             ) : (
               <span>Select a photo</span>

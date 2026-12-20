@@ -703,3 +703,46 @@ Photography, and verify cache and media handling without broadening permissions.
   Verify Folder options, Layouts and right-click over a synthetic gallery in
   all materials, at narrow and wide viewport sizes, then complete remaining
   Explorer/Gallery qualification.
+
+### 26.8.5 — Reported UI issues and Explorer/Gallery QA checkpoint
+
+- Archives: replaced the wide inline form with a viewport-bounded opaque dialog,
+  mode switch, compact source summary, responsive compression/destination fields,
+  collapsed advanced limits and sticky action area. Existing formats, passwords,
+  archive safety limits, conflict decisions and cancellation are unchanged.
+  Archive selection now uses the earlier bounded index enumeration rather
+  than walking a whole virtual directory.
+- Photography: replaced the wrapped shortcut sentence with grouped keycaps
+  for actual contact-sheet navigation, selection, review, flags, ratings and
+  color labels, including Home/End and Select all. It remains collapsible.
+- Exclusions: Settings and Storage use a shared exact-name editor with a
+  count, inline validation and clear distinction between the native analysis
+  (255 UTF-8 bytes/name) and cleanup (128 bytes/name) limits. Invalid cleanup
+  rules block new cleanup scans, while valid analysis-only names continue to
+  work for disk analysis. Existing preferences and protected-location rules
+  are unchanged. The latest scan exclusions section distinguishes no scan
+  from no reported exclusions.
+- Sidebar Drives: native mount inventory is requested at shell restore and
+  refreshed on existing volume events or explicit refresh. Entries use mount
+  identity and lossless native path, distinguish duplicate labels, retain a
+  collapsible group for technical system mounts, expose managed roots, and
+  disable stale mount navigation during refresh/failure. The Volumes entry
+  still opens Storage Overview. A drive opens the active Explorer/Gallery
+  or Photography pane; from non-browser workspaces it opens Explorer.
+- Validation: 35 frontend test files (121 tests), TypeScript, ESLint, Rust
+  format, Clippy, generated contracts and architecture boundaries passed.
+  Targeted tests exercise the redesigned archive form, duplicate mount names,
+  stale mounts, native non-UTF-8 path navigation and exclusion limit differences.
+  Vite and ARM64 release build passed (1m40s). Ten selected browser cases were
+  blocked at Chromium/WebKit process launch before assertions, including the
+  narrow archive dialog and previous popup regression. Native screen acceptance,
+  larger library performance, prior video decoder and Windows gates remain
+  unqualified. The original app had a File operations modal open during
+  deployment preparation. With user approval it was closed, the app was
+  quit, the release bundle refreshed and its strict ad-hoc signature verified.
+  Relaunch exposed 11 actual mounts (four in the main list, seven in the
+  expandable system group), a managed iCloud root and refresh control.
+  Four existing tabs were retained. Archives/shortcuts/exclusions still need
+  native visual review; no file operation was executed.
+- Status: implementation checkpoint; do not mark full Phase 26.8 closed until
+  native screenshot review and outstanding regression/performance gates pass.

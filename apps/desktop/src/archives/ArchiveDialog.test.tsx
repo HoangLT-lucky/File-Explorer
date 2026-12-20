@@ -99,3 +99,12 @@ it('requires an explicit extract all and keeps conflict choices on retry', async
     expect.anything(),
   );
 });
+
+it('keeps advanced limits collapsed and output controls separate from compression options', () => {
+  open();
+  const advanced = document.querySelector('details.archive-advanced')!;
+  expect(advanced).not.toHaveAttribute('open');
+  expect(screen.getByLabelText('Format')).toBeVisible();
+  expect(screen.getByText('Archive name')).toBeVisible();
+  expect(screen.getByText('Create archive')).toBeEnabled();
+});

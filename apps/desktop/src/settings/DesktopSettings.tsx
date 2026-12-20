@@ -1,3 +1,4 @@
+import { ScanExclusionsEditor } from './ScanExclusionsEditor';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   AppearanceControls,
@@ -460,27 +461,7 @@ export function DesktopSettings({
               Skip system folders, caches, app bundles and generated dependencies during disk
               analysis.
             </p>
-            <label className="settings-exclusions">
-              Additional names to skip
-              <textarea
-                value={scan.excluded}
-                rows={5}
-                maxLength={16400}
-                placeholder={'node_modules\n.cache'}
-                onChange={(e) => scan.setExcluded(e.target.value)}
-                aria-invalid={scan.invalid}
-                aria-describedby="settings-exclusions-hint"
-              />
-            </label>
-            <p id="settings-exclusions-hint">
-              One exact file or folder name per line, up to 64 names. Paths are not allowed. Use up
-              to 128 bytes per name for cleanup.
-            </p>
-            {scan.invalid && (
-              <p role="alert">
-                Invalid exclusion names. Correct them before starting disk analysis.
-              </p>
-            )}
+            <ScanExclusionsEditor value={scan.excluded} change={scan.setExcluded} />
             <p>Cleanup protection stays enabled regardless of these choices.</p>
           </Section>
         )}

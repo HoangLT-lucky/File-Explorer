@@ -14,7 +14,8 @@ import { StorageFiles } from './StorageFiles';
 import { StorageHistory } from './StorageHistory';
 import { StorageTreemap } from './StorageTreemap';
 import { useEffect, useRef, useState } from 'react';
-import { useScanPreferences } from '../settings/scan-preferences';
+import { useScanPreferences, cleanupExclusionsInvalid } from '../settings/scan-preferences';
+import { ScanExclusionsEditor } from '../settings/ScanExclusionsEditor';
 import { Button, Icon } from '@explorer/ui';
 import type { BrowsePage, UsageView, ShellVolumes } from '@explorer/contracts';
 import { storageUsage, controlTask } from '../gateway';
@@ -410,7 +411,7 @@ export function NativeStorage({
                 location={location}
                 folders={queue.filter((entry) => entry.kind === 'Directory')}
                 exclusions={exclusions}
-                invalid={invalid}
+                invalid={invalid || cleanupExclusionsInvalid(exclusions)}
               />
             </section>
           </>
@@ -698,24 +699,18 @@ export function NativeStorage({
                 Skip system folders, caches, app bundles and generated dependencies
               </label>
               <p>Leave this off for a full accessible volume scan. Only metadata is requested.</p>
-              <label>
-                Additional file or folder names to skip
-                <textarea
-                  className="scan-exclusions"
-                  value={excluded}
-                  rows={5}
-                  maxLength={16400}
-                  onChange={(e) => setExcluded(e.target.value)}
-                  placeholder={'node_modules\n.cache'}
-                />
-              </label>
-              <p>
-                One exact name per line, ignoring ASCII case. Applies at any depth below the
-                selected root for both scans. Use up to 128 bytes per name for cleanup.
-              </p>
+              <ScanExclusionsEditor
+                value={excluded}
+                change={setExcluded}
+                label="Additional file or folder names to skip"
+              />
             </section>
             <section className="storage-detail-panel">
               <h2>Latest scan exclusions</h2>
+              {!data && <p>No disk analysis has been run in this session.</p>}
+              {data && !Object.keys(data.exclusionReasons ?? {}).length && (
+                <p>No exclusions reported yet.</p>
+              )}
               <dl className="exclusion-counts">
                 {Object.entries(data?.exclusionReasons ?? {}).map(([reason, count]) => (
                   <div key={reason}>
@@ -724,10 +719,12 @@ export function NativeStorage({
                   </div>
                 ))}
               </dl>
-              <p>
-                Observed excluded file bytes: {formatBytes(data?.observedExcludedBytes)}. Excluded
-                directory contents are not traversed, so their total storage is unknown.
-              </p>
+              {data && (
+                <p>
+                  Observed excluded file bytes: {formatBytes(data?.observedExcludedBytes)}. Excluded
+                  directory contents are not traversed, so their total storage is unknown.
+                </p>
+              )}
             </section>
           </div>
         )}

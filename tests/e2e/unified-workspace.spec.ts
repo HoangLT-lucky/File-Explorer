@@ -765,6 +765,10 @@ test('storage file pages, inactivity thresholds, evidence, categories and saved 
 test('volume capacity and filesystem are displayed without inventing scan coverage', async ({
   page,
 }) => {
+  const sidebar = page.getByRole('group', { name: 'Mounted drives' });
+  await expect(sidebar.getByRole('button', { name: 'Media drive', exact: true })).toBeVisible();
+  await sidebar.getByText('System mounts (1)').click();
+  await expect(sidebar.getByRole('button', { name: 'VM', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Volumes', exact: true }).click();
   const capacity = page.getByRole('region', { name: 'Volume capacity' });
   await expect(capacity.getByText('Internal · APFS · Mounted at last refresh')).toBeVisible();
@@ -1162,6 +1166,10 @@ test('photography workspace pairs, batch rates, filters, persists collections an
   await expect(tile.first()).toContainText('ARW + JPEG');
   await expect(page.getByText('35mm Prime')).toBeVisible();
   expect(await tile.count()).toBeLessThan(100);
+  await tile.first().click();
+  await page.getByText('Keyboard shortcuts', { exact: true }).click();
+  await expect(page.locator('.photo-shortcuts kbd').filter({ hasText: 'Space' })).toBeVisible();
+  await page.getByText('Keyboard shortcuts', { exact: true }).click();
   await tile.first().click();
   await page.keyboard.press('Shift+ArrowRight');
   await page.keyboard.press('4');
@@ -1961,4 +1969,34 @@ test('file context actions preserve multi-selection and support keyboard invocat
   await expect(menu.getByRole('menuitem').last()).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
+});
+
+test('archive browser create dialog fits a narrow window with advanced limits open', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 540 });
+  const dialog = page.getByRole('dialog', { name: 'Archives' });
+  for (const theme of ['light', 'dark']) {
+    await page.getByLabel('Appearance', { exact: true }).selectOption(theme);
+    await page.locator('[data-file-index="0"]').first().click();
+    await page.getByRole('button', { name: 'Archives', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+    const advanced = dialog.locator('.archive-advanced');
+    if ((await advanced.getAttribute('open')) === null) await advanced.locator('summary').click();
+    await expect(dialog.getByLabel('Entries')).toBeVisible();
+    const result = await dialog.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      return (
+        bounds.left >= 0 &&
+        bounds.top >= 0 &&
+        bounds.right <= innerWidth &&
+        bounds.bottom <= innerHeight &&
+        element.scrollWidth <= element.clientWidth + 1
+      );
+    });
+    expect(result).toBe(true);
+    await expect(dialog.getByRole('button', { name: 'Create archive' })).toBeInViewport();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+  }
 });

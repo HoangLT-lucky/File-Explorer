@@ -304,3 +304,43 @@
     padding: 3px 5px;
   }
 }
+
+.photo-shortcuts {
+  border-top: 1px solid var(--separator);
+  padding-top: 10px;
+}
+.photo-shortcuts summary {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.photo-shortcut-group h4 {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin: 12px 0 6px;
+}
+.ph-side .photo-shortcut-group dl div {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 5px 0;
+}
+.photo-shortcut-group dd {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 3px;
+}
+.photo-shortcut-group kbd {
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-sm);
+  background: var(--elevated-bg);
+  color: var(--text-primary);
+  min-width: 17px;
+  padding: 2px 4px;
+  font-family: inherit;
+  line-height: 1.2;
+  font-size: 11px;
+  text-align: center;
+  white-space: nowrap;
+}

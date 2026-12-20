@@ -1,3 +1,5 @@
+import { SidebarDrives } from './SidebarDrives';
+import type { BrowsePage, ShellVolumes } from '@explorer/contracts';
 import logo from '../../src-tauri/icons/source.svg';
 import { Avatar, type Profile } from './LocalProfile';
 import { NavigationIcon } from './Visuals';
@@ -28,10 +30,20 @@ export function NavigationSidebar({
   navigate,
   demo = false,
   shell,
+  driveInventory,
+  drivePhase,
+  activePath,
+  openDrive,
+  refreshDrives,
 }: {
   location: string;
   navigate: (name: string) => void;
   demo?: boolean;
+  driveInventory?: ShellVolumes | null;
+  drivePhase?: 'idle' | 'loading' | 'ready' | 'unavailable';
+  activePath?: BrowsePage['path'] | null;
+  openDrive?: (drive: { label: string; path: BrowsePage['path'] }) => void;
+  refreshDrives?: () => void;
   shell?: {
     profile: Profile;
     current: string;
@@ -170,6 +182,15 @@ export function NavigationSidebar({
           <span>{demo ? 'Macintosh HD' : 'Volumes'}</span>
           {demo && <span className="device-dot" />}
         </button>
+        {!demo && openDrive && refreshDrives && (
+          <SidebarDrives
+            inventory={driveInventory ?? null}
+            phase={drivePhase ?? 'idle'}
+            activePath={activePath ?? null}
+            open={openDrive}
+            refresh={refreshDrives}
+          />
+        )}
         {demo && (
           <>
             <div className="sidebar-capacity">

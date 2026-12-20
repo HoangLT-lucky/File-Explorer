@@ -403,6 +403,21 @@ export function App() {
                   },
                 }}
                 location={location}
+                driveInventory={state.volumes}
+                drivePhase={state.volumePhase}
+                activePath={source.history[source.cursor]?.path ?? null}
+                openDrive={(drive) => {
+                  panels.close();
+                  if (browser || workspace === 'Photography') {
+                    if (currentPane.current) currentPane.current.navigate(drive);
+                    else controller.navigate(drive.label, drive.path);
+                  } else {
+                    setWorkspace('Explorer');
+                    activatePane(0);
+                    controller.navigate(drive.label, drive.path);
+                  }
+                }}
+                refreshDrives={() => void controller.refreshVolumes()}
                 navigate={(name) => {
                   panels.close();
                   if (name === 'Activity') setWorkspace('Activity');

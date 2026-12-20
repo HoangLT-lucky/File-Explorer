@@ -19,6 +19,11 @@ export function parseScanExclusions(text: string) {
   return { exclusions, invalid };
 }
 
+// Cleanup shares the preference, but uses the stricter native search/cleanup policy.
+export function cleanupExclusionsInvalid(exclusions: string[]) {
+  return exclusions.some((name) => new TextEncoder().encode(name).length > 128);
+}
+
 // Preserve the two existing raw localStorage keys, including invalid drafts.
 export function useScanPreferences() {
   const [conservative, setConservative] = useState(() => {

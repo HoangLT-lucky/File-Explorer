@@ -468,3 +468,45 @@ it('preserves global sidebar visibility and width across workspace switches', as
   expect(screen.getByRole('navigation', { name: 'Workspaces' })).toHaveClass('workspace-rail');
   localStorage.removeItem('explorer.layouts.v3');
 });
+
+it('opens a sidebar drive from Storage with the original native path', async () => {
+  const mount = { Unix: [47, 86, 111, 108, 117, 109, 101, 115, 47, 255] };
+  const loader = vi.mocked(gateway.loadVolumes);
+  loader.mockResolvedValue({
+    labels: ['External SSD'],
+    complete: true,
+    unavailableCount: 0,
+    volumes: [
+      {
+        label: 'External SSD',
+        mount,
+        mountIdentity: '3:7',
+        kind: 'External',
+        capacityError: false,
+      },
+    ],
+  });
+  try {
+    render(<App />);
+    await screen.findByText('Desktop connected', { exact: false });
+    fireEvent.click(screen.getByRole('button', { name: 'Storage' }));
+    const drives = await screen.findByRole('group', { name: 'Mounted drives' });
+    const button = Array.from(drives.querySelectorAll('button')).find(
+      (item) => item.getAttribute('aria-label') === 'External SSD',
+    )!;
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(gateway.browseDirectory).toHaveBeenCalledWith(
+        expect.objectContaining({ path: mount }),
+        expect.anything(),
+      ),
+    );
+    expect(screen.getByRole('button', { name: 'Explorer' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  } finally {
+    loader.mockResolvedValue({ labels: ['Local disk'], complete: false, unavailableCount: 1 });
+  }
+});

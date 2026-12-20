@@ -9,7 +9,7 @@ import {
 } from '@explorer/contracts';
 import { useStoredState } from '../hooks/useStoredState';
 import { manageArchive } from '../gateway';
-import { isSelected, type Selection } from '../features/selection';
+import { selectedIndices, type Selection } from '../features/selection';
 import { formatBytes } from '../features/file-format';
 import type { PageCache } from '../features/explorer-model';
 import './archives.css';
@@ -85,9 +85,7 @@ export function ArchiveDialog({
   const [source, setSource] = useState('');
   useEffect(() => () => running.current?.abort(), []);
   function open() {
-    const list: number[] = [];
-    for (let i = 0; i < total && list.length <= 256; i++)
-      if (isSelected(selection, i)) list.push(i);
+    const list = selectedIndices(selection, total, 257);
     const file = list.length === 1 ? (cache.get(list[0]!)?.name ?? '') : '';
     setIndices(list);
     setSource(file);
@@ -171,8 +169,11 @@ export function ArchiveDialog({
           if (output) refresh();
         }}
       >
-        <header>
-          <h2>{page ? 'Archive contents' : 'Archives'}</h2>
+        <header className="archive-header">
+          <div className="archive-title">
+            <Icon name="archive" />
+            <h2>{page ? 'Archive contents' : 'Archives'}</h2>
+          </div>
           <Button disabled={!!progress} onClick={() => dialog.current?.close()}>
             Close
           </Button>
@@ -184,9 +185,9 @@ export function ArchiveDialog({
         ) : !canSelect ? (
           <p>Select one archive to browse, or up to 256 files and folders to compress.</p>
         ) : (
-          <fieldset disabled={!!progress}>
+          <fieldset className="archive-form" disabled={!!progress}>
             {!page && (
-              <div className="archive-actions">
+              <div className="archive-mode" role="group" aria-label="Archive mode">
                 <Button
                   aria-pressed={!create}
                   disabled={indices.length !== 1}
@@ -211,12 +212,12 @@ export function ArchiveDialog({
                 </Button>
               </div>
             )}
-            <p>
+            <p className="archive-source">
               <strong>{source || indices.length + ' selected'}</strong>
               {page
                 ? ' · Read only · ' + formatBytes(page.total) + ' unpacked'
                 : create
-                  ? ' · Includes folder contents'
+                  ? ' · Selected items, including contents of any folders'
                   : ' · ZIP, TAR, TAR.GZ, GZIP or 7Z'}
             </p>
             {page ? (
@@ -320,7 +321,7 @@ export function ArchiveDialog({
             ) : (
               <>
                 {create && (
-                  <div className="archive-actions">
+                  <div className="archive-fields">
                     <label>
                       Format
                       <select
@@ -355,7 +356,7 @@ export function ArchiveDialog({
                   </div>
                 )}
                 {encrypted && (
-                  <label>
+                  <label className="archive-password">
                     Password (optional)
                     <input
                       type="password"
@@ -369,8 +370,8 @@ export function ArchiveDialog({
                 {create && password && format === 'Zip' && (
                   <p>ZIP encrypts file contents. Names remain visible.</p>
                 )}
-                <details>
-                  <summary>Archive limits</summary>
+                <details className="archive-advanced">
+                  <summary>Advanced · Archive limits</summary>
                   <div className="archive-limits">
                     {fields.map(([key, label, max]) => (
                       <label key={key}>
@@ -396,11 +397,17 @@ export function ArchiveDialog({
             )}
             {(create || page) && (
               <>
-                <div className="archive-actions">
+                <div className="archive-fields archive-destination">
                   <label>
                     {page ? 'New folder' : 'Archive name'}
-                    <input maxLength={245} value={name} onChange={(e) => setName(e.target.value)} />
-                    {!page && '.' + formats[format]}
+                    <div className="archive-name-field">
+                      <input
+                        maxLength={245}
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                      />
+                      {!page && <span>{'.' + formats[format]}</span>}
+                    </div>
                   </label>
                   <label>
                     If name exists
@@ -413,7 +420,9 @@ export function ArchiveDialog({
                     </select>
                   </label>
                 </div>
-                <p>Saved in the current folder. Existing items stay untouched.</p>
+                <p className="archive-destination-note">
+                  Saved in the current folder. Existing items stay untouched.
+                </p>
               </>
             )}
             <footer>

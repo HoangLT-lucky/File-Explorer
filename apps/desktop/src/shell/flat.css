@@ -1134,3 +1134,43 @@
 .file-context-menu > button:is(:hover, :focus-visible) {
   background: var(--state-hover);
 }
+
+.sidebar-drive-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 0 4px 0 10px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.sidebar-drive-status button {
+  flex: none;
+}
+.sidebar-drive-name {
+  display: grid;
+  min-width: 0;
+  text-align: left;
+  gap: 2px;
+}
+.sidebar-drive-name > :is(span, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar-drive-name small {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+.sidebar-drives > small {
+  display: block;
+  padding: 4px 10px;
+  color: var(--text-muted);
+}
+.sidebar-technical-drives {
+  margin-left: 4px;
+}
+.sidebar-drive:disabled {
+  opacity: 0.55;
+  cursor: default;
+}

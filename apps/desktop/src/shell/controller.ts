@@ -1,6 +1,6 @@
 import { WindowBus } from './window-bus';
 import { SessionSerializer } from './session-serializer';
-import type { ShellState, TaskManagerStatus } from '@explorer/contracts';
+import type { ShellState, TaskManagerStatus, BrowsePage } from '@explorer/contracts';
 import * as gateway from '../gateway';
 import { pane, tab, restoreSession, type Session, type PaneState, type TabState } from './session';
 import { CommandRegistry } from './commands';
@@ -203,7 +203,7 @@ export class ShellController {
           (incoming) => this.receiveTab(incoming),
         );
       }
-      if (workspace.tabs[workspace.activeTab] === 'Volumes') void this.refreshVolumes();
+      void this.refreshVolumes();
       const status = await gateway.getStatus();
       if (status.profile === 'perf-launch' || status.profile === 'perf-audit') {
         const { measureDesktop } = await import('../diagnostics/performance');
@@ -514,14 +514,12 @@ export class ShellController {
       }
     } while (this.volumeRefreshPending);
   }
-  navigate(location: string) {
+  navigate(location: string, path: BrowsePage['path'] | null = null) {
     if (location === 'Volumes') void this.refreshVolumes();
     location = location.trim();
     if (!location || location.length > 32768) return;
     const p = this.active.panes[0];
-    const history = [...p.history.slice(0, p.cursor + 1), { label: location, path: null }].slice(
-      -100,
-    );
+    const history = [...p.history.slice(0, p.cursor + 1), { label: location, path }].slice(-100);
     this.updatePane(this.active.id, 0, {
       ...pane(location),
       history,
