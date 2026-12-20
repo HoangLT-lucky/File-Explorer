@@ -73,6 +73,8 @@ pub struct ProcessInventory {
 #[derive(Debug)]
 pub struct ProcessSample {
     pub pid: u32,
+    /// Local, opaque instance identity; never follow a reused PID.
+    pub instance_id: Option<String>,
     pub name: String,
     pub app_key: Option<String>,
     pub app_name: Option<String>,

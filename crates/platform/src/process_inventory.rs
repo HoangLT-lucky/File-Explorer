@@ -199,6 +199,8 @@ fn sample(
         .and_then(|path| matching_app(path, apps));
     ProcessSample {
         pid: pid as u32,
+        instance_id: (after.start.0 > 0)
+            .then(|| format!("{pid}:{}:{}", after.start.0, after.start.1)),
         name: after.name,
         app_key: app.map(|a| a.key.clone()),
         app_name: app.map(|a| a.name.clone()),
@@ -277,6 +279,14 @@ mod tests {
         let a = counters((1, 0), now);
         let b = counters((2, 0), now + Duration::from_millis(250));
         let result = sample(123, Some(&a), b, &[]);
+        assert_eq!(result.instance_id.as_deref(), Some("123:2:0"));
+        let same = sample(
+            123,
+            Some(&a),
+            counters((1, 0), now + Duration::from_millis(250)),
+            &[],
+        );
+        assert_ne!(same.instance_id, result.instance_id);
         assert_eq!(result.cpu_percent, None);
         assert_eq!(result.read_bytes_per_second, None);
         assert_eq!(result.write_bytes_per_second, None);

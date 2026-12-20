@@ -104,6 +104,11 @@ const schema11 = {
         appKey: { type: ['string', 'null'] },
         appName: { type: ['string', 'null'] },
         cpuPercent: { type: ['number', 'null'], format: 'double' },
+        instanceId: {
+          description:
+            'Local, opaque instance identity; never follow a reused PID.',
+          type: ['string', 'null'],
+        },
         name: { type: 'string' },
         pid: { type: 'integer', format: 'uint32', minimum: 0 },
         readBytesPerSecond: { type: ['string', 'null'] },
@@ -1646,6 +1651,11 @@ const schema19 = {
     appKey: { type: ['string', 'null'] },
     appName: { type: ['string', 'null'] },
     cpuPercent: { type: ['number', 'null'], format: 'double' },
+    instanceId: {
+      description:
+        'Local, opaque instance identity; never follow a reused PID.',
+      type: ['string', 'null'],
+    },
     name: { type: 'string' },
     pid: { type: 'integer', format: 'uint32', minimum: 0 },
     readBytesPerSecond: { type: ['string', 'null'] },
@@ -1761,16 +1771,7 @@ function validate15(
                         } else {
                           const _errs9 = errors;
                           for (const key1 in data2) {
-                            if (!(
-                              key1 === 'appKey' ||
-                              key1 === 'appName' ||
-                              key1 === 'cpuPercent' ||
-                              key1 === 'name' ||
-                              key1 === 'pid' ||
-                              key1 === 'readBytesPerSecond' ||
-                              key1 === 'residentBytes' ||
-                              key1 === 'writeBytesPerSecond'
-                            )) {
+                            if (!func2.call(schema19.properties, key1)) {
                               validate15.errors = [
                                 {
                                   instancePath:
@@ -1876,21 +1877,28 @@ function validate15(
                                   var valid3 = true;
                                 }
                                 if (valid3) {
-                                  if (data2.name !== undefined) {
+                                  if (data2.instanceId !== undefined) {
+                                    let data6 = data2.instanceId;
                                     const _errs16 = errors;
-                                    if (typeof data2.name !== 'string') {
+                                    if (
+                                      typeof data6 !== 'string' &&
+                                      data6 !== null
+                                    ) {
                                       validate15.errors = [
                                         {
                                           instancePath:
                                             instancePath +
                                             '/processes/' +
                                             i0 +
-                                            '/name',
+                                            '/instanceId',
                                           schemaPath:
-                                            '#/definitions/ProcessSample/properties/name/type',
+                                            '#/definitions/ProcessSample/properties/instanceId/type',
                                           keyword: 'type',
-                                          params: { type: 'string' },
-                                          message: 'must be string',
+                                          params: {
+                                            type: schema19.properties.instanceId
+                                              .type,
+                                          },
+                                          message: 'must be string,null',
                                         },
                                       ];
                                       return false;
@@ -1900,94 +1908,87 @@ function validate15(
                                     var valid3 = true;
                                   }
                                   if (valid3) {
-                                    if (data2.pid !== undefined) {
-                                      let data7 = data2.pid;
+                                    if (data2.name !== undefined) {
                                       const _errs18 = errors;
-                                      if (!(
-                                        typeof data7 == 'number' &&
-                                        !(data7 % 1) &&
-                                        !isNaN(data7)
-                                      )) {
+                                      if (typeof data2.name !== 'string') {
                                         validate15.errors = [
                                           {
                                             instancePath:
                                               instancePath +
                                               '/processes/' +
                                               i0 +
-                                              '/pid',
+                                              '/name',
                                             schemaPath:
-                                              '#/definitions/ProcessSample/properties/pid/type',
+                                              '#/definitions/ProcessSample/properties/name/type',
                                             keyword: 'type',
-                                            params: { type: 'integer' },
-                                            message: 'must be integer',
+                                            params: { type: 'string' },
+                                            message: 'must be string',
                                           },
                                         ];
                                         return false;
-                                      }
-                                      if (errors === _errs18) {
-                                        if (typeof data7 == 'number') {
-                                          if (data7 < 0 || isNaN(data7)) {
-                                            validate15.errors = [
-                                              {
-                                                instancePath:
-                                                  instancePath +
-                                                  '/processes/' +
-                                                  i0 +
-                                                  '/pid',
-                                                schemaPath:
-                                                  '#/definitions/ProcessSample/properties/pid/minimum',
-                                                keyword: 'minimum',
-                                                params: {
-                                                  comparison: '>=',
-                                                  limit: 0,
-                                                },
-                                                message: 'must be >= 0',
-                                              },
-                                            ];
-                                            return false;
-                                          }
-                                        }
                                       }
                                       var valid3 = _errs18 === errors;
                                     } else {
                                       var valid3 = true;
                                     }
                                     if (valid3) {
-                                      if (
-                                        data2.readBytesPerSecond !== undefined
-                                      ) {
-                                        let data8 = data2.readBytesPerSecond;
+                                      if (data2.pid !== undefined) {
+                                        let data8 = data2.pid;
                                         const _errs20 = errors;
-                                        if (
-                                          typeof data8 !== 'string' &&
-                                          data8 !== null
-                                        ) {
+                                        if (!(
+                                          typeof data8 == 'number' &&
+                                          !(data8 % 1) &&
+                                          !isNaN(data8)
+                                        )) {
                                           validate15.errors = [
                                             {
                                               instancePath:
                                                 instancePath +
                                                 '/processes/' +
                                                 i0 +
-                                                '/readBytesPerSecond',
+                                                '/pid',
                                               schemaPath:
-                                                '#/definitions/ProcessSample/properties/readBytesPerSecond/type',
+                                                '#/definitions/ProcessSample/properties/pid/type',
                                               keyword: 'type',
-                                              params: {
-                                                type: schema19.properties
-                                                  .readBytesPerSecond.type,
-                                              },
-                                              message: 'must be string,null',
+                                              params: { type: 'integer' },
+                                              message: 'must be integer',
                                             },
                                           ];
                                           return false;
+                                        }
+                                        if (errors === _errs20) {
+                                          if (typeof data8 == 'number') {
+                                            if (data8 < 0 || isNaN(data8)) {
+                                              validate15.errors = [
+                                                {
+                                                  instancePath:
+                                                    instancePath +
+                                                    '/processes/' +
+                                                    i0 +
+                                                    '/pid',
+                                                  schemaPath:
+                                                    '#/definitions/ProcessSample/properties/pid/minimum',
+                                                  keyword: 'minimum',
+                                                  params: {
+                                                    comparison: '>=',
+                                                    limit: 0,
+                                                  },
+                                                  message: 'must be >= 0',
+                                                },
+                                              ];
+                                              return false;
+                                            }
+                                          }
                                         }
                                         var valid3 = _errs20 === errors;
                                       } else {
                                         var valid3 = true;
                                       }
                                       if (valid3) {
-                                        if (data2.residentBytes !== undefined) {
-                                          let data9 = data2.residentBytes;
+                                        if (
+                                          data2.readBytesPerSecond !== undefined
+                                        ) {
+                                          let data9 = data2.readBytesPerSecond;
                                           const _errs22 = errors;
                                           if (
                                             typeof data9 !== 'string' &&
@@ -1999,13 +2000,13 @@ function validate15(
                                                   instancePath +
                                                   '/processes/' +
                                                   i0 +
-                                                  '/residentBytes',
+                                                  '/readBytesPerSecond',
                                                 schemaPath:
-                                                  '#/definitions/ProcessSample/properties/residentBytes/type',
+                                                  '#/definitions/ProcessSample/properties/readBytesPerSecond/type',
                                                 keyword: 'type',
                                                 params: {
                                                   type: schema19.properties
-                                                    .residentBytes.type,
+                                                    .readBytesPerSecond.type,
                                                 },
                                                 message: 'must be string,null',
                                               },
@@ -2018,11 +2019,9 @@ function validate15(
                                         }
                                         if (valid3) {
                                           if (
-                                            data2.writeBytesPerSecond !==
-                                            undefined
+                                            data2.residentBytes !== undefined
                                           ) {
-                                            let data10 =
-                                              data2.writeBytesPerSecond;
+                                            let data10 = data2.residentBytes;
                                             const _errs24 = errors;
                                             if (
                                               typeof data10 !== 'string' &&
@@ -2034,13 +2033,13 @@ function validate15(
                                                     instancePath +
                                                     '/processes/' +
                                                     i0 +
-                                                    '/writeBytesPerSecond',
+                                                    '/residentBytes',
                                                   schemaPath:
-                                                    '#/definitions/ProcessSample/properties/writeBytesPerSecond/type',
+                                                    '#/definitions/ProcessSample/properties/residentBytes/type',
                                                   keyword: 'type',
                                                   params: {
                                                     type: schema19.properties
-                                                      .writeBytesPerSecond.type,
+                                                      .residentBytes.type,
                                                   },
                                                   message:
                                                     'must be string,null',
@@ -2051,6 +2050,44 @@ function validate15(
                                             var valid3 = _errs24 === errors;
                                           } else {
                                             var valid3 = true;
+                                          }
+                                          if (valid3) {
+                                            if (
+                                              data2.writeBytesPerSecond !==
+                                              undefined
+                                            ) {
+                                              let data11 =
+                                                data2.writeBytesPerSecond;
+                                              const _errs26 = errors;
+                                              if (
+                                                typeof data11 !== 'string' &&
+                                                data11 !== null
+                                              ) {
+                                                validate15.errors = [
+                                                  {
+                                                    instancePath:
+                                                      instancePath +
+                                                      '/processes/' +
+                                                      i0 +
+                                                      '/writeBytesPerSecond',
+                                                    schemaPath:
+                                                      '#/definitions/ProcessSample/properties/writeBytesPerSecond/type',
+                                                    keyword: 'type',
+                                                    params: {
+                                                      type: schema19.properties
+                                                        .writeBytesPerSecond
+                                                        .type,
+                                                    },
+                                                    message:
+                                                      'must be string,null',
+                                                  },
+                                                ];
+                                                return false;
+                                              }
+                                              var valid3 = _errs26 === errors;
+                                            } else {
+                                              var valid3 = true;
+                                            }
                                           }
                                         }
                                       }
@@ -2098,7 +2135,7 @@ function validate15(
             }
             if (valid0) {
               if (data.supported !== undefined) {
-                const _errs26 = errors;
+                const _errs28 = errors;
                 if (typeof data.supported !== 'boolean') {
                   validate15.errors = [
                     {
@@ -2111,18 +2148,18 @@ function validate15(
                   ];
                   return false;
                 }
-                var valid0 = _errs26 === errors;
+                var valid0 = _errs28 === errors;
               } else {
                 var valid0 = true;
               }
               if (valid0) {
                 if (data.unavailable !== undefined) {
-                  let data12 = data.unavailable;
-                  const _errs28 = errors;
+                  let data13 = data.unavailable;
+                  const _errs30 = errors;
                   if (!(
-                    typeof data12 == 'number' &&
-                    !(data12 % 1) &&
-                    !isNaN(data12)
+                    typeof data13 == 'number' &&
+                    !(data13 % 1) &&
+                    !isNaN(data13)
                   )) {
                     validate15.errors = [
                       {
@@ -2135,9 +2172,9 @@ function validate15(
                     ];
                     return false;
                   }
-                  if (errors === _errs28) {
-                    if (typeof data12 == 'number') {
-                      if (data12 < 0 || isNaN(data12)) {
+                  if (errors === _errs30) {
+                    if (typeof data13 == 'number') {
+                      if (data13 < 0 || isNaN(data13)) {
                         validate15.errors = [
                           {
                             instancePath: instancePath + '/unavailable',
@@ -2151,7 +2188,7 @@ function validate15(
                       }
                     }
                   }
-                  var valid0 = _errs28 === errors;
+                  var valid0 = _errs30 === errors;
                 } else {
                   var valid0 = true;
                 }

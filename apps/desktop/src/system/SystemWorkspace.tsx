@@ -15,6 +15,8 @@ import {
 } from './monitor-model';
 import { HardwareCards } from './HardwareCards';
 import { ResourceDetails } from './ResourceDetails';
+import { ProcessDetails } from './ProcessDetails';
+import { selectProcess, updateProcess, type ProcessSelection } from './process-model';
 
 type Inventory = Extract<SystemInventoryView, { kind: 'applications' }>['data'];
 type Size = Extract<SystemInventoryView, { kind: 'applicationSize' }>['data'];
@@ -290,6 +292,7 @@ export function SystemMonitorWorkspace() {
   const [processes, setProcesses] = useState<ProcessInventory>();
   const [processError, setProcessError] = useState('');
   const [processTime, setProcessTime] = useState<Date>();
+  const [selectedProcess, setSelectedProcess] = useState<ProcessSelection>();
   const [ranking, setRanking] = useState<'cpuPercent' | 'residentBytes'>('cpuPercent');
   useEffect(() => {
     if (paused) return;
@@ -321,6 +324,7 @@ export function SystemMonitorWorkspace() {
               const at = Date.now();
               setProcesses(result.data);
               setProcessTime(new Date(at));
+              setSelectedProcess((old) => updateProcess(old, at, result.data));
               setProcessError('');
               setDiskHistory((old) => ({
                 read: appendPoint(
@@ -339,6 +343,7 @@ export function SystemMonitorWorkspace() {
             if (alive) {
               const at = Date.now();
               setProcessError(errorMessage(e));
+              setSelectedProcess((old) => updateProcess(old, at));
               setDiskHistory((old) => ({
                 read: appendPoint(old.read, at, null),
                 write: appendPoint(old.write, at, null),
@@ -416,6 +421,7 @@ export function SystemMonitorWorkspace() {
               if (!paused) {
                 const at = Date.now();
                 setHistory((old) => appendHostSample(old, at));
+                setSelectedProcess((old) => updateProcess(old, at));
                 setDiskHistory((old) => ({
                   read: appendPoint(old.read, at, null),
                   write: appendPoint(old.write, at, null),
@@ -611,7 +617,28 @@ export function SystemMonitorWorkspace() {
           </p>
         )}
         {processes ? (
-          <ProcessTable inventory={processes} />
+          <div className={selectedProcess ? 'process-split has-inspector' : 'process-split'}>
+            <ProcessTable
+              inventory={processes}
+              selected={selectedProcess?.status === 'observed' ? selectedProcess.last : undefined}
+              onSelect={(p) =>
+                setSelectedProcess((old) =>
+                  old?.status === 'observed' &&
+                  p.instanceId &&
+                  p.instanceId === old.last.instanceId &&
+                  p.pid === old.last.pid
+                    ? old
+                    : selectProcess(p, processTime?.getTime() ?? Date.now()),
+                )
+              }
+            />
+            {selectedProcess && (
+              <ProcessDetails
+                selection={selectedProcess}
+                onClose={() => setSelectedProcess(undefined)}
+              />
+            )}
+          </div>
         ) : (
           <p className="system-footnote">Waiting for process sample…</p>
         )}

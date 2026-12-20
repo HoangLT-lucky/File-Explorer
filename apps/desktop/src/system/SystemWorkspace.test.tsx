@@ -63,6 +63,7 @@ it('displays native CPU and physical counters, and supports pausing sampling', a
         processes: [
           {
             pid: 1,
+            instanceId: '1:1:0',
             name: 'Worker',
             cpuPercent: 102.3,
             residentBytes: '1000',
@@ -87,6 +88,16 @@ it('displays native CPU and physical counters, and supports pausing sampling', a
   const activity = screen.getByRole('region', { name: 'Process activity' });
   expect(await within(activity).findByText('102.3%')).toBeVisible();
   expect(within(activity).getByText('2 KB/s')).toBeVisible();
+  fireEvent.click(within(activity).getByRole('button', { name: 'Inspect Worker, PID 1' }));
+  const details = screen.getByRole('complementary', { name: 'Process details' });
+  expect(
+    within(details).getByRole('img', { name: /Selected process CPU history.*102.3%/ }),
+  ).toBeVisible();
+  expect(
+    within(details).getByRole('img', { name: /Selected process I\/O history.*Write: unavailable/ }),
+  ).toBeVisible();
+  fireEvent.click(within(details).getByRole('button', { name: 'Close process details' }));
+  expect(screen.queryByRole('complementary', { name: 'Process details' })).not.toBeInTheDocument();
   expect(screen.getByRole('img', { name: /CPU utilization history/ })).toBeVisible();
   expect(
     screen.getByRole('img', { name: /Observed process disk throughput history/ }),

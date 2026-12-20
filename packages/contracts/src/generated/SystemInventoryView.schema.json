@@ -105,6 +105,10 @@
         "appKey": { "type": ["string", "null"] },
         "appName": { "type": ["string", "null"] },
         "cpuPercent": { "type": ["number", "null"], "format": "double" },
+        "instanceId": {
+          "description": "Local, opaque instance identity; never follow a reused PID.",
+          "type": ["string", "null"]
+        },
         "name": { "type": "string" },
         "pid": { "type": "integer", "format": "uint32", "minimum": 0 },
         "readBytesPerSecond": { "type": ["string", "null"] },

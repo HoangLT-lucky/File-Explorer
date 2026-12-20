@@ -125,6 +125,7 @@ pub async fn system_inventory(
                             .into_iter()
                             .map(|p| ProcessSample {
                                 pid: p.pid,
+                                instance_id: p.instance_id,
                                 name: p.name,
                                 app_key: p.app_key,
                                 app_name: p.app_name,

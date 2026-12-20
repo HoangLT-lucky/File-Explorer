@@ -194,6 +194,7 @@ test.beforeEach(async ({ page }, testInfo) => {
                   {
                     pid: 123,
                     name: 'Fixture helper',
+                    instanceId: '123:1:0',
                     appKey: 'abcd',
                     appName: 'Fixture Editor',
                     cpuPercent: 10.5,
@@ -2171,6 +2172,10 @@ test('application inventory and system monitor expose real-shaped read-only fixt
   ).toBeVisible();
   const activity = monitor.getByRole('region', { name: 'Process activity' });
   await expect(activity.getByText('Fixture helper')).toBeVisible();
+  await activity.getByRole('button', { name: /Inspect Fixture helper/ }).click();
+  const details = monitor.getByRole('complementary', { name: 'Process details' });
+  await expect(details.getByRole('img', { name: /Selected process CPU history/ })).toBeVisible();
+  await expect(details.getByRole('img', { name: /Selected process RAM history/ })).toBeVisible();
   await monitor.getByRole('checkbox', { name: 'Matched apps only' }).check();
   await expect(activity.getByText('Other process')).toHaveCount(0);
   await monitor.getByRole('button', { name: 'Pause' }).click();

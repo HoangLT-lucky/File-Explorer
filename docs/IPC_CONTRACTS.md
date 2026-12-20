@@ -129,3 +129,12 @@ byte counters). The response includes supported, complete and unavailable
 count. Process executable paths, command arguments and environment are not
 returned. The existing single-flight admission and response deadline apply.
 No new capability or mutation action is introduced.
+
+### Phase 26.9.6 — Process instance identity
+
+Process samples may contain nullable `instanceId`, an opaque local identifier
+for a particular PID/start-time pair. It is not an authorization token or a
+persistent application identifier. The UI retains history only when PID and
+instance identity both match; missing identity permits snapshot inspection
+but not continued tracking. The field is additive and optional. No additional
+IPC action, privilege or process control is provided.

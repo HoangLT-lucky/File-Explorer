@@ -1080,3 +1080,41 @@ Photography, and verify cache and media handling without broadening permissions.
   warned that the main minified chunk is 505.75 kB, above its 500 kB
   advisory threshold; record for performance audit. The 26.9.4 preview
   remains running, while the 26.9.5 release is ready for installation.
+- Installed the signed 26.9.5 build after approval. Native accessibility
+  inspection confirmed 10 live core utilization readings, OS memory
+  pressure Normal, swap 0 B / 0 B, live disk0 history and a disk selector
+  listing disk0 and disk4. Device switching was not completed because the
+  user interacted with the app; no further input was sent.
+
+### 26.9.6 — Advanced process monitor / process details
+
+- Acceptance scope: select a process by its keyboard-accessible name button,
+  inspect CPU, resident RAM and disk read/write histories using the existing
+  chart primitives, retain filtering, ranking and pagination, and close the
+  inspector without changing files or processes. Split layout on wide
+  windows, stacked layout on narrower windows, scroll-contained process
+  table with sticky headers. Storage remains Phase 27.
+- Existing read-only process IPC adds an optional local instance identity
+  derived from PID and the same native start-time tuple already used to
+  validate counter deltas. No executable path, environment, arguments,
+  process control or new permission. Selection is not carried across
+  reused or unverified identities. Missing samples insert gaps and retain
+  last-observed values with a status; absence alone does not prove exit.
+- Track only the selected process, at most 60 points for each of four
+  metrics (240 total); selection does not trigger additional native
+  sampling, and no history is persisted. Shared CPU chart can exceed 100%.
+  Pause and sampling errors mark discontinuities. No process termination
+  or mutation controls. Windows process inventory remains unsupported.
+- 149 frontend tests and 14 native inventory tests passed, including
+  retained history, PID reuse, missing identity, zero/unavailable values
+  and data bound. Native process sample observed 654 accessible and 354
+  inaccessible/exited processes in ~268 ms in the terminal environment;
+  not a system-wide completeness guarantee. TypeScript, targeted ESLint,
+  Rust formatting, Clippy, schema generation/check, architecture
+  boundaries and Windows x64 library cross-check passed.
+- Added targeted E2E fixture and responsiveness assertions with inspector
+  open. Chromium/WebKit launch denied by the execution sandbox before
+  assertions; native preview installation/visual acceptance pending.
+  Vite build passed; main minified chunk 506.07 kB exceeds the 500 kB
+  advisory threshold. Follow-up: 26.9.7 application activity/details,
+  then remaining Phase 26 validation prior to Phase 27 Storage redesign.

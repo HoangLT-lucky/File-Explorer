@@ -71,6 +71,10 @@ export interface ProcessSample {
   appKey?: string | null;
   appName?: string | null;
   cpuPercent?: number | null;
+  /**
+   * Local, opaque instance identity; never follow a reused PID.
+   */
+  instanceId?: string | null;
   name: string;
   pid: number;
   readBytesPerSecond?: string | null;

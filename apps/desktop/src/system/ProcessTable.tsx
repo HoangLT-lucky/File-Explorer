@@ -14,9 +14,13 @@ const metric = (p: Process, field: Sort) => (p[field] == null ? -1 : Number(p[fi
 export function ProcessTable({
   inventory,
   appKey,
+  selected,
+  onSelect,
 }: {
   inventory: ProcessInventory;
   appKey?: string;
+  selected?: Process | undefined;
+  onSelect?: (process: Process) => void;
 }) {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>('cpuPercent');
@@ -103,9 +107,33 @@ export function ProcessTable({
             </thead>
             <tbody>
               {filtered.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map((p) => (
-                <tr key={p.pid}>
+                <tr
+                  key={p.instanceId ?? p.pid}
+                  data-selected={
+                    !!selected &&
+                    p.pid === selected.pid &&
+                    p.instanceId != null &&
+                    p.instanceId === selected.instanceId
+                  }
+                >
                   <td>
-                    <strong title={p.name}>{p.name}</strong>
+                    {onSelect ? (
+                      <button
+                        className="process-name-button"
+                        aria-label={`Inspect ${p.name}, PID ${p.pid}`}
+                        aria-pressed={
+                          !!selected &&
+                          p.pid === selected.pid &&
+                          p.instanceId != null &&
+                          p.instanceId === selected.instanceId
+                        }
+                        onClick={() => onSelect(p)}
+                      >
+                        <strong title={p.name}>{p.name}</strong>
+                      </button>
+                    ) : (
+                      <strong title={p.name}>{p.name}</strong>
+                    )}
                     <small>PID {p.pid}</small>
                   </td>
                   {!appKey && <td title={p.appName ?? undefined}>{p.appName ?? 'Not matched'}</td>}
