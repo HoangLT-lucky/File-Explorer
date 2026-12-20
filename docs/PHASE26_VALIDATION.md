@@ -1034,3 +1034,6 @@ Photography, and verify cache and media handling without broadening permissions.
   Playwright Chromium/WebKit were attempted again but environment browser
   launch restrictions prevented any assertions. Native preview visual check
   remains pending restart approval.
+- Final release build including GPU completed successfully (1m 37s).
+  Final Windows x64 library cross-check also passed. The build is ready
+  for preview installation; the running app has not been restarted.
