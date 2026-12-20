@@ -124,3 +124,96 @@
 .duplicates dialog .duplicate-controls {
   justify-content: flex-end;
 }
+
+.duplicates {
+  max-width: none;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.duplicates:not(.storage-detail-panel) {
+  padding: 16px;
+}
+.duplicates details {
+  background: var(--field-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  margin-block: 8px;
+  padding: 10px 12px;
+}
+.duplicates summary {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+.duplicates [role='status'] {
+  background: var(--field-bg);
+  padding: 10px;
+  border-radius: 8px;
+}
+.duplicates nav {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(125px, 100%), 1fr));
+  gap: 6px;
+  padding: 0;
+  background: transparent;
+}
+.duplicates nav button {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  padding: 10px;
+  gap: 4px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  text-align: left;
+}
+.duplicates nav button strong {
+  font-size: 19px;
+  font-weight: 600;
+}
+.duplicates nav button[aria-pressed='true'] {
+  background: var(--state-selected);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.duplicates .duplicate-pair article {
+  background: var(--field-bg);
+  display: flex;
+  flex-direction: column;
+}
+.duplicates .duplicate-pair article.duplicate-keeper {
+  border-color: var(--accent);
+}
+.duplicates .duplicate-candidate-role {
+  margin-block: 0 4px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.duplicate-preview-placeholder {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 115px;
+  background: var(--content-bg);
+  border: 1px solid var(--separator);
+  border-radius: 8px;
+  margin-top: auto;
+}
+.duplicate-preview-placeholder svg {
+  width: 28px;
+  height: 28px;
+  color: var(--text-muted);
+}
+.duplicates .duplicate-pair img,
+.duplicates .duplicate-pair pre {
+  margin-top: auto;
+}
+.duplicates .duplicate-review {
+  border-color: var(--border-color);
+}
+.duplicates dialog {
+  max-height: 80vh;
+  overflow: auto;
+}
+.duplicates dialog .duplicate-controls {
+  margin-top: 16px;
+}

@@ -458,3 +458,45 @@ Phase 26 as complete.
 - Windows, narrow native layout, complete accessibility matrix, physical
   hot-unplug and measured performance qualification remain open. Earlier
   decoder/watcher and CLI smoke gates remain unchanged.
+
+### 26.7 follow-up — Storage detail redesign
+
+- Extended the selected-volume visual system to Disk Analyzer, Largest Folders,
+  File Types and Age, Large Files, Unused Files, Forgotten Downloads, Duplicate
+  Files, Storage History, Review Queue, Cleanup History, and Exclusions and
+  Protected Files. Shared semantic light/dark tokens, bounded tables, compact
+  panels, selected rows, evidence, history and settings presentation.
+- Duplicate Files opens inline rather than leaving Storage; it still scans the
+  current Explorer folder, not the selected disk-analysis volume. The dedicated
+  Duplicates workspace remains available. Review Queue and Cleanup History also
+  omit unrelated disk-analysis controls. Active disk scan progress/cancellation
+  remains available when switching sections. No destructive policy change:
+  duplicate and cleanup actions still require existing review/verification/Trash
+  flows and permanent deletion is not introduced.
+- Large/unused/download results associate pages and evidence with the exact
+  query (job/mode/threshold/offset). Old rows/actions cannot survive a filter
+  or page change. Counts and logical byte summary are scoped and labeled;
+  optional labeled, keyboard-operable size bars show up to 12 current-page
+  files relative to the largest listed file, not guaranteed reclaimable space.
+  Direct-directory size falls back to unknown if a paginated listing cannot
+  establish it and the backend does not report direct bytes.
+- Added renderer coverage for embedded navigation, independent scope,
+  size chart and immediate evidence/action invalidation. 30 test files, 102
+  tests passed. TypeScript, ESLint, generated-contract verification, Cargo
+  dependencies, rustfmt, Clippy with warnings denied and Vite build passed.
+- Added Chromium/WebKit fixture test for staying in Storage while navigating
+  duplicate, large-file, review and protection views. Attempted eight browser
+  cases; all aborted at browser launch before the page/test ran. Browser
+  assertions are therefore not qualified. Existing platform and benchmark
+  gates remain open; Phase 26.8 remains unstarted pending Storage review.
+- Native macOS ARM64 release build and strict ad-hoc bundle signature check
+  passed. Updated the Phase 26 preview bundle and launched it. In an isolated
+  fixture tab only, scanned three files/two folders (101 B logical, 12.3 KB
+  allocated/private; zero errors/exclusions), opened Large Files, enabled
+  size chart, selected beta.txt and observed matching 36 B chart/table/evidence
+  values. Light-mode full-width screenshot reviewed (no clipping of the visible
+  table/chart; evidence extends below viewport by design). The native app
+  subsequently changed view independently during inspection, so no further
+  interaction or tab cleanup was attempted. Fixture tab/scan history may remain.
+  No file was moved, deleted, or added to review. Other detail views, dark/narrow
+  native layouts and Windows remain pending hands-on visual qualification.

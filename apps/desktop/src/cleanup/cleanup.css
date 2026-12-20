@@ -287,3 +287,37 @@
   background: var(--window-bg);
   border-radius: 6px;
 }
+
+.cleanup .cleanup-overview {
+  display: flex;
+  background: var(--field-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 10px 12px;
+  align-items: center;
+}
+.cleanup-list {
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.cleanup-columns {
+  background: var(--field-bg);
+  border-top: 0;
+}
+.cleanup-list .cleanup-row:last-child {
+  border-bottom: 0;
+}
+.cleanup[aria-label='Cleanup journal'] ol {
+  list-style: none;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.cleanup[aria-label='Cleanup journal'] li {
+  padding: 10px 12px;
+}
+.cleanup[aria-label='Cleanup journal'] li:first-child {
+  border-top: 0;
+}

@@ -22,12 +22,20 @@ export function StorageFiles({
   const [days, setDays] = useState(180);
   const [preset, setPreset] = useState('180');
   const [offset, setOffset] = useState(0);
-  const [page, setPage] = useState<UsageFilesPage>();
+  const queryKey = JSON.stringify([jobId, mode, days, offset]);
+  const [result, setResult] = useState<{ key: string; page: UsageFilesPage }>();
+  const page = result?.key === queryKey ? result.page : undefined;
   const [error, setError] = useState('');
   const [revealError, setRevealError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [heatmap, setHeatmap] = useState(false);
-  const [selected, setSelected] = useState<UsageFilesPage['items'][number]>();
+  const [sizeChart, setSizeChart] = useState(false);
+  const [selection, setSelection] = useState<{ key: string; id: string }>();
+  const selected =
+    selection?.key === queryKey
+      ? page?.items.find((item) => item.entry.id === selection.id)
+      : undefined;
+  const select = (item: UsageFilesPage['items'][number]) =>
+    setSelection({ key: queryKey, id: item.entry.id });
   useEffect(() => {
     if (!jobId) return;
     let disposed = false;
@@ -37,7 +45,7 @@ export function StorageFiles({
       void storageFiles(jobId, mode, days, offset)
         .then((result) => {
           if (!disposed) {
-            setPage(result);
+            setResult({ key: queryKey, page: result });
             setBusy(false);
           }
         })
@@ -54,7 +62,7 @@ export function StorageFiles({
       disposed = true;
       clearTimeout(timer);
     };
-  }, [jobId, mode, days, offset, revision]);
+  }, [jobId, mode, days, offset, revision, queryKey]);
   const items = page?.items ?? [];
   const actions = (item: UsageFilesPage['items'][number]) => (
     <>
@@ -75,7 +83,11 @@ export function StorageFiles({
     </>
   );
   return (
-    <section className="storage-file-browser" aria-label="Storage files" aria-busy={busy}>
+    <section
+      className="storage-file-browser storage-detail-panel"
+      aria-label="Storage files"
+      aria-busy={busy || (!!jobId && !page && !error)}
+    >
       {mode !== 'large' && (
         <>
           <div className="storage-file-controls">
@@ -87,6 +99,7 @@ export function StorageFiles({
                 onChange={(e) => {
                   setPreset(e.target.value);
                   setOffset(0);
+                  setSelection(undefined);
                   if (e.target.value !== 'custom') setDays(Number(e.target.value));
                 }}
               >
@@ -132,9 +145,9 @@ export function StorageFiles({
       )}
       {mode === 'large' && (
         <div className="storage-file-controls">
-          <span>Largest observed files by logical size · Up to 50,000</span>
-          <Button aria-pressed={heatmap} onClick={() => setHeatmap(!heatmap)}>
-            File usage heatmap
+          <span>Ranked by logical size · Catalog limited to 50,000 files</span>
+          <Button aria-pressed={sizeChart} onClick={() => setSizeChart(!sizeChart)}>
+            File size chart
           </Button>
         </div>
       )}
@@ -154,23 +167,49 @@ export function StorageFiles({
               limit. Results are not a complete inventory.
             </p>
           )}
-          {busy && <p role="status">Loading file observations…</p>}
-          {heatmap && (
-            <div className="file-heatmap" aria-label="File usage heatmap">
-              {items.map((item, index) => (
+          {(busy || !page) && <p role="status">Loading file observations…</p>}
+          {page && (
+            <div className="storage-results-summary">
+              <div>
+                <small>Matching observations</small>
+                <strong>{page.total.toLocaleString()}</strong>
+              </div>
+              <div>
+                <small>On this page</small>
+                <strong>{items.length}</strong>
+              </div>
+              <div>
+                <small>Page logical size</small>
+                <strong>
+                  {formatBytes(
+                    String(
+                      items.reduce((total, item) => total + BigInt(item.entry.bytes ?? '0'), 0n),
+                    ),
+                  )}
+                </strong>
+              </div>
+            </div>
+          )}
+          {sizeChart && (
+            <div className="file-heatmap" aria-label="File size chart">
+              <p className="storage-muted">
+                Largest files on this page · Relative to the largest listed file
+              </p>
+              {items.slice(0, 12).map((item) => (
                 <button
                   key={item.entry.id}
-                  style={{
-                    opacity:
-                      0.3 +
-                      (0.7 * Number(item.entry.bytes ?? 0)) /
-                        Math.max(1, Number(items[0]?.entry.bytes ?? 0)),
-                  }}
-                  title={`${item.entry.name} · ${formatBytes(item.entry.bytes)}`}
-                  onClick={() => setSelected(item)}
+                  title={item.entry.name}
+                  onClick={() => select(item)}
+                  aria-pressed={selected?.entry.id === item.entry.id}
                   aria-label={`Inspect ${item.entry.name}`}
                 >
-                  <span>{index + 1}</span>
+                  <span>{item.entry.name}</span>
+                  <progress
+                    max={Math.max(1, Number(items[0]?.entry.bytes ?? 0))}
+                    value={Number(item.entry.bytes ?? 0)}
+                    aria-label={item.entry.name + ' relative size'}
+                  />
+                  <strong>{formatBytes(item.entry.bytes)}</strong>
                 </button>
               ))}
             </div>
@@ -189,9 +228,16 @@ export function StorageFiles({
                 </thead>
                 <tbody>
                   {items.map((item) => (
-                    <tr key={item.entry.id}>
+                    <tr key={item.entry.id} data-selected={selected?.entry.id === item.entry.id}>
                       <th scope="row">
-                        <button className="storage-file-name" onClick={() => setSelected(item)}>
+                        <button className="storage-file-name" onClick={() => select(item)}>
+                          <Icon
+                            name={
+                              item.category === 'Images' || item.category === 'RAW photographs'
+                                ? 'image'
+                                : 'document'
+                            }
+                          />
                           <span>
                             {item.entry.name}
                             <small className="scan-path" title={displayPath(item.parentPath)}>
@@ -211,8 +257,13 @@ export function StorageFiles({
           ) : (
             <div className="storage-file-list" role="list" aria-label="Observed files">
               {items.map((item) => (
-                <div className="storage-file-row" key={item.entry.id} role="listitem">
-                  <button className="storage-file-name" onClick={() => setSelected(item)}>
+                <div
+                  className="storage-file-row"
+                  data-selected={selected?.entry.id === item.entry.id}
+                  key={item.entry.id}
+                  role="listitem"
+                >
+                  <button className="storage-file-name" onClick={() => select(item)}>
                     <Icon
                       name={
                         item.category === 'Images' || item.category === 'RAW photographs'
@@ -248,8 +299,11 @@ export function StorageFiles({
           )}
           <div className="directory-pagination">
             <Button
-              disabled={busy || offset === 0}
-              onClick={() => setOffset(Math.max(0, offset - 128))}
+              disabled={busy || !page || offset === 0}
+              onClick={() => {
+                setSelection(undefined);
+                setOffset(Math.max(0, offset - 128));
+              }}
             >
               Previous files
             </Button>
@@ -260,7 +314,10 @@ export function StorageFiles({
             </span>
             <Button
               disabled={busy || !page || offset + 128 >= page.total}
-              onClick={() => setOffset(offset + 128)}
+              onClick={() => {
+                setSelection(undefined);
+                setOffset(offset + 128);
+              }}
             >
               Next files
             </Button>
@@ -269,7 +326,7 @@ export function StorageFiles({
             <section className="usage-evidence" aria-label="Usage evidence">
               <header>
                 <h2>{selected.entry.name}</h2>
-                <Button onClick={() => setSelected(undefined)}>Close evidence</Button>
+                <Button onClick={() => setSelection(undefined)}>Close evidence</Button>
               </header>
               <dl>
                 <dt>Folder</dt>

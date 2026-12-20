@@ -1,3 +1,4 @@
+import { DuplicateWorkspace } from '../duplicates/DuplicateWorkspace';
 import { CleanupDashboard, CleanupHistory } from '../cleanup/CleanupDashboard';
 import type { Location } from '../features/explorer-model';
 import { Distribution, OverviewDistribution, ScanSummary } from './ScanSummary';
@@ -51,7 +52,6 @@ export function NativeStorage({
   add,
   initialSection = 'Storage Overview',
   location,
-  openDuplicates,
 }: {
   root: BrowsePage['path'] | undefined;
   volumes: string[];
@@ -65,9 +65,9 @@ export function NativeStorage({
   add: (entry: NativeEntry) => void;
   initialSection?: string;
   location: Location;
-  openDuplicates: () => void;
 }) {
   const [section, setSection] = useState(initialSection);
+  const analysisSection = !['Duplicate Files', 'Review Queue', 'Cleanup History'].includes(section);
   const [data, setData] = useState<UsageView>();
   const [mode, setMode] = useState<'Sunburst' | 'Treemap'>('Sunburst');
   const [requestedFocus, updateFocus] = useState(0);
@@ -240,11 +240,7 @@ export function NativeStorage({
                 aria-label="Storage view"
                 title="Change storage view"
                 value={section}
-                onChange={(event) =>
-                  event.target.value === 'Duplicate Files'
-                    ? openDuplicates()
-                    : setSection(event.target.value)
-                }
+                onChange={(event) => setSection(event.target.value)}
               >
                 {Object.entries(storageViews).map(([group, names]) => (
                   <optgroup key={group} label={group}>
@@ -267,55 +263,68 @@ export function NativeStorage({
               </p>
             )}
           </div>
-          <Button
-            disabled={!scopeReady || starting || running || invalid}
-            onClick={() => {
-              void startScan();
-            }}
-          >
-            {selectedVolume ? 'Analyze selected volume' : 'Analyze current folder'}
-          </Button>
+          {analysisSection && (
+            <Button
+              disabled={!scopeReady || starting || running || invalid}
+              onClick={() => {
+                void startScan();
+              }}
+            >
+              {selectedVolume ? 'Analyze selected volume' : 'Analyze current folder'}
+            </Button>
+          )}
         </div>
-        <div className="storage-scope">
-          <label htmlFor="disk-scope">Analysis scope</label>
-          <select
-            id="disk-scope"
-            aria-label="Disk analysis scope"
-            value={selectedKey}
-            onChange={(event) => {
-              if (!event.target.value) setSelectedVolume(undefined);
-              else if (inventoryReady)
-                setSelectedVolume(volumeDetails?.find((v) => volumeKey(v) === event.target.value));
-            }}
-          >
-            <option value="">
-              Current folder{root ? ' · ' + displayPath(root) : ' · unavailable'}
-            </option>
-            {selectedVolume && !currentMount && (
-              <option value={selectedKey}>{selectedVolume.label} · Not currently identified</option>
-            )}
-            {inventoryReady ? (
-              <VolumeChoices volumes={volumeDetails} analysis />
-            ) : currentMount && selectedVolume ? (
-              <option value={selectedKey}>{selectedVolume.label} · awaiting refresh</option>
-            ) : null}
-          </select>
-          <Button disabled={volumePhase === 'loading'} onClick={refreshVolumes}>
-            Refresh volumes
-          </Button>
-        </div>
-        {selectedVolume && !scopeReady && (
+        {analysisSection && (
+          <div className="storage-scope">
+            <label htmlFor="disk-scope">Analysis scope</label>
+            <select
+              id="disk-scope"
+              aria-label="Disk analysis scope"
+              value={selectedKey}
+              onChange={(event) => {
+                if (!event.target.value) setSelectedVolume(undefined);
+                else if (inventoryReady)
+                  setSelectedVolume(
+                    volumeDetails?.find((v) => volumeKey(v) === event.target.value),
+                  );
+              }}
+            >
+              <option value="">
+                Current folder{root ? ' · ' + displayPath(root) : ' · unavailable'}
+              </option>
+              {selectedVolume && !currentMount && (
+                <option value={selectedKey}>
+                  {selectedVolume.label} · Not currently identified
+                </option>
+              )}
+              {inventoryReady ? (
+                <VolumeChoices volumes={volumeDetails} analysis />
+              ) : currentMount && selectedVolume ? (
+                <option value={selectedKey}>{selectedVolume.label} · awaiting refresh</option>
+              ) : null}
+            </select>
+            <Button disabled={volumePhase === 'loading'} onClick={refreshVolumes}>
+              Refresh volumes
+            </Button>
+          </div>
+        )}
+        {analysisSection && selectedVolume && !scopeReady && (
           <p role="status">
             Selected volume is not verified. Refresh volumes or select another scope.
           </p>
         )}
-        {section !== 'Storage Overview' && resultRoot && data?.jobId && (
-          <p className="storage-result-scope">
-            Results: {displayPath(resultRoot)}
-            {scopeDiffers ? ' · Previous scan, not selected target' : ''}
-          </p>
-        )}
-        {resultStale && (
+        {analysisSection &&
+          section !== 'Storage Overview' &&
+          section !== 'Storage History' &&
+          section !== 'Exclusions and Protected Files' &&
+          resultRoot &&
+          data?.jobId && (
+            <p className="storage-result-scope">
+              Results: {displayPath(resultRoot)}
+              {scopeDiffers ? ' · Previous scan, not selected target' : ''}
+            </p>
+          )}
+        {analysisSection && resultStale && (
           <p role="status">
             {resultAvailability === 'missing'
               ? 'Volume disconnected or replaced.'
@@ -340,7 +349,7 @@ export function NativeStorage({
         )}
         {statusUnavailable && <p role="alert">Storage status is unavailable. Retrying…</p>}
         {error && <p role="alert">{error}</p>}
-        {invalid && (
+        {analysisSection && invalid && (
           <p role="alert">
             Use up to 64 individual names of at most 255 bytes each. Remove path separators and
             relative paths.
@@ -408,7 +417,7 @@ export function NativeStorage({
             </section>
           </>
         ) : section === 'Disk Analyzer' ? (
-          <>
+          <section className="storage-detail-panel" aria-label="Disk analysis">
             {data && <ScanSummary data={data} />}
             <div className="analyzer-toolbar">
               <Button
@@ -507,15 +516,18 @@ export function NativeStorage({
                     )}
                     <p>
                       Files directly in this directory:{' '}
-                      {formatBytes(
-                        node.directBytes ??
-                          String(
-                            Math.max(
-                              0,
-                              total - children.reduce((sum, c) => sum + Number(c.bytes), 0),
-                            ),
-                          ),
-                      )}
+                      {node.directBytes != null
+                        ? formatBytes(node.directBytes)
+                        : childCount <= children.length
+                          ? formatBytes(
+                              String(
+                                Math.max(
+                                  0,
+                                  total - children.reduce((sum, c) => sum + Number(c.bytes), 0),
+                                ),
+                              ),
+                            )
+                          : 'Unknown'}
                     </p>
                     <p>
                       {formatCount(node.files, 'file')} · {formatCount(node.directories, 'folder')}
@@ -549,52 +561,65 @@ export function NativeStorage({
                 <p>Open a folder in Explorer, then analyze it here.</p>
               </div>
             )}
-          </>
+          </section>
         ) : section === 'Largest Folders' ? (
-          <>
+          <section className="storage-detail-panel" aria-label="Folder size results">
             <p>
               Up to 128 folders by logical size. Nested totals overlap. Choose a folder to explore
               its contents.
             </p>
-            <table className="usage-table" aria-label="Largest folders">
-              <thead>
-                <tr>
-                  <th>Folder</th>
-                  <th>Logical</th>
-                  <th>Allocated</th>
-                  <th>Files</th>
-                  <th>Folders</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(data?.largest ?? nodes.filter((n) => n.parent != null)).map((n) => (
-                  <tr key={n.id}>
-                    <th scope="row">
-                      <button
-                        onClick={() => {
-                          setFocus(n.id ?? 0);
-                          setSection('Disk Analyzer');
-                        }}
-                      >
-                        {n.name}
-                        <small className="scan-path">{displayPath(n.path)}</small>
-                      </button>
-                    </th>
-                    <td>{formatBytes(n.bytes)}</td>
-                    <td>{formatBytes(n.allocated)}</td>
-                    <td>{n.files}</td>
-                    <td>{n.directories}</td>
+            <div className="storage-table-scroll">
+              <table className="usage-table" aria-label="Largest folders">
+                <thead>
+                  <tr>
+                    <th>Folder</th>
+                    <th>Logical</th>
+                    <th>Allocated</th>
+                    <th>Files</th>
+                    <th>Folders</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-            {!data?.largest?.length && <p>No folders recorded yet.</p>}
-          </>
+                </thead>
+                <tbody>
+                  {(data?.largest ?? nodes.filter((n) => n.parent != null)).map((n) => (
+                    <tr key={n.id}>
+                      <th scope="row">
+                        <button
+                          onClick={() => {
+                            setFocus(n.id ?? 0);
+                            setSection('Disk Analyzer');
+                          }}
+                        >
+                          {n.name}
+                          <small className="scan-path">{displayPath(n.path)}</small>
+                        </button>
+                      </th>
+                      <td>{formatBytes(n.bytes)}</td>
+                      <td>{formatBytes(n.allocated)}</td>
+                      <td>{n.files}</td>
+                      <td>{n.directories}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {!data?.largest?.length && (
+              <div className="empty-state">
+                <Icon name="folder" />
+                <h2>No folders recorded yet</h2>
+                <p>Analyze a folder or volume to see ranked directories.</p>
+              </div>
+            )}
+          </section>
         ) : section === 'File Types and Age' ? (
           data?.jobId ? (
-            <Distribution data={data} />
+            <section className="storage-detail-panel" aria-label="File breakdown">
+              <Distribution data={data} />
+            </section>
           ) : (
-            <p>Analyze a folder or volume first.</p>
+            <div className="storage-detail-panel empty-state">
+              <Icon name="storage" />
+              <h2>Analyze a folder or volume first</h2>
+            </div>
           )
         ) : ['Large Files', 'Unused Files', 'Forgotten Downloads'].includes(section) ? (
           <StorageFiles
@@ -611,12 +636,19 @@ export function NativeStorage({
             add={add}
             reveal={reveal}
           />
+        ) : section === 'Duplicate Files' ? (
+          <DuplicateWorkspace key={JSON.stringify(location)} location={location} embedded />
         ) : section === 'Cleanup History' ? (
-          <CleanupHistory />
+          <div className="storage-detail-panel">
+            <CleanupHistory />
+          </div>
         ) : section === 'Storage History' ? (
           <StorageHistory revision={`${data?.jobId}:${data?.state}`} />
         ) : section === 'Review Queue' ? (
-          <>
+          <section className="storage-detail-panel" aria-label="Queued references">
+            <header className="storage-panel-heading">
+              <h2>{formatCount(String(queue.length), 'reference')}</h2>
+            </header>
             <p>
               References only. Adding or removing an item does not move or delete it. Review entries
               alone cannot establish reclaimable space.
@@ -642,58 +674,64 @@ export function NativeStorage({
                 <p>Select a file in Explorer or Gallery to add it.</p>
               </div>
             )}
-          </>
+          </section>
         ) : (
-          <>
-            <h2>Cleanup protection</h2>
-            <p>
-              Cleanup always skips hidden files, app bundles, system locations and app support data,
-              including Library and AppData. Cache folders and empty directories are review only.
-              These protections stay on regardless of disk analysis settings.
-            </p>
-            <h2>Disk analysis settings</h2>
-            <p>
-              Scans stay on the selected filesystem. Symbolic links, reparse points, special files
-              and cloud placeholders are always skipped.
-            </p>
-            <label>
-              <input
-                type="checkbox"
-                checked={conservative}
-                onChange={(e) => setConservative(e.target.checked)}
-              />{' '}
-              Skip system folders, caches, app bundles and generated dependencies
-            </label>
-            <p>Leave this off for a full accessible volume scan. Only metadata is requested.</p>
-            <label>
-              Additional file or folder names to skip
-              <textarea
-                className="scan-exclusions"
-                value={excluded}
-                rows={5}
-                maxLength={16400}
-                onChange={(e) => setExcluded(e.target.value)}
-                placeholder={'node_modules\n.cache'}
-              />
-            </label>
-            <p>
-              One exact name per line, ignoring ASCII case. Applies at any depth below the selected
-              root for both scans. Use up to 128 bytes per name for cleanup.
-            </p>
-            <h2>Latest scan exclusions</h2>
-            <dl className="exclusion-counts">
-              {Object.entries(data?.exclusionReasons ?? {}).map(([reason, count]) => (
-                <div key={reason}>
-                  <dt>{reason}</dt>
-                  <dd>{count} entries</dd>
-                </div>
-              ))}
-            </dl>
-            <p>
-              Observed excluded file bytes: {formatBytes(data?.observedExcludedBytes)}. Excluded
-              directory contents are not traversed, so their total storage is unknown.
-            </p>
-          </>
+          <div className="storage-protection-layout">
+            <section className="storage-detail-panel">
+              <h2>Cleanup protection</h2>
+              <p>
+                Cleanup always skips hidden files, app bundles, system locations and app support
+                data, including Library and AppData. Cache folders and empty directories are review
+                only. These protections stay on regardless of disk analysis settings.
+              </p>
+            </section>
+            <section className="storage-detail-panel">
+              <h2>Disk analysis settings</h2>
+              <p>
+                Scans stay on the selected filesystem. Symbolic links, reparse points, special files
+                and cloud placeholders are always skipped.
+              </p>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={conservative}
+                  onChange={(e) => setConservative(e.target.checked)}
+                />{' '}
+                Skip system folders, caches, app bundles and generated dependencies
+              </label>
+              <p>Leave this off for a full accessible volume scan. Only metadata is requested.</p>
+              <label>
+                Additional file or folder names to skip
+                <textarea
+                  className="scan-exclusions"
+                  value={excluded}
+                  rows={5}
+                  maxLength={16400}
+                  onChange={(e) => setExcluded(e.target.value)}
+                  placeholder={'node_modules\n.cache'}
+                />
+              </label>
+              <p>
+                One exact name per line, ignoring ASCII case. Applies at any depth below the
+                selected root for both scans. Use up to 128 bytes per name for cleanup.
+              </p>
+            </section>
+            <section className="storage-detail-panel">
+              <h2>Latest scan exclusions</h2>
+              <dl className="exclusion-counts">
+                {Object.entries(data?.exclusionReasons ?? {}).map(([reason, count]) => (
+                  <div key={reason}>
+                    <dt>{reason}</dt>
+                    <dd>{count} entries</dd>
+                  </div>
+                ))}
+              </dl>
+              <p>
+                Observed excluded file bytes: {formatBytes(data?.observedExcludedBytes)}. Excluded
+                directory contents are not traversed, so their total storage is unknown.
+              </p>
+            </section>
+          </div>
         )}
       </div>
     </div>

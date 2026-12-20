@@ -32,7 +32,22 @@ export function StorageHistory({ revision }: { revision: string }) {
     .sort((a, b) => a.startedAt - b.startedAt);
   const max = Math.max(1, ...scans.map((scan) => Number(scan.bytes)));
   return (
-    <section aria-label="Saved storage history">
+    <section className="storage-detail-panel" aria-label="Saved storage history">
+      <header className="storage-panel-heading">
+        <h2>Saved scans</h2>
+        <Button
+          onClick={() => {
+            void storageHistory()
+              .then((data) => {
+                setHistory(data);
+                setError('');
+              })
+              .catch(() => setError('Saved scan history could not be loaded.'));
+          }}
+        >
+          Refresh history
+        </Button>
+      </header>
       <p>
         Up to 100 completed scans are saved on this device. Compare the same folder and scan
         coverage; partial scans and exclusions can change totals.
@@ -56,37 +71,43 @@ export function StorageHistory({ revision }: { revision: string }) {
       )}
       {scans.length > 0 ? (
         <>
-          <svg
-            className="history-chart"
-            viewBox="0 0 600 160"
-            role="img"
-            aria-label={`Observed logical storage across ${scans.length} scans`}
-          >
-            <polyline
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              points={scans
-                .map(
-                  (scan, i) =>
-                    `${20 + (i / Math.max(1, scans.length - 1)) * 560},${140 - (Number(scan.bytes) / max) * 120}`,
-                )
-                .join(' ')}
-            />
-            {scans.map((scan, i) => (
-              <circle
-                key={scan.id}
-                cx={20 + (i / Math.max(1, scans.length - 1)) * 560}
-                cy={140 - (Number(scan.bytes) / max) * 120}
-                r="4"
-              >
-                <title>
-                  {new Date(scan.startedAt * 1000).toLocaleString()} · {formatBytes(scan.bytes)}
-                  {scan.partial ? ' · Partial' : ''}
-                </title>
-              </circle>
-            ))}
-          </svg>
+          <div className="storage-history-plot">
+            <header className="storage-panel-heading">
+              <h2>Observed logical size</h2>
+              <strong>{formatBytes(scans.at(-1)?.bytes)}</strong>
+            </header>
+            <svg
+              className="history-chart"
+              viewBox="0 0 600 160"
+              role="img"
+              aria-label={`Observed logical storage across ${scans.length} scans`}
+            >
+              <polyline
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                points={scans
+                  .map(
+                    (scan, i) =>
+                      `${20 + (i / Math.max(1, scans.length - 1)) * 560},${140 - (Number(scan.bytes) / max) * 120}`,
+                  )
+                  .join(' ')}
+              />
+              {scans.map((scan, i) => (
+                <circle
+                  key={scan.id}
+                  cx={20 + (i / Math.max(1, scans.length - 1)) * 560}
+                  cy={140 - (Number(scan.bytes) / max) * 120}
+                  r="4"
+                >
+                  <title>
+                    {new Date(scan.startedAt * 1000).toLocaleString()} · {formatBytes(scan.bytes)}
+                    {scan.partial ? ' · Partial' : ''}
+                  </title>
+                </circle>
+              ))}
+            </svg>
+          </div>
           <ScanComparison key={current} scans={scans} />
           <div className="history-list">
             {[...scans].reverse().map((scan) => (
@@ -107,15 +128,6 @@ export function StorageHistory({ revision }: { revision: string }) {
           </div>
         )
       )}
-      <Button
-        onClick={() => {
-          void storageHistory()
-            .then(setHistory)
-            .catch(() => setError('Saved scan history could not be loaded.'));
-        }}
-      >
-        Refresh history
-      </Button>
     </section>
   );
 }

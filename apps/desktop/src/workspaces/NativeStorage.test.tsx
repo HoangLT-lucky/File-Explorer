@@ -6,6 +6,8 @@ import { controlTask, storageUsage } from '../gateway';
 import type { UsageView } from '@explorer/contracts';
 vi.mock('../gateway', () => ({
   storageUsage: vi.fn(),
+  browseDirectory: vi.fn().mockResolvedValue({ snapshot: 's', path: { Unix: [47, 99] } }),
+  releaseDirectory: vi.fn().mockResolvedValue(undefined),
   controlTask: vi.fn().mockResolvedValue(undefined),
   storageHistory: vi.fn().mockResolvedValue({ scans: [] }),
 }));
@@ -48,7 +50,6 @@ it('uses explicit identity, keeps results tied to their root, and cancels only c
     add: vi.fn(),
     initialSection: 'Disk Analyzer',
     location: { label: 'Folder', path: root },
-    openDuplicates: vi.fn(),
   };
   const { rerender } = render(<NativeStorage {...props} />);
   await waitFor(() => expect(storageUsage).toHaveBeenCalled());
@@ -94,7 +95,6 @@ it('changes capacity and analysis scope together without scanning or retargeting
       reveal={vi.fn()}
       add={vi.fn()}
       location={{ label: 'Folder', path: root }}
-      openDuplicates={vi.fn()}
     />,
   );
   await screen.findByText('No saved whole-volume scan');
@@ -115,4 +115,31 @@ it('changes capacity and analysis scope together without scanning or retargeting
   expect(cleanup).toHaveValue(cleanupValue);
   expect(screen.getByRole('button', { name: 'Analyze selected volume' })).toBeEnabled();
   expect(vi.mocked(storageUsage).mock.calls.every(([path]) => path === null)).toBe(true);
+});
+
+it('keeps duplicate detection and its independent folder scope inside Storage navigation', async () => {
+  vi.mocked(storageUsage).mockResolvedValue(idle);
+  render(
+    <NativeStorage
+      root={root}
+      initialSection="Disk Analyzer"
+      volumes={[]}
+      volumePhase="ready"
+      volumePartial={false}
+      refreshVolumes={vi.fn()}
+      queue={[]}
+      onRemove={vi.fn()}
+      reveal={vi.fn()}
+      add={vi.fn()}
+      location={{ label: 'Folder', path: root }}
+    />,
+  );
+  const navigation = screen.getByRole('combobox', { name: 'Storage view' });
+  fireEvent.change(navigation, { target: { value: 'Duplicate Files' } });
+  expect(screen.getByRole('region', { name: 'Duplicate detection' })).toBeVisible();
+  expect(screen.queryByRole('combobox', { name: 'Disk analysis scope' })).toBeNull();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Scan folder' })).toBeEnabled());
+  fireEvent.change(navigation, { target: { value: 'Large Files' } });
+  expect(screen.getByRole('region', { name: 'Storage files' })).toBeVisible();
+  expect(screen.getByRole('combobox', { name: 'Disk analysis scope' })).toBeVisible();
 });

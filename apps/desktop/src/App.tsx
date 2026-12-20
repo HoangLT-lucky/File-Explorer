@@ -738,7 +738,6 @@ export function App() {
                     key={storageSection}
                     initialSection={storageSection}
                     location={source.history[source.cursor]!}
-                    openDuplicates={() => setWorkspace('Duplicates')}
                     root={source.history[source.cursor]!.path ?? undefined}
                     volumes={state.volumes?.labels ?? []}
                     volumeDetails={state.volumes?.volumes}

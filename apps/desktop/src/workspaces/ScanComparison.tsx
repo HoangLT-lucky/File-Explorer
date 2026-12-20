@@ -48,7 +48,7 @@ export function ScanComparison({ scans }: { scans: Scan[] }) {
   const size = (s: Scan, name: string) =>
     s.policy == null ? null : (s.categories?.find((c) => c.name === name)?.bytes ?? '0');
   return (
-    <section aria-label="Scan comparison">
+    <section className="storage-history-comparison" aria-label="Scan comparison">
       <h2>Scan comparison</h2>
       <div className="storage-file-controls">
         {select('From scan', a, setFrom)}
@@ -68,24 +68,26 @@ export function ScanComparison({ scans }: { scans: Scan[] }) {
               interpreting changes.
             </p>
           )}
-          <table className="usage-table">
-            <thead>
-              <tr>
-                <th>Measure</th>
-                <th>From</th>
-                <th>To</th>
-                <th>Change</th>
-              </tr>
-            </thead>
-            <tbody>
-              {row('Logical size', a.bytes, b.bytes, true)}
-              {row('Allocated size', a.allocated, b.allocated, true)}
-              {row('Files', a.files, b.files)}
-              {row('Folders', a.directories, b.directories)}
-              {row('Excluded entries', a.excluded, b.excluded)}
-              {Array.from(categories, (name) => row(name, size(a, name), size(b, name), true))}
-            </tbody>
-          </table>
+          <div className="storage-table-scroll">
+            <table className="usage-table">
+              <thead>
+                <tr>
+                  <th>Measure</th>
+                  <th>From</th>
+                  <th>To</th>
+                  <th>Change</th>
+                </tr>
+              </thead>
+              <tbody>
+                {row('Logical size', a.bytes, b.bytes, true)}
+                {row('Allocated size', a.allocated, b.allocated, true)}
+                {row('Files', a.files, b.files)}
+                {row('Folders', a.directories, b.directories)}
+                {row('Excluded entries', a.excluded, b.excluded)}
+                {Array.from(categories, (name) => row(name, size(a, name), size(b, name), true))}
+              </tbody>
+            </table>
+          </div>
         </>
       )}
     </section>

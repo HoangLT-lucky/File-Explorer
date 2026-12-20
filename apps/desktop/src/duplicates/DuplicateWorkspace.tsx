@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Icon } from '@explorer/ui';
 import {
   errorMessage,
   type BrowsePage,
@@ -166,8 +167,12 @@ function Candidate({
   suggest: boolean;
 }) {
   return (
-    <article>
-      <span>
+    <article
+      className={
+        suggest && item.index === 0 ? 'duplicate-candidate duplicate-keeper' : 'duplicate-candidate'
+      }
+    >
+      <span className="duplicate-candidate-role">
         {heading} · File {item.index + 1}
         {suggest && item.index === 0 ? ' · Suggested keeper' : ''}
       </span>
@@ -179,6 +184,12 @@ function Candidate({
         {item.dimensions && ' · ' + item.dimensions}
         {item.links && item.links > 1 ? ' · ' + item.links + ' links' : ''}
       </p>
+      {!preview && (
+        <div className="duplicate-preview-placeholder">
+          <Icon name="document" />
+          <span>Preview hidden</span>
+        </div>
+      )}
       {preview &&
         (item.picture ? (
           <img src={item.picture} alt={'Preview of ' + item.path} />
@@ -213,7 +224,14 @@ function Comparison({
   const tab = tabs.find((t) => t.active);
   const compare = (group: number, left = 0, right = 1, show = preview) =>
     dispatch({ type: 'compare', scan: page.scan, group, left, right, preview: show });
-  if (!a || !b || !tab) return <h2>No duplicate groups found</h2>;
+  if (!a || !b || !tab)
+    return (
+      <div className="empty-state">
+        <Icon name="document" />
+        <h2>No duplicate groups found</h2>
+        <p>No matches were found within the scanned files.</p>
+      </div>
+    );
   const suggest = tab.key === 'exact' || tab.key === 'similar';
   const removable = tab.key === 'exact' && !!page.proposal;
   const step = (delta: number) => {
@@ -231,7 +249,8 @@ function Comparison({
             aria-pressed={t.active}
             onClick={() => compare(t.start)}
           >
-            {t.label} · {t.count}
+            <span>{t.label}</span>
+            <strong>{t.count}</strong>
           </button>
         ))}
       </nav>
@@ -320,7 +339,13 @@ function Comparison({
     </>
   );
 }
-export function DuplicateWorkspace({ location }: { location: Location }) {
+export function DuplicateWorkspace({
+  location,
+  embedded = false,
+}: {
+  location: Location;
+  embedded?: boolean;
+}) {
   const [scope, setScope] = useState<BrowsePage>();
   const [options, update] = useStoredState('duplicates.options', defaults, validOptions);
   const [history, setHistory] = useStoredState('duplicates.history', [], validHistory);
@@ -421,9 +446,12 @@ export function DuplicateWorkspace({ location }: { location: Location }) {
     }
   }
   return (
-    <section className="duplicates" aria-label="Duplicate detection">
+    <section
+      className={`duplicates ${embedded ? 'storage-detail-panel' : ''}`}
+      aria-label="Duplicate detection"
+    >
       <div className="duplicate-controls">
-        <h1>Duplicates</h1>
+        {embedded ? <h2>Scan the current folder</h2> : <h1>Duplicates</h1>}
         {busy ? (
           busy !== 'trash' && <button onClick={() => job.current?.abort()}>Cancel</button>
         ) : (
@@ -451,7 +479,11 @@ export function DuplicateWorkspace({ location }: { location: Location }) {
           Clear history
         </button>
       </details>
-      <p role="status">{status}</p>
+      {status && (
+        <p className="duplicate-status" role="status">
+          {status}
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
       {page ? (
         <Comparison page={page} preview={preview} dispatch={(a) => void run(a)} />
@@ -459,10 +491,14 @@ export function DuplicateWorkspace({ location }: { location: Location }) {
         !error &&
         !busy &&
         !status && (
-          <p>
-            Scan for identical copies, similar photos, matching filenames and hard links. Nothing is
-            removed automatically.
-          </p>
+          <div className="empty-state">
+            <Icon name="document" />
+            <h2>Find duplicate files</h2>
+            <p>
+              Scan for identical copies, similar photos, matching filenames and hard links. Nothing
+              is removed automatically.
+            </p>
+          </div>
         )
       )}
     </section>

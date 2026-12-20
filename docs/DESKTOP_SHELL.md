@@ -122,3 +122,14 @@ Remaining capacity uses exact integer subtraction. Technical paths under
 protection rule depends on this grouping. File type and modified age switch
 between alternative observed distributions; charts retain their real scan
 root and scope. The layout stacks when the storage content container narrows.
+
+Storage detail views follow the same themed panel design: analyzer,
+largest folders, file types/age, large files, inactivity, forgotten downloads,
+review references, protection settings, and scan/cleanup history. The Storage
+view picker keeps duplicate detection in the workspace with its existing
+current-folder scan; the standalone Duplicates workspace remains available.
+Disk-analysis scope controls are hidden on independent duplicate, review
+queue and cleanup history pages. File list summaries distinguish page bytes
+from the total match count. An optional chart compares the first 12 sizes on
+the current page against the largest listed file; switching pages or inactivity
+filters invalidates previous evidence and actions.

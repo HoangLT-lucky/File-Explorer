@@ -1190,3 +1190,254 @@
     grid-row: 2;
   }
 }
+
+/* Storage detail views share the overview surface, typography and spacing.
+   The inner table is the only horizontal scrolling surface on narrow panes. */
+.storage-detail-panel {
+  min-width: 0;
+  background: var(--content-bg);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  margin-block: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.storage-content .storage-detail-panel h2 {
+  font-size: 14px;
+  margin: 0 0 8px;
+}
+.storage-detail-panel > p:first-child {
+  margin-top: 0;
+  color: var(--text-secondary);
+}
+.storage-content .storage-view {
+  padding: 4px 8px 4px 0;
+}
+.storage-content .workspace-heading {
+  align-items: center;
+  margin-bottom: 12px;
+}
+.storage-content .workspace-heading > button:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border-color: transparent;
+}
+.storage-scope {
+  background: var(--content-bg);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 10px 12px;
+}
+.storage-result-scope {
+  padding: 8px 12px;
+  color: var(--text-secondary);
+  background: var(--field-bg);
+  border-radius: 6px;
+  font-size: 12px;
+}
+.storage-content :is(.storage-detail-panel, .storage-scope) select {
+  font: inherit;
+  appearance: auto;
+  color: var(--text-primary);
+  background: var(--field-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+.storage-detail-panel .analyzer-body {
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  overflow: hidden;
+  align-items: center;
+  padding: 8px;
+}
+.storage-detail-panel .usage-legend {
+  border-left: 1px solid var(--separator);
+  padding-inline: 12px;
+}
+.storage-detail-panel .analyzer-toolbar {
+  gap: 6px;
+  margin-block: 10px;
+}
+.storage-detail-panel .analyzer-toolbar [aria-pressed='true'] {
+  background: var(--state-selected);
+  color: var(--accent);
+}
+.storage-detail-panel .storage-categories {
+  padding: 12px 0;
+  margin: 0;
+  border-top: 1px solid var(--separator);
+}
+.storage-detail-panel .storage-categories:first-child {
+  border-top: 0;
+}
+.storage-results-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
+  gap: 1px;
+  background: var(--separator);
+  border: 1px solid var(--separator);
+  border-radius: 8px;
+  overflow: hidden;
+  margin: 12px 0;
+}
+.storage-results-summary > div {
+  background: var(--field-bg);
+  padding: 10px 12px;
+}
+.storage-results-summary small,
+.storage-results-summary strong {
+  display: block;
+}
+.storage-results-summary small {
+  color: var(--text-muted);
+  font-size: 11px;
+  margin-bottom: 4px;
+}
+.storage-results-summary strong {
+  font-size: 18px;
+  font-weight: 600;
+}
+.storage-detail-panel .storage-file-controls {
+  margin-top: 0;
+}
+.storage-table-scroll,
+.storage-file-list {
+  overflow: auto;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+.storage-detail-panel .usage-table th,
+.storage-detail-panel .usage-table td {
+  padding: 8px 10px;
+}
+.storage-detail-panel .usage-table thead th {
+  background: var(--field-bg);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.storage-detail-panel .usage-table th button {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+.storage-detail-panel .usage-table tbody tr:last-child > *,
+.storage-detail-panel .storage-file-row:last-child {
+  border-bottom: 0;
+}
+.storage-detail-panel .usage-table tbody tr:hover,
+.storage-detail-panel .storage-file-row:hover {
+  background: var(--state-hover);
+}
+.storage-detail-panel [data-selected='true'] {
+  background: var(--state-selected);
+}
+.storage-detail-panel .storage-file-row {
+  padding: 8px 10px;
+  flex-wrap: wrap;
+}
+.storage-detail-panel .storage-file-name > svg {
+  color: var(--accent);
+  flex: none;
+}
+.storage-detail-panel .usage-evidence {
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+.storage-detail-panel .usage-evidence dd {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.storage-detail-panel .file-heatmap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  padding: 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+.storage-detail-panel .file-heatmap button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(45px, 1fr) 70px;
+  align-items: center;
+  gap: 10px;
+  background: transparent;
+  color: var(--text-primary);
+  padding: 6px 8px;
+  text-align: left;
+  font-size: 12px;
+}
+.storage-detail-panel .file-heatmap button:hover,
+.storage-detail-panel .file-heatmap button[aria-pressed='true'] {
+  background: var(--state-selected);
+}
+.storage-detail-panel .file-heatmap button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.storage-detail-panel .file-heatmap progress {
+  width: 100%;
+  height: 7px;
+  accent-color: var(--accent);
+}
+.storage-detail-panel .file-heatmap strong {
+  text-align: right;
+}
+.storage-history-plot,
+.storage-history-comparison {
+  border-top: 1px solid var(--separator);
+  margin-block: 16px;
+  padding-top: 14px;
+}
+.storage-detail-panel .history-list {
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+.storage-detail-panel .history-list > div {
+  padding-inline: 12px;
+  flex-wrap: wrap;
+}
+.storage-detail-panel .history-list > div:last-child {
+  border-bottom: 0;
+}
+.storage-detail-panel .review-list > div {
+  padding-block: 10px;
+  flex-wrap: wrap;
+}
+.storage-protection-layout {
+  display: grid;
+  gap: 12px;
+}
+.storage-protection-layout .storage-detail-panel {
+  margin: 0;
+}
+.storage-protection-layout label {
+  display: block;
+  margin-block: 12px 6px;
+}
+.storage-protection-layout textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 6px;
+  resize: vertical;
+  background: var(--field-bg);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 8px;
+}
+.storage-detail-panel > .cleanup {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+@container storage-content (max-width: 600px) {
+  .storage-detail-panel {
+    padding: 12px;
+  }
+  .storage-detail-panel .usage-legend {
+    border-left: 0;
+    border-top: 1px solid var(--separator);
+  }
+}

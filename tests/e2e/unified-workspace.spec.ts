@@ -1891,3 +1891,23 @@ test('top workspace menu visibility is persistent and floating modes do not resi
   await page.getByRole('menuitem', { name: 'Show top menu' }).click();
   await expect(nav).toBeVisible();
 });
+
+test('Storage duplicate detection retains the Storage view and independent scan scope', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Analyze folder', exact: true }).click();
+  const nav = page.getByLabel('Storage view', { exact: true });
+  await nav.selectOption('Duplicate Files');
+  const duplicates = page.getByRole('region', { name: 'Duplicate detection' });
+  await expect(duplicates).toBeVisible();
+  await expect(duplicates.getByRole('button', { name: 'Scan folder' })).toBeEnabled();
+  await expect(page.getByLabel('Disk analysis scope')).toHaveCount(0);
+  await nav.selectOption('Large Files');
+  await expect(page.getByRole('region', { name: 'Storage files' })).toBeVisible();
+  await expect(page.getByLabel('Disk analysis scope')).toBeVisible();
+  await nav.selectOption('Review Queue');
+  await expect(page.getByRole('region', { name: 'Queued references' })).toBeVisible();
+  await expect(page.getByLabel('Disk analysis scope')).toHaveCount(0);
+  await nav.selectOption('Exclusions and Protected Files');
+  await expect(page.getByRole('textbox', { name: /Additional file/ })).toBeVisible();
+});
