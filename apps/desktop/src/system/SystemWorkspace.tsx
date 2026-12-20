@@ -14,6 +14,7 @@ import {
   emptyHostHistory,
 } from './monitor-model';
 import { HardwareCards } from './HardwareCards';
+import { ResourceDetails } from './ResourceDetails';
 
 type Inventory = Extract<SystemInventoryView, { kind: 'applications' }>['data'];
 type Size = Extract<SystemInventoryView, { kind: 'applicationSize' }>['data'];
@@ -283,6 +284,7 @@ export function SystemMonitorWorkspace() {
   const [last, setLast] = useState<Date>();
   const [error, setError] = useState('');
   const [paused, setPaused] = useState(false);
+  const [intervalMs, setIntervalMs] = useState(3000);
   const [history, setHistory] = useState(emptyHostHistory);
   const [diskHistory, setDiskHistory] = useState<DiskHistory>({ read: [], write: [] });
   const [processes, setProcesses] = useState<ProcessInventory>();
@@ -345,22 +347,24 @@ export function SystemMonitorWorkspace() {
           }
         }
       }
-      if (alive) timer = setTimeout(() => void tick(), 3000);
+      if (alive) timer = setTimeout(() => void tick(), intervalMs);
     };
     void tick();
     return () => {
       alive = false;
       clearTimeout(timer);
     };
-  }, [paused]);
+  }, [paused, intervalMs]);
 
   const cpu = numberValue(sample?.cpuPercent);
   const ram = numberValue(sample?.memoryTotal);
   const available = numberValue(sample?.memoryAvailable);
   const free = numberValue(sample?.memoryFree);
+  const active = numberValue(sample?.memoryActive);
   const memory = [
     { label: 'Available memory', value: available },
     { label: 'Active pages', value: numberValue(sample?.memoryActive) },
+    { label: 'Inactive pages', value: numberValue(sample?.memoryInactive) },
     { label: 'Wired pages', value: numberValue(sample?.memoryWired) },
     { label: 'Compressed physical pages', value: numberValue(sample?.memoryCompressed) },
     { label: 'Free pages', value: free },
@@ -394,22 +398,36 @@ export function SystemMonitorWorkspace() {
             {last && <span className="monitor-timestamp"> · {last.toLocaleTimeString()}</span>}
           </p>
         </div>
-        <Button
-          onClick={() => {
-            if (!paused) {
-              const at = Date.now();
-              setHistory((old) => appendHostSample(old, at));
-              setDiskHistory((old) => ({
-                read: appendPoint(old.read, at, null),
-                write: appendPoint(old.write, at, null),
-              }));
-            }
-            setPaused(!paused);
-          }}
-        >
-          <Icon name={paused ? 'play' : 'pause'} />
-          {paused ? 'Resume' : 'Pause'}
-        </Button>
+        <div className="monitor-sampling-controls">
+          <label>
+            Update every{' '}
+            <select
+              aria-label="Sampling interval"
+              value={intervalMs}
+              onChange={(e) => setIntervalMs(Number(e.target.value))}
+            >
+              <option value={3000}>3 sec</option>
+              <option value={5000}>5 sec</option>
+              <option value={10000}>10 sec</option>
+            </select>
+          </label>
+          <Button
+            onClick={() => {
+              if (!paused) {
+                const at = Date.now();
+                setHistory((old) => appendHostSample(old, at));
+                setDiskHistory((old) => ({
+                  read: appendPoint(old.read, at, null),
+                  write: appendPoint(old.write, at, null),
+                }));
+              }
+              setPaused(!paused);
+            }}
+          >
+            <Icon name={paused ? 'play' : 'pause'} />
+            {paused ? 'Resume' : 'Pause'}
+          </Button>
+        </div>
       </header>
       {error && (
         <p className="system-notice" role="alert">
@@ -433,6 +451,7 @@ export function SystemMonitorWorkspace() {
             series={[{ label: 'CPU', tone: 'cpu', points: history.cpu }]}
             format={percent}
             maximum={100}
+            inspect
           />
         </article>
         <article className="monitor-card" data-metric="memory">
@@ -447,21 +466,40 @@ export function SystemMonitorWorkspace() {
           <div className="monitor-caption">
             {available != null
               ? `Available · ${bytes(available)}`
-              : free != null
-                ? `Free pages · ${bytes(free)}`
-                : 'Capacity only'}
+              : active != null
+                ? `Active pages · ${bytes(active)}${free != null ? ` · Free ${bytes(free)}` : ''}`
+                : free != null
+                  ? `Free pages · ${bytes(free)}`
+                  : 'Capacity only'}
           </div>
           <TrendChart
-            label={available != null ? 'Available memory history' : 'Free memory pages history'}
+            label={
+              available != null
+                ? 'Available memory history'
+                : active != null
+                  ? 'Active memory pages history'
+                  : 'Free memory pages history'
+            }
             series={[
               {
-                label: available != null ? 'Available memory' : 'Free pages',
+                label:
+                  available != null
+                    ? 'Available memory'
+                    : active != null
+                      ? 'Active pages'
+                      : 'Free pages',
                 tone: 'memory',
-                points: available != null ? history.available : history.free,
+                points:
+                  available != null
+                    ? history.available
+                    : active != null
+                      ? history.active
+                      : history.free,
               },
             ]}
             format={bytes}
             maximum={ram ?? undefined}
+            inspect
           />
         </article>
         <article className="monitor-card" data-metric="disk">
@@ -493,6 +531,7 @@ export function SystemMonitorWorkspace() {
               { label: 'Write', tone: 'write', points: diskHistory.write },
             ]}
             format={rate}
+            inspect
           />
           <div className="monitor-caption">
             {processes?.supported
@@ -502,6 +541,7 @@ export function SystemMonitorWorkspace() {
         </article>
       </div>
       <HardwareCards sample={sample} history={history} />
+      <ResourceDetails sample={sample} history={history} />
       <div className="monitor-analysis">
         <article className="monitor-card monitor-detail" data-metric="memory">
           <div className="monitor-detail-heading">
@@ -577,8 +617,9 @@ export function SystemMonitorWorkspace() {
         )}
       </section>
       <p className="system-footnote">
-        Read-only · Last 60 samples per chart, in memory · Sampling every 3 seconds after each cycle
-        while visible. Disk rates cover observed accessible processes, not whole-drive activity.
+        Read-only · Last 60 samples per chart, in memory · Sampling every {intervalMs / 1000}{' '}
+        seconds after each cycle while visible. Disk rates cover observed accessible processes, not
+        whole-drive activity.
       </p>
     </section>
   );

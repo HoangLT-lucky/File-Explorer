@@ -1,5 +1,5 @@
 import { createElement } from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { MetricBars, TrendChart } from './charts';
 import { chartRuns } from './chart-model';
@@ -58,4 +58,31 @@ it('renders accessible summaries and unavailable bar values without converting t
     }),
   );
   expect(screen.getByText('Unavailable')).toBeVisible();
+});
+
+it('inspects the selected recorded sample including missing values', async () => {
+  render(
+    createElement(TrendChart, {
+      label: 'CPU test',
+      series: [
+        {
+          label: 'CPU',
+          tone: 'cpu',
+          points: [
+            { at: 1, value: 0 },
+            { at: 2, value: null },
+            { at: 3, value: 55 },
+          ],
+        },
+      ],
+      format: (v) => v + '%',
+      inspect: true,
+    }),
+  );
+  fireEvent.click(screen.getByText('Inspect readings'));
+  const select = await screen.findByRole('combobox', { name: 'CPU test sample time' });
+  fireEvent.change(select, { target: { value: '2' } });
+  expect(screen.getByText('Unavailable')).toBeVisible();
+  fireEvent.change(select, { target: { value: '1' } });
+  expect(screen.getAllByText('0%').some((el) => el.tagName === 'DD')).toBe(true);
 });

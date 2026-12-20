@@ -1037,3 +1037,42 @@ Photography, and verify cache and media handling without broadening permissions.
 - Final release build including GPU completed successfully (1m 37s).
   Final Windows x64 library cross-check also passed. The build is ready
   for preview installation; the running app has not been restarted.
+- Installed the signed 26.9.4 release after approval and verified the live
+  dark-mode native dashboard: CPU, physical RAM, disk process I/O, network,
+  GPU, battery (80%, plugged in), nominal thermal pressure and process
+  rankings all rendered. Multiple samples advanced the charts. No file
+  operations or additional OS permissions were performed.
+
+### 26.9.5 — Advanced resource monitor
+
+- Added real macOS per-logical-core busy percentages via Mach processor
+  snapshots; arrays capped at 256 and kernel-returned VM buffers released.
+- Shared CPU sample window now includes IOBlockStorageDriver statistics
+  for whole media only (BSD device name, separate stable registry identity
+  for driver and media). Physical device throughput is distinct from the
+  previous per-process I/O. Reset counters, changed identities and new
+  devices have unavailable rates, not invented data. Driver enumeration
+  is bounded; unsupported USB/network/virtual storage may be absent.
+- Best-effort swap usage/capacity and dispatch memory-pressure state through
+  fixed read-only Darwin sysctls; unavailable on denied or invalid results.
+  The terminal sandbox denied both on the live test machine; actual preview
+  validation pending. Pressure is not inferred from RAM occupancy.
+- RAM chart uses actual active pages on macOS (available on supported
+  Windows), with free pages separately labeled. Independent native memory
+  counters retain their non-additive warning. Advanced details are collapsed
+  by default, with CPU grid, swap/pressure, and disk selector + per-device
+  chart. Bounded chart histories track registry identity rather than disk
+  name to prevent reconnect mixing. Chart inspection selects an actual
+  timestamp and shows unavailable gaps instead of approximating.
+- Sampling interval can be changed to 3/5/10 seconds after each cycle;
+  all polling remains sequential and visibility/paused guarded. No Storage
+  changes, file operation, new privilege or data transmission.
+- 14 native inventory tests passed (including core counts and replaced disk
+  identity/counter resets). Live host sample read 10 logical cores and
+  independent counters for disk0 and disk4 in about 258 ms. 146 frontend
+  tests passed (including historical reading inspection and device selection).
+  TypeScript, Clippy, Rust formatting, dependency boundaries, generated
+  contracts, targeted ESLint and Windows x64 library cross-check passed.
+  Windows per-core, physical device I/O, swap and pressure remain unavailable.
+  Playwright Chromium/WebKit could not launch in the environment; native
+  visual verification for this newer build is pending restart approval.

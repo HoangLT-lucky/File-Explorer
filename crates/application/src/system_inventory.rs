@@ -22,12 +22,18 @@ pub struct ApplicationSize {
 pub struct ResourceSample {
     pub cpu_percent: Option<f64>,
     pub gpu_percent: Option<f64>,
+    pub core_percent: Option<Vec<Option<f64>>>,
     pub memory_total: Option<u64>,
     pub memory_available: Option<u64>,
     pub memory_active: Option<u64>,
     pub memory_wired: Option<u64>,
     pub memory_compressed: Option<u64>,
     pub memory_free: Option<u64>,
+    pub memory_inactive: Option<u64>,
+    pub swap_total: Option<u64>,
+    pub swap_used: Option<u64>,
+    pub memory_pressure: Option<MemoryPressure>,
+    pub disk_devices: Option<Vec<DiskDeviceRate>>,
     pub network_receive_bytes_per_second: Option<u64>,
     pub network_send_bytes_per_second: Option<u64>,
     pub network_interface_count: Option<u32>,
@@ -36,6 +42,19 @@ pub struct ResourceSample {
     pub battery_charging: Option<bool>,
     pub on_ac_power: Option<bool>,
     pub thermal_state: Option<ThermalState>,
+}
+#[derive(Debug)]
+pub struct DiskDeviceRate {
+    pub id: String,
+    pub name: String,
+    pub read_bytes_per_second: Option<u64>,
+    pub write_bytes_per_second: Option<u64>,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MemoryPressure {
+    Normal,
+    Warning,
+    Critical,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ThermalState {

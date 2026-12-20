@@ -42,13 +42,16 @@ export function topProcesses(
 
 type HostSample = Extract<SystemInventoryView, { kind: 'resources' }>['data'];
 export type HostHistory = Record<
-  'cpu' | 'available' | 'free' | 'receive' | 'send' | 'battery' | 'gpu',
+  'cpu' | 'available' | 'free' | 'active' | 'receive' | 'send' | 'battery' | 'gpu' | 'swap',
   ChartPoint[]
->;
+> & { devices: Record<string, { read: ChartPoint[]; write: ChartPoint[] }> };
 export const emptyHostHistory: HostHistory = {
   cpu: [],
   available: [],
   free: [],
+  active: [],
+  swap: [],
+  devices: {},
   receive: [],
   send: [],
   battery: [],
@@ -63,7 +66,27 @@ export function validBattery(sample: HostSample | undefined) {
   return sample?.batteryPresent === true && value != null && value <= 100 ? value : null;
 }
 export function appendHostSample(old: HostHistory, at: number, sample?: HostSample): HostHistory {
+  const devices: HostHistory['devices'] = Object.create(null);
+  if (sample?.diskDevices) {
+    for (const device of sample.diskDevices.slice(0, 64)) {
+      const previous = old.devices[device.id];
+      devices[device.id] = {
+        read: appendPoint(previous?.read ?? [], at, numberValue(device.readBytesPerSecond)),
+        write: appendPoint(previous?.write ?? [], at, numberValue(device.writeBytesPerSecond)),
+      };
+    }
+  } else if (!sample) {
+    for (const [id, previous] of Object.entries(old.devices)) {
+      devices[id] = {
+        read: appendPoint(previous.read, at, null),
+        write: appendPoint(previous.write, at, null),
+      };
+    }
+  }
   return {
+    devices,
+    active: appendPoint(old.active, at, numberValue(sample?.memoryActive)),
+    swap: appendPoint(old.swap, at, numberValue(sample?.swapUsed)),
     cpu: appendPoint(old.cpu, at, numberValue(sample?.cpuPercent)),
     available: appendPoint(old.available, at, numberValue(sample?.memoryAvailable)),
     free: appendPoint(old.free, at, numberValue(sample?.memoryFree)),

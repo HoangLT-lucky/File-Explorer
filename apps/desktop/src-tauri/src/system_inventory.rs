@@ -64,12 +64,36 @@ pub async fn system_inventory(
                     SystemInventoryView::Resources(Box::new(ResourceSample {
                         cpu_percent: s.cpu_percent,
                         gpu_percent: s.gpu_percent,
+                        core_percent: s.core_percent,
                         memory_total: text(s.memory_total),
                         memory_available: text(s.memory_available),
                         memory_active: text(s.memory_active),
                         memory_wired: text(s.memory_wired),
                         memory_compressed: text(s.memory_compressed),
                         memory_free: text(s.memory_free),
+                        memory_inactive: text(s.memory_inactive),
+                        swap_total: text(s.swap_total),
+                        swap_used: text(s.swap_used),
+                        memory_pressure: s.memory_pressure.map(|state| {
+                            use explorer_application::system_inventory::MemoryPressure as A;
+                            use explorer_contracts::MemoryPressure as C;
+                            match state {
+                                A::Normal => C::Normal,
+                                A::Warning => C::Warning,
+                                A::Critical => C::Critical,
+                            }
+                        }),
+                        disk_devices: s.disk_devices.map(|devices| {
+                            devices
+                                .into_iter()
+                                .map(|device| explorer_contracts::DiskDeviceRate {
+                                    id: device.id,
+                                    name: device.name,
+                                    read_bytes_per_second: text(device.read_bytes_per_second),
+                                    write_bytes_per_second: text(device.write_bytes_per_second),
+                                })
+                                .collect()
+                        }),
                         network_receive_bytes_per_second: text(s.network_receive_bytes_per_second),
                         network_send_bytes_per_second: text(s.network_send_bytes_per_second),
                         network_interface_count: s.network_interface_count,

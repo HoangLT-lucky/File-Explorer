@@ -17,6 +17,7 @@ export type SystemInventoryView =
       data: ApplicationSize;
       kind: "applicationSize";
     };
+export type MemoryPressure = "normal" | "warning" | "critical";
 export type ThermalState = "nominal" | "fair" | "serious" | "critical";
 
 export interface ApplicationInventory {
@@ -34,19 +35,31 @@ export interface ResourceSample {
   batteryCharging?: boolean | null;
   batteryPercent?: number | null;
   batteryPresent?: boolean | null;
+  corePercent?: (number | null)[] | null;
   cpuPercent?: number | null;
+  diskDevices?: DiskDeviceRate[] | null;
   gpuPercent?: number | null;
   memoryActive?: string | null;
   memoryAvailable?: string | null;
   memoryCompressed?: string | null;
   memoryFree?: string | null;
+  memoryInactive?: string | null;
+  memoryPressure?: MemoryPressure | null;
   memoryTotal?: string | null;
   memoryWired?: string | null;
   networkInterfaceCount?: number | null;
   networkReceiveBytesPerSecond?: string | null;
   networkSendBytesPerSecond?: string | null;
   onAcPower?: boolean | null;
+  swapTotal?: string | null;
+  swapUsed?: string | null;
   thermalState?: ThermalState | null;
+}
+export interface DiskDeviceRate {
+  id: string;
+  name: string;
+  readBytesPerSecond?: string | null;
+  writeBytesPerSecond?: string | null;
 }
 export interface ProcessInventory {
   complete: boolean;

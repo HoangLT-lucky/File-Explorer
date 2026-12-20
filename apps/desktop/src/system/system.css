@@ -500,3 +500,99 @@
 .monitor-card[data-metric='gpu'] {
   --metric-color: var(--chart-gpu);
 }
+
+.monitor-advanced {
+  margin-top: 12px;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-lg);
+  background: var(--elevated-bg);
+}
+.monitor-advanced > summary {
+  cursor: pointer;
+  padding: 12px 14px;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.monitor-advanced > summary > .ui-icon {
+  vertical-align: middle;
+  margin: 0 6px;
+  color: var(--accent);
+}
+.monitor-advanced > summary > span {
+  margin-left: 10px;
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.monitor-advanced-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 0 12px 12px;
+}
+.monitor-core-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 8px;
+  max-height: 260px;
+  overflow: auto;
+}
+.monitor-core {
+  min-width: 0;
+  padding: 6px;
+  display: grid;
+  gap: 3px;
+  background: var(--state-hover);
+  border-radius: var(--radius-sm);
+}
+.monitor-core span {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.monitor-core strong {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.monitor-core progress {
+  width: 100%;
+  height: 5px;
+  accent-color: var(--chart-cpu);
+}
+.monitor-rate-pair [data-pressure='normal'] {
+  color: var(--success);
+}
+.monitor-rate-pair [data-pressure='warning'] {
+  color: var(--warning);
+}
+.monitor-rate-pair [data-pressure='critical'] {
+  color: var(--danger);
+}
+@container (max-width:850px) {
+  .monitor-advanced-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .monitor-device-detail {
+    grid-column: 1 / -1;
+  }
+}
+@container (max-width:540px) {
+  .monitor-advanced-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .monitor-advanced > summary > span {
+    display: none;
+  }
+}
+.monitor-sampling-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.monitor-sampling-controls label {
+  color: var(--text-secondary);
+  font-size: 12px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}

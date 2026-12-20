@@ -1,5 +1,5 @@
 //! Read-only macOS interface counters and public power/thermal APIs.
-use explorer_application::system_inventory::{ResourceSample, ThermalState};
+use explorer_application::system_inventory::{DiskDeviceRate, ResourceSample, ThermalState};
 use std::{
     collections::BTreeMap,
     ffi::{CStr, c_void},
@@ -111,6 +111,13 @@ unsafe extern "C" {
     fn IOServiceGetMatchingServices(port: u32, matching: Cf, iterator: *mut u32) -> i32;
     fn IOIteratorNext(iterator: u32) -> u32;
     fn IOObjectRelease(object: u32) -> i32;
+    fn IORegistryEntryGetRegistryEntryID(entry: u32, id: *mut u64) -> i32;
+    fn IORegistryEntryGetChildIterator(
+        entry: u32,
+        plane: *const libc::c_char,
+        iterator: *mut u32,
+    ) -> i32;
+    fn IOObjectConformsTo(object: u32, class: *const libc::c_char) -> libc::boolean_t;
     fn IORegistryEntryCreateCFProperty(entry: u32, key: Cf, allocator: Cf, options: u32) -> Cf;
     fn IOPSCopyPowerSourcesInfo() -> Cf;
     fn IOPSCopyPowerSourcesList(info: Cf) -> Cf;
@@ -126,6 +133,8 @@ unsafe extern "C" {
     fn CFDictionaryGetValue(dictionary: Cf, key: Cf) -> Cf;
     fn CFGetTypeID(value: Cf) -> usize;
     fn CFStringGetTypeID() -> usize;
+    fn CFStringGetCString(value: Cf, buffer: *mut libc::c_char, length: isize, encoding: u32)
+    -> u8;
     fn CFBooleanGetTypeID() -> usize;
     fn CFNumberGetTypeID() -> usize;
     fn CFDictionaryGetTypeID() -> usize;
@@ -253,6 +262,145 @@ impl Drop for IoObject {
         unsafe { IOObjectRelease(self.0) };
     }
 }
+type DiskCounters = BTreeMap<(u64, u64, String), (u64, u64)>;
+pub(super) struct DiskSnapshot {
+    at: Instant,
+    counters: DiskCounters,
+}
+fn property(entry: &IoObject, name: &CStr) -> Option<OwnedCf> {
+    let key = OwnedCf::string(name)?;
+    // SAFETY: live service and key; default allocator and zero options.
+    OwnedCf::new(unsafe { IORegistryEntryCreateCFProperty(entry.0, key.0, std::ptr::null(), 0) })
+}
+fn entry_id(entry: &IoObject) -> Option<u64> {
+    let mut id = 0;
+    // SAFETY: live object, initialized 64-bit output.
+    (unsafe { IORegistryEntryGetRegistryEntryID(entry.0, &mut id) } == 0 && id != 0).then_some(id)
+}
+fn whole_media(entry: &IoObject) -> Option<(u64, String)> {
+    let mut iter = 0;
+    // SAFETY: live registry entry, static service plane, writable iterator output.
+    if unsafe { IORegistryEntryGetChildIterator(entry.0, c"IOService".as_ptr(), &mut iter) } != 0 {
+        return None;
+    }
+    let iter = IoObject::new(iter)?;
+    let mut media = None;
+    for _ in 0..64 {
+        // SAFETY: iterator is live; each returned handle is owned.
+        let Some(child) = IoObject::new(unsafe { IOIteratorNext(iter.0) }) else {
+            return media;
+        };
+        // SAFETY: live child, static terminated class name.
+        if unsafe { IOObjectConformsTo(child.0, c"IOMedia".as_ptr()) } == 0 {
+            continue;
+        }
+        let whole = property(&child, c"Whole")?;
+        // SAFETY: live property, confirm boolean type before reading.
+        if unsafe {
+            CFGetTypeID(whole.0) != CFBooleanGetTypeID() || CFBooleanGetValue(whole.0) == 0
+        } {
+            continue;
+        }
+        let name = property(&child, c"BSD Name")?;
+        let mut buffer = [0i8; 32];
+        // SAFETY: live property; check string type then write to bounded initialized buffer.
+        if unsafe {
+            CFGetTypeID(name.0) != CFStringGetTypeID()
+                || CFStringGetCString(
+                    name.0,
+                    buffer.as_mut_ptr(),
+                    buffer.len() as isize,
+                    0x08000100,
+                ) == 0
+        } {
+            continue;
+        }
+        // SAFETY: successful CFStringGetCString returns terminated string in buffer.
+        let text = unsafe { CStr::from_ptr(buffer.as_ptr()) }.to_str().ok()?;
+        if !text
+            .strip_prefix("disk")
+            .is_some_and(|suffix| !suffix.is_empty() && suffix.bytes().all(|b| b.is_ascii_digit()))
+        {
+            continue;
+        }
+        if media.is_some() {
+            return None;
+        }
+        media = Some((entry_id(&child)?, text.to_owned()));
+    }
+    None
+}
+pub(super) fn disk_snapshot() -> Option<DiskSnapshot> {
+    // SAFETY: terminated fixed class name, owned matching dictionary.
+    let matching = unsafe { IOServiceMatching(c"IOBlockStorageDriver".as_ptr()) };
+    if matching.is_null() {
+        return None;
+    }
+    let mut iter = 0;
+    // SAFETY: matching dictionary consumed, default port, initialized iterator output.
+    if unsafe { IOServiceGetMatchingServices(0, matching, &mut iter) } != 0 {
+        return None;
+    }
+    let iter = IoObject::new(iter)?;
+    let mut counters = BTreeMap::new();
+    for _ in 0..64 {
+        // SAFETY: live iterator, returned service owned.
+        let Some(driver) = IoObject::new(unsafe { IOIteratorNext(iter.0) }) else {
+            return Some(DiskSnapshot {
+                at: Instant::now(),
+                counters,
+            });
+        };
+        let Some((media_id, name)) = whole_media(&driver) else {
+            continue;
+        };
+        let Some(id) = entry_id(&driver) else {
+            continue;
+        };
+        let Some(stats) = property(&driver, c"Statistics") else {
+            continue;
+        };
+        // SAFETY: live property; validate dictionary type before lookup.
+        if unsafe { CFGetTypeID(stats.0) != CFDictionaryGetTypeID() } {
+            continue;
+        }
+        let Some(read) = integer(stats.0, c"Bytes (Read)").and_then(|v| u64::try_from(v).ok())
+        else {
+            continue;
+        };
+        let Some(write) = integer(stats.0, c"Bytes (Write)").and_then(|v| u64::try_from(v).ok())
+        else {
+            continue;
+        };
+        counters.insert((id, media_id, name), (read, write));
+    }
+    None
+}
+pub(super) fn disk_rates(a: DiskSnapshot, b: DiskSnapshot) -> Option<Vec<DiskDeviceRate>> {
+    let elapsed = b.at.checked_duration_since(a.at)?.as_secs_f64();
+    if !(0.05..=5.0).contains(&elapsed) {
+        return None;
+    }
+    let rate = |old: u64, new: u64| {
+        new.checked_sub(old)
+            .map(|v| (v as f64 / elapsed).round() as u64)
+    };
+    let mut output: Vec<_> = b
+        .counters
+        .iter()
+        .map(|(key, (r, w))| {
+            let old = a.counters.get(key);
+            DiskDeviceRate {
+                id: format!("{}-{}", key.0, key.1),
+                name: key.2.clone(),
+                read_bytes_per_second: old.and_then(|(old, _)| rate(*old, *r)),
+                write_bytes_per_second: old.and_then(|(_, old)| rate(*old, *w)),
+            }
+        })
+        .collect();
+    output.sort_by(|a, b| a.name.cmp(&b.name));
+    Some(output)
+}
 fn gpu_percent_value(value: i64) -> Option<f64> {
     (0..=100).contains(&value).then_some(value as f64)
 }
@@ -333,6 +481,19 @@ mod tests {
         );
         assert!(network_rate(snapshot(0, 1, 10, 10), snapshot(250, 1, 9, 10)).is_none());
         assert!(network_rate(snapshot(0, 1, 10, 10), snapshot(250, 2, 11, 11)).is_none());
+    }
+    #[test]
+    fn disk_rates_require_matching_media_identity_and_valid_counters() {
+        let at = Instant::now();
+        let snapshot = |dt, id, r, w| DiskSnapshot {
+            at: at + Duration::from_millis(dt),
+            counters: [((1, id, "disk0".to_owned()), (r, w))].into(),
+        };
+        let values = disk_rates(snapshot(0, 1, 100, 20), snapshot(250, 1, 200, 19)).unwrap();
+        assert_eq!(values[0].read_bytes_per_second, Some(400));
+        assert_eq!(values[0].write_bytes_per_second, None);
+        let values = disk_rates(snapshot(0, 1, 100, 20), snapshot(250, 2, 200, 30)).unwrap();
+        assert_eq!(values[0].read_bytes_per_second, None);
     }
     #[test]
     fn power_values_are_bounded() {

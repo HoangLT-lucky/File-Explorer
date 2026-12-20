@@ -59,6 +59,17 @@
       "additionalProperties": false,
       "required": ["logicalBytes", "files", "complete"]
     },
+    "DiskDeviceRate": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "readBytesPerSecond": { "type": ["string", "null"] },
+        "writeBytesPerSecond": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false,
+      "required": ["id", "name"]
+    },
     "InstalledApplication": {
       "type": "object",
       "properties": {
@@ -69,6 +80,10 @@
       },
       "additionalProperties": false,
       "required": ["key", "name", "location", "scope"]
+    },
+    "MemoryPressure": {
+      "type": "string",
+      "enum": ["normal", "warning", "critical"]
     },
     "ProcessInventory": {
       "type": "object",
@@ -105,12 +120,27 @@
         "batteryCharging": { "type": ["boolean", "null"] },
         "batteryPercent": { "type": ["number", "null"], "format": "double" },
         "batteryPresent": { "type": ["boolean", "null"] },
+        "corePercent": {
+          "type": ["array", "null"],
+          "items": { "type": ["number", "null"], "format": "double" }
+        },
         "cpuPercent": { "type": ["number", "null"], "format": "double" },
+        "diskDevices": {
+          "type": ["array", "null"],
+          "items": { "$ref": "#/definitions/DiskDeviceRate" }
+        },
         "gpuPercent": { "type": ["number", "null"], "format": "double" },
         "memoryActive": { "type": ["string", "null"] },
         "memoryAvailable": { "type": ["string", "null"] },
         "memoryCompressed": { "type": ["string", "null"] },
         "memoryFree": { "type": ["string", "null"] },
+        "memoryInactive": { "type": ["string", "null"] },
+        "memoryPressure": {
+          "anyOf": [
+            { "$ref": "#/definitions/MemoryPressure" },
+            { "type": "null" }
+          ]
+        },
         "memoryTotal": { "type": ["string", "null"] },
         "memoryWired": { "type": ["string", "null"] },
         "networkInterfaceCount": {
@@ -121,6 +151,8 @@
         "networkReceiveBytesPerSecond": { "type": ["string", "null"] },
         "networkSendBytesPerSecond": { "type": ["string", "null"] },
         "onAcPower": { "type": ["boolean", "null"] },
+        "swapTotal": { "type": ["string", "null"] },
+        "swapUsed": { "type": ["string", "null"] },
         "thermalState": {
           "anyOf": [
             { "$ref": "#/definitions/ThermalState" },

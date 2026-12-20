@@ -1,5 +1,12 @@
 import { expect, it } from 'vitest';
-import { appendPoint, numberValue, observedRate, topProcesses } from './monitor-model';
+import {
+  appendPoint,
+  numberValue,
+  observedRate,
+  topProcesses,
+  appendHostSample,
+  emptyHostHistory,
+} from './monitor-model';
 
 const inventory = {
   supported: true,
@@ -32,4 +39,17 @@ it('distinguishes partial rates and unavailable rates; preserves multi-core CPU'
   expect(observedRate(undefined, 'readBytesPerSecond').value).toBeNull();
   expect(topProcesses(inventory, 'cpuPercent').map((row) => row.value)).toEqual([150, 0]);
   expect(topProcesses(inventory, 'residentBytes').map((row) => row.value)).toEqual([100]);
+});
+
+it('keeps bounded device-specific history and prevents reconnect identity mixups', () => {
+  let history = appendHostSample(emptyHostHistory, 1, {
+    diskDevices: [{ id: 'one', name: 'disk0', readBytesPerSecond: '100' }],
+  });
+  history = appendHostSample(history, 2);
+  expect(history.devices.one?.read.at(-1)?.value).toBeNull();
+  history = appendHostSample(history, 3, {
+    diskDevices: [{ id: 'two', name: 'disk0', readBytesPerSecond: '0' }],
+  });
+  expect(history.devices.one).toBeUndefined();
+  expect(history.devices.two?.read).toEqual([{ at: 3, value: 0 }]);
 });

@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import './charts.css';
 
 import { chartRuns, seriesPoints, valid, type ChartTone, type ChartSeries } from './chart-model';
@@ -14,18 +14,24 @@ export function TrendChart({
   format,
   maximum,
   gapMs = 15000,
+  inspect = false,
 }: {
   label: string;
   series: readonly ChartSeries[];
   format: (value: number) => string;
   maximum?: number | undefined;
   gapMs?: number;
+  inspect?: boolean;
 }) {
+  const [inspectOpen, setInspectOpen] = useState(false);
+  const [selectedAt, setSelectedAt] = useState<number | null>(null);
   const points = series.flatMap(seriesPoints);
   const observed = points.filter((point) => valid(point.value));
   if (!observed.length) return <div className="ui-chart-empty">No observations yet</div>;
   const end = Math.max(...points.map((p) => p.at));
   const start = Math.min(...points.map((p) => p.at));
+  const timestamps = [...new Set(points.map((p) => p.at))].sort((a, b) => a - b);
+  const chosen = selectedAt != null && timestamps.includes(selectedAt) ? selectedAt : end;
   const duration = Math.max(1, end - start);
   const peak = Math.max(0, ...observed.map((p) => p.value!));
   const max =
@@ -96,6 +102,50 @@ export function TrendChart({
         <span>{clock(start)}</span>
         {start !== end && <span>{clock(end)}</span>}
       </div>
+      {inspect && (
+        <details
+          className="ui-chart-inspect"
+          onToggle={(e) => setInspectOpen(e.currentTarget.open)}
+        >
+          <summary>Inspect readings</summary>
+          {inspectOpen && (
+            <>
+              <label>
+                Sample time
+                <select
+                  aria-label={`${label} sample time`}
+                  value={
+                    selectedAt != null && timestamps.includes(selectedAt)
+                      ? String(chosen)
+                      : 'latest'
+                  }
+                  onChange={(e) =>
+                    setSelectedAt(e.target.value === 'latest' ? null : Number(e.target.value))
+                  }
+                >
+                  <option value="latest">Latest · {clock(end)}</option>
+                  {timestamps.map((at) => (
+                    <option key={at} value={at}>
+                      {clock(at)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <dl>
+                {series.map((item) => {
+                  const value = seriesPoints(item).find((p) => p.at === chosen)?.value ?? null;
+                  return (
+                    <div key={item.label}>
+                      <dt>{item.label}</dt>
+                      <dd>{valid(value) ? format(value) : 'Unavailable'}</dd>
+                    </div>
+                  );
+                })}
+              </dl>
+            </>
+          )}
+        </details>
+      )}
       {series.length > 1 && (
         <div className="ui-chart-legend">
           {series.map((item) => (

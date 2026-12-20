@@ -61,6 +61,17 @@ const schema11 = {
       additionalProperties: false,
       required: ['logicalBytes', 'files', 'complete'],
     },
+    DiskDeviceRate: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        name: { type: 'string' },
+        readBytesPerSecond: { type: ['string', 'null'] },
+        writeBytesPerSecond: { type: ['string', 'null'] },
+      },
+      additionalProperties: false,
+      required: ['id', 'name'],
+    },
     InstalledApplication: {
       type: 'object',
       properties: {
@@ -72,6 +83,7 @@ const schema11 = {
       additionalProperties: false,
       required: ['key', 'name', 'location', 'scope'],
     },
+    MemoryPressure: { type: 'string', enum: ['normal', 'warning', 'critical'] },
     ProcessInventory: {
       type: 'object',
       properties: {
@@ -107,12 +119,24 @@ const schema11 = {
         batteryCharging: { type: ['boolean', 'null'] },
         batteryPercent: { type: ['number', 'null'], format: 'double' },
         batteryPresent: { type: ['boolean', 'null'] },
+        corePercent: {
+          type: ['array', 'null'],
+          items: { type: ['number', 'null'], format: 'double' },
+        },
         cpuPercent: { type: ['number', 'null'], format: 'double' },
+        diskDevices: {
+          type: ['array', 'null'],
+          items: { $ref: '#/definitions/DiskDeviceRate' },
+        },
         gpuPercent: { type: ['number', 'null'], format: 'double' },
         memoryActive: { type: ['string', 'null'] },
         memoryAvailable: { type: ['string', 'null'] },
         memoryCompressed: { type: ['string', 'null'] },
         memoryFree: { type: ['string', 'null'] },
+        memoryInactive: { type: ['string', 'null'] },
+        memoryPressure: {
+          anyOf: [{ $ref: '#/definitions/MemoryPressure' }, { type: 'null' }],
+        },
         memoryTotal: { type: ['string', 'null'] },
         memoryWired: { type: ['string', 'null'] },
         networkInterfaceCount: {
@@ -123,6 +147,8 @@ const schema11 = {
         networkReceiveBytesPerSecond: { type: ['string', 'null'] },
         networkSendBytesPerSecond: { type: ['string', 'null'] },
         onAcPower: { type: ['boolean', 'null'] },
+        swapTotal: { type: ['string', 'null'] },
+        swapUsed: { type: ['string', 'null'] },
         thermalState: {
           anyOf: [{ $ref: '#/definitions/ThermalState' }, { type: 'null' }],
         },
@@ -135,7 +161,7 @@ const schema11 = {
     },
   },
 };
-const schema18 = {
+const schema20 = {
   type: 'object',
   properties: {
     complete: { type: 'boolean' },
@@ -476,12 +502,24 @@ const schema14 = {
     batteryCharging: { type: ['boolean', 'null'] },
     batteryPercent: { type: ['number', 'null'], format: 'double' },
     batteryPresent: { type: ['boolean', 'null'] },
+    corePercent: {
+      type: ['array', 'null'],
+      items: { type: ['number', 'null'], format: 'double' },
+    },
     cpuPercent: { type: ['number', 'null'], format: 'double' },
+    diskDevices: {
+      type: ['array', 'null'],
+      items: { $ref: '#/definitions/DiskDeviceRate' },
+    },
     gpuPercent: { type: ['number', 'null'], format: 'double' },
     memoryActive: { type: ['string', 'null'] },
     memoryAvailable: { type: ['string', 'null'] },
     memoryCompressed: { type: ['string', 'null'] },
     memoryFree: { type: ['string', 'null'] },
+    memoryInactive: { type: ['string', 'null'] },
+    memoryPressure: {
+      anyOf: [{ $ref: '#/definitions/MemoryPressure' }, { type: 'null' }],
+    },
     memoryTotal: { type: ['string', 'null'] },
     memoryWired: { type: ['string', 'null'] },
     networkInterfaceCount: {
@@ -492,6 +530,8 @@ const schema14 = {
     networkReceiveBytesPerSecond: { type: ['string', 'null'] },
     networkSendBytesPerSecond: { type: ['string', 'null'] },
     onAcPower: { type: ['boolean', 'null'] },
+    swapTotal: { type: ['string', 'null'] },
+    swapUsed: { type: ['string', 'null'] },
     thermalState: {
       anyOf: [{ $ref: '#/definitions/ThermalState' }, { type: 'null' }],
     },
@@ -499,6 +539,18 @@ const schema14 = {
   additionalProperties: false,
 };
 const schema15 = {
+  type: 'object',
+  properties: {
+    id: { type: 'string' },
+    name: { type: 'string' },
+    readBytesPerSecond: { type: ['string', 'null'] },
+    writeBytesPerSecond: { type: ['string', 'null'] },
+  },
+  additionalProperties: false,
+  required: ['id', 'name'],
+};
+const schema16 = { type: 'string', enum: ['normal', 'warning', 'critical'] };
+const schema17 = {
   type: 'string',
   enum: ['nominal', 'fair', 'serious', 'critical'],
 };
@@ -588,432 +640,959 @@ function validate13(
               var valid0 = true;
             }
             if (valid0) {
-              if (data.cpuPercent !== undefined) {
-                let data3 = data.cpuPercent;
+              if (data.corePercent !== undefined) {
+                let data3 = data.corePercent;
                 const _errs8 = errors;
-                if (!(typeof data3 == 'number') && data3 !== null) {
+                if (!Array.isArray(data3) && data3 !== null) {
                   validate13.errors = [
                     {
-                      instancePath: instancePath + '/cpuPercent',
-                      schemaPath: '#/properties/cpuPercent/type',
+                      instancePath: instancePath + '/corePercent',
+                      schemaPath: '#/properties/corePercent/type',
                       keyword: 'type',
-                      params: { type: schema14.properties.cpuPercent.type },
-                      message: 'must be number,null',
+                      params: { type: schema14.properties.corePercent.type },
+                      message: 'must be array,null',
                     },
                   ];
                   return false;
+                }
+                if (errors === _errs8) {
+                  if (Array.isArray(data3)) {
+                    var valid1 = true;
+                    const len0 = data3.length;
+                    for (let i0 = 0; i0 < len0; i0++) {
+                      let data4 = data3[i0];
+                      const _errs10 = errors;
+                      if (!(typeof data4 == 'number') && data4 !== null) {
+                        validate13.errors = [
+                          {
+                            instancePath: instancePath + '/corePercent/' + i0,
+                            schemaPath: '#/properties/corePercent/items/type',
+                            keyword: 'type',
+                            params: {
+                              type: schema14.properties.corePercent.items.type,
+                            },
+                            message: 'must be number,null',
+                          },
+                        ];
+                        return false;
+                      }
+                      var valid1 = _errs10 === errors;
+                      if (!valid1) {
+                        break;
+                      }
+                    }
+                  }
                 }
                 var valid0 = _errs8 === errors;
               } else {
                 var valid0 = true;
               }
               if (valid0) {
-                if (data.gpuPercent !== undefined) {
-                  let data4 = data.gpuPercent;
-                  const _errs10 = errors;
-                  if (!(typeof data4 == 'number') && data4 !== null) {
+                if (data.cpuPercent !== undefined) {
+                  let data5 = data.cpuPercent;
+                  const _errs12 = errors;
+                  if (!(typeof data5 == 'number') && data5 !== null) {
                     validate13.errors = [
                       {
-                        instancePath: instancePath + '/gpuPercent',
-                        schemaPath: '#/properties/gpuPercent/type',
+                        instancePath: instancePath + '/cpuPercent',
+                        schemaPath: '#/properties/cpuPercent/type',
                         keyword: 'type',
-                        params: { type: schema14.properties.gpuPercent.type },
+                        params: { type: schema14.properties.cpuPercent.type },
                         message: 'must be number,null',
                       },
                     ];
                     return false;
                   }
-                  var valid0 = _errs10 === errors;
+                  var valid0 = _errs12 === errors;
                 } else {
                   var valid0 = true;
                 }
                 if (valid0) {
-                  if (data.memoryActive !== undefined) {
-                    let data5 = data.memoryActive;
-                    const _errs12 = errors;
-                    if (typeof data5 !== 'string' && data5 !== null) {
+                  if (data.diskDevices !== undefined) {
+                    let data6 = data.diskDevices;
+                    const _errs14 = errors;
+                    if (!Array.isArray(data6) && data6 !== null) {
                       validate13.errors = [
                         {
-                          instancePath: instancePath + '/memoryActive',
-                          schemaPath: '#/properties/memoryActive/type',
+                          instancePath: instancePath + '/diskDevices',
+                          schemaPath: '#/properties/diskDevices/type',
                           keyword: 'type',
                           params: {
-                            type: schema14.properties.memoryActive.type,
+                            type: schema14.properties.diskDevices.type,
                           },
-                          message: 'must be string,null',
+                          message: 'must be array,null',
                         },
                       ];
                       return false;
                     }
-                    var valid0 = _errs12 === errors;
+                    if (errors === _errs14) {
+                      if (Array.isArray(data6)) {
+                        var valid2 = true;
+                        const len1 = data6.length;
+                        for (let i1 = 0; i1 < len1; i1++) {
+                          let data7 = data6[i1];
+                          const _errs16 = errors;
+                          const _errs17 = errors;
+                          if (errors === _errs17) {
+                            if (
+                              data7 &&
+                              typeof data7 == 'object' &&
+                              !Array.isArray(data7)
+                            ) {
+                              let missing0;
+                              if (
+                                (data7.id === undefined && (missing0 = 'id')) ||
+                                (data7.name === undefined &&
+                                  (missing0 = 'name'))
+                              ) {
+                                validate13.errors = [
+                                  {
+                                    instancePath:
+                                      instancePath + '/diskDevices/' + i1,
+                                    schemaPath:
+                                      '#/definitions/DiskDeviceRate/required',
+                                    keyword: 'required',
+                                    params: { missingProperty: missing0 },
+                                    message:
+                                      "must have required property '" +
+                                      missing0 +
+                                      "'",
+                                  },
+                                ];
+                                return false;
+                              } else {
+                                const _errs19 = errors;
+                                for (const key1 in data7) {
+                                  if (!(
+                                    key1 === 'id' ||
+                                    key1 === 'name' ||
+                                    key1 === 'readBytesPerSecond' ||
+                                    key1 === 'writeBytesPerSecond'
+                                  )) {
+                                    validate13.errors = [
+                                      {
+                                        instancePath:
+                                          instancePath + '/diskDevices/' + i1,
+                                        schemaPath:
+                                          '#/definitions/DiskDeviceRate/additionalProperties',
+                                        keyword: 'additionalProperties',
+                                        params: { additionalProperty: key1 },
+                                        message:
+                                          'must NOT have additional properties',
+                                      },
+                                    ];
+                                    return false;
+                                    break;
+                                  }
+                                }
+                                if (_errs19 === errors) {
+                                  if (data7.id !== undefined) {
+                                    const _errs20 = errors;
+                                    if (typeof data7.id !== 'string') {
+                                      validate13.errors = [
+                                        {
+                                          instancePath:
+                                            instancePath +
+                                            '/diskDevices/' +
+                                            i1 +
+                                            '/id',
+                                          schemaPath:
+                                            '#/definitions/DiskDeviceRate/properties/id/type',
+                                          keyword: 'type',
+                                          params: { type: 'string' },
+                                          message: 'must be string',
+                                        },
+                                      ];
+                                      return false;
+                                    }
+                                    var valid4 = _errs20 === errors;
+                                  } else {
+                                    var valid4 = true;
+                                  }
+                                  if (valid4) {
+                                    if (data7.name !== undefined) {
+                                      const _errs22 = errors;
+                                      if (typeof data7.name !== 'string') {
+                                        validate13.errors = [
+                                          {
+                                            instancePath:
+                                              instancePath +
+                                              '/diskDevices/' +
+                                              i1 +
+                                              '/name',
+                                            schemaPath:
+                                              '#/definitions/DiskDeviceRate/properties/name/type',
+                                            keyword: 'type',
+                                            params: { type: 'string' },
+                                            message: 'must be string',
+                                          },
+                                        ];
+                                        return false;
+                                      }
+                                      var valid4 = _errs22 === errors;
+                                    } else {
+                                      var valid4 = true;
+                                    }
+                                    if (valid4) {
+                                      if (
+                                        data7.readBytesPerSecond !== undefined
+                                      ) {
+                                        let data10 = data7.readBytesPerSecond;
+                                        const _errs24 = errors;
+                                        if (
+                                          typeof data10 !== 'string' &&
+                                          data10 !== null
+                                        ) {
+                                          validate13.errors = [
+                                            {
+                                              instancePath:
+                                                instancePath +
+                                                '/diskDevices/' +
+                                                i1 +
+                                                '/readBytesPerSecond',
+                                              schemaPath:
+                                                '#/definitions/DiskDeviceRate/properties/readBytesPerSecond/type',
+                                              keyword: 'type',
+                                              params: {
+                                                type: schema15.properties
+                                                  .readBytesPerSecond.type,
+                                              },
+                                              message: 'must be string,null',
+                                            },
+                                          ];
+                                          return false;
+                                        }
+                                        var valid4 = _errs24 === errors;
+                                      } else {
+                                        var valid4 = true;
+                                      }
+                                      if (valid4) {
+                                        if (
+                                          data7.writeBytesPerSecond !==
+                                          undefined
+                                        ) {
+                                          let data11 =
+                                            data7.writeBytesPerSecond;
+                                          const _errs26 = errors;
+                                          if (
+                                            typeof data11 !== 'string' &&
+                                            data11 !== null
+                                          ) {
+                                            validate13.errors = [
+                                              {
+                                                instancePath:
+                                                  instancePath +
+                                                  '/diskDevices/' +
+                                                  i1 +
+                                                  '/writeBytesPerSecond',
+                                                schemaPath:
+                                                  '#/definitions/DiskDeviceRate/properties/writeBytesPerSecond/type',
+                                                keyword: 'type',
+                                                params: {
+                                                  type: schema15.properties
+                                                    .writeBytesPerSecond.type,
+                                                },
+                                                message: 'must be string,null',
+                                              },
+                                            ];
+                                            return false;
+                                          }
+                                          var valid4 = _errs26 === errors;
+                                        } else {
+                                          var valid4 = true;
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            } else {
+                              validate13.errors = [
+                                {
+                                  instancePath:
+                                    instancePath + '/diskDevices/' + i1,
+                                  schemaPath:
+                                    '#/definitions/DiskDeviceRate/type',
+                                  keyword: 'type',
+                                  params: { type: 'object' },
+                                  message: 'must be object',
+                                },
+                              ];
+                              return false;
+                            }
+                          }
+                          var valid2 = _errs16 === errors;
+                          if (!valid2) {
+                            break;
+                          }
+                        }
+                      }
+                    }
+                    var valid0 = _errs14 === errors;
                   } else {
                     var valid0 = true;
                   }
                   if (valid0) {
-                    if (data.memoryAvailable !== undefined) {
-                      let data6 = data.memoryAvailable;
-                      const _errs14 = errors;
-                      if (typeof data6 !== 'string' && data6 !== null) {
+                    if (data.gpuPercent !== undefined) {
+                      let data12 = data.gpuPercent;
+                      const _errs28 = errors;
+                      if (!(typeof data12 == 'number') && data12 !== null) {
                         validate13.errors = [
                           {
-                            instancePath: instancePath + '/memoryAvailable',
-                            schemaPath: '#/properties/memoryAvailable/type',
+                            instancePath: instancePath + '/gpuPercent',
+                            schemaPath: '#/properties/gpuPercent/type',
                             keyword: 'type',
                             params: {
-                              type: schema14.properties.memoryAvailable.type,
+                              type: schema14.properties.gpuPercent.type,
                             },
-                            message: 'must be string,null',
+                            message: 'must be number,null',
                           },
                         ];
                         return false;
                       }
-                      var valid0 = _errs14 === errors;
+                      var valid0 = _errs28 === errors;
                     } else {
                       var valid0 = true;
                     }
                     if (valid0) {
-                      if (data.memoryCompressed !== undefined) {
-                        let data7 = data.memoryCompressed;
-                        const _errs16 = errors;
-                        if (typeof data7 !== 'string' && data7 !== null) {
+                      if (data.memoryActive !== undefined) {
+                        let data13 = data.memoryActive;
+                        const _errs30 = errors;
+                        if (typeof data13 !== 'string' && data13 !== null) {
                           validate13.errors = [
                             {
-                              instancePath: instancePath + '/memoryCompressed',
-                              schemaPath: '#/properties/memoryCompressed/type',
+                              instancePath: instancePath + '/memoryActive',
+                              schemaPath: '#/properties/memoryActive/type',
                               keyword: 'type',
                               params: {
-                                type: schema14.properties.memoryCompressed.type,
+                                type: schema14.properties.memoryActive.type,
                               },
                               message: 'must be string,null',
                             },
                           ];
                           return false;
                         }
-                        var valid0 = _errs16 === errors;
+                        var valid0 = _errs30 === errors;
                       } else {
                         var valid0 = true;
                       }
                       if (valid0) {
-                        if (data.memoryFree !== undefined) {
-                          let data8 = data.memoryFree;
-                          const _errs18 = errors;
-                          if (typeof data8 !== 'string' && data8 !== null) {
+                        if (data.memoryAvailable !== undefined) {
+                          let data14 = data.memoryAvailable;
+                          const _errs32 = errors;
+                          if (typeof data14 !== 'string' && data14 !== null) {
                             validate13.errors = [
                               {
-                                instancePath: instancePath + '/memoryFree',
-                                schemaPath: '#/properties/memoryFree/type',
+                                instancePath: instancePath + '/memoryAvailable',
+                                schemaPath: '#/properties/memoryAvailable/type',
                                 keyword: 'type',
                                 params: {
-                                  type: schema14.properties.memoryFree.type,
+                                  type: schema14.properties.memoryAvailable
+                                    .type,
                                 },
                                 message: 'must be string,null',
                               },
                             ];
                             return false;
                           }
-                          var valid0 = _errs18 === errors;
+                          var valid0 = _errs32 === errors;
                         } else {
                           var valid0 = true;
                         }
                         if (valid0) {
-                          if (data.memoryTotal !== undefined) {
-                            let data9 = data.memoryTotal;
-                            const _errs20 = errors;
-                            if (typeof data9 !== 'string' && data9 !== null) {
+                          if (data.memoryCompressed !== undefined) {
+                            let data15 = data.memoryCompressed;
+                            const _errs34 = errors;
+                            if (typeof data15 !== 'string' && data15 !== null) {
                               validate13.errors = [
                                 {
-                                  instancePath: instancePath + '/memoryTotal',
-                                  schemaPath: '#/properties/memoryTotal/type',
+                                  instancePath:
+                                    instancePath + '/memoryCompressed',
+                                  schemaPath:
+                                    '#/properties/memoryCompressed/type',
                                   keyword: 'type',
                                   params: {
-                                    type: schema14.properties.memoryTotal.type,
+                                    type: schema14.properties.memoryCompressed
+                                      .type,
                                   },
                                   message: 'must be string,null',
                                 },
                               ];
                               return false;
                             }
-                            var valid0 = _errs20 === errors;
+                            var valid0 = _errs34 === errors;
                           } else {
                             var valid0 = true;
                           }
                           if (valid0) {
-                            if (data.memoryWired !== undefined) {
-                              let data10 = data.memoryWired;
-                              const _errs22 = errors;
+                            if (data.memoryFree !== undefined) {
+                              let data16 = data.memoryFree;
+                              const _errs36 = errors;
                               if (
-                                typeof data10 !== 'string' &&
-                                data10 !== null
+                                typeof data16 !== 'string' &&
+                                data16 !== null
                               ) {
                                 validate13.errors = [
                                   {
-                                    instancePath: instancePath + '/memoryWired',
-                                    schemaPath: '#/properties/memoryWired/type',
+                                    instancePath: instancePath + '/memoryFree',
+                                    schemaPath: '#/properties/memoryFree/type',
                                     keyword: 'type',
                                     params: {
-                                      type: schema14.properties.memoryWired
-                                        .type,
+                                      type: schema14.properties.memoryFree.type,
                                     },
                                     message: 'must be string,null',
                                   },
                                 ];
                                 return false;
                               }
-                              var valid0 = _errs22 === errors;
+                              var valid0 = _errs36 === errors;
                             } else {
                               var valid0 = true;
                             }
                             if (valid0) {
-                              if (data.networkInterfaceCount !== undefined) {
-                                let data11 = data.networkInterfaceCount;
-                                const _errs24 = errors;
+                              if (data.memoryInactive !== undefined) {
+                                let data17 = data.memoryInactive;
+                                const _errs38 = errors;
                                 if (
-                                  !(
-                                    typeof data11 == 'number' &&
-                                    !(data11 % 1) &&
-                                    !isNaN(data11)
-                                  ) &&
-                                  data11 !== null
+                                  typeof data17 !== 'string' &&
+                                  data17 !== null
                                 ) {
                                   validate13.errors = [
                                     {
                                       instancePath:
-                                        instancePath + '/networkInterfaceCount',
+                                        instancePath + '/memoryInactive',
                                       schemaPath:
-                                        '#/properties/networkInterfaceCount/type',
+                                        '#/properties/memoryInactive/type',
                                       keyword: 'type',
                                       params: {
-                                        type: schema14.properties
-                                          .networkInterfaceCount.type,
+                                        type: schema14.properties.memoryInactive
+                                          .type,
                                       },
-                                      message: 'must be integer,null',
+                                      message: 'must be string,null',
                                     },
                                   ];
                                   return false;
                                 }
-                                if (errors === _errs24) {
-                                  if (typeof data11 == 'number') {
-                                    if (data11 < 0 || isNaN(data11)) {
-                                      validate13.errors = [
-                                        {
-                                          instancePath:
-                                            instancePath +
-                                            '/networkInterfaceCount',
-                                          schemaPath:
-                                            '#/properties/networkInterfaceCount/minimum',
-                                          keyword: 'minimum',
-                                          params: {
-                                            comparison: '>=',
-                                            limit: 0,
-                                          },
-                                          message: 'must be >= 0',
-                                        },
-                                      ];
-                                      return false;
-                                    }
-                                  }
-                                }
-                                var valid0 = _errs24 === errors;
+                                var valid0 = _errs38 === errors;
                               } else {
                                 var valid0 = true;
                               }
                               if (valid0) {
-                                if (
-                                  data.networkReceiveBytesPerSecond !==
-                                  undefined
-                                ) {
-                                  let data12 =
-                                    data.networkReceiveBytesPerSecond;
-                                  const _errs26 = errors;
-                                  if (
-                                    typeof data12 !== 'string' &&
-                                    data12 !== null
-                                  ) {
-                                    validate13.errors = [
-                                      {
-                                        instancePath:
-                                          instancePath +
-                                          '/networkReceiveBytesPerSecond',
-                                        schemaPath:
-                                          '#/properties/networkReceiveBytesPerSecond/type',
-                                        keyword: 'type',
-                                        params: {
-                                          type: schema14.properties
-                                            .networkReceiveBytesPerSecond.type,
-                                        },
-                                        message: 'must be string,null',
-                                      },
-                                    ];
-                                    return false;
+                                if (data.memoryPressure !== undefined) {
+                                  let data18 = data.memoryPressure;
+                                  const _errs40 = errors;
+                                  const _errs41 = errors;
+                                  let valid5 = false;
+                                  const _errs42 = errors;
+                                  if (typeof data18 !== 'string') {
+                                    const err0 = {
+                                      instancePath:
+                                        instancePath + '/memoryPressure',
+                                      schemaPath:
+                                        '#/definitions/MemoryPressure/type',
+                                      keyword: 'type',
+                                      params: { type: 'string' },
+                                      message: 'must be string',
+                                    };
+                                    if (vErrors === null) {
+                                      vErrors = [err0];
+                                    } else {
+                                      vErrors.push(err0);
+                                    }
+                                    errors++;
                                   }
-                                  var valid0 = _errs26 === errors;
+                                  if (!(
+                                    data18 === 'normal' ||
+                                    data18 === 'warning' ||
+                                    data18 === 'critical'
+                                  )) {
+                                    const err1 = {
+                                      instancePath:
+                                        instancePath + '/memoryPressure',
+                                      schemaPath:
+                                        '#/definitions/MemoryPressure/enum',
+                                      keyword: 'enum',
+                                      params: { allowedValues: schema16.enum },
+                                      message:
+                                        'must be equal to one of the allowed values',
+                                    };
+                                    if (vErrors === null) {
+                                      vErrors = [err1];
+                                    } else {
+                                      vErrors.push(err1);
+                                    }
+                                    errors++;
+                                  }
+                                  var _valid0 = _errs42 === errors;
+                                  valid5 = valid5 || _valid0;
+                                  if (!valid5) {
+                                    const _errs45 = errors;
+                                    if (data18 !== null) {
+                                      const err2 = {
+                                        instancePath:
+                                          instancePath + '/memoryPressure',
+                                        schemaPath:
+                                          '#/properties/memoryPressure/anyOf/1/type',
+                                        keyword: 'type',
+                                        params: { type: 'null' },
+                                        message: 'must be null',
+                                      };
+                                      if (vErrors === null) {
+                                        vErrors = [err2];
+                                      } else {
+                                        vErrors.push(err2);
+                                      }
+                                      errors++;
+                                    }
+                                    var _valid0 = _errs45 === errors;
+                                    valid5 = valid5 || _valid0;
+                                  }
+                                  if (!valid5) {
+                                    const err3 = {
+                                      instancePath:
+                                        instancePath + '/memoryPressure',
+                                      schemaPath:
+                                        '#/properties/memoryPressure/anyOf',
+                                      keyword: 'anyOf',
+                                      params: {},
+                                      message: 'must match a schema in anyOf',
+                                    };
+                                    if (vErrors === null) {
+                                      vErrors = [err3];
+                                    } else {
+                                      vErrors.push(err3);
+                                    }
+                                    errors++;
+                                    validate13.errors = vErrors;
+                                    return false;
+                                  } else {
+                                    errors = _errs41;
+                                    if (vErrors !== null) {
+                                      if (_errs41) {
+                                        vErrors.length = _errs41;
+                                      } else {
+                                        vErrors = null;
+                                      }
+                                    }
+                                  }
+                                  var valid0 = _errs40 === errors;
                                 } else {
                                   var valid0 = true;
                                 }
                                 if (valid0) {
-                                  if (
-                                    data.networkSendBytesPerSecond !== undefined
-                                  ) {
-                                    let data13 = data.networkSendBytesPerSecond;
-                                    const _errs28 = errors;
+                                  if (data.memoryTotal !== undefined) {
+                                    let data19 = data.memoryTotal;
+                                    const _errs47 = errors;
                                     if (
-                                      typeof data13 !== 'string' &&
-                                      data13 !== null
+                                      typeof data19 !== 'string' &&
+                                      data19 !== null
                                     ) {
                                       validate13.errors = [
                                         {
                                           instancePath:
-                                            instancePath +
-                                            '/networkSendBytesPerSecond',
+                                            instancePath + '/memoryTotal',
                                           schemaPath:
-                                            '#/properties/networkSendBytesPerSecond/type',
+                                            '#/properties/memoryTotal/type',
                                           keyword: 'type',
                                           params: {
                                             type: schema14.properties
-                                              .networkSendBytesPerSecond.type,
+                                              .memoryTotal.type,
                                           },
                                           message: 'must be string,null',
                                         },
                                       ];
                                       return false;
                                     }
-                                    var valid0 = _errs28 === errors;
+                                    var valid0 = _errs47 === errors;
                                   } else {
                                     var valid0 = true;
                                   }
                                   if (valid0) {
-                                    if (data.onAcPower !== undefined) {
-                                      let data14 = data.onAcPower;
-                                      const _errs30 = errors;
+                                    if (data.memoryWired !== undefined) {
+                                      let data20 = data.memoryWired;
+                                      const _errs49 = errors;
                                       if (
-                                        typeof data14 !== 'boolean' &&
-                                        data14 !== null
+                                        typeof data20 !== 'string' &&
+                                        data20 !== null
                                       ) {
                                         validate13.errors = [
                                           {
                                             instancePath:
-                                              instancePath + '/onAcPower',
+                                              instancePath + '/memoryWired',
                                             schemaPath:
-                                              '#/properties/onAcPower/type',
+                                              '#/properties/memoryWired/type',
                                             keyword: 'type',
                                             params: {
                                               type: schema14.properties
-                                                .onAcPower.type,
+                                                .memoryWired.type,
                                             },
-                                            message: 'must be boolean,null',
+                                            message: 'must be string,null',
                                           },
                                         ];
                                         return false;
                                       }
-                                      var valid0 = _errs30 === errors;
+                                      var valid0 = _errs49 === errors;
                                     } else {
                                       var valid0 = true;
                                     }
                                     if (valid0) {
-                                      if (data.thermalState !== undefined) {
-                                        let data15 = data.thermalState;
-                                        const _errs32 = errors;
-                                        const _errs33 = errors;
-                                        let valid1 = false;
-                                        const _errs34 = errors;
-                                        if (typeof data15 !== 'string') {
-                                          const err0 = {
-                                            instancePath:
-                                              instancePath + '/thermalState',
-                                            schemaPath:
-                                              '#/definitions/ThermalState/type',
-                                            keyword: 'type',
-                                            params: { type: 'string' },
-                                            message: 'must be string',
-                                          };
-                                          if (vErrors === null) {
-                                            vErrors = [err0];
-                                          } else {
-                                            vErrors.push(err0);
-                                          }
-                                          errors++;
-                                        }
-                                        if (!(
-                                          data15 === 'nominal' ||
-                                          data15 === 'fair' ||
-                                          data15 === 'serious' ||
-                                          data15 === 'critical'
-                                        )) {
-                                          const err1 = {
-                                            instancePath:
-                                              instancePath + '/thermalState',
-                                            schemaPath:
-                                              '#/definitions/ThermalState/enum',
-                                            keyword: 'enum',
-                                            params: {
-                                              allowedValues: schema15.enum,
-                                            },
-                                            message:
-                                              'must be equal to one of the allowed values',
-                                          };
-                                          if (vErrors === null) {
-                                            vErrors = [err1];
-                                          } else {
-                                            vErrors.push(err1);
-                                          }
-                                          errors++;
-                                        }
-                                        var _valid0 = _errs34 === errors;
-                                        valid1 = valid1 || _valid0;
-                                        if (!valid1) {
-                                          const _errs37 = errors;
-                                          if (data15 !== null) {
-                                            const err2 = {
+                                      if (
+                                        data.networkInterfaceCount !== undefined
+                                      ) {
+                                        let data21 = data.networkInterfaceCount;
+                                        const _errs51 = errors;
+                                        if (
+                                          !(
+                                            typeof data21 == 'number' &&
+                                            !(data21 % 1) &&
+                                            !isNaN(data21)
+                                          ) &&
+                                          data21 !== null
+                                        ) {
+                                          validate13.errors = [
+                                            {
                                               instancePath:
-                                                instancePath + '/thermalState',
+                                                instancePath +
+                                                '/networkInterfaceCount',
                                               schemaPath:
-                                                '#/properties/thermalState/anyOf/1/type',
+                                                '#/properties/networkInterfaceCount/type',
                                               keyword: 'type',
-                                              params: { type: 'null' },
-                                              message: 'must be null',
-                                            };
-                                            if (vErrors === null) {
-                                              vErrors = [err2];
-                                            } else {
-                                              vErrors.push(err2);
-                                            }
-                                            errors++;
-                                          }
-                                          var _valid0 = _errs37 === errors;
-                                          valid1 = valid1 || _valid0;
-                                        }
-                                        if (!valid1) {
-                                          const err3 = {
-                                            instancePath:
-                                              instancePath + '/thermalState',
-                                            schemaPath:
-                                              '#/properties/thermalState/anyOf',
-                                            keyword: 'anyOf',
-                                            params: {},
-                                            message:
-                                              'must match a schema in anyOf',
-                                          };
-                                          if (vErrors === null) {
-                                            vErrors = [err3];
-                                          } else {
-                                            vErrors.push(err3);
-                                          }
-                                          errors++;
-                                          validate13.errors = vErrors;
+                                              params: {
+                                                type: schema14.properties
+                                                  .networkInterfaceCount.type,
+                                              },
+                                              message: 'must be integer,null',
+                                            },
+                                          ];
                                           return false;
-                                        } else {
-                                          errors = _errs33;
-                                          if (vErrors !== null) {
-                                            if (_errs33) {
-                                              vErrors.length = _errs33;
-                                            } else {
-                                              vErrors = null;
+                                        }
+                                        if (errors === _errs51) {
+                                          if (typeof data21 == 'number') {
+                                            if (data21 < 0 || isNaN(data21)) {
+                                              validate13.errors = [
+                                                {
+                                                  instancePath:
+                                                    instancePath +
+                                                    '/networkInterfaceCount',
+                                                  schemaPath:
+                                                    '#/properties/networkInterfaceCount/minimum',
+                                                  keyword: 'minimum',
+                                                  params: {
+                                                    comparison: '>=',
+                                                    limit: 0,
+                                                  },
+                                                  message: 'must be >= 0',
+                                                },
+                                              ];
+                                              return false;
                                             }
                                           }
                                         }
-                                        var valid0 = _errs32 === errors;
+                                        var valid0 = _errs51 === errors;
                                       } else {
                                         var valid0 = true;
+                                      }
+                                      if (valid0) {
+                                        if (
+                                          data.networkReceiveBytesPerSecond !==
+                                          undefined
+                                        ) {
+                                          let data22 =
+                                            data.networkReceiveBytesPerSecond;
+                                          const _errs53 = errors;
+                                          if (
+                                            typeof data22 !== 'string' &&
+                                            data22 !== null
+                                          ) {
+                                            validate13.errors = [
+                                              {
+                                                instancePath:
+                                                  instancePath +
+                                                  '/networkReceiveBytesPerSecond',
+                                                schemaPath:
+                                                  '#/properties/networkReceiveBytesPerSecond/type',
+                                                keyword: 'type',
+                                                params: {
+                                                  type: schema14.properties
+                                                    .networkReceiveBytesPerSecond
+                                                    .type,
+                                                },
+                                                message: 'must be string,null',
+                                              },
+                                            ];
+                                            return false;
+                                          }
+                                          var valid0 = _errs53 === errors;
+                                        } else {
+                                          var valid0 = true;
+                                        }
+                                        if (valid0) {
+                                          if (
+                                            data.networkSendBytesPerSecond !==
+                                            undefined
+                                          ) {
+                                            let data23 =
+                                              data.networkSendBytesPerSecond;
+                                            const _errs55 = errors;
+                                            if (
+                                              typeof data23 !== 'string' &&
+                                              data23 !== null
+                                            ) {
+                                              validate13.errors = [
+                                                {
+                                                  instancePath:
+                                                    instancePath +
+                                                    '/networkSendBytesPerSecond',
+                                                  schemaPath:
+                                                    '#/properties/networkSendBytesPerSecond/type',
+                                                  keyword: 'type',
+                                                  params: {
+                                                    type: schema14.properties
+                                                      .networkSendBytesPerSecond
+                                                      .type,
+                                                  },
+                                                  message:
+                                                    'must be string,null',
+                                                },
+                                              ];
+                                              return false;
+                                            }
+                                            var valid0 = _errs55 === errors;
+                                          } else {
+                                            var valid0 = true;
+                                          }
+                                          if (valid0) {
+                                            if (data.onAcPower !== undefined) {
+                                              let data24 = data.onAcPower;
+                                              const _errs57 = errors;
+                                              if (
+                                                typeof data24 !== 'boolean' &&
+                                                data24 !== null
+                                              ) {
+                                                validate13.errors = [
+                                                  {
+                                                    instancePath:
+                                                      instancePath +
+                                                      '/onAcPower',
+                                                    schemaPath:
+                                                      '#/properties/onAcPower/type',
+                                                    keyword: 'type',
+                                                    params: {
+                                                      type: schema14.properties
+                                                        .onAcPower.type,
+                                                    },
+                                                    message:
+                                                      'must be boolean,null',
+                                                  },
+                                                ];
+                                                return false;
+                                              }
+                                              var valid0 = _errs57 === errors;
+                                            } else {
+                                              var valid0 = true;
+                                            }
+                                            if (valid0) {
+                                              if (
+                                                data.swapTotal !== undefined
+                                              ) {
+                                                let data25 = data.swapTotal;
+                                                const _errs59 = errors;
+                                                if (
+                                                  typeof data25 !== 'string' &&
+                                                  data25 !== null
+                                                ) {
+                                                  validate13.errors = [
+                                                    {
+                                                      instancePath:
+                                                        instancePath +
+                                                        '/swapTotal',
+                                                      schemaPath:
+                                                        '#/properties/swapTotal/type',
+                                                      keyword: 'type',
+                                                      params: {
+                                                        type: schema14
+                                                          .properties.swapTotal
+                                                          .type,
+                                                      },
+                                                      message:
+                                                        'must be string,null',
+                                                    },
+                                                  ];
+                                                  return false;
+                                                }
+                                                var valid0 = _errs59 === errors;
+                                              } else {
+                                                var valid0 = true;
+                                              }
+                                              if (valid0) {
+                                                if (
+                                                  data.swapUsed !== undefined
+                                                ) {
+                                                  let data26 = data.swapUsed;
+                                                  const _errs61 = errors;
+                                                  if (
+                                                    typeof data26 !==
+                                                      'string' &&
+                                                    data26 !== null
+                                                  ) {
+                                                    validate13.errors = [
+                                                      {
+                                                        instancePath:
+                                                          instancePath +
+                                                          '/swapUsed',
+                                                        schemaPath:
+                                                          '#/properties/swapUsed/type',
+                                                        keyword: 'type',
+                                                        params: {
+                                                          type: schema14
+                                                            .properties.swapUsed
+                                                            .type,
+                                                        },
+                                                        message:
+                                                          'must be string,null',
+                                                      },
+                                                    ];
+                                                    return false;
+                                                  }
+                                                  var valid0 =
+                                                    _errs61 === errors;
+                                                } else {
+                                                  var valid0 = true;
+                                                }
+                                                if (valid0) {
+                                                  if (
+                                                    data.thermalState !==
+                                                    undefined
+                                                  ) {
+                                                    let data27 =
+                                                      data.thermalState;
+                                                    const _errs63 = errors;
+                                                    const _errs64 = errors;
+                                                    let valid7 = false;
+                                                    const _errs65 = errors;
+                                                    if (
+                                                      typeof data27 !== 'string'
+                                                    ) {
+                                                      const err4 = {
+                                                        instancePath:
+                                                          instancePath +
+                                                          '/thermalState',
+                                                        schemaPath:
+                                                          '#/definitions/ThermalState/type',
+                                                        keyword: 'type',
+                                                        params: {
+                                                          type: 'string',
+                                                        },
+                                                        message:
+                                                          'must be string',
+                                                      };
+                                                      if (vErrors === null) {
+                                                        vErrors = [err4];
+                                                      } else {
+                                                        vErrors.push(err4);
+                                                      }
+                                                      errors++;
+                                                    }
+                                                    if (!(
+                                                      data27 === 'nominal' ||
+                                                      data27 === 'fair' ||
+                                                      data27 === 'serious' ||
+                                                      data27 === 'critical'
+                                                    )) {
+                                                      const err5 = {
+                                                        instancePath:
+                                                          instancePath +
+                                                          '/thermalState',
+                                                        schemaPath:
+                                                          '#/definitions/ThermalState/enum',
+                                                        keyword: 'enum',
+                                                        params: {
+                                                          allowedValues:
+                                                            schema17.enum,
+                                                        },
+                                                        message:
+                                                          'must be equal to one of the allowed values',
+                                                      };
+                                                      if (vErrors === null) {
+                                                        vErrors = [err5];
+                                                      } else {
+                                                        vErrors.push(err5);
+                                                      }
+                                                      errors++;
+                                                    }
+                                                    var _valid1 =
+                                                      _errs65 === errors;
+                                                    valid7 = valid7 || _valid1;
+                                                    if (!valid7) {
+                                                      const _errs68 = errors;
+                                                      if (data27 !== null) {
+                                                        const err6 = {
+                                                          instancePath:
+                                                            instancePath +
+                                                            '/thermalState',
+                                                          schemaPath:
+                                                            '#/properties/thermalState/anyOf/1/type',
+                                                          keyword: 'type',
+                                                          params: {
+                                                            type: 'null',
+                                                          },
+                                                          message:
+                                                            'must be null',
+                                                        };
+                                                        if (vErrors === null) {
+                                                          vErrors = [err6];
+                                                        } else {
+                                                          vErrors.push(err6);
+                                                        }
+                                                        errors++;
+                                                      }
+                                                      var _valid1 =
+                                                        _errs68 === errors;
+                                                      valid7 =
+                                                        valid7 || _valid1;
+                                                    }
+                                                    if (!valid7) {
+                                                      const err7 = {
+                                                        instancePath:
+                                                          instancePath +
+                                                          '/thermalState',
+                                                        schemaPath:
+                                                          '#/properties/thermalState/anyOf',
+                                                        keyword: 'anyOf',
+                                                        params: {},
+                                                        message:
+                                                          'must match a schema in anyOf',
+                                                      };
+                                                      if (vErrors === null) {
+                                                        vErrors = [err7];
+                                                      } else {
+                                                        vErrors.push(err7);
+                                                      }
+                                                      errors++;
+                                                      validate13.errors =
+                                                        vErrors;
+                                                      return false;
+                                                    } else {
+                                                      errors = _errs64;
+                                                      if (vErrors !== null) {
+                                                        if (_errs64) {
+                                                          vErrors.length =
+                                                            _errs64;
+                                                        } else {
+                                                          vErrors = null;
+                                                        }
+                                                      }
+                                                    }
+                                                    var valid0 =
+                                                      _errs63 === errors;
+                                                  } else {
+                                                    var valid0 = true;
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
                                       }
                                     }
                                   }
@@ -1047,7 +1626,7 @@ function validate13(
   validate13.errors = vErrors;
   return errors === 0;
 }
-const schema16 = {
+const schema18 = {
   type: 'object',
   properties: {
     complete: { type: 'boolean' },
@@ -1061,7 +1640,7 @@ const schema16 = {
   additionalProperties: false,
   required: ['supported', 'complete', 'unavailable', 'processes'],
 };
-const schema17 = {
+const schema19 = {
   type: 'object',
   properties: {
     appKey: { type: ['string', 'null'] },
@@ -1224,7 +1803,7 @@ function validate15(
                                       '#/definitions/ProcessSample/properties/appKey/type',
                                     keyword: 'type',
                                     params: {
-                                      type: schema17.properties.appKey.type,
+                                      type: schema19.properties.appKey.type,
                                     },
                                     message: 'must be string,null',
                                   },
@@ -1254,7 +1833,7 @@ function validate15(
                                         '#/definitions/ProcessSample/properties/appName/type',
                                       keyword: 'type',
                                       params: {
-                                        type: schema17.properties.appName.type,
+                                        type: schema19.properties.appName.type,
                                       },
                                       message: 'must be string,null',
                                     },
@@ -1284,7 +1863,7 @@ function validate15(
                                           '#/definitions/ProcessSample/properties/cpuPercent/type',
                                         keyword: 'type',
                                         params: {
-                                          type: schema17.properties.cpuPercent
+                                          type: schema19.properties.cpuPercent
                                             .type,
                                         },
                                         message: 'must be number,null',
@@ -1394,7 +1973,7 @@ function validate15(
                                                 '#/definitions/ProcessSample/properties/readBytesPerSecond/type',
                                               keyword: 'type',
                                               params: {
-                                                type: schema17.properties
+                                                type: schema19.properties
                                                   .readBytesPerSecond.type,
                                               },
                                               message: 'must be string,null',
@@ -1425,7 +2004,7 @@ function validate15(
                                                   '#/definitions/ProcessSample/properties/residentBytes/type',
                                                 keyword: 'type',
                                                 params: {
-                                                  type: schema17.properties
+                                                  type: schema19.properties
                                                     .residentBytes.type,
                                                 },
                                                 message: 'must be string,null',
@@ -1460,7 +2039,7 @@ function validate15(
                                                     '#/definitions/ProcessSample/properties/writeBytesPerSecond/type',
                                                   keyword: 'type',
                                                   params: {
-                                                    type: schema17.properties
+                                                    type: schema19.properties
                                                       .writeBytesPerSecond.type,
                                                   },
                                                   message:
@@ -2217,7 +2796,7 @@ function validate10(
   return errors === 0;
 }
 export const validateArchive = validate17;
-const schema19 = {
+const schema21 = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'ArchivePage',
   type: 'object',
@@ -2247,7 +2826,7 @@ const schema19 = {
     },
   },
 };
-const schema20 = {
+const schema22 = {
   type: 'object',
   properties: {
     bytes: { type: 'string' },
@@ -2287,7 +2866,7 @@ function validate17(
       } else {
         const _errs1 = errors;
         for (const key0 in data) {
-          if (!func2.call(schema19.properties, key0)) {
+          if (!func2.call(schema21.properties, key0)) {
             validate17.errors = [
               {
                 instancePath,
@@ -2519,7 +3098,7 @@ function validate17(
                       instancePath: instancePath + '/excerpt',
                       schemaPath: '#/properties/excerpt/type',
                       keyword: 'type',
-                      params: { type: schema19.properties.excerpt.type },
+                      params: { type: schema21.properties.excerpt.type },
                       message: 'must be string,null',
                     },
                   ];
@@ -2579,7 +3158,7 @@ function validate17(
                           instancePath: instancePath + '/output',
                           schemaPath: '#/properties/output/type',
                           keyword: 'type',
-                          params: { type: schema19.properties.output.type },
+                          params: { type: schema21.properties.output.type },
                           message: 'must be string,null',
                         },
                       ];
@@ -2619,7 +3198,7 @@ function validate17(
                               schemaPath: '#/properties/picture/type',
                               keyword: 'type',
                               params: {
-                                type: schema19.properties.picture.type,
+                                type: schema21.properties.picture.type,
                               },
                               message: 'must be string,null',
                             },
@@ -2695,7 +3274,7 @@ function validate17(
   return errors === 0;
 }
 export const validateSearch = validate18;
-const schema21 = {
+const schema23 = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'SearchPage',
   type: 'object',
@@ -2773,7 +3352,7 @@ const schema21 = {
     },
   },
 };
-const schema22 = {
+const schema24 = {
   type: 'object',
   properties: {
     bytes: { type: 'string' },
@@ -2786,7 +3365,7 @@ const schema22 = {
   additionalProperties: false,
   required: ['relative', 'parent', 'kind', 'bytes', 'rating'],
 };
-const schema23 = {
+const schema25 = {
   description:
     'Native code units are transported losslessly; labels must never be used as identity.',
   oneOf: [
@@ -2924,7 +3503,7 @@ function validate19(
                       instancePath: instancePath + '/modified',
                       schemaPath: '#/properties/modified/type',
                       keyword: 'type',
-                      params: { type: schema22.properties.modified.type },
+                      params: { type: schema24.properties.modified.type },
                       message: 'must be integer,null',
                     },
                   ];
@@ -3664,7 +4243,7 @@ function validate18(
                             instancePath: instancePath + '/updated',
                             schemaPath: '#/properties/updated/type',
                             keyword: 'type',
-                            params: { type: schema21.properties.updated.type },
+                            params: { type: schema23.properties.updated.type },
                             message: 'must be integer,null',
                           },
                         ];
@@ -3775,7 +4354,7 @@ function validate18(
   return errors === 0;
 }
 export const validateUsage = validate21;
-const schema24 = {
+const schema26 = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'UsageView',
   type: 'object',
@@ -3894,7 +4473,7 @@ const schema24 = {
     },
   },
 };
-const schema25 = {
+const schema27 = {
   type: 'object',
   properties: {
     bytes: { type: 'string' },
@@ -3904,7 +4483,7 @@ const schema25 = {
   additionalProperties: false,
   required: ['name', 'bytes', 'files'],
 };
-const schema27 = {
+const schema29 = {
   type: 'object',
   properties: {
     allocated: { type: ['string', 'null'] },
@@ -3920,7 +4499,7 @@ const schema27 = {
   additionalProperties: false,
   required: ['name', 'path', 'bytes'],
 };
-const schema28 = {
+const schema30 = {
   description:
     'Native code units are transported losslessly; labels must never be used as identity.',
   oneOf: [
@@ -3980,7 +4559,7 @@ function validate22(
       } else {
         const _errs1 = errors;
         for (const key0 in data) {
-          if (!func2.call(schema27.properties, key0)) {
+          if (!func2.call(schema29.properties, key0)) {
             validate22.errors = [
               {
                 instancePath,
@@ -4004,7 +4583,7 @@ function validate22(
                   instancePath: instancePath + '/allocated',
                   schemaPath: '#/properties/allocated/type',
                   keyword: 'type',
-                  params: { type: schema27.properties.allocated.type },
+                  params: { type: schema29.properties.allocated.type },
                   message: 'must be string,null',
                 },
               ];
@@ -4167,7 +4746,7 @@ function validate22(
                                 schemaPath: '#/properties/parent/type',
                                 keyword: 'type',
                                 params: {
-                                  type: schema27.properties.parent.type,
+                                  type: schema29.properties.parent.type,
                                 },
                                 message: 'must be integer,null',
                               },
@@ -4669,7 +5248,7 @@ function validate21(
       } else {
         const _errs1 = errors;
         for (const key0 in data) {
-          if (!func2.call(schema24.properties, key0)) {
+          if (!func2.call(schema26.properties, key0)) {
             validate21.errors = [
               {
                 instancePath,
@@ -5153,7 +5732,7 @@ function validate21(
                                 '#/properties/estimatedReclaimable/type',
                               keyword: 'type',
                               params: {
-                                type: schema24.properties.estimatedReclaimable
+                                type: schema26.properties.estimatedReclaimable
                                   .type,
                               },
                               message: 'must be string,null',
@@ -5410,7 +5989,7 @@ function validate21(
                                                 '#/properties/jobId/type',
                                               keyword: 'type',
                                               params: {
-                                                type: schema24.properties.jobId
+                                                type: schema26.properties.jobId
                                                   .type,
                                               },
                                               message: 'must be string,null',
@@ -5778,7 +6357,7 @@ function validate21(
                                                                     keyword:
                                                                       'type',
                                                                     params: {
-                                                                      type: schema24
+                                                                      type: schema26
                                                                         .properties
                                                                         .volumeIdentity
                                                                         .type,
@@ -5838,7 +6417,7 @@ function validate21(
   return errors === 0;
 }
 export const validateUsageFiles = validate25;
-const schema29 = {
+const schema31 = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'UsageFilesPage',
   type: 'object',
@@ -5930,7 +6509,7 @@ const schema29 = {
     },
   },
 };
-const schema30 = {
+const schema32 = {
   type: 'object',
   properties: {
     accessed: { type: ['integer', 'null'], format: 'int64' },
@@ -5944,7 +6523,7 @@ const schema30 = {
   additionalProperties: false,
   required: ['entry', 'parentPath', 'usage', 'category'],
 };
-const schema33 = {
+const schema35 = {
   description:
     'Native code units are transported losslessly; labels must never be used as identity.',
   oneOf: [
@@ -5977,7 +6556,7 @@ const schema33 = {
     },
   ],
 };
-const schema31 = {
+const schema33 = {
   type: 'object',
   properties: {
     availability: {
@@ -5997,7 +6576,7 @@ const schema31 = {
   additionalProperties: false,
   required: ['id', 'name', 'path', 'kind'],
 };
-const schema32 = {
+const schema34 = {
   type: 'string',
   enum: ['Local', 'CloudOnly', 'Syncing', 'Unknown'],
 };
@@ -6029,7 +6608,7 @@ function validate27(
       } else {
         const _errs1 = errors;
         for (const key0 in data) {
-          if (!func2.call(schema31.properties, key0)) {
+          if (!func2.call(schema33.properties, key0)) {
             validate27.errors = [
               {
                 instancePath,
@@ -6075,7 +6654,7 @@ function validate27(
                 instancePath: instancePath + '/availability',
                 schemaPath: '#/definitions/Availability/enum',
                 keyword: 'enum',
-                params: { allowedValues: schema32.enum },
+                params: { allowedValues: schema34.enum },
                 message: 'must be equal to one of the allowed values',
               };
               if (vErrors === null) {
@@ -6147,7 +6726,7 @@ function validate27(
                     instancePath: instancePath + '/bytes',
                     schemaPath: '#/properties/bytes/type',
                     keyword: 'type',
-                    params: { type: schema31.properties.bytes.type },
+                    params: { type: schema33.properties.bytes.type },
                     message: 'must be string,null',
                   },
                 ];
@@ -6174,7 +6753,7 @@ function validate27(
                       instancePath: instancePath + '/created',
                       schemaPath: '#/properties/created/type',
                       keyword: 'type',
-                      params: { type: schema31.properties.created.type },
+                      params: { type: schema33.properties.created.type },
                       message: 'must be integer,null',
                     },
                   ];
@@ -6194,7 +6773,7 @@ function validate27(
                         instancePath: instancePath + '/error',
                         schemaPath: '#/properties/error/type',
                         keyword: 'type',
-                        params: { type: schema31.properties.error.type },
+                        params: { type: schema33.properties.error.type },
                         message: 'must be string,null',
                       },
                     ];
@@ -6260,7 +6839,7 @@ function validate27(
                               schemaPath: '#/properties/modified/type',
                               keyword: 'type',
                               params: {
-                                type: schema31.properties.modified.type,
+                                type: schema33.properties.modified.type,
                               },
                               message: 'must be integer,null',
                             },
@@ -6723,7 +7302,7 @@ function validate27(
                                     schemaPath: '#/properties/permissions/type',
                                     keyword: 'type',
                                     params: {
-                                      type: schema31.properties.permissions
+                                      type: schema33.properties.permissions
                                         .type,
                                     },
                                     message: 'must be string,null',
@@ -6749,7 +7328,7 @@ function validate27(
                                       schemaPath: '#/properties/readOnly/type',
                                       keyword: 'type',
                                       params: {
-                                        type: schema31.properties.readOnly.type,
+                                        type: schema33.properties.readOnly.type,
                                       },
                                       message: 'must be boolean,null',
                                     },
@@ -6851,7 +7430,7 @@ function validate26(
                   instancePath: instancePath + '/accessed',
                   schemaPath: '#/properties/accessed/type',
                   keyword: 'type',
-                  params: { type: schema30.properties.accessed.type },
+                  params: { type: schema32.properties.accessed.type },
                   message: 'must be integer,null',
                 },
               ];
@@ -6871,7 +7450,7 @@ function validate26(
                     instancePath: instancePath + '/allocated',
                     schemaPath: '#/properties/allocated/type',
                     keyword: 'type',
-                    params: { type: schema30.properties.allocated.type },
+                    params: { type: schema32.properties.allocated.type },
                     message: 'must be string,null',
                   },
                 ];
@@ -6932,7 +7511,7 @@ function validate26(
                           schemaPath: '#/properties/estimatedReclaimable/type',
                           keyword: 'type',
                           params: {
-                            type: schema30.properties.estimatedReclaimable.type,
+                            type: schema32.properties.estimatedReclaimable.type,
                           },
                           message: 'must be string,null',
                         },
@@ -7623,7 +8202,7 @@ function validate25(
   return errors === 0;
 }
 export const validateUsageHistory = validate30;
-const schema35 = {
+const schema37 = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'UsageHistory',
   type: 'object',
@@ -7721,7 +8300,7 @@ const schema35 = {
     },
   },
 };
-const schema36 = {
+const schema38 = {
   type: 'object',
   properties: {
     allocated: { type: ['string', 'null'] },
@@ -7756,7 +8335,7 @@ const schema36 = {
     'state',
   ],
 };
-const schema37 = {
+const schema39 = {
   type: 'object',
   properties: {
     bytes: { type: 'string' },
@@ -7766,7 +8345,7 @@ const schema37 = {
   additionalProperties: false,
   required: ['name', 'bytes', 'files'],
 };
-const schema38 = {
+const schema40 = {
   description:
     'Native code units are transported losslessly; labels must never be used as identity.',
   oneOf: [
@@ -7832,7 +8411,7 @@ function validate31(
       } else {
         const _errs1 = errors;
         for (const key0 in data) {
-          if (!func2.call(schema36.properties, key0)) {
+          if (!func2.call(schema38.properties, key0)) {
             validate31.errors = [
               {
                 instancePath,
@@ -7856,7 +8435,7 @@ function validate31(
                   instancePath: instancePath + '/allocated',
                   schemaPath: '#/properties/allocated/type',
                   keyword: 'type',
-                  params: { type: schema36.properties.allocated.type },
+                  params: { type: schema38.properties.allocated.type },
                   message: 'must be string,null',
                 },
               ];
@@ -8071,7 +8650,7 @@ function validate31(
                         instancePath: instancePath + '/directories',
                         schemaPath: '#/properties/directories/type',
                         keyword: 'type',
-                        params: { type: schema36.properties.directories.type },
+                        params: { type: schema38.properties.directories.type },
                         message: 'must be string,null',
                       },
                     ];
@@ -8137,7 +8716,7 @@ function validate31(
                               schemaPath: '#/properties/finishedAt/type',
                               keyword: 'type',
                               params: {
-                                type: schema36.properties.finishedAt.type,
+                                type: schema38.properties.finishedAt.type,
                               },
                               message: 'must be integer,null',
                             },
@@ -8219,7 +8798,7 @@ function validate31(
                                       schemaPath: '#/properties/policy/type',
                                       keyword: 'type',
                                       params: {
-                                        type: schema36.properties.policy.type,
+                                        type: schema38.properties.policy.type,
                                       },
                                       message: 'must be string,null',
                                     },
@@ -8862,7 +9441,7 @@ function validate30(
   return errors === 0;
 }
 export const validateBrowse = validate33;
-const schema39 = {
+const schema41 = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'BrowsePage',
   type: 'object',
@@ -8989,7 +9568,7 @@ const schema39 = {
     },
   },
 };
-const schema42 = {
+const schema44 = {
   description:
     'Native code units are transported losslessly; labels must never be used as identity.',
   oneOf: [
@@ -9022,7 +9601,7 @@ const schema42 = {
     },
   ],
 };
-const schema45 = {
+const schema47 = {
   type: 'object',
   properties: {
     available: { type: ['string', 'null'] },
@@ -9055,7 +9634,7 @@ const schema45 = {
     'offlineAccess',
   ],
 };
-const schema40 = {
+const schema42 = {
   type: 'object',
   properties: {
     availability: {
@@ -9075,7 +9654,7 @@ const schema40 = {
   additionalProperties: false,
   required: ['id', 'name', 'path', 'kind'],
 };
-const schema41 = {
+const schema43 = {
   type: 'string',
   enum: ['Local', 'CloudOnly', 'Syncing', 'Unknown'],
 };
@@ -9107,7 +9686,7 @@ function validate34(
       } else {
         const _errs1 = errors;
         for (const key0 in data) {
-          if (!func2.call(schema40.properties, key0)) {
+          if (!func2.call(schema42.properties, key0)) {
             validate34.errors = [
               {
                 instancePath,
@@ -9153,7 +9732,7 @@ function validate34(
                 instancePath: instancePath + '/availability',
                 schemaPath: '#/definitions/Availability/enum',
                 keyword: 'enum',
-                params: { allowedValues: schema41.enum },
+                params: { allowedValues: schema43.enum },
                 message: 'must be equal to one of the allowed values',
               };
               if (vErrors === null) {
@@ -9225,7 +9804,7 @@ function validate34(
                     instancePath: instancePath + '/bytes',
                     schemaPath: '#/properties/bytes/type',
                     keyword: 'type',
-                    params: { type: schema40.properties.bytes.type },
+                    params: { type: schema42.properties.bytes.type },
                     message: 'must be string,null',
                   },
                 ];
@@ -9252,7 +9831,7 @@ function validate34(
                       instancePath: instancePath + '/created',
                       schemaPath: '#/properties/created/type',
                       keyword: 'type',
-                      params: { type: schema40.properties.created.type },
+                      params: { type: schema42.properties.created.type },
                       message: 'must be integer,null',
                     },
                   ];
@@ -9272,7 +9851,7 @@ function validate34(
                         instancePath: instancePath + '/error',
                         schemaPath: '#/properties/error/type',
                         keyword: 'type',
-                        params: { type: schema40.properties.error.type },
+                        params: { type: schema42.properties.error.type },
                         message: 'must be string,null',
                       },
                     ];
@@ -9338,7 +9917,7 @@ function validate34(
                               schemaPath: '#/properties/modified/type',
                               keyword: 'type',
                               params: {
-                                type: schema40.properties.modified.type,
+                                type: schema42.properties.modified.type,
                               },
                               message: 'must be integer,null',
                             },
@@ -9801,7 +10380,7 @@ function validate34(
                                     schemaPath: '#/properties/permissions/type',
                                     keyword: 'type',
                                     params: {
-                                      type: schema40.properties.permissions
+                                      type: schema42.properties.permissions
                                         .type,
                                     },
                                     message: 'must be string,null',
@@ -9827,7 +10406,7 @@ function validate34(
                                       schemaPath: '#/properties/readOnly/type',
                                       keyword: 'type',
                                       params: {
-                                        type: schema40.properties.readOnly.type,
+                                        type: schema42.properties.readOnly.type,
                                       },
                                       message: 'must be boolean,null',
                                     },
@@ -9898,7 +10477,7 @@ function validate33(
       } else {
         const _errs1 = errors;
         for (const key0 in data) {
-          if (!func2.call(schema39.properties, key0)) {
+          if (!func2.call(schema41.properties, key0)) {
             validate33.errors = [
               {
                 instancePath,
@@ -10964,7 +11543,7 @@ function validate33(
                               } else {
                                 const _errs56 = errors;
                                 for (const key5 in data16) {
-                                  if (!func2.call(schema45.properties, key5)) {
+                                  if (!func2.call(schema47.properties, key5)) {
                                     const err33 = {
                                       instancePath: instancePath + '/provider',
                                       schemaPath:
@@ -10998,7 +11577,7 @@ function validate33(
                                           '#/definitions/StorageProvider/properties/available/type',
                                         keyword: 'type',
                                         params: {
-                                          type: schema45.properties.available
+                                          type: schema47.properties.available
                                             .type,
                                         },
                                         message: 'must be string,null',
@@ -11576,7 +12155,7 @@ function validate33(
   return errors === 0;
 }
 export const validateVolumes = validate36;
-const schema46 = {
+const schema48 = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'ShellVolumes',
   type: 'object',
@@ -11667,7 +12246,7 @@ const schema46 = {
     },
   },
 };
-const schema47 = {
+const schema49 = {
   type: 'object',
   properties: {
     label: { type: 'string' },
@@ -11676,7 +12255,7 @@ const schema47 = {
   additionalProperties: false,
   required: ['label', 'path'],
 };
-const schema48 = {
+const schema50 = {
   description:
     'Native code units are transported losslessly; labels must never be used as identity.',
   oneOf: [
@@ -12152,7 +12731,7 @@ function validate37(
   validate37.errors = vErrors;
   return errors === 0;
 }
-const schema49 = {
+const schema51 = {
   type: 'object',
   properties: {
     available: { type: ['string', 'null'] },
@@ -12200,7 +12779,7 @@ function validate39(
       } else {
         const _errs1 = errors;
         for (const key0 in data) {
-          if (!func2.call(schema49.properties, key0)) {
+          if (!func2.call(schema51.properties, key0)) {
             validate39.errors = [
               {
                 instancePath,
@@ -12224,7 +12803,7 @@ function validate39(
                   instancePath: instancePath + '/available',
                   schemaPath: '#/properties/available/type',
                   keyword: 'type',
-                  params: { type: schema49.properties.available.type },
+                  params: { type: schema51.properties.available.type },
                   message: 'must be string,null',
                 },
               ];
@@ -12263,7 +12842,7 @@ function validate39(
                       instancePath: instancePath + '/filesystem',
                       schemaPath: '#/properties/filesystem/type',
                       keyword: 'type',
-                      params: { type: schema49.properties.filesystem.type },
+                      params: { type: schema51.properties.filesystem.type },
                       message: 'must be string,null',
                     },
                   ];
@@ -12721,7 +13300,7 @@ function validate39(
                               schemaPath: '#/properties/mountIdentity/type',
                               keyword: 'type',
                               params: {
-                                type: schema49.properties.mountIdentity.type,
+                                type: schema51.properties.mountIdentity.type,
                               },
                               message: 'must be string,null',
                             },
@@ -12743,7 +13322,7 @@ function validate39(
                                 schemaPath: '#/properties/total/type',
                                 keyword: 'type',
                                 params: {
-                                  type: schema49.properties.total.type,
+                                  type: schema51.properties.total.type,
                                 },
                                 message: 'must be string,null',
                               },
@@ -12765,7 +13344,7 @@ function validate39(
                                   schemaPath: '#/properties/used/type',
                                   keyword: 'type',
                                   params: {
-                                    type: schema49.properties.used.type,
+                                    type: schema51.properties.used.type,
                                   },
                                   message: 'must be string,null',
                                 },
@@ -13067,7 +13646,7 @@ function validate36(
   return errors === 0;
 }
 export const validateShell = validate41;
-const schema51 = {
+const schema53 = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'ShellState',
   type: 'object',
@@ -13144,7 +13723,7 @@ function validate41(
       } else {
         const _errs1 = errors;
         for (const key0 in data) {
-          if (!func2.call(schema51.properties, key0)) {
+          if (!func2.call(schema53.properties, key0)) {
             validate41.errors = [
               {
                 instancePath,
@@ -13336,7 +13915,7 @@ function validate41(
                             schemaPath: '#/properties/sessionData/type',
                             keyword: 'type',
                             params: {
-                              type: schema51.properties.sessionData.type,
+                              type: schema53.properties.sessionData.type,
                             },
                             message: 'must be string,null',
                           },
@@ -13593,7 +14172,7 @@ function validate41(
                                         schemaPath: '#/properties/x/type',
                                         keyword: 'type',
                                         params: {
-                                          type: schema51.properties.x.type,
+                                          type: schema53.properties.x.type,
                                         },
                                         message: 'must be integer,null',
                                       },
@@ -13622,7 +14201,7 @@ function validate41(
                                           schemaPath: '#/properties/y/type',
                                           keyword: 'type',
                                           params: {
-                                            type: schema51.properties.y.type,
+                                            type: schema53.properties.y.type,
                                           },
                                           message: 'must be integer,null',
                                         },
@@ -13664,7 +14243,7 @@ function validate41(
   return errors === 0;
 }
 export const validateStatus = validate42;
-const schema52 = {
+const schema54 = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'FoundationStatus',
   type: 'object',
@@ -13983,7 +14562,7 @@ function validate42(
   return errors === 0;
 }
 export const validateError = validate43;
-const schema53 = {
+const schema55 = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'ApiError',
   type: 'object',
@@ -14013,7 +14592,7 @@ const schema53 = {
     },
   },
 };
-const schema54 = {
+const schema56 = {
   type: 'string',
   enum: [
     'InvalidRequest',
@@ -14108,7 +14687,7 @@ function validate43(
                   instancePath: instancePath + '/code',
                   schemaPath: '#/definitions/ErrorCode/enum',
                   keyword: 'enum',
-                  params: { allowedValues: schema54.enum },
+                  params: { allowedValues: schema56.enum },
                   message: 'must be equal to one of the allowed values',
                 },
               ];
@@ -14177,7 +14756,7 @@ function validate43(
   return errors === 0;
 }
 export const validateTaskManager = validate44;
-const schema55 = {
+const schema57 = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'TaskManagerStatus',
   type: 'object',
@@ -14280,7 +14859,7 @@ const schema55 = {
     },
   },
 };
-const schema56 = {
+const schema58 = {
   type: 'object',
   properties: {
     job: { $ref: '#/definitions/JobView' },
@@ -14290,7 +14869,7 @@ const schema56 = {
   additionalProperties: false,
   required: ['removed', 'sequence', 'job'],
 };
-const schema57 = {
+const schema59 = {
   type: 'object',
   properties: {
     attempt: { type: 'integer', format: 'uint16', maximum: 65535, minimum: 0 },
@@ -14314,7 +14893,7 @@ const schema57 = {
     'pauseSupported',
   ],
 };
-const schema58 = {
+const schema60 = {
   type: 'string',
   enum: [
     'Cancelled',
@@ -14324,7 +14903,7 @@ const schema58 = {
     'DependencyFailed',
   ],
 };
-const schema59 = {
+const schema61 = {
   type: 'string',
   enum: [
     'DirectoryScan',
@@ -14341,11 +14920,11 @@ const schema59 = {
     'ArchiveExtraction',
   ],
 };
-const schema60 = {
+const schema62 = {
   type: 'string',
   enum: ['Background', 'Normal', 'High', 'Interactive'],
 };
-const schema61 = {
+const schema63 = {
   type: 'string',
   enum: [
     'Queued',
@@ -14391,7 +14970,7 @@ function validate46(
       } else {
         const _errs1 = errors;
         for (const key0 in data) {
-          if (!func2.call(schema57.properties, key0)) {
+          if (!func2.call(schema59.properties, key0)) {
             validate46.errors = [
               {
                 instancePath,
@@ -14506,7 +15085,7 @@ function validate46(
                     instancePath: instancePath + '/error',
                     schemaPath: '#/definitions/JobFailure/enum',
                     keyword: 'enum',
-                    params: { allowedValues: schema58.enum },
+                    params: { allowedValues: schema60.enum },
                     message: 'must be equal to one of the allowed values',
                   };
                   if (vErrors === null) {
@@ -14622,7 +15201,7 @@ function validate46(
                           instancePath: instancePath + '/kind',
                           schemaPath: '#/definitions/JobKind/enum',
                           keyword: 'enum',
-                          params: { allowedValues: schema59.enum },
+                          params: { allowedValues: schema61.enum },
                           message: 'must be equal to one of the allowed values',
                         },
                       ];
@@ -14678,7 +15257,7 @@ function validate46(
                               instancePath: instancePath + '/priority',
                               schemaPath: '#/definitions/JobPriority/enum',
                               keyword: 'enum',
-                              params: { allowedValues: schema60.enum },
+                              params: { allowedValues: schema62.enum },
                               message:
                                 'must be equal to one of the allowed values',
                             },
@@ -14722,7 +15301,7 @@ function validate46(
                                 instancePath: instancePath + '/state',
                                 schemaPath: '#/definitions/JobState/enum',
                                 keyword: 'enum',
-                                params: { allowedValues: schema61.enum },
+                                params: { allowedValues: schema63.enum },
                                 message:
                                   'must be equal to one of the allowed values',
                               },
@@ -14744,7 +15323,7 @@ function validate46(
                                   schemaPath: '#/properties/total/type',
                                   keyword: 'type',
                                   params: {
-                                    type: schema57.properties.total.type,
+                                    type: schema59.properties.total.type,
                                   },
                                   message: 'must be string,null',
                                 },
@@ -15156,7 +15735,7 @@ function validate44(
   return errors === 0;
 }
 export const validatePreview = validate50;
-const schema62 = {
+const schema64 = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'PreviewView',
   type: 'object',
@@ -15221,7 +15800,7 @@ const schema62 = {
     },
   },
 };
-const schema63 = {
+const schema65 = {
   type: 'object',
   properties: {
     fields: {
@@ -15287,7 +15866,7 @@ function validate50(
       } else {
         const _errs1 = errors;
         for (const key0 in data) {
-          if (!func2.call(schema62.properties, key0)) {
+          if (!func2.call(schema64.properties, key0)) {
             validate50.errors = [
               {
                 instancePath,
@@ -15311,7 +15890,7 @@ function validate50(
                   instancePath: instancePath + '/error',
                   schemaPath: '#/properties/error/type',
                   keyword: 'type',
-                  params: { type: schema62.properties.error.type },
+                  params: { type: schema64.properties.error.type },
                   message: 'must be string,null',
                 },
               ];
@@ -16096,7 +16675,7 @@ function validate50(
                               instancePath: instancePath + '/rows',
                               schemaPath: '#/properties/rows/type',
                               keyword: 'type',
-                              params: { type: schema62.properties.rows.type },
+                              params: { type: schema64.properties.rows.type },
                               message: 'must be array,null',
                             },
                           ];
@@ -16194,7 +16773,7 @@ function validate50(
                                   schemaPath: '#/properties/text/type',
                                   keyword: 'type',
                                   params: {
-                                    type: schema62.properties.text.type,
+                                    type: schema64.properties.text.type,
                                   },
                                   message: 'must be string,null',
                                 },
@@ -16252,7 +16831,7 @@ function validate50(
   return errors === 0;
 }
 export const validateDuplicates = validate51;
-const schema64 = {
+const schema66 = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'DuplicatePage',
   type: 'object',
@@ -16307,7 +16886,7 @@ const schema64 = {
     },
   },
 };
-const schema65 = {
+const schema67 = {
   type: 'object',
   properties: {
     bytes: { type: 'string' },
@@ -16359,7 +16938,7 @@ function validate51(
       } else {
         const _errs1 = errors;
         for (const key0 in data) {
-          if (!func2.call(schema64.properties, key0)) {
+          if (!func2.call(schema66.properties, key0)) {
             validate51.errors = [
               {
                 instancePath,
@@ -16386,7 +16965,7 @@ function validate51(
                   instancePath: instancePath + '/distance',
                   schemaPath: '#/properties/distance/type',
                   keyword: 'type',
-                  params: { type: schema64.properties.distance.type },
+                  params: { type: schema66.properties.distance.type },
                   message: 'must be integer,null',
                 },
               ];
@@ -16770,7 +17349,7 @@ function validate51(
                                                     '#/definitions/DuplicateItem/properties/dimensions/type',
                                                   keyword: 'type',
                                                   params: {
-                                                    type: schema65.properties
+                                                    type: schema67.properties
                                                       .dimensions.type,
                                                   },
                                                   message:
@@ -16802,7 +17381,7 @@ function validate51(
                                                       '#/definitions/DuplicateItem/properties/excerpt/type',
                                                     keyword: 'type',
                                                     params: {
-                                                      type: schema65.properties
+                                                      type: schema67.properties
                                                         .excerpt.type,
                                                     },
                                                     message:
@@ -16901,7 +17480,7 @@ function validate51(
                                                           '#/definitions/DuplicateItem/properties/links/type',
                                                         keyword: 'type',
                                                         params: {
-                                                          type: schema65
+                                                          type: schema67
                                                             .properties.links
                                                             .type,
                                                         },
@@ -17039,7 +17618,7 @@ function validate51(
                                                                 '#/definitions/DuplicateItem/properties/picture/type',
                                                               keyword: 'type',
                                                               params: {
-                                                                type: schema65
+                                                                type: schema67
                                                                   .properties
                                                                   .picture.type,
                                                               },
@@ -17111,7 +17690,7 @@ function validate51(
                                   schemaPath: '#/properties/proposal/type',
                                   keyword: 'type',
                                   params: {
-                                    type: schema64.properties.proposal.type,
+                                    type: schema66.properties.proposal.type,
                                   },
                                   message: 'must be string,null',
                                 },
@@ -17375,7 +17954,7 @@ function validate51(
   return errors === 0;
 }
 export const validateCleanup = validate52;
-const schema66 = {
+const schema68 = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'CleanupPage',
   type: 'object',
@@ -17449,7 +18028,7 @@ const schema66 = {
     },
   },
 };
-const schema67 = {
+const schema69 = {
   type: 'object',
   properties: {
     advice: { type: 'string' },
@@ -17459,7 +18038,7 @@ const schema67 = {
   additionalProperties: false,
   required: ['name', 'count', 'advice'],
 };
-const schema68 = {
+const schema70 = {
   type: 'object',
   properties: {
     bytes: { type: 'string' },
@@ -17520,7 +18099,7 @@ function validate52(
       } else {
         const _errs1 = errors;
         for (const key0 in data) {
-          if (!func2.call(schema66.properties, key0)) {
+          if (!func2.call(schema68.properties, key0)) {
             validate52.errors = [
               {
                 instancePath,
@@ -17780,7 +18359,7 @@ function validate52(
                       instancePath: instancePath + '/estimate',
                       schemaPath: '#/properties/estimate/type',
                       keyword: 'type',
-                      params: { type: schema66.properties.estimate.type },
+                      params: { type: schema68.properties.estimate.type },
                       message: 'must be string,null',
                     },
                   ];
@@ -17926,7 +18505,7 @@ function validate52(
                                   const _errs27 = errors;
                                   for (const key2 in data10) {
                                     if (
-                                      !func2.call(schema68.properties, key2)
+                                      !func2.call(schema70.properties, key2)
                                     ) {
                                       validate52.errors = [
                                         {
@@ -18070,7 +18649,7 @@ function validate52(
                                                     '#/definitions/CleanupItem/properties/excerpt/type',
                                                   keyword: 'type',
                                                   params: {
-                                                    type: schema68.properties
+                                                    type: schema70.properties
                                                       .excerpt.type,
                                                   },
                                                   message:
@@ -18158,7 +18737,7 @@ function validate52(
                                                         '#/definitions/CleanupItem/properties/keeper/type',
                                                       keyword: 'type',
                                                       params: {
-                                                        type: schema68
+                                                        type: schema70
                                                           .properties.keeper
                                                           .type,
                                                       },
@@ -18264,7 +18843,7 @@ function validate52(
                                                               '#/definitions/CleanupItem/properties/picture/type',
                                                             keyword: 'type',
                                                             params: {
-                                                              type: schema68
+                                                              type: schema70
                                                                 .properties
                                                                 .picture.type,
                                                             },
@@ -18468,7 +19047,7 @@ function validate52(
                                   schemaPath: '#/properties/proposal/type',
                                   keyword: 'type',
                                   params: {
-                                    type: schema66.properties.proposal.type,
+                                    type: schema68.properties.proposal.type,
                                   },
                                   message: 'must be string,null',
                                 },

@@ -43,12 +43,18 @@ pub struct ApplicationSize {
 pub struct ResourceSample {
     pub cpu_percent: Option<f64>,
     pub gpu_percent: Option<f64>,
+    pub core_percent: Option<Vec<Option<f64>>>,
     pub memory_total: Option<String>,
     pub memory_available: Option<String>,
     pub memory_active: Option<String>,
     pub memory_wired: Option<String>,
     pub memory_compressed: Option<String>,
     pub memory_free: Option<String>,
+    pub memory_inactive: Option<String>,
+    pub swap_total: Option<String>,
+    pub swap_used: Option<String>,
+    pub memory_pressure: Option<MemoryPressure>,
+    pub disk_devices: Option<Vec<DiskDeviceRate>>,
     pub network_receive_bytes_per_second: Option<String>,
     pub network_send_bytes_per_second: Option<String>,
     pub network_interface_count: Option<u32>,
@@ -57,6 +63,21 @@ pub struct ResourceSample {
     pub battery_charging: Option<bool>,
     pub on_ac_power: Option<bool>,
     pub thermal_state: Option<ThermalState>,
+}
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DiskDeviceRate {
+    pub id: String,
+    pub name: String,
+    pub read_bytes_per_second: Option<String>,
+    pub write_bytes_per_second: Option<String>,
+}
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum MemoryPressure {
+    Normal,
+    Warning,
+    Critical,
 }
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]

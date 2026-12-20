@@ -164,6 +164,13 @@ test.beforeEach(async ({ page }, testInfo) => {
               data: {
                 cpuPercent: 18.5,
                 gpuPercent: 24,
+                corePercent: [20, 80, null],
+                swapUsed: '500000000',
+                swapTotal: '1000000000',
+                memoryPressure: 'warning',
+                diskDevices: [
+                  { id: 'a', name: 'disk0', readBytesPerSecond: '24000', writeBytesPerSecond: '0' },
+                ],
                 networkReceiveBytesPerSecond: '42000',
                 networkSendBytesPerSecond: '12000',
                 networkInterfaceCount: 2,
@@ -2156,6 +2163,12 @@ test('application inventory and system monitor expose real-shaped read-only fixt
   await expect(monitor.getByRole('img', { name: /Battery charge history/ })).toBeVisible();
   await expect(monitor.getByText('Plugged in · Not charging')).toBeVisible();
   await expect(monitor.getByRole('img', { name: /GPU driver utilization history/ })).toBeVisible();
+  await monitor.getByText('Resource details', { exact: false }).click();
+  await expect(monitor.getByRole('progressbar', { name: 'Core 2 utilization' })).toBeVisible();
+  await expect(monitor.getByRole('combobox', { name: 'Select disk device' })).toHaveValue('a');
+  await expect(
+    monitor.getByRole('img', { name: /disk0 physical disk throughput history/ }),
+  ).toBeVisible();
   const activity = monitor.getByRole('region', { name: 'Process activity' });
   await expect(activity.getByText('Fixture helper')).toBeVisible();
   await monitor.getByRole('checkbox', { name: 'Matched apps only' }).check();

@@ -182,3 +182,34 @@
     border: 1px solid CanvasText;
   }
 }
+
+.ui-chart-inspect {
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin-top: 8px;
+}
+.ui-chart-inspect summary {
+  cursor: pointer;
+}
+.ui-chart-inspect label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.ui-chart-inspect select {
+  max-width: 100%;
+}
+.ui-chart-inspect dl {
+  margin: 6px 0 0;
+}
+.ui-chart-inspect dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ui-chart-inspect dd {
+  margin: 0;
+  color: var(--text-primary);
+}

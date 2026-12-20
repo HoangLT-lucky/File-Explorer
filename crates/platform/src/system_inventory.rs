@@ -257,6 +257,102 @@ mod native {
         // SAFETY: successful call initialized the requested structure.
         Some(unsafe { info.assume_init() }.cpu_ticks)
     }
+    #[allow(deprecated)] // Stable Mach API, deallocates kernel-returned VM storage.
+    fn core_ticks() -> Option<Vec<[u32; 4]>> {
+        let (mut processors, mut count) = (0, 0);
+        let mut info: libc::processor_info_array_t = std::ptr::null_mut();
+        // SAFETY: all output pointers are valid and initialized.
+        let result = unsafe {
+            libc::host_processor_info(
+                host(),
+                libc::PROCESSOR_CPU_LOAD_INFO,
+                &mut processors,
+                &mut info,
+                &mut count,
+            )
+        };
+        if result != 0 || info.is_null() {
+            return None;
+        }
+        struct VmBuffer(libc::processor_info_array_t, u32);
+        impl Drop for VmBuffer {
+            fn drop(&mut self) {
+                // SAFETY: kernel allocated the array with count integer units in this task.
+                unsafe {
+                    libc::vm_deallocate(
+                        libc::mach_task_self(),
+                        self.0 as libc::vm_address_t,
+                        self.1 as usize * std::mem::size_of::<libc::integer_t>(),
+                    );
+                }
+            }
+        }
+        let buffer = VmBuffer(info, count);
+        if !(1..=256).contains(&processors) || count != processors * 4 {
+            return None;
+        }
+        // SAFETY: Mach returned a valid count of initialized integer ticks.
+        let ticks = unsafe { std::slice::from_raw_parts(buffer.0, count as usize) };
+        Some(
+            ticks
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|row| std::array::from_fn(|i| row[i] as u32))
+                .collect(),
+        )
+    }
+
+    fn core_rates(a: Vec<[u32; 4]>, b: Vec<[u32; 4]>) -> Option<Vec<Option<f64>>> {
+        if a.len() != b.len() || a.is_empty() {
+            return None;
+        }
+        Some(a.into_iter().zip(b).map(|(a, b)| cpu_delta(a, b)).collect())
+    }
+    fn swap_and_pressure(sample: &mut ResourceSample) {
+        use explorer_application::system_inventory::MemoryPressure;
+        let mut swap = std::mem::MaybeUninit::<libc::xsw_usage>::zeroed();
+        let mut len = std::mem::size_of::<libc::xsw_usage>();
+        // SAFETY: fixed read-only sysctl with correctly sized output buffer.
+        let result = unsafe {
+            libc::sysctlbyname(
+                c"vm.swapusage".as_ptr(),
+                swap.as_mut_ptr().cast(),
+                &mut len,
+                std::ptr::null_mut(),
+                0,
+            )
+        };
+        if result == 0 && len == std::mem::size_of::<libc::xsw_usage>() {
+            // SAFETY: successful full native structure write.
+            let swap = unsafe { swap.assume_init() };
+            if swap.xsu_used <= swap.xsu_total {
+                sample.swap_used = Some(swap.xsu_used);
+                sample.swap_total = Some(swap.xsu_total);
+            }
+        }
+        // Best-effort Darwin dispatch pressure level (not a public stable sysctl).
+        let mut pressure = 0i32;
+        let mut len = std::mem::size_of::<i32>();
+        // SAFETY: fixed read-only sysctl, initialized output; no writes or privileged action.
+        let result = unsafe {
+            libc::sysctlbyname(
+                c"kern.memorystatus_vm_pressure_level".as_ptr(),
+                (&mut pressure as *mut i32).cast(),
+                &mut len,
+                std::ptr::null_mut(),
+                0,
+            )
+        };
+        if result == 0 && len == std::mem::size_of::<i32>() {
+            sample.memory_pressure = match pressure {
+                1 => Some(MemoryPressure::Normal),
+                2 => Some(MemoryPressure::Warning),
+                4 => Some(MemoryPressure::Critical),
+                _ => None,
+            };
+        }
+    }
     fn cpu_delta(a: [u32; 4], b: [u32; 4]) -> Option<f64> {
         let delta = std::array::from_fn::<_, 4, _>(|i| u64::from(b[i].wrapping_sub(a[i])));
         let total: u64 = delta.iter().sum();
@@ -265,9 +361,17 @@ mod native {
     }
     pub(super) fn resources() -> ResourceSample {
         let before = cpu();
+        let core_before = core_ticks();
+        let disk_before = hardware_monitor::disk_snapshot();
         let network_before = hardware_monitor::network_snapshot();
         std::thread::sleep(Duration::from_millis(250));
         let cpu_percent = before.zip(cpu()).and_then(|(a, b)| cpu_delta(a, b));
+        let core_percent = core_before
+            .zip(core_ticks())
+            .and_then(|(a, b)| core_rates(a, b));
+        let disk_devices = disk_before
+            .zip(hardware_monitor::disk_snapshot())
+            .and_then(|(a, b)| hardware_monitor::disk_rates(a, b));
         let network = network_before
             .zip(hardware_monitor::network_snapshot())
             .and_then(|(a, b)| hardware_monitor::network_rate(a, b));
@@ -286,6 +390,8 @@ mod native {
         let memory_total = (code == 0 && len == 8 && total > 0).then_some(total);
         let mut sample = ResourceSample {
             cpu_percent,
+            core_percent,
+            disk_devices,
             memory_total,
             ..Default::default()
         };
@@ -307,6 +413,7 @@ mod native {
             let info = unsafe { info.assume_init() };
             let bytes = |pages: u32| u64::from(pages) * pagesize as u64;
             sample.memory_active = Some(bytes(info.active_count));
+            sample.memory_inactive = Some(bytes(info.inactive_count));
             sample.memory_wired = Some(bytes(info.wire_count));
             sample.memory_compressed = Some(bytes(info.compressor_page_count));
             sample.memory_free = Some(bytes(info.free_count));
@@ -316,6 +423,7 @@ mod native {
             sample.network_send_bytes_per_second = Some(send);
             sample.network_interface_count = Some(count);
         }
+        swap_and_pressure(&mut sample);
         hardware_monitor::power_and_thermal(&mut sample);
         sample
     }
@@ -354,6 +462,20 @@ mod native {
             );
             assert!(sample.memory_total.is_none_or(|v| v > 0));
             println!(
+                "CPU cores: {:?}; swap: {:?}/{:?}; memory pressure: {:?}; devices: {:?}",
+                sample.core_percent,
+                sample.swap_used,
+                sample.swap_total,
+                sample.memory_pressure,
+                sample.disk_devices
+            );
+            assert!(sample.core_percent.as_ref().is_none_or(|cores| {
+                !cores.is_empty()
+                    && cores
+                        .iter()
+                        .all(|core| core.is_none_or(|v| (0.0..=100.0).contains(&v)))
+            }));
+            println!(
                 "Resource sample: CPU available={}, RAM total available={}, VM counters available={}, elapsed={:?}",
                 sample.cpu_percent.is_some(),
                 sample.memory_total.is_some(),
@@ -370,6 +492,12 @@ mod native {
                 inventory.complete,
                 start.elapsed()
             );
+        }
+        #[test]
+        fn logical_core_rates_require_matching_counts() {
+            assert!(core_rates(vec![[0; 4]], vec![]).is_none());
+            let rates = core_rates(vec![[0; 4], [0; 4]], vec![[20, 20, 60, 0], [0; 4]]).unwrap();
+            assert_eq!(rates, vec![Some(40.0), None]);
         }
         #[test]
         fn cpu_deltas_are_bounded_and_zero_is_unknown() {
