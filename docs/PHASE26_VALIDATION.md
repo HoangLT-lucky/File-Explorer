@@ -1118,3 +1118,14 @@ Photography, and verify cache and media handling without broadening permissions.
   Vite build passed; main minified chunk 506.07 kB exceeds the 500 kB
   advisory threshold. Follow-up: 26.9.7 application activity/details,
   then remaining Phase 26 validation prior to Phase 27 Storage redesign.
+- macOS release compiled successfully in 1m 50s. Installed and ad-hoc
+  signed the preview after approval; strict signature verification passed.
+  Native light-mode inspection: paused sampling, selected NotificationCenter,
+  resumed and confirmed CPU/RAM/I/O charts advanced from one to three
+  observations, with CPU changing from 32.4% to 0.0% and RAM ~73 MB.
+  Visually confirmed wide two-column list/inspector, no overlapping content.
+  Live sorting can move a selected process out of the current list page;
+  inspector retains its instance. Native narrow/dark layout and automated
+  browser assertions remain unverified. Minor chart polish: all-zero I/O
+  history uses a 1 B/s fallback axis and rounds midpoint to the same label;
+  address in follow-up shared chart refinement. No process was terminated.
