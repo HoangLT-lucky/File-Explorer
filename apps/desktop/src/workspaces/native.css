@@ -424,9 +424,12 @@
   stroke-width: 3;
 }
 .usage-chart .usage-treemap text {
-  fill: #fff;
+  fill: light-dark(#fff, #151820);
   font-size: 12px;
   pointer-events: none;
+}
+.usage-chart .usage-treemap .usage-treemap-remainder {
+  fill: var(--text-primary);
 }
 .usage-treemap tspan {
   font-size: 10px;

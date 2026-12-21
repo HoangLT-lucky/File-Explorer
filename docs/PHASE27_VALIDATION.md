@@ -76,3 +76,16 @@ or Trash-only cleanup rules.
   and 161 frontend tests (44 files) passed. Updated targeted E2E assertions.
   Six Chromium/WebKit E2E runs were blocked at browser launch by the
   environment; no successful browser E2E results are claimed.
+- Native release compiled in 1m 37s, and signed preview installed with
+  approval. Light Overview showed 11 mounts (4 primary, 7 technical).
+  Common selection showed 97.6 GB available, 51.2% used, and did not start
+  a scan. In a separate test tab, the existing shell fixture returned
+  101 B logical, 12.3 KB allocated, 3 files, 2 folders, zero errors.
+  Sunburst and Treemap each showed 36 B / 35.6% for each child, plus 29 B
+  direct files. Drill-down and Scan root worked; Dark chart palette and
+  matching legend verified. The original tab and Light mode were restored.
+  A saved test scan was added to local history; no files were moved or
+  deleted. Dark Treemap text on light tile colors needed higher contrast
+  and root path was repeated; a follow-up polish adjusts both.
+- Native narrow-window, Windows runtime, and physical drive disconnect
+  remain unverified; existing safety regressions ran in frontend tests.

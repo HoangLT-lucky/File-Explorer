@@ -43,7 +43,11 @@ export function StorageTreemap({
             {tile.name} · {formatBytes(String(tile.bytes))}
           </title>
           {tile.width > 90 && tile.height > 50 && (
-            <text x={tile.x + 10} y={tile.y + 24}>
+            <text
+              className={tile.id === null ? 'usage-treemap-remainder' : undefined}
+              x={tile.x + 10}
+              y={tile.y + 24}
+            >
               {tile.name.length > Math.floor(tile.width / 8)
                 ? tile.name.slice(0, Math.floor(tile.width / 8) - 2) + '…'
                 : tile.name}

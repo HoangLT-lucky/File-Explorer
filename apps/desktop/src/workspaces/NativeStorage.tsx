@@ -427,7 +427,13 @@ export function NativeStorage({
                 className="analyzer-focus-path"
                 title={node ? displayPath(node.path) : undefined}
               >
-                <strong>{node?.name ?? 'No folder analyzed'}</strong>
+                <strong>
+                  {node
+                    ? node.parent == null
+                      ? 'Analyzed folder'
+                      : node.name
+                    : 'No folder analyzed'}
+                </strong>
                 <small>{node ? displayPath(node.path) : 'Select an analysis scope'}</small>
               </span>
               <div className="analyzer-view-switch" role="group" aria-label="Chart view">
