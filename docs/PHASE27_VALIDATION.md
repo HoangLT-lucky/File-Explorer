@@ -97,3 +97,36 @@ or Trash-only cleanup rules.
   focused path with "Analyzed folder" label. Restored Light, original
   CV tab, and Storage Overview. Test scan history now includes two
   fixture runs; the previously scanned target is explicitly labeled.
+
+## 27.3 — Large files and largest folders
+
+- Large Files has a grouped name/type/minimum-size toolbar, page-size
+  bars, type-specific icons, compact reveal/review buttons, and a responsive
+  metadata evidence inspector. A filter or page change immediately drops
+  the previous selection and actions; identity/offset mismatches are rejected.
+  The chart continues to represent the displayed page only. Retry is explicit
+  on failed observations.
+- Name substring, category, and minimum logical bytes filters now run in
+  the application layer over the retained scan catalog *before* slicing the
+  128-item page. Bounded optional IPC fields are validated; old requests
+  remain compatible. Filtered matches from a truncated catalog are marked
+  partial; the catalog is not a complete file inventory. Rank remains
+  descending logical size. Changes do not initiate a filesystem scan or
+  grant a new filesystem capability.
+- Largest Folders has local filtering/sorting on up to 128 ranked folders,
+  optional chart, logical share bars, counts, and icon actions for drilling
+  into the scan or opening the folder. The UI explicitly notes overlapping
+  nested folder totals; unknown allocation is not treated as zero.
+- Metadata inspector is read-only; full file content preview remains in the
+  existing Explorer snapshot-bound preview flow. Native file reveal continues
+  through the existing serial/object-identity check. No direct deletion,
+  automatic cleanup, or new file access was added. The previously observed
+  metadata is not current-file verification.
+- Rust disk usage tests: 11 passed, including filtered result ranking,
+  combined name/type/minimum size, and pagination. Clippy with warnings
+  denied for application/desktop, formatting, contract regeneration/check,
+  boundaries, TypeScript, and scoped ESLint passed. Frontend: 164 tests across
+  45 suites passed on rerun; first run had a transient unrelated drive
+  reconnect timing failure (monitoring.test.tsx). Four targeted Playwright
+  Chromium/WebKit runs blocked at browser startup (permission/abort).
+  Native release and visual verification pending.

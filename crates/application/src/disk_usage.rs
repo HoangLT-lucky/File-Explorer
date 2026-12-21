@@ -174,8 +174,24 @@ pub enum UsageFilter {
     Unused,
     Downloads,
 }
+#[derive(Default)]
+pub struct UsageFileCriteria<'a> {
+    pub query: Option<&'a str>,
+    pub category: Option<&'a str>,
+    pub min_bytes: Option<u64>,
+}
 impl UsageResult {
     pub fn file_indices(&self, filter: UsageFilter, days: u32, now: i64) -> Vec<usize> {
+        self.file_indices_matching(filter, days, now, UsageFileCriteria::default())
+    }
+    pub fn file_indices_matching(
+        &self,
+        filter: UsageFilter,
+        days: u32,
+        now: i64,
+        criteria: UsageFileCriteria<'_>,
+    ) -> Vec<usize> {
+        let query = criteria.query.map(str::to_lowercase);
         let mut indices: Vec<_> = self
             .catalog
             .iter()
@@ -189,6 +205,21 @@ impl UsageResult {
                     file.downloads
                         && evidence(file).classify(now, days) == UsageClass::InferredInactivity
                 }
+            })
+            .filter(|(_, file)| {
+                if criteria.min_bytes.is_some_and(|minimum| {
+                    file.metadata.logical_size.is_none_or(|size| size < minimum)
+                }) {
+                    return false;
+                }
+                if query.is_none() && criteria.category.is_none() {
+                    return true;
+                }
+                let name = display_name(&file.name);
+                criteria.category.is_none_or(|kind| category(&name) == kind)
+                    && query
+                        .as_ref()
+                        .is_none_or(|q| name.to_lowercase().contains(q))
             })
             .map(|(index, _)| index)
             .collect();
@@ -417,6 +448,58 @@ mod scan_tests {
             vec![0]
         );
         assert_eq!(evidence(&result.catalog[0]).intentional_use, None);
+    }
+    #[test]
+    fn catalog_filters_apply_before_pagination_and_preserve_size_rank() {
+        let mut entries: Vec<_> = (0..130)
+            .map(|i| Observation {
+                name: path(&format!("file-{i}.txt")),
+                metadata: Ok(meta(FileKind::File)),
+            })
+            .collect();
+        let mut large = meta(FileKind::File);
+        large.logical_size = Some(1000);
+        entries.push(Observation {
+            name: path("Photo.JPG"),
+            metadata: Ok(large),
+        });
+        let result = run("/Users/person/Downloads", entries);
+        let matching = result.file_indices_matching(
+            UsageFilter::Large,
+            90,
+            2_000_000_000,
+            UsageFileCriteria {
+                query: Some("PHOTO"),
+                category: Some("Images"),
+                min_bytes: Some(100),
+            },
+        );
+        assert_eq!(matching.len(), 1);
+        assert_eq!(display_name(&result.catalog[matching[0]].name), "Photo.JPG");
+        assert!(
+            result
+                .file_indices_matching(
+                    UsageFilter::Large,
+                    90,
+                    2_000_000_000,
+                    UsageFileCriteria {
+                        min_bytes: Some(1001),
+                        ..Default::default()
+                    }
+                )
+                .is_empty()
+        );
+        let docs = result.file_indices_matching(
+            UsageFilter::Large,
+            90,
+            2_000_000_000,
+            UsageFileCriteria {
+                category: Some("Documents"),
+                ..Default::default()
+            },
+        );
+        assert_eq!(docs.len(), 130);
+        assert_eq!(docs.into_iter().skip(128).count(), 2);
     }
     #[test]
     fn catalog_limit_does_not_corrupt_directory_totals_or_claim_complete_catalog() {

@@ -51,3 +51,41 @@ it('shows labeled relative size bars and clears evidence on pagination', async (
   expect(screen.queryByRole('button', { name: 'Add to review' })).toBeNull();
   expect(await screen.findByText('129–129 of 129')).toBeVisible();
 });
+
+it('filters the entire retained catalog before pagination and immediately invalidates prior evidence', async () => {
+  vi.mocked(storageFiles).mockResolvedValue(page);
+  render(<StorageFiles {...props} mode="large" />);
+  fireEvent.click(await screen.findByRole('button', { name: /photo.jpg/ }));
+  expect(screen.getByRole('region', { name: 'Usage evidence' })).toBeVisible();
+  vi.mocked(storageFiles).mockResolvedValue({ ...page, total: 0, items: [] });
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search large files' }), {
+    target: { value: 'holiday' },
+  });
+  fireEvent.change(screen.getByRole('combobox', { name: 'File type' }), {
+    target: { value: 'Images' },
+  });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Minimum file size' }), {
+    target: { value: '1000000' },
+  });
+  expect(screen.queryByRole('region', { name: 'Usage evidence' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Add to review' })).toBeNull();
+  expect(await screen.findByText('No matching observations')).toBeVisible();
+  expect(storageFiles).toHaveBeenLastCalledWith('scan', 'large', 180, 0, {
+    query: 'holiday',
+    category: 'Images',
+    minBytes: '1000000',
+  });
+  vi.mocked(storageFiles).mockResolvedValue(page);
+  fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+  expect(await screen.findByRole('rowheader')).toHaveTextContent('photo.jpg');
+  expect(storageFiles).toHaveBeenLastCalledWith('scan', 'large', 180, 0, {});
+});
+it('rejects mismatched scan response identity and offers retry', async () => {
+  vi.mocked(storageFiles).mockResolvedValue({ ...page, jobId: 'old' });
+  render(<StorageFiles {...props} mode="large" />);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Scan results changed');
+  expect(screen.queryByRole('button', { name: 'Add to review' })).toBeNull();
+  vi.mocked(storageFiles).mockResolvedValue(page);
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByRole('rowheader')).toHaveTextContent('photo.jpg');
+});

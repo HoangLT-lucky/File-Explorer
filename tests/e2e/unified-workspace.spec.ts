@@ -669,7 +669,13 @@ test.beforeEach(async ({ page }, testInfo) => {
           const offset = Number(request.offset ?? 0);
           const matching =
             request.mode === 'large'
-              ? entries
+              ? entries.filter(
+                  (entry) =>
+                    (!request.query ||
+                      entry.name.toLowerCase().includes(String(request.query).toLowerCase())) &&
+                    (!request.category || request.category === 'Documents') &&
+                    (!request.minBytes || Number(entry.bytes ?? 0) >= Number(request.minBytes)),
+                )
               : entries.slice(0, Number(request.days) > 365 ? 0 : 2);
           return {
             jobId: '2',
@@ -823,6 +829,15 @@ test('storage file pages, inactivity thresholds, evidence, categories and saved 
   ).toHaveCount(128);
   await page.getByRole('button', { name: 'Next files' }).click();
   await expect(page.getByText('129–256 of 300')).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Search large files' }).fill('Document 299');
+  await expect(
+    page.getByRole('table', { name: 'Largest files' }).getByRole('rowheader'),
+  ).toHaveCount(1);
+  await expect(page.getByText('1–1 of 1')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(
+    page.getByRole('table', { name: 'Largest files' }).getByRole('rowheader'),
+  ).toHaveCount(128);
   await openStorageSection(page, 'Unused Files');
   await expect(
     page.getByRole('list', { name: 'Observed files' }).getByRole('listitem'),

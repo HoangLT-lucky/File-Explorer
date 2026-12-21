@@ -179,10 +179,11 @@ export async function storageFiles(
   mode: 'large' | 'unused' | 'downloads',
   days: number,
   offset: number,
+  filters?: { query?: string; category?: string; minBytes?: string },
 ) {
   return parseUsageFiles(
     await invoke<unknown>('storage_files', {
-      request: { ...request(), jobId, mode, days, offset },
+      request: { ...request(), jobId, mode, days, offset, ...filters },
     }),
   );
 }

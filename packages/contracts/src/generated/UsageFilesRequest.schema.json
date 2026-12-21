@@ -3,10 +3,16 @@
   "title": "UsageFilesRequest",
   "type": "object",
   "properties": {
+    "category": { "type": ["string", "null"] },
     "days": { "type": "integer", "format": "uint32", "minimum": 0 },
     "jobId": { "type": "string" },
+    "minBytes": { "type": ["string", "null"] },
     "mode": { "type": "string" },
     "offset": { "type": "integer", "format": "uint", "minimum": 0 },
+    "query": {
+      "description": "Optional filename substring, applied before pagination.",
+      "type": ["string", "null"]
+    },
     "requestId": { "type": "string" },
     "version": {
       "type": "integer",

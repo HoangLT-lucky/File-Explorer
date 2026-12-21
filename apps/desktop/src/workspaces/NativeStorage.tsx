@@ -11,6 +11,7 @@ import {
 } from '../features/volume-model';
 import { VolumeOverview } from './VolumeOverview';
 import { StorageFiles } from './StorageFiles';
+import { StorageFolders } from './StorageFolders';
 import { StorageHistory } from './StorageHistory';
 import { StorageTreemap } from './StorageTreemap';
 import { storageColor, storageShare } from './storage-geometry';
@@ -610,53 +611,17 @@ export function NativeStorage({
             )}
           </section>
         ) : section === 'Largest Folders' ? (
-          <section className="storage-detail-panel" aria-label="Folder size results">
-            <p>
-              Up to 128 folders by logical size. Nested totals overlap. Choose a folder to explore
-              its contents.
-            </p>
-            <div className="storage-table-scroll">
-              <table className="usage-table" aria-label="Largest folders">
-                <thead>
-                  <tr>
-                    <th>Folder</th>
-                    <th>Logical</th>
-                    <th>Allocated</th>
-                    <th>Files</th>
-                    <th>Folders</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(data?.largest ?? nodes.filter((n) => n.parent != null)).map((n) => (
-                    <tr key={n.id}>
-                      <th scope="row">
-                        <button
-                          onClick={() => {
-                            setFocus(n.id ?? 0);
-                            setSection('Disk Analyzer');
-                          }}
-                        >
-                          {n.name}
-                          <small className="scan-path">{displayPath(n.path)}</small>
-                        </button>
-                      </th>
-                      <td>{formatBytes(n.bytes)}</td>
-                      <td>{formatBytes(n.allocated)}</td>
-                      <td>{n.files}</td>
-                      <td>{n.directories}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {!data?.largest?.length && (
-              <div className="empty-state">
-                <Icon name="folder" />
-                <h2>No folders recorded yet</h2>
-                <p>Analyze a folder or volume to see ranked directories.</p>
-              </div>
-            )}
-          </section>
+          <StorageFolders
+            key={data?.jobId ?? 'no-scan'}
+            data={data}
+            folders={data?.largest ?? nodes.filter((n) => n.parent != null)}
+            stale={resultStale}
+            reveal={reveal}
+            open={(id) => {
+              setFocus(id);
+              setSection('Disk Analyzer');
+            }}
+          />
         ) : section === 'File Types and Age' ? (
           data?.jobId ? (
             <section className="storage-detail-panel" aria-label="File breakdown">

@@ -197,6 +197,10 @@ pub struct UsageFilesRequest {
     pub mode: String,
     pub days: u32,
     pub offset: usize,
+    /// Optional filename substring, applied before pagination.
+    pub query: Option<String>,
+    pub category: Option<String>,
+    pub min_bytes: Option<String>,
 }
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

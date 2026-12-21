@@ -1647,3 +1647,154 @@
     border-top: 1px solid var(--separator);
   }
 }
+
+/* Phase 27.3 — compact ranking tools, bounded tables and evidence inspector */
+.storage-ranking-toolbar {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.storage-ranking-toolbar > label:not(.storage-ranking-search) {
+  display: grid;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: 11px;
+  min-width: 105px;
+}
+.storage-ranking-toolbar select {
+  min-height: 32px;
+}
+.storage-ranking-toolbar .storage-ranking-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 230px;
+  min-width: 0;
+  padding: 0 9px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background: var(--field-bg);
+  min-height: 34px;
+}
+.storage-ranking-search svg {
+  color: var(--text-muted);
+  flex: none;
+}
+.storage-ranking-toolbar .storage-ranking-search input {
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  padding: 5px 0;
+}
+.storage-ranking-search:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.storage-ranking-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+.storage-ranking-toolbar button[aria-pressed='true'] {
+  background: var(--state-selected);
+  color: var(--accent);
+}
+.storage-ranking-table {
+  max-height: min(570px, 63dvh);
+}
+.storage-ranking-table .usage-table {
+  min-width: 620px;
+}
+.storage-ranking-table .usage-table th:first-child {
+  width: 42%;
+}
+.storage-ranking-table .usage-table td {
+  white-space: nowrap;
+}
+.storage-ranking-table .storage-file-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.storage-ranking-table .scan-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 36ch;
+}
+.storage-ranking-table .storage-size-cell {
+  min-width: 110px;
+}
+.storage-size-cell small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+.storage-size-cell .usage-share-track {
+  margin-top: 6px;
+  min-width: 45px;
+}
+.storage-ranking-table .storage-row-actions {
+  white-space: nowrap;
+}
+.storage-ranking-table .storage-row-actions button {
+  padding: 5px;
+  min-width: 28px;
+}
+.storage-ranking-table .storage-file-category {
+  text-align: left;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.storage-ranked-layout {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.storage-ranked-results {
+  min-width: 0;
+}
+.storage-ranked-layout .usage-evidence {
+  min-width: 0;
+  margin: 0;
+  align-self: start;
+}
+.storage-evidence-kind {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: var(--field-bg);
+  border-radius: var(--radius-md);
+  margin: 10px 0;
+}
+.storage-evidence-kind > svg {
+  width: 28px;
+  height: 28px;
+  color: var(--accent);
+}
+.storage-evidence-kind strong {
+  font-size: 20px;
+  display: block;
+}
+.storage-evidence-kind small {
+  display: block;
+  color: var(--text-muted);
+  margin-top: 3px;
+}
+@container storage-content (min-width: 1000px) {
+  .storage-ranked-layout[data-inspector='true'] {
+    grid-template-columns: minmax(0, 1fr) minmax(250px, 300px);
+    align-items: start;
+  }
+}
+@container storage-content (max-width: 650px) {
+  .storage-ranking-toolbar > label:not(.storage-ranking-search) {
+    flex: 1 1 130px;
+    min-width: 0;
+  }
+  .storage-ranking-toolbar .storage-ranking-search {
+    flex-basis: 100%;
+  }
+}

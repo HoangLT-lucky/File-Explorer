@@ -1,9 +1,18 @@
 import { useEffect, useState } from 'react';
-import { Button, Icon } from '@explorer/ui';
+import { Button, Icon, type IconName } from '@explorer/ui';
 import type { BrowsePage, UsageFilesPage } from '@explorer/contracts';
 import { storageFiles, revealStorageFile } from '../gateway';
 import { formatBytes, displayPath } from '../features/file-format';
 import type { NativeEntry } from './NativeDirectory';
+const fileTypes = ['Images', 'RAW photographs', 'Video', 'Audio', 'Archives', 'Documents', 'Other'];
+const typeIcons: Record<string, IconName> = {
+  Images: 'image',
+  'RAW photographs': 'camera',
+  Video: 'video',
+  Audio: 'music',
+  Archives: 'archive',
+  Documents: 'document',
+};
 const date = (value: number | null | undefined) =>
   value == null ? 'Unavailable' : new Date(value * 1000).toLocaleString();
 export function StorageFiles({
@@ -22,7 +31,18 @@ export function StorageFiles({
   const [days, setDays] = useState(180);
   const [preset, setPreset] = useState('180');
   const [offset, setOffset] = useState(0);
-  const queryKey = JSON.stringify([jobId, mode, days, offset]);
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('');
+  const [minimum, setMinimum] = useState('');
+  const [retry, setRetry] = useState(0);
+  const filtersActive = mode === 'large' && !!(query.trim() || category || minimum);
+  const queryKey = JSON.stringify([jobId, mode, days, offset, query.trim(), category, minimum]);
+  const resetPage = () => {
+    setOffset(0);
+    setSelection(undefined);
+    setError('');
+    setRevealError('');
+  };
   const [result, setResult] = useState<{ key: string; page: UsageFilesPage }>();
   const page = result?.key === queryKey ? result.page : undefined;
   const [error, setError] = useState('');
@@ -42,9 +62,22 @@ export function StorageFiles({
     const timer = setTimeout(() => {
       setBusy(true);
       setError('');
-      void storageFiles(jobId, mode, days, offset)
+      const filters =
+        mode === 'large'
+          ? {
+              ...(query.trim() ? { query: query.trim() } : {}),
+              ...(category ? { category } : {}),
+              ...(minimum ? { minBytes: minimum } : {}),
+            }
+          : undefined;
+      void storageFiles(jobId, mode, days, offset, filters)
         .then((result) => {
           if (!disposed) {
+            if (result.jobId !== jobId || result.offset !== offset) {
+              setError('Scan results changed. Retry to load the current observations.');
+              setBusy(false);
+              return;
+            }
             setResult({ key: queryKey, page: result });
             setBusy(false);
           }
@@ -62,11 +95,13 @@ export function StorageFiles({
       disposed = true;
       clearTimeout(timer);
     };
-  }, [jobId, mode, days, offset, revision, queryKey]);
+  }, [jobId, mode, days, offset, revision, queryKey, query, category, minimum, retry]);
   const items = page?.items ?? [];
   const actions = (item: UsageFilesPage['items'][number]) => (
     <>
       <Button
+        aria-label="Reveal in Explorer"
+        title="Reveal in Explorer"
         onClick={() => {
           setRevealError('');
           if (jobId)
@@ -77,9 +112,13 @@ export function StorageFiles({
             );
         }}
       >
-        Reveal in Explorer
+        <Icon name="folder" />
+        {mode !== 'large' && 'Reveal in Explorer'}
       </Button>
-      <Button onClick={() => add(item.entry)}>Add to review</Button>
+      <Button aria-label="Add to review" title="Add to review" onClick={() => add(item.entry)}>
+        <Icon name="checklist" />
+        {mode !== 'large' && 'Add to review'}
+      </Button>
     </>
   );
   return (
@@ -143,12 +182,73 @@ export function StorageFiles({
           )}
         </>
       )}
-      {mode === 'large' && (
-        <div className="storage-file-controls">
-          <span>Ranked by logical size · Catalog limited to 50,000 files</span>
+      {mode === 'large' && jobId && (
+        <div className="storage-ranking-toolbar">
+          <label className="storage-ranking-search">
+            <Icon name="search" />
+            <input
+              type="search"
+              aria-label="Search large files"
+              placeholder="Search file names"
+              value={query}
+              maxLength={64}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                resetPage();
+              }}
+            />
+          </label>
+          <label>
+            File type
+            <select
+              aria-label="File type"
+              value={category}
+              onChange={(e) => {
+                setCategory(e.target.value);
+                resetPage();
+              }}
+            >
+              <option value="">All types</option>
+              {fileTypes.map((type) => (
+                <option key={type}>{type}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Minimum size
+            <select
+              aria-label="Minimum file size"
+              value={minimum}
+              onChange={(e) => {
+                setMinimum(e.target.value);
+                resetPage();
+              }}
+            >
+              <option value="">Any size</option>
+              <option value="1000000">1 MB</option>
+              <option value="100000000">100 MB</option>
+              <option value="1000000000">1 GB</option>
+              <option value="10000000000">10 GB</option>
+            </select>
+          </label>
+          {filtersActive && (
+            <Button
+              onClick={() => {
+                setQuery('');
+                setCategory('');
+                setMinimum('');
+                resetPage();
+              }}
+            >
+              <Icon name="close" /> Clear filters
+            </Button>
+          )}
           <Button aria-pressed={sizeChart} onClick={() => setSizeChart(!sizeChart)}>
-            File size chart
+            <Icon name="analyze" /> File size chart
           </Button>
+          <p className="storage-muted storage-ranking-note">
+            Ranked by logical size · Filters search the retained catalog, up to 50,000 files.
+          </p>
         </div>
       )}
       {!jobId ? (
@@ -158,7 +258,17 @@ export function StorageFiles({
           <p>File observations are collected by the same scan as the Disk Analyzer.</p>
         </div>
       ) : error ? (
-        <p role="alert">{error}</p>
+        <div className="storage-file-controls" role="alert">
+          {error}
+          <Button
+            onClick={() => {
+              setError('');
+              setRetry((n) => n + 1);
+            }}
+          >
+            <Icon name="refresh" /> Retry
+          </Button>
+        </div>
       ) : (
         <>
           {page?.partial && (
@@ -215,150 +325,190 @@ export function StorageFiles({
             </div>
           )}
           {revealError && <p role="alert">{revealError}</p>}
-          {mode === 'large' ? (
-            <div className="storage-file-list">
-              <table className="usage-table" aria-label="Largest files">
-                <thead>
-                  <tr>
-                    <th>File</th>
-                    <th>Logical</th>
-                    <th>Allocated</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((item) => (
-                    <tr key={item.entry.id} data-selected={selected?.entry.id === item.entry.id}>
-                      <th scope="row">
-                        <button className="storage-file-name" onClick={() => select(item)}>
-                          <Icon
-                            name={
-                              item.category === 'Images' || item.category === 'RAW photographs'
-                                ? 'image'
-                                : 'document'
-                            }
-                          />
-                          <span>
-                            {item.entry.name}
-                            <small className="scan-path" title={displayPath(item.parentPath)}>
-                              {displayPath(item.parentPath)}
-                            </small>
-                          </span>
-                        </button>
-                      </th>
-                      <td>{formatBytes(item.entry.bytes)}</td>
-                      <td>{formatBytes(item.allocated)}</td>
-                      <td>{actions(item)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="storage-file-list" role="list" aria-label="Observed files">
-              {items.map((item) => (
-                <div
-                  className="storage-file-row"
-                  data-selected={selected?.entry.id === item.entry.id}
-                  key={item.entry.id}
-                  role="listitem"
-                >
-                  <button className="storage-file-name" onClick={() => select(item)}>
-                    <Icon
-                      name={
-                        item.category === 'Images' || item.category === 'RAW photographs'
-                          ? 'image'
-                          : 'document'
-                      }
-                    />
-                    <span>
-                      {item.entry.name}
-                      <small>
-                        {item.category} ·{' '}
-                        {item.usage === 'InferredInactivity'
-                          ? 'Inferred inactivity'
-                          : 'Usage unknown'}
-                      </small>
-                    </span>
-                  </button>
-                  <span>{formatBytes(item.entry.bytes)}</span>
-                  {actions(item)}
+          <div
+            className={mode === 'large' ? 'storage-ranked-layout' : undefined}
+            data-inspector={!!selected}
+          >
+            <div className="storage-ranked-results">
+              {mode === 'large' ? (
+                <div className="storage-file-list storage-ranking-table">
+                  <table className="usage-table" aria-label="Largest files">
+                    <thead>
+                      <tr>
+                        <th>File</th>
+                        <th aria-sort="descending">Logical size</th>
+                        <th>Allocated</th>
+                        <th>File type</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {items.map((item) => (
+                        <tr
+                          key={item.entry.id}
+                          data-selected={selected?.entry.id === item.entry.id}
+                        >
+                          <th scope="row">
+                            <button
+                              className="storage-file-name"
+                              aria-pressed={selected?.entry.id === item.entry.id}
+                              onClick={() => select(item)}
+                            >
+                              <Icon name={typeIcons[item.category] ?? 'document'} />
+                              <span>
+                                {item.entry.name}
+                                <small className="scan-path" title={displayPath(item.parentPath)}>
+                                  {displayPath(item.parentPath)}
+                                </small>
+                              </span>
+                            </button>
+                          </th>
+                          <td className="storage-size-cell">
+                            <strong>{formatBytes(item.entry.bytes)}</strong>
+                            <span className="usage-share-track" aria-hidden="true">
+                              <span
+                                style={{
+                                  width: `${Number(items[0]?.entry.bytes) > 0 ? Math.min(100, Math.max(0, (Number(item.entry.bytes ?? 0) / Number(items[0]?.entry.bytes)) * 100)) : 0}%`,
+                                }}
+                              />
+                            </span>
+                          </td>
+                          <td>
+                            {item.allocated == null ? 'Unknown' : formatBytes(item.allocated)}
+                          </td>
+                          <td className="storage-file-category">{item.category}</td>
+                          <td className="storage-row-actions">{actions(item)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-              ))}
+              ) : (
+                <div className="storage-file-list" role="list" aria-label="Observed files">
+                  {items.map((item) => (
+                    <div
+                      className="storage-file-row"
+                      data-selected={selected?.entry.id === item.entry.id}
+                      key={item.entry.id}
+                      role="listitem"
+                    >
+                      <button className="storage-file-name" onClick={() => select(item)}>
+                        <Icon
+                          name={
+                            item.category === 'Images' || item.category === 'RAW photographs'
+                              ? 'image'
+                              : 'document'
+                          }
+                        />
+                        <span>
+                          {item.entry.name}
+                          <small>
+                            {item.category} ·{' '}
+                            {item.usage === 'InferredInactivity'
+                              ? 'Inferred inactivity'
+                              : 'Usage unknown'}
+                          </small>
+                        </span>
+                      </button>
+                      <span>{formatBytes(item.entry.bytes)}</span>
+                      {actions(item)}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {!busy && page && !items.length && (
+                <div className="empty-state">
+                  <h2>No matching observations</h2>
+                  <p>
+                    {mode === 'large'
+                      ? filtersActive
+                        ? 'No cataloged files match these filters. Try a different name, type or minimum size.'
+                        : 'No eligible files were cataloged.'
+                      : 'No cataloged files meet this threshold with the available evidence.'}
+                  </p>
+                </div>
+              )}
+              <div className="directory-pagination">
+                <Button
+                  disabled={busy || !page || offset === 0}
+                  onClick={() => {
+                    setSelection(undefined);
+                    setOffset(Math.max(0, offset - 128));
+                  }}
+                >
+                  Previous files
+                </Button>
+                <span>
+                  {page
+                    ? `${page.total ? offset + 1 : 0}–${Math.min(offset + 128, page.total)} of ${page.total}`
+                    : 'No results yet'}
+                </span>
+                <Button
+                  disabled={busy || !page || offset + 128 >= page.total}
+                  onClick={() => {
+                    setSelection(undefined);
+                    setOffset(offset + 128);
+                  }}
+                >
+                  Next files
+                </Button>
+              </div>
             </div>
-          )}
-          {!busy && page && !items.length && (
-            <div className="empty-state">
-              <h2>No matching observations</h2>
-              <p>
-                {mode === 'large'
-                  ? 'No eligible files were cataloged.'
-                  : 'No cataloged files meet this threshold with the available evidence.'}
-              </p>
-            </div>
-          )}
-          <div className="directory-pagination">
-            <Button
-              disabled={busy || !page || offset === 0}
-              onClick={() => {
-                setSelection(undefined);
-                setOffset(Math.max(0, offset - 128));
-              }}
-            >
-              Previous files
-            </Button>
-            <span>
-              {page
-                ? `${page.total ? offset + 1 : 0}–${Math.min(offset + 128, page.total)} of ${page.total}`
-                : 'No results yet'}
-            </span>
-            <Button
-              disabled={busy || !page || offset + 128 >= page.total}
-              onClick={() => {
-                setSelection(undefined);
-                setOffset(offset + 128);
-              }}
-            >
-              Next files
-            </Button>
+            {selected && (
+              <section className="usage-evidence" aria-label="Usage evidence">
+                <header>
+                  <h2 title={selected.entry.name}>{selected.entry.name}</h2>
+                  <Button
+                    aria-label="Close evidence"
+                    title="Close evidence"
+                    onClick={() => setSelection(undefined)}
+                  >
+                    <Icon name="close" />
+                  </Button>
+                </header>
+                {mode === 'large' && (
+                  <div className="storage-evidence-kind">
+                    <Icon name={typeIcons[selected.category] ?? 'document'} />
+                    <div>
+                      <strong>{formatBytes(selected.entry.bytes)}</strong>
+                      <small>{selected.category}</small>
+                    </div>
+                  </div>
+                )}
+                <dl>
+                  <dt>Folder</dt>
+                  <dd className="scan-location">{displayPath(selected.parentPath)}</dd>
+                  <dt>Classification</dt>
+                  <dd>
+                    {selected.usage === 'InferredInactivity'
+                      ? 'Inferred inactivity'
+                      : 'Unknown usage'}
+                  </dd>
+                  <dt>Filesystem access time</dt>
+                  <dd>{date(selected.accessed)}</dd>
+                  <dt>Last modified</dt>
+                  <dd>{date(selected.entry.modified)}</dd>
+                  <dt>Created</dt>
+                  <dd>{date(selected.entry.created)}</dd>
+                  <dt>Intentional app use</dt>
+                  <dd>Not recorded by this scan</dd>
+                  <dt>Logical size</dt>
+                  <dd>{formatBytes(selected.entry.bytes)}</dd>
+                  <dt>Allocated size</dt>
+                  <dd>{formatBytes(selected.allocated)}</dd>
+                  <dt>Estimated private bytes</dt>
+                  <dd>
+                    {selected.estimatedReclaimable == null
+                      ? 'Unknown'
+                      : formatBytes(selected.estimatedReclaimable)}
+                  </dd>
+                </dl>
+                <Button onClick={() => reveal(selected.parentPath)}>
+                  <Icon name="folder" /> Open folder
+                </Button>
+              </section>
+            )}
           </div>
-          {selected && (
-            <section className="usage-evidence" aria-label="Usage evidence">
-              <header>
-                <h2>{selected.entry.name}</h2>
-                <Button onClick={() => setSelection(undefined)}>Close evidence</Button>
-              </header>
-              <dl>
-                <dt>Folder</dt>
-                <dd className="scan-location">{displayPath(selected.parentPath)}</dd>
-                <dt>Classification</dt>
-                <dd>
-                  {selected.usage === 'InferredInactivity'
-                    ? 'Inferred inactivity'
-                    : 'Unknown usage'}
-                </dd>
-                <dt>Filesystem access time</dt>
-                <dd>{date(selected.accessed)}</dd>
-                <dt>Last modified</dt>
-                <dd>{date(selected.entry.modified)}</dd>
-                <dt>Created</dt>
-                <dd>{date(selected.entry.created)}</dd>
-                <dt>Intentional app use</dt>
-                <dd>Not recorded by this scan</dd>
-                <dt>Logical size</dt>
-                <dd>{formatBytes(selected.entry.bytes)}</dd>
-                <dt>Allocated size</dt>
-                <dd>{formatBytes(selected.allocated)}</dd>
-                <dt>Estimated reclaimable</dt>
-                <dd>
-                  {selected.estimatedReclaimable == null
-                    ? 'Unknown'
-                    : formatBytes(selected.estimatedReclaimable)}
-                </dd>
-              </dl>
-              <Button onClick={() => reveal(selected.parentPath)}>Open folder</Button>
-            </section>
-          )}
         </>
       )}
     </section>

@@ -291,6 +291,40 @@ pub async fn storage_files(
     {
         return Err(super::api_error(AppError::InvalidRequest));
     }
+    let invalid = || super::api_error(AppError::InvalidRequest);
+    if request
+        .query
+        .as_ref()
+        .is_some_and(|q| q.len() > 256 || q.contains('\0'))
+        || request.category.as_deref().is_some_and(|c| {
+            ![
+                "Images",
+                "RAW photographs",
+                "Video",
+                "Audio",
+                "Archives",
+                "Documents",
+                "Other",
+            ]
+            .contains(&c)
+        })
+        || (request.mode != "large"
+            && (request.query.is_some()
+                || request.category.is_some()
+                || request.min_bytes.is_some()))
+    {
+        return Err(invalid());
+    }
+    let min_bytes = request
+        .min_bytes
+        .as_deref()
+        .map(|value| {
+            if value.len() > 20 || !value.bytes().all(|b| b.is_ascii_digit()) {
+                return Err(invalid());
+            }
+            value.parse::<u64>().map_err(|_| invalid())
+        })
+        .transpose()?;
     let result = {
         let active = state.active.lock().map_err(|_| internal())?;
         let (id, result) = active.as_ref().ok_or_else(internal)?;
@@ -307,7 +341,16 @@ pub async fn storage_files(
             "downloads" => disk_usage::UsageFilter::Downloads,
             _ => disk_usage::UsageFilter::Large,
         };
-        let indices = result.file_indices(filter, request.days, now);
+        let indices = result.file_indices_matching(
+            filter,
+            request.days,
+            now,
+            disk_usage::UsageFileCriteria {
+                query: request.query.as_deref(),
+                category: request.category.as_deref(),
+                min_bytes,
+            },
+        );
         let total = indices.len();
         let items = indices
             .into_iter()
@@ -357,7 +400,11 @@ pub async fn storage_files(
             offset: request.offset,
             total,
             partial: result.partial
-                || (result.catalog_partial && request.mode != "large")
+                || (result.catalog_partial
+                    && (request.mode != "large"
+                        || request.query.is_some()
+                        || request.category.is_some()
+                        || min_bytes.is_some()))
                 || !result.finished,
         })
     })
