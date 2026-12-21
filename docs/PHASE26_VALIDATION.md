@@ -1208,3 +1208,23 @@ Photography, and verify cache and media handling without broadening permissions.
   passed. Preview installation and native visual acceptance await restart
   confirmation. Existing unrelated glass/design-system working changes
   were preserved outside the Phase 26.10 commit.
+- Native Phase 26.10 preview installed after explicit restart approval;
+  ad-hoc code signature verified and application relaunched normally. On
+  the wide macOS window, inventory discovered 107 apps, observed-only
+  yielded 18 apps and RAM sorting placed ChatGPT (2.7 GB), Zalo (1.3 GB)
+  and Luminar (919.4 MB) first. The selected ChatGPT inspector reported
+  24 matched processes and CPU, resident RAM and I/O charts. Details,
+  Activity and Processes switching worked. Scrolled to the bottom of
+  page 1 (all twelve rows visibly distinct), then advanced to page 2
+  (13–18 of 18; Next disabled). Dark mode screenshot showed Calendar
+  and all adjacent rows with correct matching metadata; prior row
+  overlap did not recur in this scenario. No claim of universal
+  compositor correctness.
+- Dark-mode Folder options and right-click File actions rendered opaque,
+  above the file canvas; Escape dismissed each. Opened and closed the
+  File operations and Archives dialogs and command menu without
+  executing any operations. Original Light appearance and Explorer
+  workspace restored. The window remained in its wide native state;
+  narrow-window visual acceptance and Windows runtime are still pending,
+  as are Playwright assertions previously blocked at browser launch.
+  No protected files were modified. Phase 27 scope remains unchanged.
