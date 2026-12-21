@@ -2151,10 +2151,11 @@ test('application inventory and system monitor expose real-shaped read-only fixt
   await apps.getByRole('button', { name: 'Measure bundle size' }).click();
   await expect(apps.getByText('12 MB', { exact: true })).toBeVisible();
   await apps.getByRole('button', { name: 'Check activity' }).click();
-  await expect(apps.getByText('Fixture helper')).toBeVisible();
-  await expect(apps.getByText('Other process')).toHaveCount(0);
   await expect(apps.getByRole('img', { name: /Application CPU history/ })).toBeVisible();
   await expect(apps.getByRole('img', { name: /Application resident RAM history/ })).toBeVisible();
+  await apps.getByRole('radio', { name: 'Processes' }).check();
+  await expect(apps.getByText('Fixture helper')).toBeVisible();
+  await expect(apps.getByText('Other process')).toHaveCount(0);
   await apps.getByRole('checkbox', { name: 'Observed only' }).check();
   await apps.getByRole('combobox', { name: 'Sort applications by' }).selectOption('residentBytes');
   await apps.getByRole('button', { name: 'Start live' }).click();

@@ -1,6 +1,5 @@
 import { TrendChart } from '@explorer/ui';
 import { formatBytes } from '../features/file-format';
-import { ProcessTable } from './ProcessTable';
 import type { ActivityState, Field } from './application-model';
 
 const percent = (v: number) => v.toFixed(1) + '%';
@@ -75,10 +74,6 @@ export function ApplicationActivity({ state, appKey }: { state: ActivityState; a
         Matched accessible processes only. Shared RAM pages may be counted more than once. Missing
         metrics leave gaps in charts.
       </p>
-      <details className="application-processes" open>
-        <summary>Matched process list</summary>
-        <ProcessTable inventory={inventory} appKey={appKey} />
-      </details>
     </>
   );
 }

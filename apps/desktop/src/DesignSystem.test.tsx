@@ -72,3 +72,16 @@ it('synchronizes appearance controls across multiple mounted panels', () => {
   expect(screen.getAllByLabelText('Appearance')[1]).toHaveValue('dark');
   expect(document.documentElement.dataset.appearance).toBe('dark');
 });
+
+it('closes an open dropdown when its trigger is clicked again or the page scrolls', () => {
+  render(<DropdownMenu label="More" items={[{ id: 'one', label: 'Open', run: vi.fn() }]} />);
+  const button = screen.getByRole('button', { name: 'More' });
+  fireEvent.click(button);
+  expect(screen.getByRole('menu')).toBeVisible();
+  fireEvent.pointerDown(button);
+  fireEvent.click(button);
+  expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  fireEvent.click(button);
+  fireEvent.scroll(window);
+  expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+});

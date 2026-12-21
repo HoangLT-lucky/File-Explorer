@@ -152,10 +152,46 @@ it('shows only processes matched to selected applications and labels OS-managed 
   fireEvent.click(await screen.findByRole('button', { name: /Photos/ }));
   expect(screen.getByText('System · OS-managed location')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Check activity' }));
+  expect(await screen.findByRole('img', { name: /Application CPU history.*1.5%/ })).toBeVisible();
+  fireEvent.click(screen.getByRole('radio', { name: 'Processes' }));
   expect(await screen.findByText('Photo helper')).toBeVisible();
   expect(screen.queryByText('Other helper')).not.toBeInTheDocument();
   expect(
     within(screen.getByRole('table', { name: 'Application processes' })).getByText('1.5%'),
   ).toBeVisible();
-  expect(screen.getByRole('img', { name: /Application CPU history.*1.5%/ })).toBeVisible();
+  fireEvent.click(screen.getByRole('radio', { name: 'Details' }));
+  expect(screen.getByRole('button', { name: 'Measure bundle size' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Close application details' }));
+  expect(screen.getByText('Select an application')).toBeVisible();
+});
+
+it('pages applications without a nested scroll list and resets the page on filter', async () => {
+  vi.mocked(systemInventory)
+    .mockReset()
+    .mockResolvedValue({
+      kind: 'applications',
+      data: {
+        supported: true,
+        complete: true,
+        applications: Array.from({ length: 26 }, (_, i) => ({
+          key: String(i),
+          name: 'App ' + String(i + 1).padStart(2, '0'),
+          scope: 'Local',
+          location: '/Applications/App' + i + '.app',
+        })),
+      },
+    });
+  render(<ApplicationsWorkspace />);
+  expect(await screen.findByText('1–12 of 26')).toBeVisible();
+  expect(screen.queryByText('App 13')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  expect(screen.getByText('13–24 of 26')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  expect(screen.getByText('25–26 of 26')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
+  expect(screen.getByText('13–24 of 26')).toBeVisible();
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'App 01' } });
+  expect(screen.getByText('1–1 of 1')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
 });

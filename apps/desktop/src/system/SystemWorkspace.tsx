@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Icon, SearchField, TrendChart, MetricBars, type ChartPoint } from '@explorer/ui';
+import {
+  Button,
+  Icon,
+  SearchField,
+  TrendChart,
+  MetricBars,
+  SegmentedControl,
+  type ChartPoint,
+} from '@explorer/ui';
 import { type SystemInventoryView, errorMessage } from '@explorer/contracts';
 import { systemInventory } from '../gateway';
 import { formatBytes } from '../features/file-format';
@@ -36,6 +44,9 @@ function appMetric(group: AppObservation | undefined, field: Field) {
   return text + (metric.known !== group?.count ? ' *' : '');
 }
 
+const APPLICATION_PAGE_SIZE = 12;
+type ApplicationInspectorView = 'details' | 'activity' | 'processes';
+
 export function ApplicationsWorkspace() {
   const [inventory, setInventory] = useState<Inventory>();
   const [revision, refresh] = useState(0);
@@ -45,6 +56,7 @@ export function ApplicationsWorkspace() {
   const [scope, setScope] = useState('');
   const [index, setIndex] = useState(0);
   const [selected, select] = useState<string>();
+  const [inspectorView, setInspectorView] = useState<ApplicationInspectorView>('details');
   const [size, setSize] = useState<{ key: string; value: Size }>();
   const [measuring, setMeasuring] = useState(false);
   const activity = useApplicationActivity(busy || measuring);
@@ -88,7 +100,10 @@ export function ApplicationsWorkspace() {
         }),
     [inventory, scope, query, observedOnly, sort, activity.state.groups],
   );
-  const pageIndex = Math.min(index, Math.max(0, Math.floor((filtered.length - 1) / 50) * 50));
+  const pageIndex = Math.min(
+    index,
+    Math.max(0, Math.floor((filtered.length - 1) / APPLICATION_PAGE_SIZE) * APPLICATION_PAGE_SIZE),
+  );
   const app = inventory?.applications.find((a) => a.key === selected);
   const measure = async () => {
     if (!app || measuring || sampling || activity.live) return;
@@ -192,7 +207,7 @@ export function ApplicationsWorkspace() {
               <label className="process-check">
                 <input
                   type="checkbox"
-                  disabled={!activity.state.inventory?.supported}
+                  disabled={!activity.state.inventory?.supported && !observedOnly}
                   checked={observedOnly}
                   onChange={(e) => {
                     setObservedOnly(e.target.checked);
@@ -218,12 +233,21 @@ export function ApplicationsWorkspace() {
               </div>
               <Button
                 disabled={sampling || measuring || busy || activity.live}
-                onClick={activity.refresh}
+                onClick={() => {
+                  if (app) setInspectorView('activity');
+                  activity.refresh();
+                }}
               >
                 <Icon name="activity" />
                 {sampling ? 'Sampling…' : 'Check activity'}
               </Button>
-              <Button disabled={sampling || measuring || busy} onClick={activity.toggle}>
+              <Button
+                disabled={sampling || measuring || busy}
+                onClick={() => {
+                  if (app && !activity.live) setInspectorView('activity');
+                  activity.toggle();
+                }}
+              >
                 <Icon name={activity.live ? 'pause' : 'play'} />
                 {activity.live ? 'Pause live' : 'Start live'}
               </Button>
@@ -243,13 +267,15 @@ export function ApplicationsWorkspace() {
                       : 'Location'}
                   </span>
                 </div>
-                {filtered.slice(pageIndex, pageIndex + 50).map((a) => (
+                {filtered.slice(pageIndex, pageIndex + APPLICATION_PAGE_SIZE).map((a) => (
                   <button
                     key={a.key}
                     className="system-app-row"
                     aria-pressed={selected === a.key}
                     onClick={() => {
+                      if (selected === a.key) return;
                       select(a.key);
+                      setInspectorView(activity.state.inventory ? 'activity' : 'details');
                       activity.select(a.key);
                       setSizeError(undefined);
                     }}
@@ -285,15 +311,19 @@ export function ApplicationsWorkspace() {
                 <footer className="system-pages">
                   <span>
                     {filtered.length ? pageIndex + 1 : 0}–
-                    {Math.min(pageIndex + 50, filtered.length)} of {filtered.length}
+                    {Math.min(pageIndex + APPLICATION_PAGE_SIZE, filtered.length)} of{' '}
+                    {filtered.length}
                   </span>
-                  <Button disabled={!pageIndex} onClick={() => setIndex(pageIndex - 50)}>
+                  <Button
+                    disabled={!pageIndex}
+                    onClick={() => setIndex(pageIndex - APPLICATION_PAGE_SIZE)}
+                  >
                     <Icon name="back" />
                     Previous
                   </Button>
                   <Button
-                    disabled={pageIndex + 50 >= filtered.length}
-                    onClick={() => setIndex(pageIndex + 50)}
+                    disabled={pageIndex + APPLICATION_PAGE_SIZE >= filtered.length}
+                    onClick={() => setIndex(pageIndex + APPLICATION_PAGE_SIZE)}
                   >
                     Next
                     <Icon name="forward" />
@@ -303,50 +333,95 @@ export function ApplicationsWorkspace() {
               <aside className="system-inspector" aria-label="Application details">
                 {app ? (
                   <>
-                    <span className="system-app-icon large">
-                      <Icon name="app" />
-                    </span>
-                    <h2>{app.name}</h2>
-                    <dl>
-                      <dt>Location</dt>
-                      <dd>{app.location}</dd>
-                      <dt>Installation scope</dt>
-                      <dd>{app.scope === 'System' ? 'System · OS-managed location' : app.scope}</dd>
-                      <dt>Bundle logical size</dt>
-                      <dd>
-                        {size?.key === app.key
-                          ? formatBytes(size.value.logicalBytes)
-                          : 'Not measured'}
-                      </dd>
-                    </dl>
-                    {size?.key === app.key && (
-                      <p>
-                        {size.value.files.toLocaleString()} files ·{' '}
-                        {size.value.complete ? 'Complete traversal' : 'Partial measurement'}
-                      </p>
-                    )}
-                    {sizeError?.key === app.key && <p role="alert">{sizeError.message}</p>}
-                    <Button
-                      disabled={measuring || busy || sampling || activity.live}
-                      onClick={() => void measure()}
-                    >
-                      <Icon name="analyze" />
-                      {measuring ? 'Measuring…' : 'Measure bundle size'}
-                    </Button>
-                    <p>
-                      Logical file bytes, not reclaimable space. Links are skipped. App data and
-                      caches outside the bundle are not counted.
-                    </p>
-                    <div className="system-activity">
-                      <h3>Running activity</h3>
-                      {activity.live && (
-                        <p>
-                          Live · every 5 seconds after each sample. Pause live to measure bundle
-                          size.
-                        </p>
-                      )}
-                      <ApplicationActivity key={app.key} state={activity.state} appKey={app.key} />
+                    <div className="application-inspector-header">
+                      <span className="system-app-icon large">
+                        <Icon name="app" />
+                      </span>
+                      <h2>{app.name}</h2>
+                      <Button
+                        aria-label="Close application details"
+                        onClick={() => {
+                          select(undefined);
+                          activity.select('');
+                        }}
+                      >
+                        <Icon name="close" />
+                      </Button>
                     </div>
+                    <SegmentedControl<ApplicationInspectorView>
+                      label="Application inspector view"
+                      options={[
+                        { value: 'details', label: 'Details' },
+                        { value: 'activity', label: 'Activity' },
+                        { value: 'processes', label: 'Processes' },
+                      ]}
+                      value={inspectorView}
+                      onChange={setInspectorView}
+                    />
+                    {inspectorView === 'details' && (
+                      <>
+                        <dl>
+                          <dt>Location</dt>
+                          <dd>{app.location}</dd>
+                          <dt>Installation scope</dt>
+                          <dd>
+                            {app.scope === 'System' ? 'System · OS-managed location' : app.scope}
+                          </dd>
+                          <dt>Bundle logical size</dt>
+                          <dd>
+                            {size?.key === app.key
+                              ? formatBytes(size.value.logicalBytes)
+                              : 'Not measured'}
+                          </dd>
+                        </dl>
+                        {size?.key === app.key && (
+                          <p>
+                            {size.value.files.toLocaleString()} files ·{' '}
+                            {size.value.complete ? 'Complete traversal' : 'Partial measurement'}
+                          </p>
+                        )}
+                        {sizeError?.key === app.key && <p role="alert">{sizeError.message}</p>}
+                        <Button
+                          disabled={measuring || busy || sampling || activity.live}
+                          onClick={() => void measure()}
+                        >
+                          <Icon name="analyze" />
+                          {measuring ? 'Measuring…' : 'Measure bundle size'}
+                        </Button>
+                        <p>
+                          Logical file bytes, not reclaimable space. Links are skipped. App data and
+                          caches outside the bundle are not counted.
+                        </p>
+                      </>
+                    )}
+                    {inspectorView === 'activity' && (
+                      <div className="system-activity">
+                        {activity.live && (
+                          <p>
+                            Live · every 5 seconds after each sample. Pause live to measure bundle
+                            size.
+                          </p>
+                        )}
+                        <ApplicationActivity
+                          key={app.key}
+                          state={activity.state}
+                          appKey={app.key}
+                        />
+                      </div>
+                    )}
+                    {inspectorView === 'processes' && (
+                      <div className="application-processes">
+                        {activity.state.inventory?.supported ? (
+                          <ProcessTable inventory={activity.state.inventory} appKey={app.key} />
+                        ) : (
+                          <p>
+                            {activity.state.inventory
+                              ? 'Process activity is unavailable on this platform.'
+                              : 'Check activity to view matched processes.'}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </>
                 ) : (
                   <div className="system-empty">

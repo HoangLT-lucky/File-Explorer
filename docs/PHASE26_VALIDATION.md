@@ -1182,3 +1182,25 @@ Photography, and verify cache and media handling without broadening permissions.
   UI acceptance complete; reproduce and fix during Phase 26 final
   layout/scroll QA before Phase 27. Native narrow/dark and Windows
   runtime remain unverified; no process or file mutation performed.
+
+### Phase 26.10 — final layout and popup QA (in progress)
+
+- Application inventory uses twelve rows per page, no nested list scroll;
+  the page clamps after observed-only filtering or changing sort. The
+  selected inspector is divided into Details, Activity and Processes, using
+  accessible radio controls. Sampling switches to Activity, bundle size
+  remains available in Details when paused, and closing the inspector
+  leaves the inventory and live controls intact. Narrow layouts put the
+  selected inspector first and the unselected prompt after the list.
+- Shared menu placement measures content and clamps to the viewport,
+  flips near the lower edge, and dismisses on outside scrolling.
+  Dropdown triggers toggle reliably; native anchored popovers follow
+  scroll or close when the anchor leaves the viewport.
+- TypeScript, targeted ESLint, 159 frontend tests (44 files), contract
+  generation check, and architecture boundaries passed. Added pagination,
+  inspector navigation and menu viewport/toggle regression cases.
+- Targeted Chromium and WebKit Playwright tests (context menu and system
+  inventory) failed at browser launch, before assertions. Vite production
+  build passed with a 507.16 kB advisory main chunk size. Native release
+  build and visual verification pending; the previous row paint fault is
+  not yet confirmed resolved on native WebKit. No Storage changes.

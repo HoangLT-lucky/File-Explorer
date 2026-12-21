@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { menuPosition } from './menu-position';
 export interface MenuItem {
   id: string;
   label: string;
@@ -28,6 +29,36 @@ export function Menu({
     closeRef.current = close;
     anchorRef.current = anchor;
   }, [close, anchor]);
+  useLayoutEffect(() => {
+    const menu = ref.current;
+    if (!menu) return;
+    const reposition = () => {
+      const rect = anchor?.getBoundingClientRect();
+      menu.style.maxHeight = '';
+      const placement = menuPosition(
+        rect?.left ?? position.x,
+        rect ? rect.bottom + 4 : position.y,
+        menu.offsetWidth,
+        menu.scrollHeight + 2,
+        innerWidth,
+        innerHeight,
+        rect ? rect.top - 4 : position.y,
+      );
+      menu.style.left = placement.left + 'px';
+      menu.style.top = placement.top + 'px';
+      menu.style.maxHeight = placement.maxHeight + 'px';
+    };
+    const onScroll = (event: Event) => {
+      if (!(event.target instanceof Node && menu.contains(event.target))) closeRef.current();
+    };
+    reposition();
+    window.addEventListener('resize', reposition);
+    window.addEventListener('scroll', onScroll, true);
+    return () => {
+      window.removeEventListener('resize', reposition);
+      window.removeEventListener('scroll', onScroll, true);
+    };
+  }, [anchor, position.x, position.y, items.length]);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     ref.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
@@ -51,11 +82,9 @@ export function Menu({
       aria-label={label}
       className="ui-menu"
       style={{
-        left: Math.max(0, Math.min(position.x, window.innerWidth - 260)),
-        top: Math.max(
-          0,
-          Math.min(position.y, window.innerHeight - Math.min(400, window.innerHeight * 0.8)),
-        ),
+        width: 'min(260px, calc(100vw - 16px))',
+        boxSizing: 'border-box',
+        overflowWrap: 'anywhere',
       }}
       onKeyDown={(e) => {
         const buttons = [
@@ -105,7 +134,9 @@ export function Menu({
   );
 }
 export function DropdownMenu({ label, items }: { label: string; items: MenuItem[] }) {
-  const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
+  const [position, setPosition] = useState<{ x: number; y: number; anchor: HTMLElement } | null>(
+    null,
+  );
   return (
     <>
       <button
@@ -114,21 +145,29 @@ export function DropdownMenu({ label, items }: { label: string; items: MenuItem[
         onClick={(e) => {
           e.currentTarget.focus();
           const rect = e.currentTarget.getBoundingClientRect();
-          setPosition(position ? null : { x: rect.left, y: rect.bottom + 4 });
+          setPosition(
+            position ? null : { x: rect.left, y: rect.bottom + 4, anchor: e.currentTarget },
+          );
         }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') {
             e.preventDefault();
             e.currentTarget.focus();
             const rect = e.currentTarget.getBoundingClientRect();
-            setPosition({ x: rect.left, y: rect.bottom });
+            setPosition({ x: rect.left, y: rect.bottom, anchor: e.currentTarget });
           }
         }}
       >
         {label}
       </button>
       {position && (
-        <Menu label={label} items={items} close={() => setPosition(null)} position={position} />
+        <Menu
+          label={label}
+          items={items}
+          close={() => setPosition(null)}
+          position={position}
+          anchor={position.anchor}
+        />
       )}
     </>
   );
