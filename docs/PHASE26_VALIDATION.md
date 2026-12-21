@@ -1204,3 +1204,7 @@ Photography, and verify cache and media handling without broadening permissions.
   build passed with a 507.16 kB advisory main chunk size. Native release
   build and visual verification pending; the previous row paint fault is
   not yet confirmed resolved on native WebKit. No Storage changes.
+- Native macOS release build completed in 1m 38s; Rust formatting check
+  passed. Preview installation and native visual acceptance await restart
+  confirmation. Existing unrelated glass/design-system working changes
+  were preserved outside the Phase 26.10 commit.
