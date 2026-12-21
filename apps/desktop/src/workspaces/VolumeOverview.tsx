@@ -59,6 +59,7 @@ export function VolumeOverview({
     preview && history?.scans.find((item) => pathKey(item.root) === pathKey(preview.mount));
   const row = (volume: MountedVolume) => {
     const active = !!selected && volumeKey(volume) === volumeKey(selected);
+    const usage = inventoryReady ? volumeCapacity(volume) : null;
     return (
       <button
         type="button"
@@ -74,7 +75,24 @@ export function VolumeOverview({
           <strong>{volume.label}</strong>
           <small>{displayPath(volume.mount)}</small>
         </span>
-        <small className="storage-mount-kind">{volume.kind}</small>
+        <span className="storage-mount-usage">
+          {usage ? (
+            <>
+              <strong>{usage.percentage.toFixed(0)}% used</strong>
+              <span className="storage-mount-track" aria-hidden="true">
+                <span style={{ width: `${usage.percentage}%` }} />
+              </span>
+              <small>
+                {usage.available == null
+                  ? 'Available unknown'
+                  : formatBytes(usage.available) + ' available'}
+              </small>
+            </>
+          ) : (
+            <small>Capacity unavailable</small>
+          )}
+          <small>{volume.kind}</small>
+        </span>
         {active && <Icon name="check" />}
       </button>
     );

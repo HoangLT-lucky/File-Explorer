@@ -1512,3 +1512,135 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Phase 27.2 — verified mount capacities and focused directory analysis */
+.storage-mount-usage {
+  display: grid;
+  flex: 0 1 112px;
+  min-width: 80px;
+  gap: 3px;
+  text-align: right;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.storage-mount-usage small {
+  color: var(--text-muted);
+}
+.storage-mount-track,
+.usage-share-track {
+  display: block;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--separator);
+  overflow: hidden;
+}
+.storage-mount-track > span,
+.usage-share-track > span {
+  display: block;
+  height: 100%;
+  background: var(--chart-disk);
+  border-radius: inherit;
+}
+.storage-detail-panel .analyzer-toolbar {
+  flex-wrap: wrap;
+}
+.analyzer-focus-path {
+  min-width: 0;
+  flex: 1 1 180px !important;
+}
+.analyzer-focus-path strong,
+.analyzer-focus-path small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.analyzer-focus-path small {
+  color: var(--text-muted);
+  font-size: 11px;
+  margin-top: 3px;
+}
+.analyzer-view-switch {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+}
+.storage-detail-panel .usage-legend {
+  width: clamp(230px, 38%, 400px);
+  flex: none;
+}
+.usage-legend h2 small {
+  color: var(--text-muted);
+  font-weight: 400;
+  margin-left: 6px;
+}
+.usage-legend .usage-directory-row {
+  border-bottom: 1px solid var(--separator);
+  padding: 10px 5px;
+}
+.usage-directory-row:hover {
+  background: var(--state-hover);
+}
+.usage-directory-row .usage-directory-label {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+.usage-directory-label > strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.usage-directory-row .usage-directory-size {
+  flex: none;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.usage-directory-size small {
+  display: block;
+  color: var(--text-muted);
+  margin-top: 3px;
+}
+.usage-legend .usage-remainder-key {
+  display: inline-block;
+  background: var(--separator);
+  border: 1px solid var(--text-muted);
+  margin-right: 4px;
+}
+.usage-empty {
+  min-height: 180px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  color: var(--text-muted);
+  padding: 18px;
+}
+.analyzer-distributions {
+  display: grid;
+  gap: 12px;
+}
+.analyzer-distributions .storage-categories > div {
+  grid-template-columns: minmax(75px, 1fr) minmax(36px, 1fr) minmax(55px, auto) minmax(45px, auto);
+  gap: 7px;
+}
+@container storage-content (min-width: 1000px) {
+  .analyzer-distributions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .analyzer-distributions .storage-categories:first-child {
+    border-top: 1px solid var(--separator);
+  }
+}
+@container storage-content (max-width: 650px) {
+  .storage-detail-panel .analyzer-body {
+    flex-direction: column;
+  }
+  .storage-detail-panel .usage-legend {
+    width: 100%;
+    border-left: 0;
+    border-top: 1px solid var(--separator);
+  }
+}

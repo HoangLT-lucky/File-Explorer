@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { treemap, chartItems } from './storage-geometry';
+import { treemap, chartItems, storageShare, storageColor } from './storage-geometry';
 describe('storage treemap geometry', () => {
   it('preserves area proportions and contains every tile within the viewport', () => {
     const tiles = treemap(
@@ -35,4 +35,14 @@ describe('storage treemap geometry', () => {
     expect(treemap(items, 100, 100).reduce((sum, t) => sum + t.width * t.height, 0)).toBe(10000);
     expect(treemap([{ id: 1, name: 'Empty', bytes: 0 }])).toEqual([]);
   });
+});
+
+it('uses the selected logical total and does not fabricate a percentage with invalid observations', () => {
+  expect(storageShare(40, 100)).toBe(40);
+  expect(storageShare(0, 100)).toBe(0);
+  expect(storageShare(0, 0)).toBeNull();
+  expect(storageShare(101, 100)).toBeNull();
+  expect(storageShare(Number.NaN, 100)).toBeNull();
+  expect(storageColor(0)).toBe('var(--chart-cpu)');
+  expect(storageColor(7)).toBe(storageColor(0));
 });

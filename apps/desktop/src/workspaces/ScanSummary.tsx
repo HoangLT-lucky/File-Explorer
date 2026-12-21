@@ -10,9 +10,7 @@ export function ScanSummary({ data }: { data: UsageView }) {
   return (
     <section aria-label="Scan totals" className="scan-summary">
       <div className="scan-progress" role="status">
-        <strong>
-          {data.state === 'Failed' && data.finished ? 'History could not be saved' : data.state}
-        </strong>
+        <strong>{data.state === 'Failed' ? 'Scan failed' : data.state}</strong>
         {data.partial && <strong>Partial scan</strong>}
         <span>
           {data.observed ?? data.files} entries checked · {data.excluded} excluded · {data.errors}{' '}
@@ -85,26 +83,28 @@ export function Distribution({ data }: { data: UsageView }) {
     { title: 'File age by last modification', label: 'File age distribution', items: data.ages },
   ];
   return (
-    <>
+    <div className="analyzer-distributions">
       {groups.map(({ title, label, items }) => (
         <section key={label} className="storage-categories" aria-label={label}>
           <h2>{title} · Entire scan</h2>
-          {items?.map((item) => (
-            <div key={item.name}>
-              <span>{item.name}</span>
-              <progress
-                max={Math.max(1, Number(data.nodes[0]?.bytes ?? 0))}
-                value={Number(item.bytes)}
-                aria-label={item.name + ' logical bytes'}
-              />
-              <strong>{formatBytes(item.bytes)}</strong>
-              <small>{formatCount(item.files, 'file')}</small>
-            </div>
-          ))}
+          {[...(items ?? [])]
+            .sort((a, b) => Number(b.bytes) - Number(a.bytes))
+            .map((item) => (
+              <div key={item.name}>
+                <span>{item.name}</span>
+                <progress
+                  max={Math.max(1, Number(data.nodes[0]?.bytes ?? 0))}
+                  value={Number(item.bytes)}
+                  aria-label={item.name + ' logical bytes'}
+                />
+                <strong>{formatBytes(item.bytes)}</strong>
+                <small>{formatCount(item.files, 'file')}</small>
+              </div>
+            ))}
           {!items?.length && <p>No observations yet.</p>}
         </section>
       ))}
-    </>
+    </div>
   );
 }
 

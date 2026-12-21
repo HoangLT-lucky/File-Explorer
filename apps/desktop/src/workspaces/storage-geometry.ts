@@ -39,9 +39,26 @@ export function treemap(items: WeightedItem[], width = 600, height = 360): Tile[
   return output;
 }
 export function chartItems(children: WeightedItem[], total: number, limit = 63): WeightedItem[] {
-  const top = children.filter((child) => child.bytes > 0).slice(0, limit);
+  const top = children
+    .filter((child) => Number.isFinite(child.bytes) && child.bytes > 0)
+    .slice(0, limit);
   const remainder = Math.max(0, total - top.reduce((sum, item) => sum + item.bytes, 0));
   return remainder > 0
     ? [...top, { id: null, name: 'Files here and other directories', bytes: remainder }]
     : top;
+}
+
+/** Both charts and the directory list use the same page-local color mapping. */
+const storageColors = ['cpu', 'memory', 'write', 'disk', 'network', 'gpu', 'battery'];
+export function storageColor(index: number) {
+  return `var(--chart-${storageColors[Math.max(0, index) % storageColors.length]})`;
+}
+export function storageShare(bytes: number, total: number) {
+  return Number.isFinite(bytes) &&
+    Number.isFinite(total) &&
+    total > 0 &&
+    bytes >= 0 &&
+    bytes <= total
+    ? (bytes / total) * 100
+    : null;
 }

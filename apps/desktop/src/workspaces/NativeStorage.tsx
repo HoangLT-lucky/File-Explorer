@@ -13,6 +13,7 @@ import { VolumeOverview } from './VolumeOverview';
 import { StorageFiles } from './StorageFiles';
 import { StorageHistory } from './StorageHistory';
 import { StorageTreemap } from './StorageTreemap';
+import { storageColor, storageShare } from './storage-geometry';
 import { useEffect, useRef, useState } from 'react';
 import { useScanPreferences, cleanupExclusionsInvalid } from '../settings/scan-preferences';
 import { ScanExclusionsEditor } from '../settings/ScanExclusionsEditor';
@@ -22,7 +23,6 @@ import { storageUsage, controlTask } from '../gateway';
 import type { NativeEntry } from './NativeDirectory';
 import { formatCount, formatBytes, displayPath } from '../features/file-format';
 import { StorageOverviewActions } from './StorageOverviewActions';
-const colors = ['#7973cb', '#5b97b0', '#5c9c8a', '#bd9560', '#bc7c89', '#888eaa'];
 function arc(start: number, end: number, inner: number, outer: number) {
   end = Math.min(end, start + Math.PI * 2 - 0.0001);
   const point = (angle: number, radius: number) =>
@@ -198,21 +198,27 @@ export function NativeStorage({
   let angle = 0;
   const segments: { id: number; d: string; color: string; label: string }[] = [];
   for (const [index, child] of children.entries()) {
-    if (Number(child.bytes) <= 0) continue;
-    const end = angle + (Number(child.bytes) / Math.max(1, total)) * Math.PI * 2;
+    if (
+      storageShare(Number(child.bytes), total) == null ||
+      Number(child.bytes) <= 0 ||
+      angle >= Math.PI * 2
+    )
+      continue;
+    const end = Math.min(Math.PI * 2, angle + (Number(child.bytes) / total) * Math.PI * 2);
     segments.push({
       id: child.id,
       d: arc(angle, end, 88, 137),
-      color: colors[index % colors.length]!,
+      color: storageColor(index),
       label: `${child.name}: ${formatBytes(child.bytes)}`,
     });
     let innerAngle = angle;
     for (const grandchild of nodes.filter((n) => n.parent === child.id && Number(n.bytes) > 0)) {
-      const innerEnd = innerAngle + (Number(grandchild.bytes) / Math.max(1, total)) * Math.PI * 2;
+      const innerEnd = Math.min(end, innerAngle + (Number(grandchild.bytes) / total) * Math.PI * 2);
+      if (innerEnd <= innerAngle) break;
       segments.push({
         id: grandchild.id,
         d: arc(innerAngle, innerEnd, 140, 180),
-        color: colors[index % colors.length]!,
+        color: storageColor(index),
         label: `${grandchild.name}: ${formatBytes(grandchild.bytes)}`,
       });
       innerAngle = innerEnd;
@@ -414,20 +420,35 @@ export function NativeStorage({
               >
                 Parent
               </Button>
-              <span title={node ? displayPath(node.path) : undefined}>
-                {node ? displayPath(node.path) : 'Choose a folder in Explorer'}
+              <Button disabled={!node || node.parent == null} onClick={() => setFocus(0)}>
+                Scan root
+              </Button>
+              <span
+                className="analyzer-focus-path"
+                title={node ? displayPath(node.path) : undefined}
+              >
+                <strong>{node?.name ?? 'No folder analyzed'}</strong>
+                <small>{node ? displayPath(node.path) : 'Select an analysis scope'}</small>
               </span>
-              {(['Sunburst', 'Treemap'] as const).map((m) => (
-                <Button key={m} aria-pressed={m === mode} onClick={() => setMode(m)}>
-                  {m}
-                </Button>
-              ))}
+              <div className="analyzer-view-switch" role="group" aria-label="Chart view">
+                {(['Sunburst', 'Treemap'] as const).map((m) => (
+                  <Button key={m} aria-pressed={m === mode} onClick={() => setMode(m)}>
+                    {m}
+                  </Button>
+                ))}
+              </div>
             </div>
             {node ? (
               <>
                 <div className="analyzer-body">
                   <div className="usage-chart">
-                    {mode === 'Sunburst' ? (
+                    {total <= 0 ? (
+                      <div className="usage-empty">
+                        <Icon name="storage" />
+                        <strong>No observed file bytes</strong>
+                        <small>Empty folders can still be opened from the directory list.</small>
+                      </div>
+                    ) : mode === 'Sunburst' ? (
                       <svg viewBox="0 0 400 400" aria-label="Directory storage sunburst">
                         {angle < Math.PI * 2 - 0.0001 && total > 0 && (
                           <path
@@ -439,7 +460,7 @@ export function NativeStorage({
                             <title>Files here and other directories</title>
                           </path>
                         )}
-                        {segments.slice(0, 160).map((segment) => (
+                        {segments.map((segment) => (
                           <path
                             key={segment.id}
                             d={segment.d}
@@ -478,14 +499,42 @@ export function NativeStorage({
                     )}
                   </div>
                   <div className="usage-legend">
-                    <h2>Directories</h2>
-                    {children.map((child, i) => (
-                      <button key={child.id} onClick={() => setFocus(child.id)}>
-                        <i style={{ background: colors[i % colors.length] }} />
-                        <span>{child.name}</span>
-                        <strong>{formatBytes(child.bytes)}</strong>
-                      </button>
-                    ))}
+                    <h2>
+                      Directories <small>{childCount}</small>
+                    </h2>
+                    {children.map((child, i) => {
+                      const share = storageShare(Number(child.bytes), total);
+                      return (
+                        <button
+                          className="usage-directory-row"
+                          key={child.id}
+                          onClick={() => setFocus(child.id)}
+                        >
+                          <i style={{ background: storageColor(i) }} />
+                          <span className="usage-directory-label">
+                            <strong title={child.name}>{child.name}</strong>
+                            <span className="usage-share-track" aria-hidden="true">
+                              <span
+                                style={{ width: `${share ?? 0}%`, background: storageColor(i) }}
+                              />
+                            </span>
+                          </span>
+                          <span className="usage-directory-size">
+                            <strong>{formatBytes(child.bytes)}</strong>
+                            <small>{share == null ? '—' : `${share.toFixed(1)}%`}</small>
+                          </span>
+                        </button>
+                      );
+                    })}
+                    {!children.length && (
+                      <p className="storage-muted">No subdirectories observed.</p>
+                    )}
+                    {total > 0 && (
+                      <p className="storage-muted">
+                        <i className="usage-remainder-key" /> Gray: direct files and directories
+                        outside this page. Shares use the focused folder's logical size.
+                      </p>
+                    )}
                     {childCount > 64 && (
                       <div className="directory-pagination">
                         <Button
@@ -545,8 +594,12 @@ export function NativeStorage({
             ) : (
               <div className="empty-state">
                 <Icon name="storage" />
-                <h2>No scan yet</h2>
-                <p>Open a folder in Explorer, then analyze it here.</p>
+                <h2>{running || starting ? 'Preparing scan' : 'No scan yet'}</h2>
+                <p>
+                  {running || starting
+                    ? 'Results appear as entries are observed.'
+                    : 'Select a folder or volume above, then start an analysis.'}
+                </p>
               </div>
             )}
           </section>

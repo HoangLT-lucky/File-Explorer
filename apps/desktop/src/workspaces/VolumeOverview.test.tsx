@@ -53,6 +53,12 @@ it('renders exactly one capacity chart and discloses system paths without summin
   expect(chart.getByText('500 B')).toBeVisible();
   expect(chart.getByText(/600 B remaining/)).toBeVisible();
   expect(screen.getByText(/Capacity preview only/)).toBeVisible();
+  expect(
+    within(screen.getByRole('button', { name: /External.*Volumes/ })).getByText('50% used'),
+  ).toBeVisible();
+  expect(
+    within(screen.getByRole('button', { name: /External.*Volumes/ })).getByText('1 KB available'),
+  ).toBeVisible();
   const disclosure = screen.getByText('Technical mounts (1)');
   expect(disclosure.closest('details')).not.toHaveAttribute('open');
   fireEvent.click(disclosure);
@@ -78,4 +84,7 @@ it('renders exactly one capacity chart and discloses system paths without summin
   rerender(<VolumeOverview {...props} selected={drive} inventoryReady={false} />);
   expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Open volume' })).toBeDisabled();
+  expect(
+    within(screen.getByRole('button', { name: /Main/ })).getByText('Capacity unavailable'),
+  ).toBeVisible();
 });

@@ -783,7 +783,8 @@ test('storage modes share scan and support keyboard drill-down', async ({ page }
   await page.getByRole('button', { name: /Open Photographs:/ }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: /Open Travel:/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Parent', exact: true }).click();
+  await page.getByRole('button', { name: 'Scan root', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Scan root', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Treemap', exact: true }).click();
   await expect(page.locator('.usage-treemap')).toBeVisible();
   await openStorageSection(page, 'Unused Files');
@@ -859,6 +860,7 @@ test('volume capacity and filesystem are displayed without inventing scan covera
   await expect(capacity.getByText('No saved whole-volume scan')).toBeVisible();
   await expect(page.getByRole('progressbar')).toHaveCount(1);
   const mounts = page.getByRole('region', { name: 'Mounted volumes' });
+  await expect(mounts.getByRole('button', { name: /Test volume/ })).toContainText('40% used');
   await expect(mounts.getByRole('button', { name: /VM.*System/ })).toBeHidden();
   await mounts.getByText('Technical mounts (1)').click();
   await expect(mounts.getByRole('button', { name: /VM.*System/ })).toBeVisible();

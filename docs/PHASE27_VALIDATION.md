@@ -56,3 +56,23 @@ or Trash-only cleanup rules.
   unverified. At the current sidebar width the longest exclusions label
   is ellipsized; shorten/polish it and singular queue copy in 27.2.
   Existing unrelated glass/design-system worktree changes remain unstaged.
+
+## 27.2 — Drive selection and disk usage
+
+- Mounted-volume rows show verified utilization, available capacity and
+  mount type; stale or unavailable capacity remains unknown. Capacity
+  preview and current-folder scan target remain separate, and changing the
+  target does not trigger a scan.
+- Disk Analyzer has explicit focused folder and path, Parent and Scan root,
+  a grouped chart switch, page-local chart/list colors from the shared
+  System Monitor chart palette, directory logical-size shares and a neutral
+  remainder for direct files and directories outside the displayed page.
+  Empty scans have a distinct state. Category and age distributions are
+  sorted by bytes and arranged responsively.
+- Corrected the generic failed scan label, shortened the sidebar label
+  while retaining its accessible name, and corrected singular queue copy.
+  No Rust scan, exclusion, identity, cancellation or cleanup changes.
+- TypeScript, scoped ESLint, generated contracts, dependency boundaries,
+  and 161 frontend tests (44 files) passed. Updated targeted E2E assertions.
+  Six Chromium/WebKit E2E runs were blocked at browser launch by the
+  environment; no successful browser E2E results are claimed.

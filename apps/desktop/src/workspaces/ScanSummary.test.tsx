@@ -87,3 +87,9 @@ it('keeps unknown private allocation separate from physical capacity and cleanup
   expect(screen.getByText('Estimated private bytes')).toHaveTextContent('Unknown');
   expect(screen.queryByText('Estimated reclaimable')).not.toBeInTheDocument();
 });
+
+it('does not misdiagnose a failed scan as a history write failure', () => {
+  render(<ScanSummary data={{ ...data, state: 'Failed' }} />);
+  expect(screen.getByRole('status')).toHaveTextContent('Scan failed');
+  expect(screen.getByRole('status')).toHaveTextContent('Partial scan');
+});

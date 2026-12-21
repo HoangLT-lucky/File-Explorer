@@ -1,6 +1,5 @@
-import { chartItems, treemap, type WeightedItem } from './storage-geometry';
+import { chartItems, treemap, storageColor, type WeightedItem } from './storage-geometry';
 import { formatBytes } from '../features/file-format';
-const colors = ['#7973cb', '#5b97b0', '#5c9c8a', '#bd9560', '#bc7c89', '#888eaa'];
 export function StorageTreemap({
   children,
   total,
@@ -10,10 +9,10 @@ export function StorageTreemap({
   total: number;
   open: (id: number) => void;
 }) {
-  const tiles = treemap(chartItems(children, total));
+  const tiles = treemap(chartItems(children, total, 64));
   return (
     <svg className="usage-treemap" viewBox="0 0 600 360" aria-label="Directory storage treemap">
-      {tiles.map((tile, i) => (
+      {tiles.map((tile) => (
         <g
           key={tile.id ?? 'remainder'}
           role={tile.id === null ? 'img' : 'button'}
@@ -34,7 +33,11 @@ export function StorageTreemap({
             y={tile.y}
             width={tile.width}
             height={tile.height}
-            fill={tile.id === null ? 'var(--text-muted)' : colors[i % colors.length]}
+            fill={
+              tile.id === null
+                ? 'var(--separator)'
+                : storageColor(children.findIndex((child) => child.id === tile.id))
+            }
           />
           <title>
             {tile.name} · {formatBytes(String(tile.bytes))}

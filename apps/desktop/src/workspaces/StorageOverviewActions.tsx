@@ -75,7 +75,9 @@ export function StorageOverviewActions({
             </span>
             <span>
               <strong>Review Queue</strong>
-              <small>{reviewedCount} queued references</small>
+              <small>
+                {reviewedCount} queued reference{reviewedCount === 1 ? '' : 's'}
+              </small>
             </span>
             <Icon name="forward" />
           </button>

@@ -253,10 +253,14 @@ export function NavigationSidebar({
                           className="sidebar-item"
                           key={name}
                           aria-current={shell.storageSection === name ? 'page' : undefined}
+                          aria-label={name}
+                          title={name}
                           onClick={() => shell.openStorage?.(name)}
                         >
                           <Icon name={storageViewIcons[name]} />
-                          <span>{name}</span>
+                          <span>
+                            {name === 'Exclusions and Protected Files' ? 'Exclusions' : name}
+                          </span>
                         </button>
                       ))}
                     </details>
