@@ -184,3 +184,6 @@ or Trash-only cleanup rules.
   regression failures from 27.3 cannot be resolved by this probe alone;
   no change to sandboxing or fallback behavior. Native comparison check
   remains necessary.
+- Vite production build passed (existing main-chunk size advisory).
+  Native release build succeeded in 1m 37s. Installation and native
+  fixture verification await restart approval.
