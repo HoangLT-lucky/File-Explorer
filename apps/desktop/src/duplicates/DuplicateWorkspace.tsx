@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Icon } from '@explorer/ui';
+import { Icon, type IconName } from '@explorer/ui';
 import {
   errorMessage,
   type BrowsePage,
@@ -28,6 +28,12 @@ const kinds = [
     'These names refer to the same file. Removing a link may free no space. Review only.',
   ],
 ] as const;
+const kindIcons: Record<(typeof kinds)[number][0], IconName> = {
+  exact: 'duplicate',
+  similar: 'image',
+  name: 'document',
+  links: 'linked',
+};
 const defaults = {
   exclusions: '',
   photos: true,
@@ -75,8 +81,11 @@ function OptionsForm({
   const edit = (next: Partial<Options>) => update({ ...options, ...next });
   return (
     <details>
-      <summary>Scan options and keeper preferences</summary>
-      <fieldset disabled={disabled}>
+      <summary>
+        <Icon name="sliders" /> Scan options and keeper preferences
+      </summary>
+      <fieldset disabled={disabled} className="duplicate-options">
+        <h3>Scan settings</h3>
         <label>
           Exclude names
           <input
@@ -110,6 +119,7 @@ function OptionsForm({
           Exclude file or folder names at any depth, separated by commas. A lower distance gives
           stricter photo matches.
         </p>
+        <h3>Suggested keeper</h3>
         <label>
           Preferred folder
           <input
@@ -166,19 +176,23 @@ function Candidate({
   heading: string;
   suggest: boolean;
 }) {
+  const name = item.path.split('/').pop() ?? item.path;
   return (
     <article
       className={
-        suggest && item.index === 0 ? 'duplicate-candidate duplicate-keeper' : 'duplicate-candidate'
+        heading === 'Keep' ? 'duplicate-candidate duplicate-keeper' : 'duplicate-candidate'
       }
     >
       <span className="duplicate-candidate-role">
-        {heading} · File {item.index + 1}
+        <Icon name={heading === 'Keep' ? 'check' : 'document'} /> {heading} · File {item.index + 1}
         {suggest && item.index === 0 ? ' · Suggested keeper' : ''}
       </span>
       <h3>
-        <bdi>{item.path}</bdi>
+        <bdi>{name}</bdi>
       </h3>
+      <p className="duplicate-path" title={item.path}>
+        <bdi>{item.path}</bdi>
+      </p>
       <p>
         {formatBytes(item.bytes)} · {new Date(item.modified * 1000).toLocaleString()}
         {item.dimensions && ' · ' + item.dimensions}
@@ -197,6 +211,47 @@ function Candidate({
           <pre>{item.excerpt ?? 'Preview unavailable'}</pre>
         ))}
     </article>
+  );
+}
+function NumberJump({
+  label,
+  current,
+  maximum,
+  excluded,
+  go,
+}: {
+  label: string;
+  current: number;
+  maximum: number;
+  excluded?: number;
+  go: (n: number) => void;
+}) {
+  const [value, setValue] = useState(String(current));
+  const n = Number(value);
+  const valid = Number.isInteger(n) && n >= 1 && n <= maximum && n !== excluded && n !== current;
+  return (
+    <form
+      className="duplicate-jump"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (valid) go(n);
+      }}
+    >
+      <label>
+        {label}
+        <input
+          type="number"
+          min={1}
+          max={maximum}
+          step={1}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+        />
+      </label>
+      <button type="submit" disabled={!valid} aria-label={label + ' now'}>
+        <Icon name="go" />
+      </button>
+    </form>
   );
 }
 function Comparison({
@@ -224,13 +279,37 @@ function Comparison({
   const tab = tabs.find((t) => t.active);
   const compare = (group: number, left = 0, right = 1, show = preview) =>
     dispatch({ type: 'compare', scan: page.scan, group, left, right, preview: show });
+  const categories = (
+    <nav aria-label="Match categories">
+      {tabs.map((t) => (
+        <button
+          key={t.key}
+          disabled={!t.count}
+          aria-pressed={t.active}
+          onClick={() => compare(t.start)}
+        >
+          <span className="duplicate-category-label">
+            <Icon name={kindIcons[t.key]} />
+            {t.label}
+          </span>
+          <strong>{t.count}</strong>
+          <span className="duplicate-category-note">
+            {t.key === 'exact' ? 'Verified content' : 'Review only'}
+          </span>
+        </button>
+      ))}
+    </nav>
+  );
   if (!a || !b || !tab)
     return (
-      <div className="empty-state">
-        <Icon name="document" />
-        <h2>No duplicate groups found</h2>
-        <p>No matches were found within the scanned files.</p>
-      </div>
+      <>
+        {categories}
+        <div className="empty-state">
+          <Icon name="document" />
+          <h2>No duplicate groups found</h2>
+          <p>No matches were found within the scanned files.</p>
+        </div>
+      </>
     );
   const suggest = tab.key === 'exact' || tab.key === 'similar';
   const removable = tab.key === 'exact' && !!page.proposal;
@@ -241,36 +320,57 @@ function Comparison({
   };
   return (
     <>
-      <nav aria-label="Match categories">
-        {tabs.map((t) => (
-          <button
-            key={t.key}
-            disabled={!t.count}
-            aria-pressed={t.active}
-            onClick={() => compare(t.start)}
-          >
-            <span>{t.label}</span>
-            <strong>{t.count}</strong>
+      {categories}
+      <section className="duplicate-group" aria-label="Current match group">
+        <div className="duplicate-controls">
+          <div className="duplicate-group-title">
+            <h2>{tab.label}</h2>
+            <span>
+              Group {page.group - tab.start + 1} of {tab.count} · {page.members} files
+            </span>
+          </div>
+          <button disabled={page.group === tab.start} onClick={() => compare(page.group - 1)}>
+            <Icon name="back" /> Previous group
           </button>
-        ))}
-      </nav>
-      <div className="duplicate-controls">
+          <button
+            disabled={page.group + 1 === tab.start + tab.count}
+            onClick={() => compare(page.group + 1)}
+          >
+            Next group <Icon name="forward" />
+          </button>
+          {tab.count > 2 && (
+            <NumberJump
+              key={page.group}
+              label="Go to group"
+              current={page.group - tab.start + 1}
+              maximum={tab.count}
+              go={(n) => compare(tab.start + n - 1)}
+            />
+          )}
+        </div>
+        <p className="duplicate-evidence">
+          <Icon name={tab.key === 'exact' ? 'check' : 'info'} />{' '}
+          <span>
+            {tab.description}{' '}
+            {page.distance != null && 'Hash distance ' + page.distance + ' of 64.'}
+          </span>
+        </p>
+      </section>
+      <div className="duplicate-controls duplicate-comparison-toolbar">
         <h2>
-          Group {page.group - tab.start + 1} of {tab.count} · {page.members} files
+          <Icon name="compare" /> Compare files
         </h2>
-        <button disabled={page.group === tab.start} onClick={() => compare(page.group - 1)}>
-          Previous group
+        <button onClick={() => compare(page.group, b.index, a.index)}>
+          <Icon name="compare" /> Swap sides
         </button>
         <button
-          disabled={page.group + 1 === tab.start + tab.count}
-          onClick={() => compare(page.group + 1)}
+          aria-pressed={preview}
+          onClick={() => compare(page.group, a.index, b.index, !preview)}
         >
-          Next group
+          <Icon name="inspect" />
+          {preview ? 'Hide previews' : 'Show previews'}
         </button>
       </div>
-      <p>
-        {tab.description} {page.distance != null && 'Hash distance ' + page.distance + ' of 64.'}
-      </p>
       <div className="duplicate-pair">
         <Candidate
           suggest={suggest}
@@ -288,32 +388,55 @@ function Comparison({
       <div className="duplicate-controls">
         {page.members > 2 && (
           <>
-            <button onClick={() => step(-1)}>Previous file</button>
-            <button onClick={() => step(1)}>Next file</button>
+            <button onClick={() => step(-1)}>
+              <Icon name="back" /> Previous file
+            </button>
+            <button onClick={() => step(1)}>
+              Next file <Icon name="forward" />
+            </button>
+            <NumberJump
+              key={b.index}
+              label="Compare file"
+              current={b.index + 1}
+              maximum={page.members}
+              excluded={a.index + 1}
+              go={(n) => compare(page.group, a.index, n - 1)}
+            />
           </>
         )}
-        <button onClick={() => compare(page.group, b.index, a.index)}>Swap sides</button>
-        <button onClick={() => compare(page.group, a.index, b.index, !preview)}>
-          {preview ? 'Hide previews' : 'Show previews'}
-        </button>
         {removable && (
           <button className="duplicate-review" onClick={() => dialog.current?.showModal()}>
-            Review for Trash
+            <Icon name="trash" /> Review for Trash
           </button>
         )}
       </div>
       {tab.key === 'exact' && !removable && (
-        <p>The right file is protected, linked or lacks a reliable link count.</p>
+        <p className="duplicate-evidence">
+          <Icon name="lock" /> No eligible Trash proposal for this pair. Try another file or swap
+          sides.
+        </p>
       )}
       {removable && (
         <dialog aria-labelledby="trash-copy-title" ref={dialog}>
           <h2 id="trash-copy-title">Move this copy to Trash?</h2>
-          <p>
-            Keep <bdi>{a.path}</bdi>
-          </p>
-          <strong>
-            Move <bdi>{b.path}</bdi> to Trash
-          </strong>
+          <div className="duplicate-confirm-row">
+            <Icon name="check" />
+            <div>
+              <strong>Keep</strong>
+              <p>
+                <bdi>{a.path}</bdi>
+              </p>
+            </div>
+          </div>
+          <div className="duplicate-confirm-row duplicate-confirm-trash">
+            <Icon name="trash" />
+            <div>
+              <strong>Move to Trash</strong>
+              <p>
+                <bdi>{b.path}</bdi>
+              </p>
+            </div>
+          </div>
           <p>
             Both files will be checked again. Only their main file contents were compared. Other
             metadata may differ.
@@ -321,6 +444,7 @@ function Comparison({
           <div className="duplicate-controls">
             <button onClick={() => dialog.current?.close()}>Cancel</button>
             <button
+              className="duplicate-danger"
               onClick={() => {
                 dialog.current?.close();
                 dispatch({
@@ -331,7 +455,7 @@ function Comparison({
                 });
               }}
             >
-              Move to Trash
+              <Icon name="trash" /> Move to Trash
             </button>
           </div>
         </dialog>
@@ -340,6 +464,21 @@ function Comparison({
   );
 }
 export function DuplicateWorkspace({
+  location,
+  embedded = false,
+}: {
+  location: Location;
+  embedded?: boolean;
+}) {
+  return (
+    <DuplicateWorkspaceForLocation
+      key={JSON.stringify(location)}
+      location={location}
+      embedded={embedded}
+    />
+  );
+}
+function DuplicateWorkspaceForLocation({
   location,
   embedded = false,
 }: {
@@ -451,7 +590,12 @@ export function DuplicateWorkspace({
       aria-label="Duplicate detection"
     >
       <div className="duplicate-controls">
-        {embedded ? <h2>Scan the current folder</h2> : <h1>Duplicates</h1>}
+        <div className="duplicate-group-title">
+          {embedded ? <h2>Scan the current folder</h2> : <h1>Duplicates</h1>}
+          <p>
+            <Icon name="folder" /> <bdi>{folder}</bdi> · Includes subfolders
+          </p>
+        </div>
         {busy ? (
           busy !== 'trash' && <button onClick={() => job.current?.abort()}>Cancel</button>
         ) : (
@@ -460,16 +604,15 @@ export function DuplicateWorkspace({
             disabled={!scope}
             onClick={() => void run({ type: 'scan', ...optionsForScan(options) })}
           >
-            Scan folder
+            <Icon name="search" /> Scan folder
           </button>
         )}
       </div>
-      <p>
-        <bdi>{folder}</bdi> · Includes subfolders
-      </p>
       <OptionsForm options={options} update={update} disabled={!!busy} />
       <details>
-        <summary>Scan history ({history.length})</summary>
+        <summary>
+          <Icon name="list" /> Scan history ({history.length})
+        </summary>
         <ol>
           {history.map((row, i) => (
             <li key={i}>{row}</li>

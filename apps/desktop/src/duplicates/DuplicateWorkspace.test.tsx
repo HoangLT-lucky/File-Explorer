@@ -103,3 +103,48 @@ it('invalidates the last comparison on a storage error', async () => {
   await screen.findByRole('alert');
   expect(screen.queryByText('Review for Trash')).toBeNull();
 });
+it('jumps directly to a group and rejects the current keeper as a comparison target', async () => {
+  const first = { ...result, exact: 4, similar: 0, distance: null };
+  vi.mocked(duplicateFiles)
+    .mockResolvedValueOnce(first)
+    .mockResolvedValueOnce({ ...first, group: 2 });
+  fireEvent.click(await start());
+  const group = await screen.findByLabelText('Go to group');
+  fireEvent.change(group, { target: { value: '3' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Go to group now' }));
+  await waitFor(() => expect(screen.getByText('Group 3 of 4 · 3 files')).toBeVisible());
+  expect(duplicateFiles).toHaveBeenLastCalledWith(
+    '8',
+    expect.objectContaining({ type: 'compare', group: 2, left: 0, right: 1 }),
+    expect.anything(),
+    expect.anything(),
+  );
+  fireEvent.change(screen.getByLabelText('Compare file'), { target: { value: '1' } });
+  expect(screen.getByRole('button', { name: 'Compare file now' })).toBeDisabled();
+});
+it('shows zero-count categories without allowing a comparison after an empty scan', async () => {
+  vi.mocked(duplicateFiles).mockResolvedValue({ ...result, similar: 0, members: 0, pair: [] });
+  fireEvent.click(await start());
+  expect(await screen.findByText('No duplicate groups found')).toBeVisible();
+  for (const button of screen
+    .getByRole('navigation', { name: 'Match categories' })
+    .querySelectorAll('button'))
+    expect(button).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Review for Trash' })).toBeNull();
+});
+it('clears a previous proposal immediately when the location changes', async () => {
+  vi.mocked(duplicateFiles).mockResolvedValue({
+    ...result,
+    exact: 1,
+    similar: 0,
+    proposal: 'old-scope',
+  });
+  const view = render(<DuplicateWorkspace location={{ label: 'A', path: null }} />);
+  const scan = screen.getByRole('button', { name: 'Scan folder' });
+  await waitFor(() => expect(scan).toBeEnabled());
+  fireEvent.click(scan);
+  expect(await screen.findByText('Review for Trash')).toBeVisible();
+  view.rerender(<DuplicateWorkspace location={{ label: 'B', path: null }} />);
+  expect(screen.queryByText('Review for Trash')).toBeNull();
+  expect(screen.getByText('Find duplicate files')).toBeVisible();
+});

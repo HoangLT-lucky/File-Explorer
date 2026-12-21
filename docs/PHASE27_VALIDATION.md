@@ -153,3 +153,34 @@ or Trash-only cleanup rules.
   Investigate helper-dependent tests before closing the full regression gate.
   Browser E2E, narrow-window native, and Windows runtime remain unverified.
   Direct file content preview remains the existing Explorer flow.
+
+## 27.4 — Duplicate Files
+
+- Four icon-labeled match-category cards report group counts, not bytes
+  that can be recovered. Exact content, similar photos, same filename,
+  and hard links retain separate native matching semantics. Empty scans
+  display zero counts; review-only groups have no Trash action.
+- Match group navigation has direct bounded numeric jumps as well as
+  previous/next; comparison members have direct index selection with the
+  currently retained file excluded. Left/right swapping and optional
+  previews remain native comparison requests, not client-side proposals.
+- The comparison distinguishes file name, relative path, size, date,
+  image dimensions, actual keep side, and advisory suggested keeper.
+  The confirmation separates keep and Trash destinations with icons,
+  an opaque modal surface, and the existing pair-bound proposal and
+  explicit confirmation. No automatic selection, deletion, new IPC,
+  relaxed protection, or filesystem mutation was introduced.
+- Scan settings and keeper preferences have distinct responsive sections.
+  Changing scope remounts the workspace and immediately drops all
+  prior comparison and proposal state, even outside the Storage view.
+- TypeScript, scoped ESLint, contracts, dependency boundaries, and 167
+  frontend tests (45 suites) passed; six duplicate-specific tests cover
+  options, cancellation, invalidation, direct jump, empty result and scope
+  transition. Four Playwright Chromium/WebKit attempts blocked during
+  browser launch before assertions could run.
+- Probed an existing signed isolated macOS media helper with a small
+  synthetic bitmap: signature verification succeeded, but process exited
+  134 with no output in the command environment. The two helper-dependent
+  regression failures from 27.3 cannot be resolved by this probe alone;
+  no change to sandboxing or fallback behavior. Native comparison check
+  remains necessary.
