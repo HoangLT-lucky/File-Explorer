@@ -130,3 +130,26 @@ or Trash-only cleanup rules.
   reconnect timing failure (monitoring.test.tsx). Four targeted Playwright
   Chromium/WebKit runs blocked at browser startup (permission/abort).
   Native release and visual verification pending.
+- Native release rebuilt in 1m 44s, signed, installed with restart approval,
+  and launched successfully. Native fixture: 138 synthetic files, 2 folders,
+  140 entries checked, zero errors/exclusions, 3.2 MB logical. Large Files
+  displayed 128 of 138 first, then 129–138. Searching for the 4-byte
+  needle-small.txt from the first page returned exactly one result; it was
+  also verified on page two. The evidence inspector displayed the file's
+  size, category, path, and filesystem timestamps. Minimum 1 MB matched two
+  files; Archives plus minimum 1 MB matched only the synthetic 2 MB entry.
+  Chart toggled and selection was cleared on filter changes. Dark Largest
+  Folders visually showed 61.9% and 38.1% of scan bytes, separate allocated
+  sizes, and 1/137 files. Allocated sort option and Media search worked;
+  clicking the chart drilled into Media in Disk Analyzer. Original Light
+  mode, CV tab, and Exclusions screen restored without changing scan
+  preferences. A test scan is retained in local history; the isolated
+  synthetic fixture remains in ignored artifacts. No user file was moved
+  or deleted, and no review reference added.
+- Expanded Rust application suite 57/57 passed; desktop core tests
+  31 passed, 2 ignored, 2 failed (decoded bitmap comparison and isolated
+  camera/tag helper). The failures are outside the changed storage modules;
+  their root cause was not established. Targeted native usage tests passed.
+  Investigate helper-dependent tests before closing the full regression gate.
+  Browser E2E, narrow-window native, and Windows runtime remain unverified.
+  Direct file content preview remains the existing Explorer flow.
