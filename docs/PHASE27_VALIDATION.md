@@ -89,3 +89,11 @@ or Trash-only cleanup rules.
   and root path was repeated; a follow-up polish adjusts both.
 - Native narrow-window, Windows runtime, and physical drive disconnect
   remain unverified; existing safety regressions ran in frontend tests.
+- Follow-up polish passed TypeScript, scoped ESLint, all 161 frontend tests
+  and Vite release build (existing 507.90 kB main chunk advisory).
+  Signed native release rebuilt in 1m 37s and installed with fresh
+  approval. Repeated the fixture scan and visually verified dark text
+  on bright Treemap tiles, light text on the neutral tile, and a single
+  focused path with "Analyzed folder" label. Restored Light, original
+  CV tab, and Storage Overview. Test scan history now includes two
+  fixture runs; the previously scanned target is explicitly labeled.
