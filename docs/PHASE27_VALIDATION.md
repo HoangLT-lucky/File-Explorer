@@ -40,3 +40,19 @@ or Trash-only cleanup rules.
   Vite reported the existing main chunk size advisory (507.83 kB).
   Updated Playwright navigation fixtures and added a narrow-width case.
 - Native build and runtime visual checks pending.
+- Native release compiled in 1m 38s, installed with restart approval,
+  signature verified. Wide macOS Light and Dark views visually checked.
+  Inventory showed 11 mounts (4 primary, 7 technical); choosing Common
+  updated the capacity to 200 GB total, 97.6 GB available, and 51.2% used,
+  with background tasks idle. Cleanup Review shortcut opened the original
+  current-folder scope, not Common volume, and no scan was triggered.
+  Compact rail restored the sidebar, Duplicate Files opened its own scope,
+  and returning to Overview retained Common as the analysis target.
+  Original Light mode restored; Overview left open. No files were moved
+  or deleted.
+- Narrow-width Playwright and duplicate-scope tests attempted on Chromium
+  and WebKit; all four blocked at browser launch (Mach-port permission
+  and abort errors). Narrow native window and Windows runtime remain
+  unverified. At the current sidebar width the longest exclusions label
+  is ellipsized; shorten/polish it and singular queue copy in 27.2.
+  Existing unrelated glass/design-system worktree changes remain unstaged.
