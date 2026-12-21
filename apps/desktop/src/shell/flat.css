@@ -1085,6 +1085,16 @@
   font-size: 12px;
   white-space: normal;
   text-align: left;
+  gap: 6px;
+}
+.flat-shell .storage-sidebar-views .sidebar-item > .ui-icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.flat-shell .storage-sidebar-views .sidebar-item > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .thumbnail-size-control {
   flex: none;

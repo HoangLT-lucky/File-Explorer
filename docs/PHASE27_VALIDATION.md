@@ -1,0 +1,42 @@
+# Phase 27 — Storage redesign
+
+The goal is an original, clear, sidebar-first storage workspace using the
+shared System Monitor typography, icons, charts and opaque surfaces. Do not
+present observed logical bytes as available or guaranteed reclaimable space.
+No change may weaken existing protected-path, identity, preview, confirmation,
+or Trash-only cleanup rules.
+
+| Milestone | Scope |
+| --- | --- |
+| 27.1 | Storage overview and navigation |
+| 27.2 | Drive selection and disk usage |
+| 27.3 | Large files and folders |
+| 27.4 | Duplicate files |
+| 27.5 | Old and unused files |
+| 27.6 | Developer storage and caches (read-only discovery first) |
+| 27.7 | Cleanup review and exclusions |
+| 27.8 | Performance and automation |
+| 27.9 | Final UI/UX and runtime audit |
+
+## 27.1
+
+- One left-hand storage section list, grouped by Analysis, Find files and
+  Cleanup; shared icons and explicit current selection. Removed the hidden
+  title-select menu. Compact rail has an accessible Open storage sections
+  action; narrow drawer closes when a destination is selected.
+- Overview retains real mounted-volume capacity, explicit analysis scope,
+  latest scan coverage/distribution, and read-only navigation shortcuts.
+  The Cleanup Review workflow now has its own page, separate from the
+  reference-only Review Queue. Queue count is not a reclaimable estimate.
+  Selection of a volume does not launch a scan or retarget cleanup.
+  Storage History does not display scan controls.
+- Existing scan identity, mount checks, cancellation, exclusions and
+  cleanup confirmation functions remain unchanged. No new native commands
+  or file mutations were introduced.
+- Updated unit and integration coverage for sidebar, collapsed rail,
+  overview shortcuts, independent cleanup scope and storage section
+  switching. TypeScript, scoped ESLint, 159 frontend tests (44 files),
+  contract check, dependency boundaries and Vite build passed.
+  Vite reported the existing main chunk size advisory (507.83 kB).
+  Updated Playwright navigation fixtures and added a narrow-width case.
+- Native build and runtime visual checks pending.

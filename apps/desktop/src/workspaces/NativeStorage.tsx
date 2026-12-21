@@ -21,7 +21,7 @@ import type { BrowsePage, UsageView, ShellVolumes } from '@explorer/contracts';
 import { storageUsage, controlTask } from '../gateway';
 import type { NativeEntry } from './NativeDirectory';
 import { formatCount, formatBytes, displayPath } from '../features/file-format';
-import { storageViews } from '../features/storage-views';
+import { StorageOverviewActions } from './StorageOverviewActions';
 const colors = ['#7973cb', '#5b97b0', '#5c9c8a', '#bd9560', '#bc7c89', '#888eaa'];
 function arc(start: number, end: number, inner: number, outer: number) {
   end = Math.min(end, start + Math.PI * 2 - 0.0001);
@@ -66,7 +66,13 @@ export function NativeStorage({
     if (onSectionChange) onSectionChange(next);
     else setLocalSection(next);
   };
-  const analysisSection = !['Duplicate Files', 'Review Queue', 'Cleanup History'].includes(section);
+  const analysisSection = ![
+    'Duplicate Files',
+    'Review Queue',
+    'Cleanup Review',
+    'Cleanup History',
+    'Storage History',
+  ].includes(section);
   const [data, setData] = useState<UsageView>();
   const [mode, setMode] = useState<'Sunburst' | 'Treemap'>('Sunburst');
   const [requestedFocus, updateFocus] = useState(0);
@@ -232,24 +238,7 @@ export function NativeStorage({
       <div className="storage-content">
         <div className="workspace-heading">
           <div>
-            <div className="storage-view">
-              <h1>{section}</h1>
-              <Icon name="down" />
-              <select
-                aria-label="Storage view"
-                title="Change storage view"
-                value={section}
-                onChange={(event) => setSection(event.target.value)}
-              >
-                {Object.entries(storageViews).map(([group, names]) => (
-                  <optgroup key={group} label={group}>
-                    {names.map((name) => (
-                      <option key={name}>{name}</option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-            </div>
+            <h1 className="storage-title">{section}</h1>
             {(running || conservative || exclusions.length > 0) && (
               <p>
                 {[
@@ -269,6 +258,7 @@ export function NativeStorage({
                 void startScan();
               }}
             >
+              <Icon name="analyze" />
               {selectedVolume ? 'Analyze selected volume' : 'Analyze current folder'}
             </Button>
           )}
@@ -398,23 +388,22 @@ export function NativeStorage({
                 </p>
               )}
             </section>
-            <section className="storage-cleanup-panel" aria-label="Cleanup review">
-              <header className="storage-panel-heading">
-                <h2>Cleanup review</h2>
-              </header>
-              <p className="storage-muted">
-                Cleanup scope uses the current folder and review queue, independent of disk
-                analysis. Review candidates before moving anything.
-              </p>
-              <CleanupDashboard
-                key={JSON.stringify(location)}
-                location={location}
-                folders={queue.filter((entry) => entry.kind === 'Directory')}
-                exclusions={exclusions}
-                invalid={invalid || cleanupExclusionsInvalid(exclusions)}
-              />
-            </section>
+            <StorageOverviewActions open={setSection} reviewedCount={queue.length} />
           </>
+        ) : section === 'Cleanup Review' ? (
+          <section className="storage-cleanup-panel" aria-label="Cleanup review">
+            <p className="storage-muted">
+              Cleanup scope uses the current folder and review queue, independent of disk analysis.
+              Review candidates before moving anything.
+            </p>
+            <CleanupDashboard
+              key={JSON.stringify(location)}
+              location={location}
+              folders={queue.filter((entry) => entry.kind === 'Directory')}
+              exclusions={exclusions}
+              invalid={invalid || cleanupExclusionsInvalid(exclusions)}
+            />
+          </section>
         ) : section === 'Disk Analyzer' ? (
           <section className="storage-detail-panel" aria-label="Disk analysis">
             {data && <ScanSummary data={data} />}

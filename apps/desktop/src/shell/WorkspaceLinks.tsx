@@ -55,8 +55,8 @@ export function WorkspaceLinks({
       <div ref={places} className="workspace-places">
         {!compact && <div className="workspace-label">Workspace</div>}
         {['Explorer', 'Gallery', 'Photography', 'Search', 'Storage'].map(link)}
+        {afterStorage}
         {['Duplicates', 'Applications', 'System Monitor', 'Activity'].map(link)}
-        {!compact && afterStorage}
         {children}
       </div>
       <div className="settings-link">

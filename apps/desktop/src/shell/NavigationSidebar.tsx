@@ -4,7 +4,7 @@ import logo from '../../src-tauri/icons/source.svg';
 import { Avatar, type Profile } from './LocalProfile';
 import { NavigationIcon } from './Visuals';
 import { WorkspaceLinks } from './WorkspaceLinks';
-import { storageViews } from '../features/storage-views';
+import { storageViews, storageViewIcons } from '../features/storage-views';
 import { useRef, useState } from 'react';
 import { Icon, Menu } from '@explorer/ui';
 import type { IconName } from '@explorer/ui';
@@ -247,7 +247,7 @@ export function NavigationSidebar({
                 <div className="storage-sidebar-views" aria-label="Storage sections">
                   {Object.entries(storageViews).map(([group, names]) => (
                     <details key={group} open>
-                      <summary>{group === 'Storage' ? 'Analysis' : group}</summary>
+                      <summary>{group}</summary>
                       {names.map((name) => (
                         <button
                           className="sidebar-item"
@@ -255,7 +255,8 @@ export function NavigationSidebar({
                           aria-current={shell.storageSection === name ? 'page' : undefined}
                           onClick={() => shell.openStorage?.(name)}
                         >
-                          {name}
+                          <Icon name={storageViewIcons[name]} />
+                          <span>{name}</span>
                         </button>
                       ))}
                     </details>

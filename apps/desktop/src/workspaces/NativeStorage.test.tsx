@@ -102,8 +102,7 @@ it('changes capacity and analysis scope together without scanning or retargeting
     'value',
     '40',
   );
-  const cleanup = screen.getByRole('combobox', { name: 'Folder to review' });
-  const cleanupValue = (cleanup as HTMLSelectElement).value;
+  expect(screen.queryByRole('combobox', { name: 'Folder to review' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /Drive B.*\/b/ }));
   expect(screen.getByRole('progressbar', { name: 'Drive B storage utilization' })).toHaveAttribute(
     'value',
@@ -112,34 +111,42 @@ it('changes capacity and analysis scope together without scanning or retargeting
   expect(screen.getByRole('combobox', { name: 'Disk analysis scope' })).toHaveValue(
     volumeKey(volumeB),
   );
-  expect(cleanup).toHaveValue(cleanupValue);
   expect(screen.getByRole('button', { name: 'Analyze selected volume' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Open Cleanup Review' }));
+  const cleanup = screen.getByRole('combobox', { name: 'Folder to review' });
+  expect(cleanup).toHaveValue('0');
+  expect(cleanup).toHaveTextContent('Current · /c');
+  expect(cleanup).not.toHaveTextContent('Drive B');
+  expect(screen.queryByRole('combobox', { name: 'Disk analysis scope' })).toBeNull();
   expect(vi.mocked(storageUsage).mock.calls.every(([path]) => path === null)).toBe(true);
 });
 
 it('keeps duplicate detection and its independent folder scope inside Storage navigation', async () => {
   vi.mocked(storageUsage).mockResolvedValue(idle);
-  render(
-    <NativeStorage
-      root={root}
-      initialSection="Disk Analyzer"
-      volumes={[]}
-      volumePhase="ready"
-      volumePartial={false}
-      refreshVolumes={vi.fn()}
-      queue={[]}
-      onRemove={vi.fn()}
-      reveal={vi.fn()}
-      add={vi.fn()}
-      location={{ label: 'Folder', path: root }}
-    />,
+  const props = {
+    root,
+    volumes: [],
+    volumePhase: 'ready',
+    volumePartial: false,
+    refreshVolumes: vi.fn(),
+    queue: [],
+    onRemove: vi.fn(),
+    reveal: vi.fn(),
+    add: vi.fn(),
+    location: { label: 'Folder', path: root },
+  };
+  const open = vi.fn();
+  const { rerender } = render(
+    <NativeStorage {...props} section="Storage Overview" onSectionChange={open} />,
   );
-  const navigation = screen.getByRole('combobox', { name: 'Storage view' });
-  fireEvent.change(navigation, { target: { value: 'Duplicate Files' } });
+  expect(screen.queryByRole('combobox', { name: 'Storage view' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Open Duplicate Files' }));
+  expect(open).toHaveBeenCalledWith('Duplicate Files');
+  rerender(<NativeStorage {...props} section="Duplicate Files" />);
   expect(screen.getByRole('region', { name: 'Duplicate detection' })).toBeVisible();
   expect(screen.queryByRole('combobox', { name: 'Disk analysis scope' })).toBeNull();
   await waitFor(() => expect(screen.getByRole('button', { name: 'Scan folder' })).toBeEnabled());
-  fireEvent.change(navigation, { target: { value: 'Large Files' } });
+  rerender(<NativeStorage {...props} section="Large Files" />);
   expect(screen.getByRole('region', { name: 'Storage files' })).toBeVisible();
   expect(screen.getByRole('combobox', { name: 'Disk analysis scope' })).toBeVisible();
 });

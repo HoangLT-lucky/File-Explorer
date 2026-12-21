@@ -394,7 +394,25 @@ export function App() {
       aria-busy={state.phase === 'closing'}
     >
       <div className="desktop-body">
-        {!panels.sidebar && <WorkspaceLinks current={workspace} open={openWorkspace} compact />}
+        {!panels.sidebar && (
+          <WorkspaceLinks
+            current={workspace}
+            open={openWorkspace}
+            compact
+            afterStorage={
+              workspace === 'Storage' && (
+                <button
+                  className="sidebar-item"
+                  aria-label="Open storage sections"
+                  title="Open storage sections"
+                  onClick={() => controller.commands.execute('sidebar')}
+                >
+                  <Icon name="list" />
+                </button>
+              )
+            }
+          />
+        )}
         {panels.sidebar && (
           <>
             <div
@@ -411,6 +429,7 @@ export function App() {
                   openStorage: (section) => {
                     setStorageSection(section);
                     openWorkspace('Storage');
+                    if (panels.small) panels.close();
                   },
                 }}
                 location={location}

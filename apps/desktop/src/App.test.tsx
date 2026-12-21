@@ -372,7 +372,20 @@ it('keeps workspace links in a left rail and exposes contextual application comm
     fireEvent.click(screen.getByRole('button', { name: 'Storage' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Large Files' }));
     expect(await screen.findByRole('heading', { name: 'Large Files' })).toBeVisible();
-    expect(screen.getByRole('combobox', { name: 'Storage view' })).toHaveValue('Large Files');
+    expect(screen.getByRole('button', { name: 'Large Files' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.queryByRole('combobox', { name: 'Storage view' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle sidebar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open storage sections' }));
+    expect(screen.getByRole('button', { name: 'Large Files' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cleanup Review' }));
+    expect(screen.getByRole('region', { name: 'Cleanup review' })).toBeVisible();
+    expect(screen.queryByRole('combobox', { name: 'Disk analysis scope' })).toBeNull();
   } finally {
     localStorage.removeItem('explorer.top-menu.v1');
     localStorage.removeItem('explorer.layouts.v3');

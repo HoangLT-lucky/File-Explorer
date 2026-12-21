@@ -1,5 +1,14 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
+
+async function openStorageSection(page: Page, name: string) {
+  const nav = page.getByRole('navigation', { name: 'Workspaces' });
+  const section = nav.getByRole('button', { name, exact: true });
+  if (!(await section.isVisible()))
+    await nav.getByRole('button', { name: 'Open storage sections' }).click();
+  await section.click();
+}
+
 // Transport fixtures are test-only. The production gateway never substitutes file data.
 test.beforeEach(async ({ page }, testInfo) => {
   const photography = testInfo.title.includes('photography workspace');
@@ -777,7 +786,7 @@ test('storage modes share scan and support keyboard drill-down', async ({ page }
   await page.getByRole('button', { name: 'Parent', exact: true }).click();
   await page.getByRole('button', { name: 'Treemap', exact: true }).click();
   await expect(page.locator('.usage-treemap')).toBeVisible();
-  await page.getByLabel('Storage view', { exact: true }).selectOption('Unused Files');
+  await openStorageSection(page, 'Unused Files');
   await expect(
     page.getByText('Inferred inactivity from available filesystem timestamps.', { exact: false }),
   ).toBeVisible();
@@ -807,13 +816,13 @@ test('storage file pages, inactivity thresholds, evidence, categories and saved 
   await page.getByRole('button', { name: 'Analyze folder', exact: true }).click();
   await page.getByRole('button', { name: 'Analyze current folder' }).click();
   await expect(page.getByRole('region', { name: 'File category distribution' })).toBeVisible();
-  await page.getByLabel('Storage view', { exact: true }).selectOption('Large Files');
+  await openStorageSection(page, 'Large Files');
   await expect(
     page.getByRole('table', { name: 'Largest files' }).getByRole('rowheader'),
   ).toHaveCount(128);
   await page.getByRole('button', { name: 'Next files' }).click();
   await expect(page.getByText('129–256 of 300')).toBeVisible();
-  await page.getByLabel('Storage view', { exact: true }).selectOption('Unused Files');
+  await openStorageSection(page, 'Unused Files');
   await expect(
     page.getByRole('list', { name: 'Observed files' }).getByRole('listitem'),
   ).toHaveCount(2);
@@ -825,11 +834,11 @@ test('storage file pages, inactivity thresholds, evidence, categories and saved 
   );
   await page.getByRole('combobox', { name: 'Inactivity threshold' }).selectOption('730');
   await expect(page.getByText('No matching observations')).toBeVisible();
-  await page.getByLabel('Storage view', { exact: true }).selectOption('Forgotten Downloads');
+  await openStorageSection(page, 'Forgotten Downloads');
   await expect(
     page.getByText('Only files under a directory named Downloads', { exact: false }),
   ).toBeVisible();
-  await page.getByLabel('Storage view', { exact: true }).selectOption('Storage History');
+  await openStorageSection(page, 'Storage History');
   await expect(
     page.getByRole('img', { name: 'Observed logical storage across 1 scans' }),
   ).toBeVisible();
@@ -1314,30 +1323,28 @@ test('disk analysis covers exclusions, allocation, age, folder navigation, revea
   page,
 }) => {
   await page.getByRole('button', { name: 'Analyze folder', exact: true }).click();
-  await page
-    .getByLabel('Storage view', { exact: true })
-    .selectOption('Exclusions and Protected Files');
+  await openStorageSection(page, 'Exclusions and Protected Files');
   await page.getByRole('textbox', { name: /Additional file/ }).fill('cache\nlogs');
   await page.getByRole('button', { name: 'Analyze current folder' }).click();
   await expect(page.locator('body')).toHaveAttribute('data-scan-exclusions', '["cache","logs"]');
   await expect(page.getByRole('region', { name: 'Scan totals' })).toContainText('800 KB');
   await expect(page.getByLabel('Directory storage sunburst')).toBeInViewport({ ratio: 0.98 });
   await page.screenshot({ path: test.info().outputPath('analyzer.png') });
-  await page.getByLabel('Storage view', { exact: true }).selectOption('File Types and Age');
+  await openStorageSection(page, 'File Types and Age');
   await expect(page.getByRole('region', { name: 'File age distribution' })).toContainText(
     'Under 30 days',
   );
-  await page.getByLabel('Storage view', { exact: true }).selectOption('Largest Folders');
+  await openStorageSection(page, 'Largest Folders');
   await page
     .getByRole('table', { name: 'Largest folders' })
     .getByRole('button', { name: 'Photographs' })
     .click();
   await expect(page.getByRole('button', { name: /Open Travel:/ })).toBeVisible();
-  await page.getByLabel('Storage view', { exact: true }).selectOption('Large Files');
+  await openStorageSection(page, 'Large Files');
   await page.getByRole('button', { name: 'Reveal in Explorer' }).first().click();
   await expect(page.locator('body')).toHaveAttribute('data-revealed', '1:0');
   await page.getByRole('button', { name: 'Analyze current folder' }).click();
-  await page.getByLabel('Storage view', { exact: true }).selectOption('Storage History');
+  await openStorageSection(page, 'Storage History');
   const comparison = page.getByRole('region', { name: 'Scan comparison' });
   await expect(comparison).toContainText('+250 KB');
   await expect(comparison).toContainText('−100 KB');
@@ -1368,6 +1375,7 @@ test('storage cleanup dashboard filters, previews and requires acknowledged conf
   page,
 }) => {
   await page.getByRole('button', { name: 'Storage', exact: true }).click();
+  await openStorageSection(page, 'Cleanup Review');
   await page.getByRole('button', { name: 'Scan for cleanup' }).click();
   const area = page.getByRole('region', { name: 'Storage recommendations' });
   await expect(area.getByText(/Verified copy/)).toBeVisible();
@@ -1393,7 +1401,7 @@ test('storage cleanup dashboard filters, previews and requires acknowledged conf
   await dialog.getByRole('checkbox').check();
   await trash.click();
   await expect(area).toContainText('Moved 1 to Trash');
-  await page.getByLabel('Storage view', { exact: true }).selectOption('Cleanup History');
+  await openStorageSection(page, 'Cleanup History');
   await expect(page.getByRole('region', { name: 'Cleanup journal' })).toContainText(
     'Moved to Trash · work.tmp',
   );
@@ -1717,6 +1725,7 @@ test('gallery movie preview stays above the file grid at narrow and wide widths'
 test('shared cleanup warning appears once and plan actions follow selection', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole('button', { name: 'Storage', exact: true }).click();
+  await openStorageSection(page, 'Cleanup Review');
   await page.getByRole('button', { name: 'Scan for cleanup' }).click();
   const area = page.getByRole('region', { name: 'Storage recommendations' });
   await expect(area.getByText(/No verified keeper/)).toHaveCount(1);
@@ -1935,7 +1944,26 @@ test('workspace navigation stays on the left when collapsed and expanded', async
   await expect(page.getByRole('complementary', { name: 'Navigation sidebar' })).toBeVisible();
   await nav.getByRole('button', { name: 'Storage', exact: true }).click();
   await nav.getByRole('button', { name: 'Large Files', exact: true }).click();
-  await expect(page.getByLabel('Storage view')).toHaveValue('Large Files');
+  await expect(page.getByRole('heading', { name: 'Large Files', exact: true })).toBeVisible();
+});
+
+test('Storage overview is read-only and section navigation works through the narrow sidebar', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 640 });
+  await page.getByRole('button', { name: 'Storage', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Storage Overview' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Volume capacity' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Scan for cleanup' })).toHaveCount(0);
+  await expect(page.getByLabel('Storage view', { exact: true })).toHaveCount(0);
+  await openStorageSection(page, 'Cleanup Review');
+  await expect(page.getByRole('region', { name: 'Cleanup review', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Scan for cleanup' })).toBeVisible();
+  await expect(page.getByLabel('Disk analysis scope')).toHaveCount(0);
+  await openStorageSection(page, 'Storage Overview');
+  await expect(page.getByRole('button', { name: 'Open Duplicate Files' })).toBeVisible();
+  await page.getByRole('button', { name: 'Open Duplicate Files' }).click();
+  await expect(page.getByRole('region', { name: 'Duplicate detection' })).toBeVisible();
+  await expect(page.getByLabel('Disk analysis scope')).toHaveCount(0);
+  expect(await page.locator('.storage-content').evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
 });
 
 test('Photography drive selector is available without leaving Photography', async ({ page }) => {
@@ -1958,19 +1986,18 @@ test('Storage duplicate detection retains the Storage view and independent scan 
   page,
 }) => {
   await page.getByRole('button', { name: 'Analyze folder', exact: true }).click();
-  const nav = page.getByLabel('Storage view', { exact: true });
-  await nav.selectOption('Duplicate Files');
+  await openStorageSection(page, 'Duplicate Files');
   const duplicates = page.getByRole('region', { name: 'Duplicate detection' });
   await expect(duplicates).toBeVisible();
   await expect(duplicates.getByRole('button', { name: 'Scan folder' })).toBeEnabled();
   await expect(page.getByLabel('Disk analysis scope')).toHaveCount(0);
-  await nav.selectOption('Large Files');
+  await openStorageSection(page, 'Large Files');
   await expect(page.getByRole('region', { name: 'Storage files' })).toBeVisible();
   await expect(page.getByLabel('Disk analysis scope')).toBeVisible();
-  await nav.selectOption('Review Queue');
+  await openStorageSection(page, 'Review Queue');
   await expect(page.getByRole('region', { name: 'Queued references' })).toBeVisible();
   await expect(page.getByLabel('Disk analysis scope')).toHaveCount(0);
-  await nav.selectOption('Exclusions and Protected Files');
+  await openStorageSection(page, 'Exclusions and Protected Files');
   await expect(page.getByRole('textbox', { name: /Additional file/ })).toBeVisible();
 });
 
