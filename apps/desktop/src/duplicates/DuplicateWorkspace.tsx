@@ -10,7 +10,9 @@ import { browseDirectory, duplicateFiles, releaseDirectory } from '../gateway';
 import { displayPath, formatBytes } from '../features/file-format';
 import type { Location } from '../features/explorer-model';
 import { useStoredState } from '../hooks/useStoredState';
+import { materialPlatform } from '../shell/material';
 import './duplicates.css';
+import './mac-duplicates.css';
 
 type Action = DuplicateRequest['action'];
 type Item = DuplicatePage['pair'][number];
@@ -18,7 +20,7 @@ const kinds = [
   [
     'exact',
     'Exact duplicates',
-    'Verified byte for byte. Only the copy on the right can be moved to Trash.',
+    'Verified byte for byte. Only the file marked “Compare copy” can be moved to Trash.',
   ],
   ['similar', 'Similar photos', 'Visual matches can show different scenes. Review only.'],
   ['name', 'Same filename', 'These files have different contents. Review only.'],
@@ -190,7 +192,7 @@ function Candidate({
       <h3>
         <bdi>{name}</bdi>
       </h3>
-      <p className="duplicate-path" title={item.path}>
+      <p className="duplicate-path" data-redundant={name === item.path} title={item.path}>
         <bdi>{item.path}</bdi>
       </p>
       <p>
@@ -257,10 +259,12 @@ function NumberJump({
 function Comparison({
   page,
   preview,
+  comparing,
   dispatch,
 }: {
   page: DuplicatePage;
   preview: boolean;
+  comparing: boolean;
   dispatch: (a: Action) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -371,7 +375,7 @@ function Comparison({
           {preview ? 'Hide previews' : 'Show previews'}
         </button>
       </div>
-      <div className="duplicate-pair">
+      <div className="duplicate-pair" aria-busy={comparing}>
         <Candidate
           suggest={suggest}
           item={a}
@@ -405,7 +409,11 @@ function Comparison({
           </>
         )}
         {removable && (
-          <button className="duplicate-review" onClick={() => dialog.current?.showModal()}>
+          <button
+            className="duplicate-review"
+            disabled={comparing}
+            onClick={() => dialog.current?.showModal()}
+          >
             <Icon name="trash" /> Review for Trash
           </button>
         )}
@@ -419,28 +427,36 @@ function Comparison({
       {removable && (
         <dialog aria-labelledby="trash-copy-title" ref={dialog}>
           <h2 id="trash-copy-title">Move this copy to Trash?</h2>
-          <div className="duplicate-confirm-row">
-            <Icon name="check" />
-            <div>
-              <strong>Keep</strong>
-              <p>
-                <bdi>{a.path}</bdi>
-              </p>
+          <div className="duplicate-confirm-body">
+            <div className="duplicate-confirm-row">
+              <Icon name="check" />
+              <div>
+                <strong>Keep</strong>
+                <p>
+                  <bdi>{a.path}</bdi>
+                </p>
+              </div>
             </div>
-          </div>
-          <div className="duplicate-confirm-row duplicate-confirm-trash">
-            <Icon name="trash" />
-            <div>
-              <strong>Move to Trash</strong>
-              <p>
-                <bdi>{b.path}</bdi>
-              </p>
+            <div className="duplicate-confirm-row duplicate-confirm-trash">
+              <Icon name="trash" />
+              <div>
+                <strong>Move to Trash</strong>
+                <p>
+                  <bdi>{b.path}</bdi>
+                </p>
+              </div>
             </div>
+            {b.index === 0 && materialPlatform(navigator.platform) === 'mac' && (
+              <p className="duplicate-caution">
+                <Icon name="warning" />
+                This is the suggested keeper. Check both paths before continuing.
+              </p>
+            )}
+            <p>
+              Both files will be checked again. Only their main file contents were compared. Other
+              metadata may differ.
+            </p>
           </div>
-          <p>
-            Both files will be checked again. Only their main file contents were compared. Other
-            metadata may differ.
-          </p>
           <div className="duplicate-controls">
             <button onClick={() => dialog.current?.close()}>Cancel</button>
             <button
@@ -527,7 +543,9 @@ function DuplicateWorkspaceForLocation({
     job.current = controller;
     setBusy(action.type);
     setError('');
-    setPage(undefined);
+    // Keep keyboard focus and scroll position while the next pair loads.
+    if (action.type !== 'compare' || materialPlatform(navigator.platform) !== 'mac')
+      setPage(undefined);
     setStatus(
       action.type === 'scan'
         ? 'Reading folder…'
@@ -539,6 +557,7 @@ function DuplicateWorkspaceForLocation({
       const result = await duplicateFiles(scope.snapshot, action, controller.signal, setStatus);
       if (job.current !== controller) return;
       if (controller.signal.aborted) {
+        setPage(undefined);
         setStatus('Cancelled');
         return;
       }
@@ -574,6 +593,7 @@ function DuplicateWorkspaceForLocation({
       }
     } catch (e) {
       if (job.current === controller) {
+        setPage(undefined);
         setStatus('');
         setError(controller.signal.aborted ? 'Cancelled' : errorMessage(e));
       }
@@ -623,13 +643,21 @@ function DuplicateWorkspaceForLocation({
         </button>
       </details>
       {status && (
-        <p className="duplicate-status" role="status">
+        <p
+          className={busy ? 'duplicate-status duplicate-loading' : 'duplicate-status'}
+          role="status"
+        >
           {status}
         </p>
       )}
       {error && <p role="alert">{error}</p>}
       {page ? (
-        <Comparison page={page} preview={preview} dispatch={(a) => void run(a)} />
+        <Comparison
+          page={page}
+          comparing={busy === 'compare'}
+          preview={preview}
+          dispatch={(a) => void run(a)}
+        />
       ) : (
         !error &&
         !busy &&

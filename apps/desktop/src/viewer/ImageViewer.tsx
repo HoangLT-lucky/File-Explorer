@@ -4,7 +4,9 @@ import type { PreviewTarget } from '../workspaces/NativeDirectory';
 import type { Images, Photo } from './images';
 import { fit, type Camera } from './geometry';
 import { Miniature, Pane, type Controls } from './Pane';
+import { materialPlatform } from '../shell/material';
 import './viewer.css';
+import './mac-viewer.css';
 
 export interface Review {
   reference?: Photo;
@@ -25,6 +27,7 @@ type Props = {
 };
 export function ImageViewer({ review, target, images, close, full, toggle }: Props) {
   const { index, snapshot, entry } = target;
+  const mac = materialPlatform(navigator.platform) === 'mac';
   const [strip, setStrip] = useState<Photo[]>([target]);
   const [pinned, setPin] = useState<Photo | undefined>(review?.reference);
   const [sensor, setSensor] = useState<number>();
@@ -41,6 +44,14 @@ export function ImageViewer({ review, target, images, close, full, toggle }: Pro
   const controls = useRef<Controls>(null);
   const root = useRef<HTMLElement>(null);
   const scan = useRef<AbortController | null>(null);
+  const selected = left && pin ? pin : target;
+  const current = selected.index;
+  const highlighted = mac ? selected : target;
+  const sideFor = (photo: Photo) => {
+    if (!mac || !pin) return;
+    if (photo.index === pin.index) return 'A';
+    if (photo.index === index) return 'B';
+  };
   const camera = left ? a : b;
   const change = (side: boolean, next: Camera) => {
     if (side || sync) setA(next);
@@ -75,7 +86,7 @@ export function ImageViewer({ review, target, images, close, full, toggle }: Pro
     root.current
       ?.querySelector('.iv-strip [aria-current]')
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [strip, index]);
+  }, [strip, highlighted.index]);
   const choose = useCallback(
     (photo: Photo) => {
       if (photo.index === pin?.index) {
@@ -166,7 +177,6 @@ export function ImageViewer({ review, target, images, close, full, toggle }: Pro
       setNotice('');
     }
   };
-  const current = left && pin ? pin.index : index;
   const key = (event: KeyboardEvent<HTMLElement>) => {
     event.stopPropagation();
     if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -238,6 +248,9 @@ export function ImageViewer({ review, target, images, close, full, toggle }: Pro
         Number(p.entry.bytes) <= 64 * 1024 * 1024,
     ),
   ];
+  // Keep a distant reference reachable when the moving neighbourhood changes.
+  const thumbnails =
+    mac && pin && !strip.some((photo) => photo.index === pin.index) ? [pin, ...strip] : strip;
   return (
     <section
       ref={root}
@@ -267,10 +280,12 @@ export function ImageViewer({ review, target, images, close, full, toggle }: Pro
         >
           <Icon name="forward" />
         </IconButton>
-        <strong aria-live="polite">{entry.name}</strong>
+        <strong aria-live="polite" title={highlighted.entry.name}>
+          {highlighted.entry.name}
+        </strong>
         <button aria-pressed={!!pin} onClick={compare} title="Side-by-side comparison (C)">
           <Icon name="compare" />
-          Compare
+          <span>Compare</span>
         </button>
         {review?.isRaw(current) && (
           <button
@@ -282,7 +297,8 @@ export function ImageViewer({ review, target, images, close, full, toggle }: Pro
           </button>
         )}
         <button aria-pressed={playing} onClick={play} title="Advance every 4 seconds (S)">
-          {playing ? 'Pause' : 'Slideshow'}
+          {mac && <Icon name={playing ? 'pause' : 'play'} />}
+          <span>{playing ? 'Pause' : 'Slideshow'}</span>
         </button>
         <button
           aria-pressed={inspect}
@@ -290,10 +306,11 @@ export function ImageViewer({ review, target, images, close, full, toggle }: Pro
           title="Metadata and histograms (I)"
         >
           <Icon name="info" />
-          Info
+          <span>Info</span>
         </button>
-        <button onClick={toggle} title="F">
-          {full ? 'Exit full screen' : 'Full screen'}
+        <button onClick={toggle} title={full ? 'Exit full screen (F)' : 'Full screen (F)'}>
+          {mac && <Icon name={full ? 'collapse' : 'expand'} />}
+          <span>{full ? 'Exit full screen' : 'Full screen'}</span>
         </button>
         <IconButton label="Close image viewer" onClick={close}>
           <Icon name="close" />
@@ -314,6 +331,7 @@ export function ImageViewer({ review, target, images, close, full, toggle }: Pro
               hidden={hidden}
               active={active}
               compare={!!pin}
+              side={sideFor(photo)}
               inspect={inspect}
               camera={reference ? a : b}
               change={(next) => change(reference, next)}
@@ -331,6 +349,7 @@ export function ImageViewer({ review, target, images, close, full, toggle }: Pro
       <div className="iv-bar iv-tools" role="group" aria-label="View controls">
         {pin && (
           <button
+            title="Sync zoom & pan"
             aria-pressed={sync}
             onClick={() => {
               if (!sync) {
@@ -340,7 +359,8 @@ export function ImageViewer({ review, target, images, close, full, toggle }: Pro
               setSync(!sync);
             }}
           >
-            Sync zoom &amp; pan
+            {mac && <Icon name="linked" />}
+            <span>Sync zoom &amp; pan</span>
           </button>
         )}
         <button
@@ -351,7 +371,7 @@ export function ImageViewer({ review, target, images, close, full, toggle }: Pro
           Fit to window
         </button>
         <button aria-label="Zoom out" onClick={() => controls.current?.zoom(0.8)}>
-          −
+          {mac ? <Icon name="minus" /> : '−'}
         </button>
         <button
           aria-pressed={camera.zoom === 1}
@@ -361,23 +381,24 @@ export function ImageViewer({ review, target, images, close, full, toggle }: Pro
           100%
         </button>
         <button aria-label="Zoom in" onClick={() => controls.current?.zoom(1.25)}>
-          +
+          {mac ? <Icon name="plus" /> : '+'}
         </button>
         <button aria-label="Rotate left" title="Rotate left (Shift+R)" onClick={() => rotate(-1)}>
-          ↶
+          {mac ? <Icon name="rotateLeft" /> : '↶'}
         </button>
         <button aria-label="Rotate right" title="Rotate right (R)" onClick={() => rotate(1)}>
-          ↷
+          {mac ? <Icon name="rotateRight" /> : '↷'}
         </button>
       </div>
       {review?.controls(current)}
       <nav className="iv-strip" aria-label="Filmstrip">
-        {strip.map((photo) => (
+        {thumbnails.map((photo) => (
           <button
             key={photo.index}
             title={photo.entry.name}
             aria-label={photo.entry.name}
-            aria-current={photo.index === index ? true : undefined}
+            aria-current={photo.index === highlighted.index ? true : undefined}
+            data-side={sideFor(photo)}
             className={pin?.index === photo.index ? 'iv-pin' : ''}
             onClick={() => {
               setPlaying(false);

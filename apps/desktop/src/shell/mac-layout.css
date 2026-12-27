@@ -1,0 +1,786 @@
+/* The palette is set on the shell and each miniature independently. */
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  [data-palette='Graphite'],
+  body:has(.app-shell[data-palette='Graphite']) > [role='menu'] {
+    --mac-hue: light-dark(#515b68, #c4cbd6);
+  }
+  [data-palette='Ocean'],
+  body:has(.app-shell[data-palette='Ocean']) > [role='menu'] {
+    --mac-hue: light-dark(#006783, #73d4eb);
+  }
+  [data-palette='Sage'],
+  body:has(.app-shell[data-palette='Sage']) > [role='menu'] {
+    --mac-hue: light-dark(#286641, #89dbaa);
+  }
+  [data-palette='Violet'],
+  body:has(.app-shell[data-palette='Violet']) > [role='menu'] {
+    --mac-hue: light-dark(#6544b5, #c9afff);
+  }
+  [data-palette='Rose'],
+  body:has(.app-shell[data-palette='Rose']) > [role='menu'] {
+    --mac-hue: light-dark(#a1335b, #ffabc8);
+  }
+  body:has(.app-shell[data-palette]:not([data-palette='System'])) > [role='menu'],
+  :is(.app-shell, .palette-samples button)[data-palette]:not([data-palette='System']) {
+    --accent: var(--mac-hue);
+    --focus: var(--mac-hue);
+    --state-selected: color-mix(in srgb, var(--mac-hue) 16%, var(--window-bg));
+    --selection: var(--state-selected);
+  }
+  .app-shell[data-tint='on']:not([data-palette='System']) {
+    --content-bg: color-mix(in srgb, var(--mac-hue) 4%, var(--window-bg));
+    --surface: var(--content-bg);
+    --sidebar-bg: color-mix(in srgb, var(--mac-hue) 12%, var(--window-bg));
+
+    --material-workspace-tint: color-mix(in srgb, var(--content-bg) 78%, transparent);
+
+    --material-frosted-tint: color-mix(in srgb, var(--sidebar-bg) 94%, transparent);
+  }
+}
+.app-shell[data-palette] {
+  --mac-inset: 8px;
+  --mac-gutter: 12px;
+  --mac-panel: var(--sidebar-bg);
+  --mac-inspector: var(--sidebar-bg);
+  --mac-control: var(--field-bg);
+  --mac-edge: light-dark(rgb(255 255 255 / 68%), rgb(255 255 255 / 9%));
+  --mac-shadow: 0 2px 10px light-dark(rgb(22 28 42 / 6%), rgb(0 0 0 / 14%));
+  --mac-line: color-mix(in srgb, var(--text-primary) 10%, transparent);
+}
+/* The webview already paints a tint. Keep the second layer light and never
+   reduce the opacity of the labels, thumbnails or table contents. */
+.app-shell[data-palette][data-material='glass'] {
+  --material-chrome-tint: color-mix(in srgb, var(--content-bg) 72%, transparent);
+  --mac-panel: color-mix(in srgb, var(--sidebar-bg) 39%, transparent);
+  --mac-inspector: color-mix(in srgb, var(--sidebar-bg) 54%, transparent);
+  --mac-control: light-dark(rgb(255 255 255 / 76%), rgb(255 255 255 / 9%));
+}
+.app-shell[data-palette][data-material='frosted'] {
+  --mac-panel: color-mix(in srgb, var(--sidebar-bg) 60%, transparent);
+  --mac-inspector: color-mix(in srgb, var(--sidebar-bg) 70%, transparent);
+  --mac-control: var(--material-control);
+}
+.app-shell[data-palette] .shell-sidebar-slot {
+  padding: var(--mac-inset) 0 var(--mac-inset) var(--mac-inset);
+}
+.app-shell[data-palette] .navigation-sidebar {
+  padding: 0 var(--mac-inset);
+  border: 0;
+  border-radius: 17px;
+  background: var(--mac-panel);
+  box-shadow:
+    inset 0 0 0 1px var(--mac-edge),
+    0 5px 22px light-dark(#172f4a12, #0003);
+}
+.app-shell[data-palette] .app-brand {
+  padding: 8px 8px 4px;
+  font-size: 14px;
+  letter-spacing: -0.2px;
+}
+.app-shell[data-palette] .app-brand img {
+  width: 25px;
+  height: 25px;
+}
+.app-shell[data-palette] .workspace-label {
+  margin-top: 7px;
+}
+.app-shell[data-palette] .workspace-links :is(.workspace-label, summary) {
+  font-size: 11px;
+  padding-block: 5px;
+}
+.app-shell[data-palette] .workspace-links .sidebar-item {
+  border-radius: 8px;
+  gap: 8px;
+  font-size: 13px;
+}
+.app-shell[data-palette] .sidebar-item :is(.flat-glyph, .ui-icon) {
+  width: 17px;
+  height: 17px;
+}
+.app-shell[data-palette] .workspace-links .sidebar-item[aria-current],
+.app-shell[data-palette] .workspace-links .sidebar-item[aria-current]:hover:enabled {
+  background: color-mix(in srgb, var(--text-primary) 10%, transparent);
+  color: var(--text-primary);
+  box-shadow: none;
+  font-weight: 600;
+}
+.app-shell[data-palette] .workspace-links .settings-link {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  border-top: 1px solid var(--mac-line);
+  margin: 5px 0 0;
+}
+.app-shell[data-palette] .profile-link .local-avatar {
+  width: 28px;
+  height: 28px;
+}
+.app-shell[data-palette] .tab-strip {
+  min-height: 38px;
+  padding: 6px var(--mac-gutter) 0;
+}
+.app-shell[data-palette] .tab-strip .inspector-toggle-label {
+  display: none;
+}
+.app-shell[data-palette] .desktop-tab {
+  font-size: 12px;
+}
+.app-shell[data-palette] .location-row {
+  padding: 6px var(--mac-gutter);
+}
+.app-shell[data-palette] .native-directory[data-active='true'] {
+  background: transparent;
+}
+.app-shell[data-palette] .native-directory[data-active='true'] .directory-header {
+  box-shadow: inset 0 -2px var(--accent);
+}
+.app-shell[data-palette] .folder-tools {
+  padding-block: 2px 5px;
+}
+.app-shell[data-palette] .mac-views {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 3px;
+  background: var(--mac-control);
+  box-shadow: var(--mac-shadow);
+  border-radius: 18px;
+}
+@container directory (width < 660px) {
+  .app-shell[data-palette] .mac-views {
+    display: none;
+  }
+}
+.app-shell[data-palette] .native-directory .explorer-content {
+  margin: 0;
+  border-radius: 0;
+  background: var(--content-bg);
+}
+.app-shell[data-palette] .native-directory .file-column-header {
+  background: var(--content-bg);
+  border-bottom: 1px solid var(--mac-line);
+  border-radius: 0;
+}
+.app-shell[data-palette] .file-column-header button {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.app-shell[data-palette] .file-detail-row {
+  border-radius: 6px;
+}
+.app-shell[data-palette] .file-detail-row[aria-selected='true'] {
+  box-shadow: none;
+  background: var(--accent);
+}
+.app-shell[data-palette] .file-detail-row[aria-selected='true'] .file-cell {
+  color: var(--accent-contrast);
+}
+.app-shell[data-palette] .native-directory .thumbnail-item .thumbnail-image {
+  background: transparent;
+}
+.app-shell[data-palette] .native-directory .thumbnail-item[aria-selected='true'] {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.app-shell[data-palette] .thumbnail-item[aria-selected='true'] .thumbnail-image {
+  background: var(--state-active);
+}
+.app-shell[data-palette] .thumbnail-item[aria-selected='true'] .thumbnail-name {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border-radius: 5px;
+  padding: 1px 5px;
+  max-width: 100%;
+  width: fit-content;
+  margin-inline: auto;
+}
+.app-shell[data-palette] .explorer-parent-column {
+  width: min(31%, 230px);
+  background: var(--content-bg);
+  padding: 6px;
+}
+.app-shell[data-palette] .explorer-parent-column button {
+  border-radius: 6px;
+}
+.app-shell[data-palette] .directory-pagination {
+  padding: 2px var(--mac-gutter);
+  min-height: 31px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.app-shell[data-palette] .status-bar .ui-select-control select {
+  padding-inline: 5px 20px;
+}
+.app-shell[data-palette] .status-bar .ui-select-control > svg {
+  right: 4px;
+}
+.app-shell[data-palette] .status-bar {
+  min-height: 26px;
+  padding: 2px var(--mac-gutter);
+  border-top: 1px solid var(--mac-line);
+}
+.app-shell[data-palette] .preview {
+  background: var(--mac-inspector);
+  border-left: 1px solid var(--mac-line);
+  padding: 6px 16px 16px;
+}
+.app-shell[data-palette] .inspector-identity-block {
+  text-align: center;
+}
+.app-shell[data-palette] .inspector-media {
+  border-radius: 12px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.app-shell[data-palette] .inspector-panel .inspector-section {
+  border-top: 1px solid var(--mac-line);
+}
+.app-shell[data-palette] .native-directory .explorer-gallery-preview {
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+  border-bottom: 1px solid var(--separator);
+  background: var(--content-bg);
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  flex: 1 1 0;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.app-shell[data-palette]
+  .native-directory
+  .explorer-gallery-preview
+  > :is(.file-thumbnail, [data-preview-state], .file-visual.large) {
+  grid-column: 1/-1;
+  justify-self: center;
+  object-fit: contain;
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+}
+.app-shell[data-palette] .explorer-gallery-caption {
+  text-align: center;
+}
+.app-shell[data-palette]
+  :is(.search-head, .system-heading, .workspace-heading, .ph-actions, .duplicate-controls) {
+  border-color: var(--mac-line);
+}
+.app-shell[data-palette]
+  :is(.file-search, .system-workspace, .native-storage, .activity-workspace, .duplicates, .ph)
+  :is(h1, h2) {
+  letter-spacing: -0.25px;
+}
+.app-shell[data-palette] :is(.system-heading, .workspace-heading, .search-head) h1 {
+  font-size: 19px;
+  font-weight: 600;
+}
+.app-shell[data-palette]
+  :is(.search-query-row, .ph-actions, .system-toolbar)
+  :is(input[type='search'], button) {
+  border-radius: var(--radius-pill);
+}
+.app-shell[data-palette]
+  :is(.monitor-card, .storage-detail-panel, .duplicate-group, .ph-side, .application-inspector) {
+  border-radius: 12px;
+  border-color: var(--mac-line);
+}
+.app-shell[data-palette] .desktop-settings {
+  display: flex;
+  flex-direction: column;
+}
+.app-shell[data-palette] .settings-navigation {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  border-bottom: 1px solid var(--mac-line);
+  background: transparent;
+  padding: 6px var(--mac-gutter) 8px;
+}
+.app-shell[data-palette] .settings-navigation .ui-search {
+  margin: 0 auto;
+  width: min(100%, 360px);
+  border-radius: 16px;
+}
+.app-shell[data-palette] .settings-navigation nav {
+  display: flex;
+  width: 100%;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 3px;
+  justify-content: safe center;
+}
+.app-shell[data-palette] .settings-navigation nav button {
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 9px;
+  white-space: nowrap;
+  font-size: 12px;
+  border-radius: 10px;
+}
+.app-shell[data-palette] .settings-navigation nav button svg {
+  width: 21px;
+  height: 21px;
+}
+.app-shell[data-palette] .settings-navigation nav button[aria-current] {
+  color: var(--accent);
+  background: var(--content-bg);
+  box-shadow: var(--material-depth);
+}
+.app-shell[data-palette] .settings-content {
+  padding: 16px clamp(10px, 3vw, 28px) 40px;
+}
+.app-shell[data-palette]
+  .settings-content
+  > :is(.settings-page-heading, .desktop-settings-section, .settings-notice) {
+  max-width: 640px;
+}
+.app-shell[data-palette] :is(.settings-section-head, .profile-settings) h1 {
+  margin: 0;
+  font-size: 16px;
+}
+.app-shell[data-palette] .settings-page-heading h1 {
+  font-size: 18px;
+}
+.app-shell[data-palette] .settings-page-heading {
+  margin-bottom: 10px;
+}
+.app-shell[data-palette] .desktop-settings-section .settings-material-controls {
+  max-width: none;
+}
+.app-shell[data-palette] .material-samples {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.app-shell[data-palette] .palette-samples .mini-window {
+  background: color-mix(in srgb, var(--accent) 24%, var(--window-bg));
+}
+.app-shell[data-palette] .palette-samples .mini-window::before {
+  background: transparent;
+}
+.app-shell[data-palette] .palette-samples .mini-window span {
+  background: color-mix(in srgb, var(--accent) 9%, var(--window-bg));
+}
+.app-shell[data-palette] .palette-samples button[data-palette='System'] {
+  --accent: light-dark(#155bb5, #97c5ff);
+}
+@media (max-height: 600px) {
+  .app-shell[data-palette] .settings-navigation nav button {
+    flex-direction: row;
+  }
+}
+@media (forced-colors: active) {
+  .app-shell[data-palette] [aria-selected='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+.app-shell[data-palette] .preview .inspector-identity-block h3 {
+  text-align: center;
+}
+.app-shell[data-palette]
+  .explorer-gallery:has(.explorer-gallery-preview)
+  .file-canvas[data-filmstrip] {
+  flex: 0 1 144px;
+  min-height: 70px;
+}
+.app-shell[data-palette] .native-directory .file-canvas[data-filmstrip] {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 6px;
+}
+.app-shell[data-palette] [data-filmstrip] .thumbnail-item {
+  min-height: 0;
+  margin: 2px;
+  padding: 3px;
+}
+.app-shell[data-palette] [data-filmstrip] .thumbnail-item .thumbnail-image {
+  height: calc(100% - 23px);
+}
+.app-shell[data-palette] [data-filmstrip] .thumbnail-meta {
+  display: none;
+}
+
+.app-shell[data-palette]
+  .native-directory
+  .explorer-gallery-preview
+  .file-visual.large
+  :is(.folder-art, .file-art) {
+  width: min(140px, 100%);
+  height: min(140px, 100%);
+}
+.app-shell[data-palette] .native-directory .explorer-gallery-preview .file-visual.large img {
+  object-fit: contain;
+}
+@media (max-height: 570px) {
+  .app-shell[data-palette]
+    .explorer-gallery:has(.explorer-gallery-preview)
+    .file-canvas[data-filmstrip] {
+    flex-basis: 84px;
+  }
+}
+
+.app-shell[data-palette] .workspace-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-height: 100px;
+  color: var(--text-secondary);
+}
+.app-shell[data-palette] .storage-content {
+  padding-block: 14px;
+}
+.app-shell[data-palette] .storage-detail-panel .analyzer-body {
+  --chart-height: clamp(210px, calc(100dvh - 456px), 440px);
+}
+.app-shell[data-palette] .storage-detail-panel .analyzer-toolbar {
+  margin-block: 5px;
+}
+.app-shell[data-palette] .file-search {
+  container: mac-search / inline-size;
+}
+.app-shell[data-palette] .search-head {
+  padding: 14px 18px 10px;
+}
+.app-shell[data-palette] .search-scope {
+  padding: 4px 0;
+  border: none;
+  background: transparent;
+  margin-bottom: 8px;
+}
+.app-shell[data-palette] .search-query-row .ui-search {
+  border-radius: 18px;
+}
+.app-shell[data-palette] .search-filters {
+  margin-block: 10px;
+}
+.app-shell[data-palette] .search-library {
+  padding-top: 8px;
+}
+@container mac-search (width > 800px) {
+  .app-shell[data-palette] .search-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 16px;
+    align-items: center;
+  }
+  .app-shell[data-palette] .search-head > :not(h1, .search-location-panel),
+  .app-shell[data-palette] .search-location-panel:has(.search-location-choices) {
+    grid-column: 1/-1;
+  }
+  .app-shell[data-palette] .search-head > h1 {
+    margin: 0 0 8px;
+  }
+  .app-shell[data-palette] .search-filters label {
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+    gap: 9px;
+  }
+  .app-shell[data-palette] .search-filters select {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+/* A shared toolbar for each pane. Keep native tab order and the full set of
+   actions when two narrow panes need independent navigation. */
+.directory-header {
+  display: contents;
+}
+.app-shell[data-palette] .directory-header {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  min-width: 0;
+  padding: 6px var(--mac-gutter) 8px;
+  gap: 5px;
+}
+.app-shell[data-palette] .directory-header :is(.location-row, .folder-tools) {
+  padding: 0;
+  min-width: 0;
+  background: transparent;
+}
+.app-shell[data-palette] .directory-header .location-row {
+  gap: 6px;
+}
+.app-shell[data-palette] .directory-header .folder-tools {
+  gap: 2px;
+}
+.app-shell[data-palette] .directory-header :is(.navigation-cluster, .explorer-address, .ui-search),
+.app-shell[data-palette] .settings-navigation .ui-search {
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--mac-control);
+  box-shadow:
+    inset 0 1px var(--mac-edge),
+    var(--mac-shadow);
+  margin: 0;
+}
+.app-shell[data-palette] .settings-navigation .ui-search {
+  margin-inline: auto;
+}
+.app-shell[data-palette] .directory-header .navigation-cluster {
+  padding: 3px;
+  gap: 0;
+}
+.app-shell[data-palette] .directory-header .navigation-cluster button,
+.app-shell[data-palette] .directory-header .folder-tools > button[aria-label] {
+  min-width: 26px;
+  padding-inline: 5px;
+  border-radius: var(--radius-pill);
+}
+.app-shell[data-palette] .directory-header .navigation-cluster button:disabled {
+  color: var(--text-secondary);
+  opacity: 0.42;
+}
+.app-shell[data-palette] .directory-header .explorer-address {
+  container: address / inline-size;
+  padding-inline: 6px;
+}
+@container address (width < 160px) {
+  .app-shell[data-palette] .path-editor .explorer-breadcrumbs {
+    right: 2px;
+  }
+  .app-shell[data-palette] .path-editor .explorer-breadcrumbs button {
+    padding-inline: 2px;
+  }
+  .app-shell[data-palette]
+    .explorer-address:not(:focus-within)
+    .path-editor[data-dirty='false']
+    + button {
+    display: none;
+  }
+}
+.app-shell[data-palette] .directory-header .explorer-address:focus-within {
+  outline: 2px solid var(--focus);
+}
+.app-shell[data-palette] .directory-header .folder-tools > button[aria-label] > span {
+  display: none;
+}
+.app-shell[data-palette] .directory-header .toolbar-choice {
+  padding-inline: 6px;
+  gap: 3px;
+}
+.app-shell[data-palette] .directory-header .toolbar-choice:has(select[aria-label='Sort by']) span {
+  max-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app-shell[data-palette]
+  .directory-header
+  .toolbar-choice:has(select[aria-label='Mounted drives'])
+  span {
+  display: none;
+}
+.app-shell[data-palette] .directory-header .mac-views button {
+  display: inline-grid;
+  place-items: center;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 0;
+  width: 27px;
+  min-height: 27px;
+  border-radius: 14px;
+  padding: 0;
+}
+.app-shell[data-palette] .directory-header .mac-views button:hover {
+  background: var(--state-hover);
+}
+.app-shell[data-palette] .directory-header .mac-views button[aria-pressed='true'] {
+  background: var(--state-active);
+  color: var(--text-primary);
+}
+.app-shell[data-palette] .directory-header .mac-views button:active {
+  background: var(--state-selected);
+}
+.app-shell[data-palette] .directory-header .mac-views button:focus-visible {
+  outline-offset: -2px;
+}
+/* Use whole tab slots so the leading folder name is never sliced on overflow. */
+.app-shell[data-palette] .desktop-tabs {
+  scroll-snap-type: x mandatory;
+}
+.app-shell[data-palette] .tab-strip .desktop-tab {
+  scroll-snap-align: start;
+  min-width: 0;
+  max-width: none;
+  flex: 0 0 auto;
+  width: var(--mac-tab-width, 130px);
+  border-radius: 10px;
+}
+.app-shell[data-palette] .tab-strip .desktop-tab[data-active='true'] {
+  background: var(--mac-control);
+  box-shadow: inset 0 1px var(--mac-edge);
+}
+.app-shell[data-palette] .tab-strip :is(.native-workspace-tools, .layout-controls) {
+  padding-inline: 4px;
+}
+.app-shell[data-palette] .tab-strip button[aria-pressed='true'] {
+  background: var(--state-active);
+  color: var(--text-primary);
+}
+.app-shell[data-palette] .inspector-title {
+  min-height: 33px;
+  margin-bottom: 8px;
+}
+.app-shell[data-palette] .inspector-title h2 {
+  font-size: 13px;
+  font-weight: 600;
+}
+.app-shell[data-palette] .inspector-panel .inspector-media:has(.folder-art) {
+  height: 132px;
+}
+.app-shell[data-palette] .file-column-header > div {
+  border-image: none;
+}
+.app-shell[data-palette] .file-column-header > div + div {
+  border: 0;
+}
+.app-shell[data-palette] .file-column-header > div + div::before {
+  content: '';
+  position: absolute;
+  inset: 6px auto 6px -1px;
+  width: 1px;
+  background: var(--mac-line);
+  pointer-events: none;
+}
+.app-shell[data-palette] .directory-pagination > span:first-of-type {
+  margin-right: auto;
+}
+.app-shell[data-palette] .directory-pagination .thumbnail-size-control {
+  margin-right: 6px;
+}
+.app-shell[data-palette] .directory-pagination .thumbnail-size-control output {
+  min-width: 36px;
+}
+.app-shell[data-palette] .directory-pagination .thumbnail-size-control input {
+  width: 76px;
+}
+@container directory (width >= 725px) {
+  .app-shell[data-palette] .directory-header {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+  }
+  .app-shell[data-palette] .directory-header .location-row {
+    flex: 1;
+    flex-wrap: nowrap;
+  }
+  .app-shell[data-palette] .directory-header .folder-tools {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+  .app-shell[data-palette] .directory-header .folder-tools > .more-tools {
+    margin: 0;
+  }
+  .app-shell[data-palette] .directory-header .folder-tools > button:not([aria-label]) {
+    font-size: 11px;
+    padding-inline: 3px;
+  }
+  .app-shell[data-palette] .directory-header .toolbar-choice {
+    padding-inline: 4px;
+  }
+  .app-shell[data-palette]
+    .directory-header
+    .toolbar-choice:has(select[aria-label='Mounted drives'])
+    .choice-chevron {
+    display: none;
+  }
+  .app-shell[data-palette] .directory-header .ui-search {
+    width: 34px;
+    min-height: 32px;
+    flex: none;
+    overflow: hidden;
+    gap: 0;
+    padding: 0;
+    justify-content: center;
+  }
+  .app-shell[data-palette] .directory-header .ui-search > svg {
+    flex: none;
+    pointer-events: none;
+  }
+  .app-shell[data-palette] .directory-header .ui-search input {
+    position: absolute;
+    inset: 0;
+    padding: 0;
+    opacity: 0;
+    cursor: text;
+    width: 100%;
+  }
+  .app-shell[data-palette]
+    .directory-header
+    .ui-search:has(input:is(:focus, :not(:placeholder-shown))) {
+    width: clamp(112px, 31%, 218px);
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  .app-shell[data-palette] .directory-header .ui-search input:is(:focus, :not(:placeholder-shown)) {
+    position: static;
+    opacity: 1;
+    flex: 1;
+    min-width: 0;
+  }
+}
+@container directory (width >= 660px) {
+  .app-shell[data-palette] .directory-header .mac-views {
+    border-radius: 16px 0 0 16px;
+    padding-right: 0;
+    box-shadow: none;
+  }
+  .app-shell[data-palette] .directory-header .mac-views + .toolbar-choice {
+    margin-left: -2px;
+    border-radius: 0 16px 16px 0;
+    background: var(--mac-control);
+    min-height: 33px;
+    padding: 0 5px 0 2px;
+  }
+  .app-shell[data-palette]
+    .directory-header
+    .mac-views
+    + .toolbar-choice
+    > :not(.choice-chevron, select) {
+    display: none;
+  }
+}
+@container directory (width < 725px) {
+  .app-shell[data-palette] .directory-header {
+    padding: 5px 8px;
+  }
+  .app-shell[data-palette] .directory-header .location-row {
+    gap: 4px;
+  }
+  .app-shell[data-palette] .directory-header .folder-tools {
+    padding-block: 1px;
+  }
+  .app-shell[data-palette] .directory-pagination .thumbnail-size-control :is(output, svg) {
+    display: none;
+  }
+}
+@container directory (width < 440px) {
+  .app-shell[data-palette] .directory-header .ui-search {
+    width: 100%;
+  }
+}
+@media (forced-colors: active), (prefers-contrast: more) {
+  .app-shell[data-palette] {
+    --mac-line: var(--text-secondary);
+    --mac-shadow: none;
+  }
+  .app-shell[data-palette]
+    .directory-header
+    :is(.navigation-cluster, .explorer-address, .ui-search, .mac-views) {
+    outline: 1px solid currentColor;
+  }
+  .app-shell[data-palette] .directory-header .navigation-cluster button:disabled {
+    opacity: 1;
+    color: GrayText;
+  }
+}

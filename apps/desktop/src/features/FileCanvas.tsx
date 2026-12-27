@@ -9,6 +9,7 @@ import { isSelected } from './selection';
 import type { Selection } from './selection';
 import type { ContextPoint } from './FileContextMenu';
 export function FileCanvas({
+  filmstrip = false,
   initialScroll = 0,
   onScrollPosition,
   count,
@@ -29,6 +30,7 @@ export function FileCanvas({
   onContext,
   onFocusIndex,
 }: {
+  filmstrip?: boolean;
   initialScroll?: number;
   onScrollPosition?: (offset: number) => void;
   configuredColumns?: string[];
@@ -95,31 +97,42 @@ export function FileCanvas({
     };
   }, []);
   const grid = view === 'grid' || view === 'gallery';
-  const columns = grid ? Math.max(1, Math.floor(size.width / thumbnailSize)) : 1;
+  const strip = view === 'gallery' && filmstrip;
+  const columns = grid && !strip ? Math.max(1, Math.floor(size.width / thumbnailSize)) : 1;
   const tileHeight = Math.round(thumbnailSize * 0.6) + 49;
-  const itemHeight = grid
-    ? view === 'gallery'
-      ? Math.min(tileHeight, Math.max(120, size.height))
-      : tileHeight
-    : view === 'compact'
-      ? 22
-      : rowHeight;
+  const stripWidth = Math.round(thumbnailSize * 0.68);
+  const itemExtent = strip
+    ? stripWidth
+    : grid
+      ? view === 'gallery'
+        ? Math.min(tileHeight, Math.max(120, size.height))
+        : tileHeight
+      : view === 'compact'
+        ? 22
+        : rowHeight;
   // eslint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer({
+    horizontal: strip,
     count: Math.ceil(count / columns),
     getScrollElement: () => parent.current,
-    estimateSize: () => itemHeight,
+    estimateSize: () => itemExtent,
     useAnimationFrameWithResizeObserver: true,
     overscan: 3,
     initialOffset: initialScroll,
   });
-  useLayoutEffect(() => virtualizer.measure(), [itemHeight, columns, virtualizer]);
+  useLayoutEffect(() => virtualizer.measure(), [itemExtent, columns, virtualizer]);
   const previousFocus = useRef(selection.focus);
+  const previousStrip = useRef(strip);
   useLayoutEffect(() => {
-    if (previousFocus.current !== selection.focus && selection.focus < count && onPreview)
+    if (
+      (previousStrip.current !== strip || previousFocus.current !== selection.focus) &&
+      selection.focus < count &&
+      onPreview
+    )
       virtualizer.scrollToIndex(Math.floor(selection.focus / columns), { align: 'auto' });
+    previousStrip.current = strip;
     previousFocus.current = selection.focus;
-  }, [selection.focus, columns, virtualizer, count, onPreview]);
+  }, [strip, selection.focus, columns, virtualizer, count, onPreview]);
   const visibleColumns = (configuredColumns ?? columnOrder).filter(
     (key) =>
       (!['list', 'compact', 'columns'].includes(view) &&
@@ -155,7 +168,7 @@ export function FileCanvas({
     else setColumnOrder(next);
   };
   const rows = virtualizer.getVirtualItems();
-  const viewTop = virtualizer.scrollOffset ?? initialScroll;
+  const viewStart = virtualizer.scrollOffset ?? initialScroll;
   const pixels = thumbnailPixels(thumbnailSize - 12);
   const first = (rows[0]?.index ?? 0) * columns;
   const last = Math.min(count - 1, ((rows.at(-1)?.index ?? 0) + 1) * columns - 1);
@@ -168,8 +181,11 @@ export function FileCanvas({
   return (
     <div
       className={`file-canvas ${grid ? 'thumbnail-canvas' : 'details-canvas'}`}
+      data-filmstrip={strip || undefined}
       ref={parent}
-      onScroll={(event) => onScrollPosition?.(event.currentTarget.scrollTop)}
+      onScroll={(event) =>
+        onScrollPosition?.(strip ? event.currentTarget.scrollLeft : event.currentTarget.scrollTop)
+      }
       tabIndex={0}
       role="grid"
       aria-label="Files"
@@ -177,8 +193,13 @@ export function FileCanvas({
       aria-colcount={grid ? columns : visibleColumns.length}
       aria-multiselectable="true"
       aria-activedescendant={activeVisible ? `${gridId}-file-row-${selection.focus}` : undefined}
+      onPointerDown={(e) => {
+        delete e.currentTarget.dataset.keyboard;
+      }}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
+        // WebKit may keep pointer focus styling after Shift+Arrow extends a range.
+        e.currentTarget.dataset.keyboard = 'true';
         if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a') {
           e.preventDefault();
           onSelectAll?.();
@@ -204,9 +225,9 @@ export function FileCanvas({
         else if (e.key === 'Home') next = 0;
         else if (e.key === 'End') next = count - 1;
         else if (e.key === 'PageDown')
-          next += step * Math.max(1, Math.floor(size.height / itemHeight));
+          next += step * Math.max(1, Math.floor((strip ? size.width : size.height) / itemExtent));
         else if (e.key === 'PageUp')
-          next -= step * Math.max(1, Math.floor(size.height / itemHeight));
+          next -= step * Math.max(1, Math.floor((strip ? size.width : size.height) / itemExtent));
         else if (e.key === 'Enter') {
           if (count) onOpen(getFile(selection.focus));
           return;
@@ -316,7 +337,12 @@ export function FileCanvas({
       )}
       <div
         role="rowgroup"
-        style={{ height: virtualizer.getTotalSize(), position: 'relative', minWidth: minimumWidth }}
+        style={{
+          height: strip ? '100%' : virtualizer.getTotalSize(),
+          width: strip ? virtualizer.getTotalSize() : undefined,
+          position: 'relative',
+          minWidth: minimumWidth,
+        }}
       >
         {rows.map((row) => (
           <div
@@ -326,9 +352,10 @@ export function FileCanvas({
             aria-rowindex={grid ? row.index + 1 : undefined}
             style={{
               position: 'absolute',
-              top: row.start,
-              width: '100%',
-              height: row.size,
+              left: strip ? row.start : undefined,
+              top: strip ? 0 : row.start,
+              width: strip ? row.size : '100%',
+              height: strip ? '100%' : row.size,
               display: grid ? 'grid' : 'block',
               gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
             }}
@@ -342,6 +369,7 @@ export function FileCanvas({
                   id={`${gridId}-file-row-${i}`}
                   title={file.name}
                   data-file-index={i}
+                  data-grid-focus={i === selection.focus || undefined}
                   role={grid ? 'gridcell' : 'row'}
                   aria-rowindex={grid ? undefined : i + 2}
                   aria-colindex={grid ? col + 1 : undefined}
@@ -372,7 +400,10 @@ export function FileCanvas({
                           file={file}
                           thumbnail
                           pixels={pixels}
-                          prefetch={row.end <= viewTop || row.start >= viewTop + size.height}
+                          prefetch={
+                            row.end <= viewStart ||
+                            row.start >= viewStart + (strip ? size.width : size.height)
+                          }
                         />
                         {thumbnailBadge(fileExtension(file.name, file.extension)) && (
                           <span className="raw-label">

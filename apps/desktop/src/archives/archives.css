@@ -238,3 +238,6 @@
     flex: 1;
   }
 }
+.archive-scroll {
+  display: contents;
+}

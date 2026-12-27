@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, Icon, type IconName } from '@explorer/ui';
 import type { BrowsePage, UsageFilesPage } from '@explorer/contracts';
 import { storageFiles, revealStorageFile } from '../gateway';
 import { formatBytes, displayPath } from '../features/file-format';
+import { storageShare } from './storage-geometry';
+import { materialPlatform } from '../shell/material';
 import type { NativeEntry } from './NativeDirectory';
 const fileTypes = ['Images', 'RAW photographs', 'Video', 'Audio', 'Archives', 'Documents', 'Other'];
 const typeIcons: Record<string, IconName> = {
@@ -54,8 +56,34 @@ export function StorageFiles({
     selection?.key === queryKey
       ? page?.items.find((item) => item.entry.id === selection.id)
       : undefined;
-  const select = (item: UsageFilesPage['items'][number]) =>
+  const mac = materialPlatform(navigator.platform) === 'mac';
+  const source = useRef<HTMLButtonElement | null>(null);
+  const evidence = useRef<HTMLElement>(null);
+  const select = (item: UsageFilesPage['items'][number], button: HTMLButtonElement) => {
+    source.current = button;
     setSelection({ key: queryKey, id: item.entry.id });
+  };
+  const closeEvidence = () => {
+    setSelection(undefined);
+    if (mac) {
+      const trigger = source.current;
+      if (trigger?.isConnected) trigger.focus();
+      else
+        evidence.current
+          ?.closest('.storage-file-browser')
+          ?.querySelector<HTMLButtonElement>('.storage-file-name[aria-pressed="true"]')
+          ?.focus();
+    }
+  };
+  useEffect(() => {
+    const panel = evidence.current;
+    if (!mac || !selection || !panel) return;
+    // Inline details may open below the visible results on small screens.
+    if (getComputedStyle(panel).getPropertyValue('--inline-details').trim() === '1') {
+      panel.focus({ preventScroll: true });
+      panel.scrollIntoView({ block: 'start' });
+    }
+  }, [mac, selection]);
   useEffect(() => {
     if (!jobId) return;
     let disposed = false;
@@ -97,6 +125,12 @@ export function StorageFiles({
     };
   }, [jobId, mode, days, offset, revision, queryKey, query, category, minimum, retry]);
   const items = page?.items ?? [];
+  const largestBytes = items.reduce((max, item) => Math.max(max, Number(item.entry.bytes ?? 0)), 0);
+  const chartItems = sizeChart
+    ? [...items]
+        .sort((a, b) => Number(b.entry.bytes ?? 0) - Number(a.entry.bytes ?? 0))
+        .slice(0, 12)
+    : [];
   const actions = (item: UsageFilesPage['items'][number]) => (
     <>
       <Button
@@ -125,6 +159,18 @@ export function StorageFiles({
     <section
       className="storage-file-browser storage-detail-panel"
       aria-label="Storage files"
+      onKeyDown={(event) => {
+        if (
+          mac &&
+          selected &&
+          event.key === 'Escape' &&
+          !event.defaultPrevented &&
+          !(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement)
+        ) {
+          event.stopPropagation();
+          closeEvidence();
+        }
+      }}
       aria-busy={busy || (!!jobId && !page && !error)}
     >
       {mode !== 'large' && (
@@ -277,7 +323,11 @@ export function StorageFiles({
               limit. Results are not a complete inventory.
             </p>
           )}
-          {(busy || !page) && <p role="status">Loading file observations…</p>}
+          {(busy || !page) && (
+            <p role="status" className="ranking-loading">
+              Loading file observations…
+            </p>
+          )}
           {page && (
             <div className="storage-results-summary">
               <div>
@@ -305,17 +355,17 @@ export function StorageFiles({
               <p className="storage-muted">
                 Largest files on this page · Relative to the largest listed file
               </p>
-              {items.slice(0, 12).map((item) => (
+              {chartItems.map((item) => (
                 <button
                   key={item.entry.id}
                   title={item.entry.name}
-                  onClick={() => select(item)}
+                  onClick={(event) => select(item, event.currentTarget)}
                   aria-pressed={selected?.entry.id === item.entry.id}
                   aria-label={`Inspect ${item.entry.name}`}
                 >
                   <span>{item.entry.name}</span>
                   <progress
-                    max={Math.max(1, Number(items[0]?.entry.bytes ?? 0))}
+                    max={Math.max(1, largestBytes)}
                     value={Number(item.entry.bytes ?? 0)}
                     aria-label={item.entry.name + ' relative size'}
                   />
@@ -331,7 +381,7 @@ export function StorageFiles({
           >
             <div className="storage-ranked-results">
               {mode === 'large' ? (
-                <div className="storage-file-list storage-ranking-table">
+                <div key={queryKey} className="storage-file-list storage-ranking-table">
                   <table className="usage-table" aria-label="Largest files">
                     <thead>
                       <tr>
@@ -352,7 +402,7 @@ export function StorageFiles({
                             <button
                               className="storage-file-name"
                               aria-pressed={selected?.entry.id === item.entry.id}
-                              onClick={() => select(item)}
+                              onClick={(event) => select(item, event.currentTarget)}
                             >
                               <Icon name={typeIcons[item.category] ?? 'document'} />
                               <span>
@@ -362,13 +412,19 @@ export function StorageFiles({
                                 </small>
                               </span>
                             </button>
+                            {mac && (
+                              <small className="ranking-meta">
+                                {item.category} · Allocated{' '}
+                                {item.allocated == null ? 'unknown' : formatBytes(item.allocated)}
+                              </small>
+                            )}
                           </th>
                           <td className="storage-size-cell">
                             <strong>{formatBytes(item.entry.bytes)}</strong>
                             <span className="usage-share-track" aria-hidden="true">
                               <span
                                 style={{
-                                  width: `${Number(items[0]?.entry.bytes) > 0 ? Math.min(100, Math.max(0, (Number(item.entry.bytes ?? 0) / Number(items[0]?.entry.bytes)) * 100)) : 0}%`,
+                                  width: `${storageShare(Number(item.entry.bytes ?? 0), largestBytes) ?? 0}%`,
                                 }}
                               />
                             </span>
@@ -392,7 +448,10 @@ export function StorageFiles({
                       key={item.entry.id}
                       role="listitem"
                     >
-                      <button className="storage-file-name" onClick={() => select(item)}>
+                      <button
+                        className="storage-file-name"
+                        onClick={(event) => select(item, event.currentTarget)}
+                      >
                         <Icon
                           name={
                             item.category === 'Images' || item.category === 'RAW photographs'
@@ -455,13 +514,18 @@ export function StorageFiles({
               </div>
             </div>
             {selected && (
-              <section className="usage-evidence" aria-label="Usage evidence">
+              <section
+                ref={evidence}
+                tabIndex={-1}
+                className="usage-evidence"
+                aria-label="Usage evidence"
+              >
                 <header>
                   <h2 title={selected.entry.name}>{selected.entry.name}</h2>
                   <Button
                     aria-label="Close evidence"
                     title="Close evidence"
-                    onClick={() => setSelection(undefined)}
+                    onClick={closeEvidence}
                   >
                     <Icon name="close" />
                   </Button>

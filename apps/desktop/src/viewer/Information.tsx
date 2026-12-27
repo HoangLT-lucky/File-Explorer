@@ -59,7 +59,7 @@ export const Information = memo(function Information({
             <dt>Color profile</dt>
             <dd>{info.profile}</dd>
           </dl>
-          <div className="iv-segment">
+          <div className="iv-segment" role="group" aria-label="Histogram mode">
             <button aria-pressed={!luma} onClick={() => setLuma(false)}>
               RGB
             </button>

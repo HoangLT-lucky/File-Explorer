@@ -1,0 +1,346 @@
+/* Group related controls on a quiet surface. Keep media, table and plot backgrounds opaque. */
+.app-shell[data-palette] {
+  --mac-page-inset: clamp(12px, 2vw, 24px);
+  --mac-group-inset: 16px;
+  --mac-group-radius: 12px;
+  --mac-group-bg: var(--elevated-bg);
+  --mac-subtle: color-mix(in srgb, var(--text-primary) 4%, var(--content-bg));
+  --mac-group-edge: color-mix(in srgb, var(--text-primary) 9%, transparent);
+  --mac-group-shadow: 0 1px 3px light-dark(#11172a09, #0002);
+}
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  .app-shell[data-palette][data-tint='on']:not([data-palette='System']) {
+    --mac-group-bg: color-mix(in srgb, var(--accent) 2%, var(--elevated-bg));
+  }
+}
+.app-shell[data-palette]
+  :is(
+    .activity-workspace,
+    .system-workspace,
+    .storage-content,
+    .duplicates:not(.storage-detail-panel)
+  ) {
+  padding: 16px var(--mac-page-inset);
+}
+.app-shell[data-palette]
+  :is(
+    .system-heading,
+    .activity-workspace .workspace-heading,
+    .storage-content .workspace-heading
+  ) {
+  margin-bottom: 16px;
+}
+.app-shell[data-palette]
+  :is(
+    .system-heading h1,
+    .activity-workspace h1,
+    .file-search h1,
+    .duplicates h1,
+    .native-storage .storage-title
+  ) {
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.4px;
+}
+.app-shell[data-palette] :is(.activity-workspace h1, .activity-workspace .workspace-heading p) {
+  margin: 0 0 6px;
+}
+.app-shell[data-palette]
+  :is(.system-toolbar .ui-search, .search-query-row .ui-search, .preview-find input) {
+  background: var(--mac-group-bg);
+  border: 1px solid var(--mac-group-edge);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--mac-group-shadow);
+}
+.app-shell[data-palette]
+  :is(
+    .desktop-settings-section,
+    .storage-capacity-panel,
+    .storage-mount-panel,
+    .storage-observations-panel,
+    .storage-cleanup-panel,
+    .storage-detail-panel,
+    .system-list,
+    .system-inspector,
+    .system-card,
+    .application-monitor-bar,
+    .monitor-card,
+    .process-table:not(.compact),
+    .duplicate-pair article,
+    .file-search details,
+    .duplicates details
+  ) {
+  background-color: var(--mac-group-bg);
+  border: 1px solid var(--mac-group-edge);
+  border-radius: var(--mac-group-radius);
+  box-shadow: var(--mac-group-shadow);
+}
+.app-shell[data-palette] :is(.file-search, .duplicates, .monitor-advanced) summary {
+  color: var(--text-primary);
+  font-size: var(--font-body);
+  font-weight: var(--weight-medium);
+}
+.app-shell[data-palette] :is(.file-search, .duplicates, .monitor-advanced) summary::marker {
+  color: var(--text-secondary);
+}
+.app-shell[data-palette] :is(.file-search, .duplicates, .monitor-advanced) summary:hover {
+  color: var(--accent);
+}
+.app-shell[data-palette] :is(.search-hits li, .activity-row, .review-list > div, .system-app-row) {
+  border-bottom-color: var(--mac-line);
+  font-variant-numeric: tabular-nums;
+}
+.app-shell[data-palette]
+  :is(.search-hits li, .system-app-row:not([aria-pressed='true']), .process-table tbody tr):hover {
+  background-color: var(--state-hover);
+}
+.app-shell[data-palette] :is(.system-app-row, .storage-mount-choice)[aria-pressed='true'] {
+  background: var(--state-selected);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.app-shell[data-palette] .system-list-heading,
+.app-shell[data-palette] .process-table th {
+  background: var(--mac-subtle);
+  color: var(--text-secondary);
+  font-size: var(--font-sm);
+  font-weight: var(--weight-medium);
+}
+.app-shell[data-palette] .system-list-heading {
+  border-radius: var(--mac-group-radius) var(--mac-group-radius) 0 0;
+}
+.app-shell[data-palette] .monitor-card .monitor-icon {
+  border-radius: 8px;
+  color: var(--metric-color);
+  background: color-mix(in srgb, var(--metric-color) 12%, var(--mac-group-bg));
+}
+.app-shell[data-palette] :is(.monitor-value, .storage-capacity-hero strong, .scan-metrics strong) {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.4px;
+}
+.app-shell[data-palette] .ui-chart-plot {
+  background-color: var(--mac-group-bg);
+}
+.app-shell[data-palette] :is(.system-workspace, .storage-content) .ui-chart-inspect summary {
+  color: var(--text-secondary);
+}
+.app-shell[data-palette] .storage-scope {
+  background: var(--mac-subtle);
+  border: 0;
+  border-radius: var(--mac-group-radius);
+}
+.app-shell[data-palette]
+  :is(.analyzer-view-switch, .monitor-sampling-controls)
+  button[aria-pressed='true'] {
+  background: var(--state-selected);
+  color: var(--accent);
+}
+.app-shell[data-palette] .search-head {
+  padding-inline: var(--mac-page-inset);
+  border-bottom-color: var(--mac-line);
+}
+.app-shell[data-palette] .search-location-panel {
+  margin-bottom: 8px;
+}
+.app-shell[data-palette] .search-hits li {
+  border-radius: 8px;
+  padding-inline: var(--mac-gutter);
+}
+.app-shell[data-palette] .search-selected-locations button {
+  border-radius: var(--radius-pill);
+  background: var(--state-selected);
+  color: var(--accent);
+}
+.app-shell[data-palette] .desktop-settings-section {
+  padding: var(--mac-group-inset);
+  margin-bottom: var(--mac-gutter);
+}
+.app-shell[data-palette] .settings-material-controls > :is(.ui-select, .ui-slider) {
+  min-height: var(--control-height);
+  align-items: center;
+}
+.app-shell[data-palette] .settings-material-controls:has(> .ui-slider) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.app-shell[data-palette] .settings-material-controls:has(> .ui-slider) > .ui-check {
+  grid-column: 1 / -1;
+}
+.app-shell[data-palette] .settings-material-controls > .ui-slider + output {
+  font-size: var(--font-sm);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.app-shell[data-palette] .settings-material-controls > .ui-slider {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) minmax(0, 1.5fr);
+  font-size: var(--font-body);
+  color: var(--text-primary);
+}
+.app-shell[data-palette] .settings-material-controls .ui-slider input {
+  width: 100%;
+  min-width: 0;
+}
+.app-shell[data-palette] .settings-shortcuts kbd {
+  color: var(--text-primary);
+  background: var(--mac-subtle);
+  border-color: var(--mac-group-edge);
+  box-shadow: 0 1px var(--mac-line);
+}
+.app-shell[data-palette] :is(.inspector-section, .ph-side) :is(dt, dd) {
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+.app-shell[data-palette] :is(.inspector-section, .ph-side) dt {
+  color: var(--text-secondary);
+}
+.app-shell[data-palette] .inspector-actions .button:enabled:not(:hover, :active) {
+  background: var(--mac-control);
+  box-shadow: inset 0 0 0 1px var(--mac-group-edge);
+}
+.app-shell[data-palette] .ph-side {
+  background: var(--mac-subtle);
+  padding: var(--mac-gutter);
+  border-left-color: var(--mac-line);
+}
+.app-shell[data-palette] .ph-marks button .ph-dot {
+  margin-inline: auto;
+}
+.app-shell[data-palette] .ph-marks button[aria-pressed='true'] .ph-dot {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+.app-shell[data-palette] .ph-marks .ph-stars button[aria-pressed='false']:not(:hover) {
+  color: var(--text-secondary);
+}
+.app-shell[data-palette] :is(.ph-actions, .ph-review, .ph-marks) button {
+  border-color: transparent;
+  border-radius: 8px;
+}
+.app-shell[data-palette]
+  :is(.ph-actions, .ph-review, .ph-marks)
+  button:not([aria-pressed='true'], :hover, :active) {
+  background: var(--mac-subtle);
+}
+.app-shell[data-palette] .ph-tile {
+  border-radius: 10px;
+}
+.app-shell[data-palette] .ph-tile[aria-selected='true'] {
+  background: var(--state-selected);
+  border-color: var(--accent);
+}
+.app-shell[data-palette] .ph-image {
+  border-radius: 6px;
+}
+.app-shell[data-palette]
+  :is(
+    .file-operations,
+    .archive-dialog,
+    .duplicates dialog,
+    .preview-dialog:not(.preview-full, .image-dialog),
+    .cleanup dialog
+  ) {
+  background: var(--mac-group-bg);
+  border: 1px solid var(--mac-group-edge);
+  border-radius: 16px;
+  box-shadow: var(--shadow-dialog);
+}
+.app-shell[data-palette] dialog:not(.image-dialog, .preview-full)::backdrop {
+  background: var(--scrim);
+}
+.app-shell[data-palette] :is(.operation-header, .operation-footer) {
+  background: var(--mac-subtle);
+  border-color: var(--mac-line);
+}
+.app-shell[data-palette] :is(.empty-state, .search-empty, .system-empty) > .ui-icon {
+  width: 32px;
+  height: 32px;
+  color: var(--accent);
+}
+.app-shell[data-palette] :is(.empty-state, .search-empty) h2 {
+  font-size: 16px;
+  font-weight: var(--weight-strong);
+}
+.app-shell[data-palette] .activity-workspace .empty-state {
+  padding-block: clamp(36px, 16vh, 160px);
+  color: var(--text-secondary);
+}
+.app-shell[data-palette] .activity-workspace .empty-state p {
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+}
+.app-shell[data-palette]
+  :is(.settings-notice, .system-notice[role='alert'], .notifications .ui-notice) {
+  border: 1px solid var(--mac-group-edge);
+  border-radius: var(--mac-group-radius);
+  background: var(--mac-group-bg);
+  padding: 10px var(--mac-gutter);
+  line-height: 1.45;
+}
+.app-shell[data-palette] :is(.system-notice, .ui-notice)[role='alert'] {
+  border-inline-start: 3px solid var(--danger);
+}
+@media (prefers-contrast: more), (forced-colors: active) {
+  .app-shell[data-palette] {
+    --mac-group-edge: var(--text-secondary);
+    --mac-group-shadow: none;
+  }
+}
+.app-shell[data-palette] .activity-row {
+  flex-wrap: wrap;
+  padding: 12px var(--mac-gutter);
+  gap: 8px;
+}
+.app-shell[data-palette] .activity-row .ui-status-badge {
+  --status-info: var(--accent);
+  border-radius: var(--radius-pill);
+}
+.app-shell[data-palette] .preview .empty-state {
+  text-align: center;
+  padding: 24px 8px;
+}
+.app-shell[data-palette] .preview .empty-state p {
+  margin-block: 8px 4px;
+}
+.app-shell[data-palette] .inspector-actions .button:only-child,
+.app-shell[data-palette] .inspector-actions .button:first-child:nth-last-child(2) {
+  grid-column: 1/-1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-shell[data-mac-motion='system']
+    :is(.notifications .ui-notice, .settings-notice, .system-notice, .search-location-choices) {
+    animation: mac-fade var(--duration-normal) var(--ease-ui);
+  }
+}
+.app-shell[data-palette] .settings-section-head > div {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.app-shell[data-palette] .profile-settings h1 {
+  margin-bottom: 14px;
+}
+.app-shell[data-palette] .duplicates .scan-folder:enabled,
+.app-shell[data-palette] .duplicate-comparison-toolbar button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+.app-shell[data-palette] .duplicates .scan-folder:disabled {
+  background: var(--field-bg);
+  color: var(--text-disabled);
+}
+.app-shell[data-palette]
+  :is(
+    .duplicates .scan-folder,
+    .cleanup button.primary,
+    .storage-content .workspace-heading > button
+  ):enabled:hover {
+  background: color-mix(in srgb, var(--accent) 90%, var(--text-primary));
+}
+.app-shell[data-palette]
+  :is(
+    .duplicates .scan-folder,
+    .cleanup button.primary,
+    .storage-content .workspace-heading > button
+  ):enabled:active {
+  background: color-mix(in srgb, var(--accent) 80%, var(--text-primary));
+}

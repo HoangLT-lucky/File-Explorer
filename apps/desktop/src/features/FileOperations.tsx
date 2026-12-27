@@ -3,7 +3,9 @@ import { Button, Icon, type IconName } from '@explorer/ui';
 import { fileOperation, type FileResponse, type ConflictDecision } from '../gateway';
 import { selectedIndices, type Selection } from './selection';
 import { formatBytes } from './file-format';
+import { materialPlatform } from '../shell/material';
 import type { PageCache } from './explorer-model';
+import './mac-operations.css';
 
 const groups: {
   title: string;
@@ -91,6 +93,8 @@ export function FileOperations({
     if (key === 'delete') return provider.delete;
     return provider.write;
   }
+  const mac = materialPlatform(navigator.platform) === 'mac';
+  const selectedName = mac && indices.length === 1 ? cache.get(indices[0]!)?.name : undefined;
   const selected = indices.length > 0 && indices.length <= 256;
   async function run(action: string, selection = indices) {
     setBusy(action);
@@ -206,7 +210,7 @@ export function FileOperations({
         <span>File operations</span>
       </Button>
       <dialog
-        className="file-operations"
+        className="file-operations operation-dialog"
         aria-label="File operations"
         ref={dialog}
         onKeyDown={(e) => e.stopPropagation()}
@@ -245,6 +249,7 @@ export function FileOperations({
           {busy ? (
             <div role="status" className="operation-progress">
               <progress
+                aria-label="File operation progress"
                 value={
                   response.total ? response.bytes : response.count ? response.itemsDone : undefined
                 }
@@ -391,7 +396,10 @@ export function FileOperations({
                   {permanent && (
                     <label className="operation-danger-note">
                       <Icon name="warning" /> This permanently deletes the listed items and their
-                      contents. This cannot be undone. Type DELETE to confirm.
+                      contents. This cannot be undone.{' '}
+                      <span className="operation-prompt">
+                        Type <strong>DELETE</strong> to confirm.
+                      </span>
                       <input
                         value={confirmation}
                         onChange={(e) => setConfirmation(e.target.value)}
@@ -403,6 +411,7 @@ export function FileOperations({
                 <>
                   <div className="operation-selection">
                     <Icon name="checklist" />
+                    {selectedName && <bdi title={selectedName}>{selectedName}</bdi>}
                     <span>
                       {indices.length > 256
                         ? 'Select at most 256 items.'
@@ -465,6 +474,7 @@ export function FileOperations({
                         <Icon name="journal" />
                         Operation journal
                       </summary>
+                      {mac && !response.history.length && <p>No operations recorded yet.</p>}
                       {response.history.map((v, i) => (
                         <p key={i}>{v}</p>
                       ))}

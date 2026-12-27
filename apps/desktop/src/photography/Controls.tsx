@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { colors, labels, type Field, type Rules, type Mark, type Capture } from './model';
 import { exportPhotoXmp } from '../gateway';
+import { materialPlatform } from '../shell/material';
 import { readXmp } from './xmp';
 
 export function Marks({
@@ -12,6 +13,7 @@ export function Marks({
   apply: (patch: Partial<Mark>) => void;
   disabled?: boolean;
 }) {
+  const mac = materialPlatform(navigator.platform) === 'mac';
   return (
     <fieldset className="ph-marks" aria-label="Culling marks" disabled={disabled}>
       <div className="ph-stars">
@@ -23,7 +25,7 @@ export function Marks({
             aria-pressed={mark.rating >= n}
             onClick={() => apply({ rating: n })}
           >
-            ★
+            {mac && mark.rating < n ? '☆' : '★'}
           </button>
         ))}
         <button

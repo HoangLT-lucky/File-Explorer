@@ -1,6 +1,40 @@
 # Change log
 
+## Unreleased
+
+Storage History on macOS marks both selected scans on the chart and in the list. Swap scans reverses the comparison. Hover over the chart or use the arrow keys to inspect saved sizes without changing the comparison.
+
+Large Files and Largest Folders on macOS keep row actions visible in narrow windows. Secondary columns move beneath the name. Escape closes file details and returns focus to the source. Relative file sizes use the largest observation on the current page.
+
+Disk Analyzer on macOS links pointer and keyboard highlights between the chart and directory list. The sunburst center shows the highlighted directory and its logical size. Treemap labels are larger in narrow windows.
+
+Duplicate comparison on macOS keeps both files visible during swaps and preview changes. Trash review stays disabled until the new comparison is ready. The confirmation warns when the proposed copy was the suggested keeper.
+
+Cleanup Review on macOS distinguishes the previewed file, selected files and protected originals. The review dialog keeps confirmation controls visible while details scroll. Cancel and Escape return keyboard focus to the button that opened the dialog.
+
+On macOS, System Actions, Storage Capabilities and cloud download confirmations keep their title and controls visible while details scroll. The storage dialog shows the available space reported by the provider. System Actions uses a fallback icon while the native icon loads.
+
+On macOS, File Operations shows the selected filename when available and groups the ten actions in compact rows. The permanent deletion prompt stays visible in narrow windows. Conflict review now uses full-width inputs.
+
+The macOS archive dialog keeps the destination and extraction actions in view at 640 × 480. Previewing a member outlines its row. Checking the box adds it to the extraction selection. Progress and cancellation share the action bar.
+
+Quick Preview on macOS groups zoom and search in a single row when space permits. The Inspector shows the current file position. Wider previews display file properties in two columns.
+
+On macOS, the image viewer now labels comparisons A and B. The title, filmstrip, photo details and rating controls follow the active image. The Info panel stays beside both images in compact windows.
+
+macOS workspace panels now share spacing, separators and tinted surfaces. Search places its location picker beside the title on wide screens. Settings keeps slider values inline and avoids duplicate page headings. Activity uses labeled job states. The duplicate scanner uses contrasting text on its primary action in dark mode.
+
+macOS controls now show native dropdown indicators, a tick for checked boxes, distinct keyboard focus in multi-selection, themed context menus and consistent search highlights. The file menu restores focus on Escape. Settings reset dialogs initially focus Cancel on macOS.
+
+The macOS layout now includes an inset sidebar, quick view buttons, pane focus indicators, a horizontal Gallery strip, compact search controls, a horizontal Settings toolbar and six color choices with independent window tint.
+
+The macOS folder toolbar now adapts to pane width. Thumbnail sizing moves to the footer. Sidebar and Inspector tints are lighter, column dividers are shorter and Appearance uses a single heading when opened directly.
+
+macOS Appearance adds selectable window material previews and a saved Reduce motion setting. File rows, toolbar presses, panels and loading states now give visual feedback. System motion and transparency preferences take precedence.
+
 ## Phase 26 foundation · in progress
+
+Liquid Glass now uses a translucent workspace background in soft white or charcoal with a subtle inner edge to distinguish content from the sidebar. System Monitor cards, charts and the file canvas remain opaque.
 
 Phase 26.9.2 adds bounded macOS process CPU, resident RAM and disk read/write rate sampling, searchable/sortable process activity, conservative installed-app matching and on-demand app-specific process details. No process control is exposed. Windows process inventory reports unsupported.
 

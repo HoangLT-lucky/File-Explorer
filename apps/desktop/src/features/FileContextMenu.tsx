@@ -55,7 +55,10 @@ export function FileContextMenu({
   useLayoutEffect(() => {
     const panel = popup.current;
     if (!panel) return;
-    previousFocus.current = document.activeElement as HTMLElement;
+    // A repeated layout effect can run after the first menu item already has focus.
+    if (document.activeElement instanceof HTMLElement && !panel.contains(document.activeElement)) {
+      previousFocus.current = document.activeElement;
+    }
     // Manual top-layer lifecycle avoids WebKit light-dismiss during the
     // secondary-click that opened the menu. The portal is a fallback on
     // engines without popover support.
@@ -132,6 +135,11 @@ export function FileContextMenu({
           role="menuitem"
           type="button"
           data-action={id}
+          onPointerMove={(event) => {
+            if (event.pointerType === 'mouse' && event.currentTarget !== document.activeElement) {
+              event.currentTarget.focus({ preventScroll: true });
+            }
+          }}
           onClick={() => {
             close();
             onAction(id);

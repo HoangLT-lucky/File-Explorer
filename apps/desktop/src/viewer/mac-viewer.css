@@ -1,0 +1,257 @@
+/* Only the controls take the window tint. Preserve the neutral image surround. */
+.app-shell[data-palette] .image-dialog:not(.preview-full) {
+  border: 1px solid var(--mac-group-edge);
+  border-radius: 18px;
+  box-shadow: var(--shadow-dialog);
+}
+.app-shell[data-palette] .image-dialog .iv {
+  --iv-chrome: var(--mac-subtle);
+  background: var(--iv-chrome);
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.app-shell[data-palette] .iv .iv-bar {
+  gap: 4px;
+  padding: 7px var(--mac-gutter);
+}
+.app-shell[data-palette] .iv header strong {
+  font-size: var(--font-body);
+  font-weight: 600;
+}
+.app-shell[data-palette] .iv :is(.iv-bar, .iv-segment) button {
+  border: 0;
+  border-radius: 9px;
+  min-width: 28px;
+  min-height: 28px;
+  font-size: var(--font-sm);
+  color: var(--text-secondary);
+  padding: 5px 8px;
+}
+.app-shell[data-palette] .iv .iv-bar button[aria-label] {
+  padding-inline: 6px;
+}
+.app-shell[data-palette] .iv :is(.iv-bar, .iv-segment) button:disabled {
+  background: transparent;
+}
+.app-shell[data-palette] .iv :is(.iv-bar, .iv-segment) button:enabled:hover {
+  background: var(--state-active);
+  color: var(--text-primary);
+}
+.app-shell[data-palette] .iv :is(.iv-bar, .iv-segment) button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--mac-group-bg);
+  box-shadow:
+    var(--mac-group-shadow),
+    inset 0 0 0 1px var(--mac-group-edge);
+}
+.app-shell[data-palette] .iv :is(.iv-bar, .iv-segment) button:enabled:active {
+  background: var(--state-selected);
+}
+.app-shell[data-palette] .iv .iv-tools {
+  padding-block: 5px;
+  border: 0;
+}
+.app-shell[data-palette] .iv .iv-tools button[aria-pressed] {
+  font-weight: 500;
+}
+.app-shell[data-palette] .iv .iv-stage {
+  --matte: #18191b;
+  gap: 1px;
+  background: #08090b;
+}
+.app-shell[data-palette] .iv-pane:not([hidden]) {
+  container: photo / inline-size;
+}
+.app-shell[data-palette] .iv .iv-caption {
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-height: 30px;
+  padding: 5px var(--mac-gutter);
+  background: #222327;
+}
+.app-shell[data-palette] .iv-caption b {
+  padding: 0;
+  min-width: 0;
+}
+.app-shell[data-palette] .iv .iv-side,
+.app-shell[data-palette] .iv-strip button[data-side]::before {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  color: white;
+  background: #47484d;
+  font-size: 11px;
+  font-weight: 600;
+}
+.app-shell[data-palette] .iv-pane.is-active .iv-side,
+.app-shell[data-palette] .iv-strip button[aria-current][data-side]::before {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+.app-shell[data-palette] .iv-pane.is-active {
+  outline: none;
+}
+.app-shell[data-palette] .iv-pane.is-active .iv-caption {
+  box-shadow: inset 0 -2px var(--accent);
+}
+@container photo (width < 350px) {
+  .app-shell[data-palette] .iv-caption b + span:not([role]) {
+    display: none;
+  }
+}
+.app-shell[data-palette] .iv .iv-info {
+  position: static;
+  flex: 0 0 clamp(186px, 25%, 282px);
+  padding: 14px;
+  background: var(--mac-group-bg);
+  color: var(--text-primary);
+  border-left: 1px solid var(--mac-group-edge);
+  scrollbar-width: thin;
+}
+.app-shell[data-palette] .iv-info > strong {
+  font-size: var(--font-body);
+}
+.app-shell[data-palette] .iv-info p {
+  margin-block: 5px 12px;
+}
+.app-shell[data-palette] .iv-info dl {
+  gap: 6px 10px;
+  line-height: 1.4;
+}
+.app-shell[data-palette] .iv-info details {
+  border-top-color: var(--mac-line);
+}
+.app-shell[data-palette] .iv-info summary {
+  padding-block: 3px;
+}
+.app-shell[data-palette] .iv-info summary:hover {
+  color: var(--accent);
+}
+.app-shell[data-palette] .iv-segment {
+  border-radius: 11px;
+  padding: 3px;
+  gap: 2px;
+  background: var(--iv-chrome);
+}
+.app-shell[data-palette] .iv .iv-segment button {
+  flex: 1;
+  min-height: 24px;
+  padding: 4px;
+  font-size: 11px;
+}
+.app-shell[data-palette] .iv-plot {
+  border-radius: 8px;
+}
+.app-shell[data-palette] .iv .iv-strip {
+  background: var(--mac-group-bg);
+  border-top: 1px solid var(--mac-line);
+  padding: 7px 10px;
+  min-height: 0;
+  gap: 5px;
+  scrollbar-width: thin;
+  scroll-padding-inline: 10px;
+}
+.app-shell[data-palette] .iv-strip button {
+  position: relative;
+  border-radius: 10px;
+  border-width: 1px;
+  padding: 4px;
+  gap: 4px;
+}
+.app-shell[data-palette] .iv-strip button[data-side]::before {
+  content: attr(data-side);
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 1;
+}
+.app-shell[data-palette] .iv-strip button[aria-current] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--state-selected);
+  color: var(--text-primary);
+}
+.app-shell[data-palette] .iv-strip button:focus-visible {
+  outline-offset: 1px;
+}
+.app-shell[data-palette] .iv .ph-review {
+  padding: 4px 10px;
+  gap: 8px;
+  border-top-color: var(--mac-line);
+}
+.app-shell[data-palette] .iv .ph-review > span:first-child {
+  display: none;
+}
+.app-shell[data-palette] .iv .ph-marks > div {
+  background: var(--mac-group-bg);
+  padding: 2px;
+  border-radius: 10px;
+}
+.app-shell[data-palette] .iv .ph-marks button:not([aria-pressed='true'], :hover, :active) {
+  background: transparent;
+}
+.app-shell[data-palette] .iv .ph-marks .ph-stars button[aria-pressed='true'] {
+  color: var(--warning);
+  background: transparent;
+}
+.app-shell[data-palette] .iv .iv-notice {
+  color: var(--text-secondary);
+  background: var(--mac-group-bg);
+}
+.app-shell[data-palette] .iv-loading span[role='status'] {
+  border-radius: var(--radius-pill);
+  background: #0e0f12df;
+  color: white;
+}
+@media (max-width: 900px) {
+  .app-shell[data-palette] .iv .iv-bar {
+    padding-inline: 6px;
+    gap: 2px;
+  }
+  .app-shell[data-palette] .iv header strong {
+    display: block;
+    min-width: 0;
+    padding-inline: 4px;
+  }
+  .app-shell[data-palette] .iv .iv-bar button:has(svg) > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .app-shell[data-palette] .iv .iv-info {
+    padding: 10px;
+    font-size: 11px;
+  }
+  .app-shell[data-palette] .iv .ph-review > span[role='status'] {
+    max-width: none;
+  }
+}
+@media (max-height: 600px) {
+  .app-shell[data-palette] .iv .iv-bar {
+    padding-block: 3px;
+  }
+  .app-shell[data-palette] .iv .iv-strip {
+    padding-block: 4px;
+  }
+  .app-shell[data-palette] .iv-strip :is(.file-thumbnail, .file-visual) {
+    height: 36px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-shell[data-mac-motion='system'] .iv-info {
+    --enter-x: 6px;
+    animation: mac-enter var(--duration-normal) var(--ease-ui);
+  }
+}
+@media (forced-colors: active) {
+  .app-shell[data-palette] .iv-pane.is-active .iv-caption,
+  .app-shell[data-palette] .iv-strip button[aria-current] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

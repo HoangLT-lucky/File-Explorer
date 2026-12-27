@@ -1,0 +1,164 @@
+/* Preserve native pickers. Only the controls with a separate glyph hide the system arrows. */
+.app-shell[data-palette]
+  select:not(.ui-select-control > select, .toolbar-choice > select, .hidden-ancestors > select) {
+  appearance: auto;
+  padding-inline: 7px 3px;
+}
+.app-shell[data-palette]
+  :is(input[type='checkbox'], input[type='radio'], input[type='range'], progress) {
+  accent-color: var(--accent);
+}
+.app-shell[data-palette] :is(.ui-select-control, .toolbar-choice):has(select:disabled) {
+  color: var(--text-disabled);
+  cursor: default;
+  background: transparent;
+}
+.app-shell[data-palette] select:disabled {
+  cursor: default;
+  color: var(--text-disabled);
+}
+.app-shell[data-palette] .toolbar-choice:has(select:enabled):hover,
+.app-shell[data-palette] .layout-controls > button[aria-expanded='true'],
+.app-shell[data-palette] .native-directory:has(.folder-options:popover-open) .more-tools,
+.app-shell[data-palette] .directory-pagination > button[aria-expanded='true'] {
+  color: var(--text-primary);
+  background: var(--state-active);
+}
+.app-shell[data-palette] .toolbar-choice:has(select:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 1px var(--focus);
+}
+.app-shell[data-palette]
+  :is(
+    .ui-select-control select,
+    .desktop-popover select,
+    .desktop-popover input:not([type]),
+    .search-filters select
+  ):enabled:hover {
+  border-color: var(--text-muted);
+}
+.app-shell[data-palette] .ui-check input[type='checkbox']:checked {
+  box-shadow: none;
+  display: grid;
+  place-items: center;
+}
+.app-shell[data-palette] .ui-check input[type='checkbox']:checked::after {
+  content: '';
+  width: 4px;
+  height: 8px;
+  border: solid var(--accent-contrast);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+.app-shell[data-palette] :is(.ui-check, .ui-switch):has(input:disabled) {
+  color: var(--text-disabled);
+}
+.app-shell[data-palette] .button:is([data-variant='primary'], [data-variant='danger']):disabled {
+  color: var(--text-disabled);
+  background: var(--field-bg);
+}
+.app-shell[data-palette] .button[data-variant='danger']:enabled:hover {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+}
+.app-shell[data-palette] .button[data-variant='danger']:enabled:active {
+  background: color-mix(in srgb, var(--danger) 20%, var(--surface));
+}
+.app-shell[data-palette]
+  :is(.settings-navigation nav, .palette-samples, .material-samples)
+  button:enabled:active {
+  background: var(--state-active);
+}
+.app-shell[data-palette] .file-column-header [aria-sort]:not([aria-sort='none']) button {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+/* Focus belongs to one virtual item, even with a range selected. */
+.app-shell[data-palette] .file-canvas:is(:focus-visible, [data-keyboard]:focus) [data-grid-focus] {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.app-shell[data-palette]
+  .file-canvas:is(:focus-visible, [data-keyboard]:focus)
+  .file-detail-row[data-grid-focus][aria-selected='true'] {
+  outline-color: var(--accent-contrast);
+  outline-offset: -3px;
+}
+.app-shell[data-palette] .file-detail-row[aria-selected='true'] .cell-name small {
+  color: inherit;
+}
+.app-shell[data-palette] :is(.preview-paper, .search-hits) mark {
+  color: light-dark(#372500, #fff3c1);
+  background: light-dark(#ffe18a, #694b08);
+  border-radius: 3px;
+}
+.app-shell[data-palette] ::selection {
+  background-color: var(--state-selected);
+  color: var(--text-primary);
+}
+/* Both menu implementations render directly under body. Keep the popup opaque. */
+body:has(.app-shell[data-palette]) > [role='menu'] {
+  background: var(--elevated-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  box-shadow: var(--shadow-menu);
+}
+body:has(.app-shell[data-palette]) > [role='menu'] > button[role='menuitem'] {
+  min-height: 28px;
+  border-radius: 6px;
+  transition: none;
+}
+body:has(.app-shell[data-palette])
+  > .ui-menu
+  > button[role='menuitem']:enabled:is(:hover, :focus-visible),
+body:has(.app-shell[data-palette]) > .file-context-menu > button[role='menuitem']:focus {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  outline-offset: -2px;
+}
+body:has(.app-shell[data-palette])
+  > .ui-menu
+  > button[role='menuitem']:enabled:is(:hover, :focus-visible)
+  small,
+body:has(.app-shell[data-palette]) > .file-context-menu > button[role='menuitem']:focus .ui-icon {
+  color: inherit;
+}
+@media (forced-colors: active) {
+  .app-shell[data-palette] .ui-check input[type='checkbox'] {
+    appearance: auto;
+  }
+  .app-shell[data-palette] .ui-check input[type='checkbox']:checked::after {
+    content: none;
+  }
+  .app-shell[data-palette]
+    .file-canvas:is(:focus-visible, [data-keyboard]:focus)
+    [data-grid-focus][aria-selected] {
+    outline: 2px dashed CanvasText;
+    outline-offset: -4px;
+  }
+}
+.app-shell[data-palette] .ui-dialog {
+  border-radius: 16px;
+}
+.app-shell[data-palette] .ui-dialog footer {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.app-shell[data-palette] .ui-dialog footer .button {
+  min-width: 80px;
+}
+.app-shell[data-palette] .ui-slider input[type='range'] {
+  appearance: auto;
+  min-height: 22px;
+  background: transparent;
+}
+.app-shell[data-palette] .ui-segment input:checked + span {
+  box-shadow: var(--mac-shadow);
+}
+.app-shell[data-palette] .ui-segment input:enabled:active + span {
+  background: var(--state-active);
+}
+.app-shell[data-palette] .ui-filter-chip:enabled:active {
+  background: var(--state-active);
+}

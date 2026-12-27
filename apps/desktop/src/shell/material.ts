@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import { useStoredState } from '../hooks/useStoredState';
 
+export const palettes = ['System', 'Graphite', 'Ocean', 'Sage', 'Violet', 'Rose'] as const;
+type Palette = (typeof palettes)[number];
+
 export type WindowMaterial = 'solid' | 'frosted' | 'glass' | 'system';
 export type AppliedMaterial = Exclude<WindowMaterial, 'system'>;
 export type MaterialPlatform = 'mac' | 'windows' | 'other';
@@ -75,8 +78,38 @@ export function useWindowMaterial(platform: MaterialPlatform) {
     false,
     (value): value is boolean => typeof value === 'boolean',
   );
+  const [palette, setPalette] = useStoredState<Palette>(
+    'explorer.mac-palette.v1',
+    'System',
+    (value): value is Palette => palettes.some((name) => name === value),
+  );
+  const [tint, setTint] = useStoredState(
+    'explorer.mac-tint.v1',
+    true,
+    (value): value is boolean => typeof value === 'boolean',
+  );
+  const [reduceMotion, setReduceMotion] = useStoredState(
+    'explorer.reduce-motion.v1',
+    false,
+    (value): value is boolean => typeof value === 'boolean',
+  );
   const systemReduce = useSyncExternalStore(subscribe, systemNeedsSolid, () => false);
   const supported = supportsMaterials();
   const applied = resolveMaterial(preference, platform, supported, reduce || systemReduce);
-  return { preference, setPreference, reduce, setReduce, systemReduce, supported, applied };
+  return {
+    mac: platform === 'mac',
+    palette,
+    setPalette,
+    tint,
+    setTint,
+    reduceMotion,
+    setReduceMotion,
+    preference,
+    setPreference,
+    reduce,
+    setReduce,
+    systemReduce,
+    supported,
+    applied,
+  };
 }

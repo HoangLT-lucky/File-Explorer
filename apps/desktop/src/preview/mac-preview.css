@@ -1,0 +1,162 @@
+.app-shell[data-palette] .file-preview.native-inspector {
+  container: preview / inline-size;
+  font-variant-numeric: tabular-nums;
+  --preview-edge: 12px;
+}
+.app-shell[data-palette] .preview-dialog .native-inspector {
+  gap: 0;
+  padding: 0;
+  background: var(--mac-subtle);
+}
+.app-shell[data-palette] .native-inspector .preview-heading {
+  padding-bottom: 7px;
+  border-color: var(--mac-line);
+}
+.app-shell[data-palette] .preview-dialog .preview-heading {
+  padding: 7px var(--preview-edge);
+}
+.app-shell[data-palette] .preview-heading strong {
+  font-size: var(--font-body);
+  font-weight: 600;
+}
+.app-shell[data-palette] .native-inspector .preview-tools .button {
+  min-height: 28px;
+  min-width: 28px;
+  color: var(--text-secondary);
+  border-radius: 8px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.app-shell[data-palette] .native-inspector .preview-tools .button:enabled:hover {
+  color: var(--text-primary);
+  background: var(--state-hover);
+}
+.app-shell[data-palette] .native-inspector .preview-tools .button:enabled:active {
+  background: var(--state-selected);
+}
+.app-shell[data-palette] .preview-command-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.app-shell[data-palette]
+  .preview-dialog
+  .native-inspector
+  > :is(.preview-tools:not(.preview-heading), .preview-command-row, [role='status']) {
+  padding: 7px var(--preview-edge);
+}
+.app-shell[data-palette] .preview-command-row .preview-options {
+  flex: 1 1 180px;
+  gap: 8px;
+}
+.app-shell[data-palette] .preview-format {
+  font-size: 11px;
+  font-weight: 600;
+}
+.app-shell[data-palette] .preview-zoom,
+.app-shell[data-palette] .preview-find {
+  background: var(--mac-group-bg);
+  border-radius: 10px;
+  box-shadow:
+    inset 0 0 0 1px var(--mac-group-edge),
+    var(--mac-group-shadow);
+  padding: 2px;
+  gap: 0;
+}
+.app-shell[data-palette] .preview-zoom .button {
+  display: grid;
+  place-items: center;
+  padding: 4px 6px;
+}
+.app-shell[data-palette] .preview-zoom .button:nth-child(2) {
+  width: 50px;
+  font-variant-numeric: tabular-nums;
+}
+.app-shell[data-palette] .preview-find {
+  flex: 1 1 264px;
+  max-width: 348px;
+  padding-inline-start: 9px;
+  color: var(--text-secondary);
+  flex-wrap: nowrap;
+}
+.app-shell[data-palette] .native-inspector .preview-find input {
+  flex: 1 1 0;
+  padding: 5px;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  outline: none;
+  box-shadow: none;
+}
+.app-shell[data-palette] .preview-find:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.app-shell[data-palette] .preview-find [role='status'] {
+  font-size: 11px;
+  padding-inline: 4px;
+}
+.app-shell[data-palette] .native-inspector .preview-viewport {
+  border-color: var(--mac-group-edge);
+  border-radius: var(--mac-group-radius);
+}
+.app-shell[data-palette] .preview-dialog .native-inspector .preview-viewport {
+  margin-inline: var(--preview-edge);
+}
+.app-shell[data-palette] .preview-dialog .preview-message {
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+}
+.app-shell[data-palette] .preview-dialog .preview-paper pre {
+  padding: 18px;
+  line-height: 1.65;
+}
+.app-shell[data-palette] .preview-paper mark[aria-current] {
+  outline: 1px solid light-dark(#996800, #ffd570);
+}
+.app-shell[data-palette] .preview-paper th {
+  position: sticky;
+  left: 0;
+  background: var(--mac-subtle);
+  color: var(--text-secondary);
+}
+.app-shell[data-palette] .preview-paper tr:nth-child(even) td {
+  background: var(--mac-subtle);
+}
+.app-shell[data-palette] .preview-paper tr:hover td {
+  background: var(--state-hover);
+}
+.app-shell[data-palette] .preview-properties {
+  padding: 6px var(--preview-edge);
+}
+.app-shell[data-palette] .preview-properties summary {
+  padding: 6px;
+  border-radius: 7px;
+}
+.app-shell[data-palette] .preview-properties summary:hover {
+  background: var(--state-hover);
+}
+.app-shell[data-palette] .preview-properties dl {
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 18px;
+  margin: 4px 0;
+  padding: 12px;
+  max-width: none;
+  background: var(--mac-group-bg);
+  border-radius: var(--mac-group-radius);
+}
+.app-shell[data-palette] .preview-position {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+.app-shell[data-palette] .preview .preview-heading {
+  padding: 0;
+}
+@container preview (min-width: 560px) {
+  .app-shell[data-palette] .preview-properties dl {
+    grid-template-columns: repeat(2, max-content minmax(0, 1fr));
+    gap: 6px 12px;
+  }
+}

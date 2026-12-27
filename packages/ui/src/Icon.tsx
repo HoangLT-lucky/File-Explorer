@@ -22,6 +22,10 @@ const paths = {
   folder: 'M3 6a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v10H3Z',
   search: 'm21 21-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',
   close: 'm6 6 12 12M6 18 18 6',
+  rotateLeft: 'M4 10a8 8 0 1 1 2 8M4 4v6h6',
+  rotateRight: 'M20 10a8 8 0 1 0-2 8M20 4v6h-6',
+  minus: 'M5 12h14',
+  collapse: 'M3 9h6V3m6 0v6h6m0 6h-6v6M9 21v-6H3',
   expand: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
   plus: 'M12 5v14M5 12h14',
   back: 'm14 6-6 6 6 6',
@@ -79,6 +83,7 @@ const paths = {
   tag: 'm3 3 9 0 10 10-9 9L3 12ZM7 7h.01',
   lock: 'M5 10h14v11H5ZM8 10V6a4 4 0 0 1 8 0v4',
   eject: 'm12 4 8 11H4ZM4 19h16',
+  swap: 'M3 7h17m-5-5 5 5-5 5M21 17H4m5 5-5-5 5-5',
   compare: 'M3 4h7v16H3Zm11 0h7v16h-7',
   cloud: 'M6 18a5 5 0 0 1-1-10 7 7 0 0 1 13-1 5 5 0 1 1 0 11Z',
 } as const;

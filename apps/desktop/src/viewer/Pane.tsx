@@ -42,6 +42,7 @@ type Props = {
   hidden: boolean;
   active: boolean;
   compare: boolean;
+  side: 'A' | 'B' | undefined;
   inspect: boolean;
   fullRaw: boolean;
   camera: Camera;
@@ -55,6 +56,7 @@ export function Pane({
   hidden,
   active,
   compare,
+  side,
   inspect,
   fullRaw,
   camera,
@@ -226,7 +228,15 @@ export function Pane({
           )}
         </div>
         <div className="iv-caption">
-          <b>{entry.name}</b>
+          {side && (
+            <span
+              className="iv-side"
+              aria-label={side === 'A' ? 'Reference image' : 'Comparison image'}
+            >
+              {side}
+            </span>
+          )}
+          <b title={entry.name}>{entry.name}</b>
           {info && frame && (
             <>
               <span>

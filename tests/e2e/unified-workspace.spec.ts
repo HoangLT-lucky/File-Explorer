@@ -278,6 +278,14 @@ test.beforeEach(async ({ page }, testInfo) => {
             offset: 0,
             entries: [],
           };
+          if (
+            action.type === 'open' &&
+            document.documentElement.hasAttribute('data-delay-archive')
+          ) {
+            await new Promise<void>((resolve) =>
+              window.addEventListener('resume-archive', () => resolve(), { once: true }),
+            );
+          }
           if (action.type === 'open' && action.index === 0)
             return { ...result, entries: [{ path: 'folder', directory: true, bytes: '0' }] };
           if (action.scan !== 'archive') throw new Error('Unknown session');
@@ -306,6 +314,11 @@ test.beforeEach(async ({ page }, testInfo) => {
             'path' in request
           )
             throw Error('Invalid native selection');
+          if (request.action === 'describe' && document.body.dataset.awaitDetails) {
+            await new Promise<void>((resolve) =>
+              window.addEventListener('show-details', () => resolve(), { once: true }),
+            );
+          }
           if (request.action === 'describe')
             return {
               viewer: input.windows ? 'Explorer' : 'Finder',
@@ -329,6 +342,18 @@ test.beforeEach(async ({ page }, testInfo) => {
               items: [{ from: 'Document 000.txt', to: null, conflict: false }],
             };
           }
+          if (request.action === 'paste')
+            return {
+              plan: 'copy-conflict',
+              operation: 'Copy',
+              items: [
+                {
+                  from: '/source/Document 000.txt',
+                  to: '/fixture/Document 000.txt',
+                  conflict: true,
+                },
+              ],
+            };
           if (request.action === 'cleanupHistory')
             return { history: document.body.dataset.cleaned ? ['Moved to Trash · work.tmp'] : [] };
           if (request.action === 'history') return { history: [] };
@@ -439,6 +464,11 @@ test.beforeEach(async ({ page }, testInfo) => {
           return null;
         }
         if (command === 'browse_directory') {
+          if (document.documentElement.hasAttribute('data-hold-directory')) {
+            await new Promise<void>((resolve) =>
+              document.addEventListener('resume-directory', () => resolve(), { once: true }),
+            );
+          }
           if (request.location === 'OneDrive' && disconnected) {
             disconnected = false;
             throw {
@@ -636,7 +666,15 @@ test.beforeEach(async ({ page }, testInfo) => {
             proposal?: string;
             confirmation?: string;
             preview?: boolean;
+            left?: number;
+            right?: number;
           };
+          if (action.type === 'compare' && document.body.dataset.holdComparison) {
+            await new Promise<void>((resolve) =>
+              window.addEventListener('finish-comparison', () => resolve(), { once: true }),
+            );
+          }
+          const paths = ['original.txt', 'copy.txt'];
           if (action.type === 'trash') {
             if (action.confirmation !== 'TRASH' || action.proposal !== 'proposal')
               throw new Error('Missing confirmation');
@@ -656,9 +694,9 @@ test.beforeEach(async ({ page }, testInfo) => {
             members: 2,
             proposal: 'proposal',
             trashed: action.type === 'trash',
-            pair: ['original.txt', 'copy.txt'].map((path, index) => ({
+            pair: [action.left ?? 0, action.right ?? 1].map((index) => ({
               index,
-              path,
+              path: paths[index],
               modified: 1700000000,
               bytes: '5',
               excerpt: action.preview ? 'hello' : null,
@@ -669,13 +707,15 @@ test.beforeEach(async ({ page }, testInfo) => {
           const offset = Number(request.offset ?? 0);
           const matching =
             request.mode === 'large'
-              ? entries.filter(
-                  (entry) =>
-                    (!request.query ||
-                      entry.name.toLowerCase().includes(String(request.query).toLowerCase())) &&
-                    (!request.category || request.category === 'Documents') &&
-                    (!request.minBytes || Number(entry.bytes ?? 0) >= Number(request.minBytes)),
-                )
+              ? entries
+                  .filter(
+                    (entry) =>
+                      (!request.query ||
+                        entry.name.toLowerCase().includes(String(request.query).toLowerCase())) &&
+                      (!request.category || request.category === 'Documents') &&
+                      (!request.minBytes || Number(entry.bytes ?? 0) >= Number(request.minBytes)),
+                  )
+                  .sort((a, b) => Number(b.bytes) - Number(a.bytes))
               : entries.slice(0, Number(request.days) > 365 ? 0 : 2);
           return {
             jobId: '2',
@@ -1062,9 +1102,7 @@ test('thumbnail scroll keeps visible work ahead of prefetch and cancels offscree
   await writeFile(`artifacts/phase12-scroll-${browserName}.json`, JSON.stringify(metrics, null, 2));
 });
 
-test('universal preview uses selection, safe search, paging, full screen and focus restoration', async ({
-  page,
-}) => {
+async function mockPreviewRaster(page: Page) {
   await page.route('**/thumbnail-fixture/*', (route) =>
     route.fulfill({
       contentType: 'image/png',
@@ -1074,6 +1112,12 @@ test('universal preview uses selection, safe search, paging, full screen and foc
       ),
     }),
   );
+}
+
+test('universal preview uses selection, safe search, paging, full screen and focus restoration', async ({
+  page,
+}) => {
+  await mockPreviewRaster(page);
   const grid = page.getByRole('grid', { name: 'Files' });
   await grid.focus();
   await page.keyboard.press('Home');
@@ -1302,6 +1346,36 @@ test('photography workspace pairs, batch rates, filters, persists collections an
     'aria-pressed',
     'false',
   );
+  if (await page.locator('.app-shell[data-palette]').count()) {
+    const previousSize = page.viewportSize()!;
+    await expect(dialog.getByRole('button', { name: '2 stars' })).toHaveText('★');
+    await expect(dialog.getByRole('button', { name: '3 stars' })).toHaveText('☆');
+    await expect(dialog.getByRole('button', { name: 'Red label' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await page.screenshot({
+      path: test.info().outputPath('review.png'),
+      scale: 'css',
+      animations: 'disabled',
+    });
+    await page.setViewportSize({ width: 640, height: 480 });
+    await page.screenshot({
+      path: test.info().outputPath('review-compact.png'),
+      scale: 'css',
+      animations: 'disabled',
+    });
+    await expect(dialog.getByRole('button', { name: 'Reject', exact: true })).toBeInViewport();
+    await expect(dialog.locator('.iv-strip [aria-current]')).toBeInViewport();
+    expect(
+      await dialog
+        .locator('.iv')
+        .evaluate((el) =>
+          Math.max(el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight),
+        ),
+    ).toBeLessThanOrEqual(1);
+    await page.setViewportSize(previousSize);
+  }
   await page.keyboard.press('Escape');
   await expect(tile).toHaveCount(1);
   await button('Shortlist').click();
@@ -1354,12 +1428,12 @@ test('disk analysis covers exclusions, allocation, age, folder navigation, revea
   await openStorageSection(page, 'Largest Folders');
   await page
     .getByRole('table', { name: 'Largest folders' })
-    .getByRole('button', { name: 'Photographs' })
+    .getByRole('button', { name: 'Photographs', exact: true })
     .click();
   await expect(page.getByRole('button', { name: /Open Travel:/ })).toBeVisible();
   await openStorageSection(page, 'Large Files');
   await page.getByRole('button', { name: 'Reveal in Explorer' }).first().click();
-  await expect(page.locator('body')).toHaveAttribute('data-revealed', '1:0');
+  await expect(page.locator('body')).toHaveAttribute('data-revealed', '1:299');
   await page.getByRole('button', { name: 'Analyze current folder' }).click();
   await openStorageSection(page, 'Storage History');
   const comparison = page.getByRole('region', { name: 'Scan comparison' });
@@ -1449,7 +1523,7 @@ test('cloud consent, read-only controls and recovery from a disconnected provide
   await page.setViewportSize({ width: 1024, height: 768 });
   const calls = () =>
     page.evaluate(() => (window as unknown as { storageCalls: string[] }).storageCalls);
-  await page.getByLabel('Mounted drives').selectOption({ label: 'OneDrive' });
+  await page.getByRole('combobox', { name: 'Mounted drives' }).selectOption({ label: 'OneDrive' });
   await expect(page.getByText('Reconnect the share and retry.')).toBeVisible();
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
   const status = page.getByRole('button', { name: 'Storage capabilities' });
@@ -1577,7 +1651,11 @@ test('frosted panels can switch to persistent solid surfaces', async ({ page }) 
     const shell = page.locator('.app-shell');
     await expect(root).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(shell).toHaveCSS('background-image', 'none');
-    await expect(shell).toHaveCSS('background-color', /^rgba\(/);
+    // WebKit serializes color-mix as color(srgb … / alpha) and legacy colors as rgba().
+    await expect(shell).toHaveCSS(
+      'background-color',
+      /^(?:rgba\(.+, |color\(srgb .+ \/ )0\.\d*[1-9]\d*\)$/,
+    );
     await expect(page.locator('.file-canvas').first()).toHaveCSS('background-color', /^rgb\(/);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(page.locator('.navigation-cluster')).toHaveCSS('transition-duration', '0s');
@@ -1850,6 +1928,7 @@ for (const theme of ['light', 'dark'])
       const button = nav.getByRole('button', { name, exact: true });
       await button.click();
       await expect(button).toHaveAttribute('aria-current', 'page');
+      await expect(page.getByText('Loading workspace…', { exact: true })).toHaveCount(0);
       await review(name);
     }
   });
@@ -1964,7 +2043,9 @@ test('workspace navigation stays on the left when collapsed and expanded', async
   await expect(page.getByRole('heading', { name: 'Large Files', exact: true })).toBeVisible();
 });
 
-test('Storage overview is read-only and section navigation works through the narrow sidebar', async ({ page }) => {
+test('Storage overview is read-only and section navigation works through the narrow sidebar', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 800, height: 640 });
   await page.getByRole('button', { name: 'Storage', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Storage Overview' })).toBeVisible();
@@ -1980,7 +2061,9 @@ test('Storage overview is read-only and section navigation works through the nar
   await page.getByRole('button', { name: 'Open Duplicate Files' }).click();
   await expect(page.getByRole('region', { name: 'Duplicate detection' })).toBeVisible();
   await expect(page.getByLabel('Disk analysis scope')).toHaveCount(0);
-  expect(await page.locator('.storage-content').evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  expect(
+    await page.locator('.storage-content').evaluate((node) => node.scrollWidth <= node.clientWidth),
+  ).toBe(true);
 });
 
 test('Photography drive selector is available without leaving Photography', async ({ page }) => {
@@ -2119,8 +2202,9 @@ test('archive browser create dialog fits a narrow window with advanced limits op
 
 for (const theme of ['light', 'dark']) {
   test(`file operations groups remain usable in a narrow modal ${theme}`, async ({ page }) => {
-    await page.setViewportSize({ width: 800, height: 500 });
+    // The status bar collapses its appearance picker on narrow windows.
     await page.getByLabel('Appearance', { exact: true }).selectOption(theme);
+    await page.setViewportSize({ width: 800, height: 500 });
     await page.locator('[data-file-index="0"]').first().click();
     await page.getByRole('button', { name: 'File operations', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'File operations' });
@@ -2184,6 +2268,36 @@ test('context menu fits the gallery edge and selected file actions offer a secon
   await page.keyboard.press('Escape');
 });
 
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`${colorScheme} glass tints the monitor backdrop while keeping data surfaces opaque`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator('.file-canvas').first()).toHaveCSS('background-color', /^rgb\(/);
+    await page.getByRole('button', { name: 'System Monitor', exact: true }).click();
+    const monitor = page.getByRole('region', { name: 'System monitor' });
+    const content = page.locator('main#content');
+    await expect(monitor.locator('.monitor-card').first()).toHaveCSS('background-color', /^rgb\(/);
+    await expect(monitor.locator('.ui-chart-plot').first()).toHaveCSS('background-color', /^rgb\(/);
+    if ((await page.locator('.app-shell').getAttribute('data-material')) === 'glass') {
+      await expect(content).toHaveCSS('background-color', /^rgba\(.+, 0\.\d+\)$/);
+      await expect(monitor).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      // Simulate the native window material behind the transparent webview.
+      await page.addStyleTag({
+        content: 'body { background: linear-gradient(145deg, #254138, #697275 45%, #fbe9d3) }',
+      });
+      await page.mouse.move(0, 0);
+      await page.screenshot({
+        path: test.info().outputPath(`monitor-${colorScheme}.png`),
+        scale: 'css',
+        animations: 'disabled',
+      });
+      await page.emulateMedia({ colorScheme, contrast: 'more' });
+    }
+    await expect(monitor).toHaveCSS('background-color', /^rgb\(/);
+  });
+}
+
 test('application inventory and system monitor expose real-shaped read-only fixture data', async ({
   page,
 }) => {
@@ -2205,7 +2319,7 @@ test('application inventory and system monitor expose real-shaped read-only fixt
   await apps.getByRole('button', { name: 'Start live' }).click();
   await expect(apps.getByRole('button', { name: 'Pause live' })).toBeEnabled();
   await apps.getByRole('button', { name: 'Pause live' }).click();
-  expect(await apps.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  expect(await apps.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
   await page.getByRole('button', { name: 'System Monitor', exact: true }).click();
   const monitor = page.getByRole('region', { name: 'System monitor' });
   await expect(monitor.getByText('18.5%', { exact: true })).toBeVisible();
@@ -2236,4 +2350,1022 @@ test('application inventory and system monitor expose real-shaped read-only fixt
   expect(await monitor.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
   await page.setViewportSize({ width: 800, height: 600 });
   expect(await monitor.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+});
+
+test('macOS motion and material samples respect accessibility and persist independently', async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'platform', { value: 'MacIntel' }),
+  );
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.reload();
+  const shell = page.locator('.app-shell');
+  const row = page.locator('.file-detail-row:not([aria-selected="true"])').first();
+  await expect(shell).toHaveAttribute('data-mac-motion', 'system');
+  await expect(row).toHaveCSS('transition-duration', '0.08s');
+  await page.evaluate(() => document.documentElement.setAttribute('data-hold-directory', ''));
+  const refresh = page.getByRole('button', { name: 'Refresh', exact: true });
+  await refresh.hover();
+  await page.mouse.down();
+  await expect(refresh).toHaveCSS('scale', '0.96');
+  await page.mouse.up();
+  const reading = page.getByText('Reading directory…');
+  await expect(reading).toBeVisible();
+  await expect
+    .poll(() => reading.evaluate((el) => getComputedStyle(el, '::before').animationName))
+    .toContain('mac-spin');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect
+    .poll(() => reading.evaluate((el) => getComputedStyle(el, '::before').animationName))
+    .toBe('none');
+  await page.evaluate(() => {
+    document.documentElement.removeAttribute('data-hold-directory');
+    document.dispatchEvent(new Event('resume-directory'));
+  });
+  await expect(reading).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const originalBackground = await row.evaluate((el) => getComputedStyle(el).backgroundColor);
+  await row.hover();
+  await expect(row).not.toHaveCSS('background-color', originalBackground);
+  const view = page.getByRole('combobox', { name: 'View mode', exact: true });
+  await view.selectOption('grid');
+  await expect(page.locator('.explorer-grid')).toHaveCSS('animation-name', 'mac-fade');
+  await view.selectOption('details');
+  await expect(page.locator('.explorer-details')).toHaveCSS('animation-name', 'mac-enter');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(row).toHaveCSS('transition-duration', '0s');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.getByRole('button', { name: 'Edit local profile' }).click();
+  const samples = page.getByRole('group', { name: 'Surface previews' });
+  await samples.getByRole('button', { name: 'Frosted' }).click();
+  await expect(page.getByLabel('Window style')).toHaveValue('frosted');
+  await expect(samples.getByRole('button', { name: 'Frosted' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await samples.scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: test.info().outputPath('mac-appearance.png'),
+    animations: 'disabled',
+    scale: 'css',
+  });
+  await page.getByLabel('Reduce motion').check();
+  await expect(shell).toHaveAttribute('data-mac-motion', 'reduced');
+  await page.reload();
+  await expect(shell).toHaveAttribute('data-material-preference', 'frosted');
+  await expect(shell).toHaveAttribute('data-mac-motion', 'reduced');
+  await expect(page.locator('.navigation-sidebar')).toHaveCSS('animation-name', 'none');
+});
+
+test('macOS layout preserves focus across the filmstrip, split panes and palette changes', async ({
+  page,
+}, info) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'platform', { value: 'MacIntel' }),
+  );
+  await page.setViewportSize({ width: 1380, height: 895 });
+  await page.reload();
+  const capture = (name: string) =>
+    page.screenshot({ path: info.outputPath(name + '.png'), animations: 'disabled', scale: 'css' });
+  const views = page.getByRole('group', { name: 'Quick views' });
+  const grid = page.getByRole('grid', { name: 'Files' });
+  await grid.locator('[data-file-index="1"]').click();
+  await views.getByRole('button', { name: 'Show gallery view' }).click();
+  await expect(grid).toHaveAttribute('data-filmstrip', 'true');
+  await grid.focus();
+  await page.keyboard.press('End');
+  await expect(grid.locator('[data-file-index="299"]')).toBeInViewport();
+  await expect(page.locator('.explorer-gallery-caption')).toContainText('Document 299');
+  expect(await grid.locator('[data-file-index]').count()).toBeLessThan(30);
+  await capture('filmstrip');
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('.explorer-gallery-caption')).toContainText('Document 298');
+  await views.getByRole('button', { name: 'Show details view' }).click();
+  await expect(grid.locator('[data-file-index="298"]')).toBeInViewport();
+  await page.getByRole('button', { name: 'Dual pane', exact: true }).click();
+  await expect(grid).toHaveCount(2);
+  await capture('dual');
+  await page.getByRole('button', { name: 'Dual pane', exact: true }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Settings sections' })
+    .getByRole('button', { name: 'Appearance' })
+    .click();
+  const colors = page.getByRole('group', { name: 'Color theme' });
+  await colors.getByRole('button', { name: 'Violet' }).click();
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-palette', 'Violet');
+  await capture('appearance');
+  await page.getByLabel('Window tint').uncheck();
+  await page.reload();
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-palette', 'Violet');
+  await expect(page.locator('.app-shell')).not.toHaveAttribute('data-tint', 'on');
+  await page.setViewportSize({ width: 640, height: 480 });
+  await expect(page.getByLabel('View mode')).toBeVisible();
+});
+
+test('macOS header leaves room for paths and keeps search usable when resized', async ({
+  page,
+}, info) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'platform', { value: 'MacIntel' }),
+  );
+  await page.setViewportSize({ width: 1200, height: 780 });
+  await page.reload();
+  const header = page.locator('.directory-header');
+  const search = header.locator('.ui-search input');
+  await header.getByRole('button', { name: 'Show grid view' }).click();
+  await expect(page.locator('.directory-pagination input[type=range]')).toBeInViewport();
+  expect((await page.locator('.file-canvas').first().boundingBox())!.y).toBeLessThan(100);
+  for (const width of [1440, 1200, 1130, 1100, 1040, 960, 800, 640]) {
+    await page.setViewportSize({ width, height: 780 });
+    await search.click();
+    await expect(search).toBeFocused();
+    const geometry = await header.evaluate((el) => {
+      const box = (selector: string) => el.querySelector(selector)!.getBoundingClientRect();
+      return {
+        width: el.clientWidth,
+        overflow: el.scrollWidth - el.clientWidth,
+        path: box('.explorer-address').width,
+        input: box('.ui-search input').width,
+        height: el.clientHeight,
+      };
+    });
+    expect(geometry.overflow).toBeLessThanOrEqual(1);
+    expect(geometry.path).toBeGreaterThan(85);
+    expect(geometry.input).toBeGreaterThan(75);
+    if (geometry.width >= 725) expect(geometry.height).toBeLessThan(55);
+    if (width === 640 || width === 1200)
+      await page.screenshot({
+        path: info.outputPath('search-' + width + '.png'),
+        scale: 'css',
+        animations: 'disabled',
+      });
+    await search.blur();
+  }
+  await page.setViewportSize({ width: 1200, height: 780 });
+  const shell = page.locator('.app-shell');
+  const sidebar = page.locator('.navigation-sidebar');
+  if ((await shell.getAttribute('data-material')) === 'glass') {
+    await page.addStyleTag({
+      content: 'body { background: linear-gradient(135deg, #8dc6ff, #fba297) }',
+    });
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expect(sidebar).toHaveCSS('opacity', '1');
+      await expect(page.locator('.file-canvas').first()).toHaveCSS('background-color', /^rgb\(/);
+      await page.screenshot({
+        path: info.outputPath('glass-' + colorScheme + '.png'),
+        scale: 'css',
+        animations: 'disabled',
+      });
+    }
+    await page.emulateMedia({ contrast: 'more' });
+    await expect(shell).toHaveAttribute('data-material', 'solid');
+    await expect(sidebar).toHaveCSS('background-color', /^rgb\(/);
+  }
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`macOS controls distinguish focus, selection and popup actions in ${colorScheme}`, async ({
+    page,
+  }, info) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'platform', { value: 'MacIntel' });
+      localStorage.setItem('explorer.mac-palette.v1', JSON.stringify('Violet'));
+    });
+    await page.setViewportSize({ width: 1280, height: 810 });
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await page.reload();
+    const capture = (name: string) =>
+      page.screenshot({
+        path: info.outputPath(name + '-' + colorScheme + '.png'),
+        scale: 'css',
+        animations: 'disabled',
+      });
+    const grid = page.getByRole('grid', { name: 'Files' });
+    const item = (i: number) => grid.locator('[data-file-index="' + i + '"]');
+    const back = page.getByRole('button', { name: 'Back', exact: true });
+    await expect(back).toBeDisabled();
+    await item(1).click();
+    await page.keyboard.press('Shift+ArrowDown');
+    await expect(grid.locator('[aria-selected=true]')).toHaveCount(2);
+    await expect(item(2)).toHaveCSS('outline-style', 'solid');
+    await expect(item(1)).toHaveCSS('outline-style', 'none');
+    const selected = await item(1).evaluate((el) => getComputedStyle(el).backgroundColor);
+    await item(1).hover();
+    await expect(item(1)).toHaveCSS('background-color', selected);
+    await capture('selection');
+    await item(1).click({ button: 'right' });
+    const menu = page.getByRole('menu', { name: 'File actions' });
+    await expect(menu).toBeVisible();
+    await page.mouse.move(5, 5);
+    await page.keyboard.press('ArrowDown');
+    const action = menu.getByRole('menuitem').nth(1);
+    await expect(action).toBeFocused();
+    await expect(action).toHaveCSS('background-color', selected);
+    await capture('menu');
+    const firstAction = menu.getByRole('menuitem').first();
+    await firstAction.hover();
+    await expect(firstAction).toBeFocused();
+    await expect(action).not.toHaveCSS('background-color', selected);
+    await page.keyboard.press('ArrowDown');
+    await expect(action).toBeFocused();
+    await expect(firstAction).not.toHaveCSS('background-color', selected);
+    await page.keyboard.press('Escape');
+    await expect(grid).toBeFocused();
+    const sort = page.getByRole('combobox', { name: 'Sort by' });
+    await sort.focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(page.getByLabel('View mode')).toBeFocused();
+    await expect(page.locator('.toolbar-choice').first()).toHaveCSS('outline-width', '2px');
+    await capture('dropdown');
+    const more = page.getByRole('button', { name: 'More folder options' });
+    await more.click();
+    await expect(page.getByLabel('Recent locations')).toBeVisible();
+    await capture('options');
+    await page.keyboard.press('Escape');
+    await expect(page.getByLabel('Recent locations')).toBeHidden();
+    const layouts = page.getByRole('button', { name: 'Layouts', exact: true });
+    await layouts.click();
+    const preset = page.getByLabel('Layout preset');
+    await expect(preset).toHaveCSS('appearance', 'auto');
+    await preset.focus();
+    await capture('layouts');
+    await page.keyboard.press('Escape');
+    await expect(preset).toBeHidden();
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page
+      .getByRole('navigation', { name: 'Settings sections' })
+      .getByRole('button', { name: 'Appearance' })
+      .click();
+    const tint = page.getByLabel('Window tint');
+    await expect(tint).toBeChecked();
+    await tint.uncheck();
+    await tint.check();
+    await expect
+      .poll(() => tint.evaluate((el) => getComputedStyle(el, '::after').content))
+      .not.toBe('none');
+    await capture('controls');
+    await page.getByRole('button', { name: 'Reset Appearance' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Restore defaults?' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Restore defaults' })).toHaveCSS(
+      'background-color',
+      selected,
+    );
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await capture('dialog');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(tint).toBeChecked();
+  });
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`macOS workspace controls expose accessible names and native picker affordances in ${colorScheme}`, async ({
+    page,
+  }, info) => {
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, 'platform', { value: 'MacIntel' }),
+    );
+    await page.setViewportSize({ width: 1380, height: 880 });
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await page.reload();
+    const nav = page.getByRole('navigation', { name: 'Workspaces' });
+    const roles = [
+      'button',
+      'checkbox',
+      'combobox',
+      'slider',
+      'textbox',
+      'searchbox',
+      'switch',
+      'radio',
+      'tab',
+    ] as const;
+    const failures: string[] = [];
+    for (const name of [
+      'Explorer',
+      'Gallery',
+      'Photography',
+      'Search',
+      'Storage',
+      'Duplicates',
+      'Applications',
+      'System Monitor',
+      'Activity',
+      'Settings',
+    ]) {
+      const link = nav.getByRole('button', { name, exact: true });
+      await link.click();
+      await expect(link).toHaveAttribute('aria-current', 'page');
+      await expect(page.locator('.workspace-loading')).toHaveCount(0);
+      await expect(page.locator('main')).toBeVisible();
+      await page.screenshot({
+        path: info.outputPath(name + '-' + colorScheme + '.png'),
+        scale: 'css',
+        animations: 'disabled',
+      });
+      if (name === 'Duplicates') {
+        const scan = page.getByRole('button', { name: 'Scan folder', exact: true });
+        await expect(scan).toBeEnabled();
+        const contrast = await scan.evaluate((el) => {
+          const style = getComputedStyle(el);
+          function luminance(rgb: string) {
+            const [r, g, b] = rgb
+              .match(/\d+/g)!
+              .map((n) => Number(n) / 255)
+              .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+            return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+          }
+          const fg = luminance(style.color);
+          const bg = luminance(style.backgroundColor);
+          return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+        });
+        expect(contrast).toBeGreaterThanOrEqual(4.5);
+      }
+      for (const role of roles) {
+        const unnamed = await page
+          .getByRole(role, { name: '', exact: true })
+          .evaluateAll((nodes) => nodes.map((el) => el.outerHTML.slice(0, 130)));
+        for (const control of unnamed) failures.push(name + ' ' + role + ' ' + control);
+      }
+      const missing = await page
+        .locator('select:visible')
+        .evaluateAll((nodes) =>
+          nodes
+            .filter(
+              (el) =>
+                getComputedStyle(el).appearance === 'none' &&
+                !el.closest('.ui-select-control,.toolbar-choice,.hidden-ancestors'),
+            )
+            .map((el) => el.outerHTML.slice(0, 120)),
+        );
+      for (const control of missing) failures.push(name + ' picker ' + control);
+    }
+    expect(failures).toEqual([]);
+    const categories = page.getByRole('navigation', { name: 'Settings sections' });
+    await categories.getByRole('button', { name: 'Workspace & layouts', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Workspace & layouts' })).toHaveCount(1);
+    const slider = page.getByRole('slider', { name: 'Sidebar width' });
+    const value = page.locator('.ui-slider:has([aria-label="Sidebar width"]) + output');
+    await expect(value).toBeVisible();
+    expect(Math.abs((await slider.boundingBox())!.y - (await value.boundingBox())!.y)).toBeLessThan(
+      12,
+    );
+    await slider.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(value).toHaveText((await slider.inputValue()) + ' px');
+    await page.screenshot({
+      path: info.outputPath('settings-layouts-' + colorScheme + '.png'),
+      scale: 'css',
+      animations: 'disabled',
+    });
+    await categories.getByRole('button', { name: 'Appearance', exact: true }).click();
+    const section = page.locator('.desktop-settings-section');
+    const original = await section.evaluate((el) => getComputedStyle(el).backgroundColor);
+    await page
+      .getByRole('group', { name: 'Color theme' })
+      .getByRole('button', { name: 'Ocean' })
+      .click();
+    await expect(section).not.toHaveCSS('background-color', original);
+    await page.getByLabel('Window tint').uncheck();
+    await expect(section).toHaveCSS('background-color', original);
+  });
+}
+
+test('macOS keeps the active tab and footer arrows visible with eight tabs', async ({
+  page,
+}, info) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'platform', { value: 'MacIntel' }),
+  );
+  await page.setViewportSize({ width: 1100, height: 760 });
+  await page.reload();
+  const add = page.getByRole('button', { name: 'New tab', exact: true });
+  for (let i = 1; i < 8; i++) await add.click();
+  const tabs = page.getByRole('tablist', { name: 'Locations' });
+  await expect(tabs.getByRole('tab')).toHaveCount(8);
+  const verify = async () => {
+    await expect
+      .poll(() =>
+        tabs.evaluate((bar) => {
+          const frame = bar.getBoundingClientRect();
+          const entries = Array.from(bar.querySelectorAll('.desktop-tab'));
+          return entries.every((tab) => {
+            const r = tab.getBoundingClientRect();
+            const clipped = r.left < frame.left - 1 || r.right > frame.right + 1;
+            const hidden = r.right <= frame.left + 1 || r.left >= frame.right - 1;
+            return !clipped || (hidden && tab.getAttribute('data-active') !== 'true');
+          });
+        }),
+      )
+      .toBe(true);
+  };
+  for (const width of [1100, 900, 640, 1440]) {
+    await page.setViewportSize({ width, height: 760 });
+    await verify();
+    if (width === 1100)
+      await page.screenshot({
+        path: info.outputPath('tabs.png'),
+        scale: 'css',
+        animations: 'disabled',
+      });
+  }
+  await tabs.getByRole('tab').last().focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(tabs.getByRole('tab').first()).toBeFocused();
+  await verify();
+  for (const name of ['Appearance', 'Density'])
+    await expect(page.getByLabel(name, { exact: true })).toHaveCSS('padding-right', '20px');
+});
+
+test('macOS image workspace keeps the selected photo, caption and histogram aligned', async ({
+  page,
+}, info) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'platform', { value: 'MacIntel' }),
+  );
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.reload();
+  await page.route('**/thumbnail-fixture/*', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320"><rect width="480" height="320" fill="#476675"/></svg>',
+    }),
+  );
+  const files = page.getByRole('grid', { name: 'Files' });
+  await files.focus();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Space');
+  const viewer = page.getByRole('region', { name: 'Image viewer' });
+  const button = (name: string) => viewer.getByRole('button', { name, exact: true });
+  await expect(viewer.locator('.iv-pane:not([hidden]) .iv-base')).toBeVisible();
+  await button('Compare').click();
+  await button('Info').click();
+  const panes = viewer.locator('.iv-pane:not([hidden])');
+  await expect(panes).toHaveCount(2);
+  const active = viewer.locator('.iv-pane.is-active');
+  const current = viewer.locator('.iv-strip [aria-current]');
+  const capture = (name: string) =>
+    page.screenshot({ path: info.outputPath(name + '.png'), scale: 'css', animations: 'disabled' });
+  for (const side of ['A', 'B']) {
+    await viewer.locator('.iv-strip [data-side="' + side + '"]').click();
+    const file = await current.getAttribute('aria-label');
+    await expect(active.locator('.iv-side')).toHaveText(side);
+    await expect(viewer.locator('header strong')).toHaveText(file!);
+    await expect(viewer.locator('.iv-info > strong')).toHaveText(file!);
+    await expect(active.locator('.iv-caption b')).toHaveText(file!);
+    await expect(viewer.getByRole('img', { name: 'RGB histogram' })).toBeVisible();
+    await capture('compare-' + side);
+  }
+  await page.setViewportSize({ width: 640, height: 480 });
+  await expect(button('Sync zoom & pan')).toBeVisible();
+  await expect(button('Info')).toBeVisible();
+  const panel = viewer.locator('.iv-info');
+  const right = await panes.last().boundingBox();
+  expect(right!.x + right!.width).toBeLessThanOrEqual((await panel.boundingBox())!.x + 1);
+  await expect(current).toBeInViewport({ ratio: 0.98 });
+  await capture('compact');
+  await button('Info').click();
+  await button('Compare').click();
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(panes).toHaveCount(1);
+  await expect(viewer.locator('.iv-side')).toHaveCount(0);
+  await capture('single');
+  await page.keyboard.press('Escape');
+  await expect(files).toBeFocused();
+});
+
+test('macOS document preview fits search, zoom and properties in compact windows', async ({
+  page,
+}, info) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'platform', { value: 'MacIntel' }),
+  );
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await mockPreviewRaster(page);
+  await page.reload();
+  const grid = page.getByRole('grid', { name: 'Files' });
+  await grid.focus();
+  await grid.press('Home');
+  const inspector = page.getByRole('complementary', { name: 'Preview and properties' });
+  await inspector.getByRole('searchbox').fill('needle');
+  await expect(inspector.locator('mark')).toHaveCount(1);
+  const capture = (name: string) =>
+    page.screenshot({ path: info.outputPath(name + '.png'), scale: 'css', animations: 'disabled' });
+  await capture('inspector');
+  await grid.press('Space');
+  const modal = page.getByRole('dialog', { name: 'Quick preview' });
+  const find = modal.getByRole('searchbox');
+  await find.fill('needle');
+  await find.press('Shift+Enter');
+  await expect(modal.getByText('2 / 2')).toBeVisible();
+  const zoom = modal.getByRole('group', { name: 'Zoom' });
+  const row = modal.locator('.preview-find');
+  expect(Math.abs((await zoom.boundingBox())!.y - (await row.boundingBox())!.y)).toBeLessThan(2);
+  await capture('document');
+  await page.setViewportSize({ width: 640, height: 480 });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await modal.locator('summary').click();
+  await expect(modal.getByText('Logical size')).toBeInViewport();
+  await expect(modal.locator('mark[aria-current]')).toBeInViewport();
+  await expect(modal.getByLabel('Close preview')).toBeInViewport();
+  await expect(modal.getByText('Read-only attribute')).toBeInViewport();
+  await capture('properties');
+  await modal.getByLabel('Next file').click();
+  await expect(modal.getByText('Page 1 / 2')).toBeVisible();
+  await modal.getByLabel('Next file').click();
+  await expect(modal.getByText(/No safe preview/)).toBeVisible();
+  await capture('fallback');
+});
+
+test('macOS archive browser keeps actions visible and distinguishes preview from extraction', async ({
+  page,
+}, info) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'platform', { value: 'MacIntel' }),
+  );
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.reload();
+  await page.locator('[data-file-index="0"]').first().click();
+  await page.getByRole('button', { name: 'Archives', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Archives' });
+  const button = (name: string) => dialog.getByRole('button', { name, exact: true });
+  const capture = (name: string) =>
+    page.screenshot({ path: info.outputPath(name + '.png'), scale: 'css', animations: 'disabled' });
+  await button('Create').click();
+  await dialog.locator('summary').click();
+  await capture('create');
+  await page.setViewportSize({ width: 640, height: 480 });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await dialog.getByLabel('Entries').focus();
+  await expect(button('Create archive')).toBeInViewport({ ratio: 1 });
+  await expect(button('Close')).toBeInViewport({ ratio: 1 });
+  await capture('limits');
+  await button('Browse & extract').click();
+  await page.evaluate(() => document.documentElement.setAttribute('data-delay-archive', ''));
+  await button('Open archive').click();
+  await expect(button('Cancel operation')).toBeInViewport({ ratio: 1 });
+  await capture('progress');
+  await page.evaluate(() => window.dispatchEvent(new Event('resume-archive')));
+  await button('folder/').click();
+  await button('note.txt').press('Enter');
+  await expect(button('note.txt')).toHaveAttribute('aria-current', 'true');
+  await expect(button('Extract selected')).toBeDisabled();
+  const check = dialog.getByLabel('Select folder/note.txt');
+  await check.press('Space');
+  await expect(check).toBeChecked();
+  await expect(button('Extract selected')).toBeEnabled();
+  await expect(button('Extract selected')).toBeInViewport({ ratio: 1 });
+  await expect(dialog.getByLabel('New folder')).toBeInViewport({ ratio: 1 });
+  await capture('compact');
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await capture('browse');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
+test('macOS file operations show selection, conflicts and guarded deletion at compact size', async ({
+  page,
+}, info) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'platform', { value: 'MacIntel' }),
+  );
+  await page.setViewportSize({ width: 640, height: 480 });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.reload();
+  await page.locator('[data-file-index="0"]').first().click();
+  const open = () => page.getByRole('button', { name: 'File operations', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'File operations' });
+  const button = (name: string) => dialog.getByRole('button', { name, exact: true });
+  const capture = (name: string) =>
+    page.screenshot({ path: info.outputPath(name + '.png'), scale: 'css', animations: 'disabled' });
+  await open();
+  await expect(dialog.locator('.operation-selection')).toContainText('Document 000.txt');
+  await expect(button('Delete permanently')).toBeInViewport({ ratio: 1 });
+  await capture('operations');
+  await button('Rename').click();
+  await expect(dialog.getByRole('textbox')).toBeFocused();
+  await capture('rename');
+  await button('Cancel').click();
+  await open();
+  await button('Paste').click();
+  await expect(button('Copy')).toBeDisabled();
+  await dialog.getByRole('combobox').selectOption('rename');
+  await dialog.getByLabel('Conflict name').fill('Document 000 copy.txt');
+  await expect(button('Copy')).toBeEnabled();
+  await capture('conflict');
+  await button('Cancel').click();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await open();
+  await button('Delete permanently').hover();
+  await capture('hover');
+  await button('Delete permanently').click();
+  await expect(button('Cancel')).toBeFocused();
+  const execute = button('Permanently delete');
+  await expect(execute).toBeDisabled();
+  for (const width of [640, 420]) {
+    await page.setViewportSize({ width, height: 480 });
+    await expect(dialog.locator('.operation-prompt')).toBeInViewport({ ratio: 1 });
+    expect(
+      await dialog
+        .locator('.operation-danger-note')
+        .evaluate((el) => el.scrollWidth - el.clientWidth),
+    ).toBeLessThanOrEqual(1);
+    await capture(width === 640 ? 'review' : 'compact');
+  }
+  await page.setViewportSize({ width: 640, height: 480 });
+  await dialog.getByRole('textbox').fill('DELETE');
+  await expect(execute).toBeEnabled();
+  await execute.hover();
+  await capture('confirm');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
+test('macOS cloud consent and system actions keep details readable at narrow widths', async ({
+  page,
+}, info) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'platform', { value: 'MacIntel' }),
+  );
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.reload();
+  const capture = (name: string) =>
+    page.screenshot({ path: info.outputPath(name + '.png'), scale: 'css', animations: 'disabled' });
+  const dialog = page.getByRole('dialog');
+  const close = dialog.getByRole('button', { name: 'Close', exact: true });
+  const body = dialog.locator('.item-body');
+  const checkWidth = async () =>
+    expect(await body.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await page.getByRole('combobox', { name: 'Mounted drives' }).selectOption({ label: 'OneDrive' });
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  const status = page.getByRole('button', { name: 'Storage capabilities' });
+  await status.click();
+  await expect(dialog.getByText('Read only')).toBeVisible();
+  await expect(dialog.locator('dd')).toHaveCount(11);
+  await expect(dialog.getByText('8 MB', { exact: true })).toBeVisible();
+  await capture('capabilities');
+  await page.setViewportSize({ width: 420, height: 420 });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await dialog.getByText('Offline access to local files').scrollIntoViewIfNeeded();
+  await expect(close).toBeInViewport({ ratio: 1 });
+  await expect(dialog.locator('h2')).toBeInViewport({ ratio: 1 });
+  await checkWidth();
+  await capture('compact');
+  await close.click();
+  await expect(status).toBeFocused();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.getByLabel('View mode').selectOption('grid');
+  await page.locator('[data-file-index="0"]').first().dblclick();
+  await page.setViewportSize({ width: 420, height: 420 });
+  const cancel = dialog.getByRole('button', { name: 'Cancel' });
+  await expect(cancel).toBeFocused();
+  await expect(dialog.getByRole('button', { name: 'Download file' })).toBeInViewport({ ratio: 1 });
+  await checkWidth();
+  await capture('download');
+  await cancel.click();
+  expect(
+    await page.evaluate(() => (window as unknown as { storageCalls: string[] }).storageCalls),
+  ).toEqual([]);
+});
+
+test('macOS actions present Finder details and keep Quick Look reachable', async ({
+  page,
+}, info) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'platform', { value: 'MacIntel' }),
+  );
+  await page.setViewportSize({ width: 800, height: 540 });
+  await page.reload();
+  await page.locator('[data-file-index="0"]').first().click();
+  await page.evaluate(() => {
+    document.body.dataset.awaitDetails = 'true';
+  });
+  await page.getByRole('grid', { name: 'Files' }).press('Meta+i');
+  const dialog = page.getByRole('dialog', { name: 'System actions' });
+  const capture = (name: string) =>
+    page.screenshot({ path: info.outputPath(name + '.png'), scale: 'css', animations: 'disabled' });
+  await expect(dialog.getByRole('status')).toHaveText('Checking system actions…');
+  await capture('loading');
+  await page.evaluate(() => window.dispatchEvent(new Event('show-details')));
+  await expect(dialog.getByText('POSIX mode 0644')).toBeVisible();
+  await capture('system');
+  await page.setViewportSize({ width: 420, height: 420 });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  const look = dialog.getByRole('button', { name: 'Quick Look' });
+  await look.focus();
+  await expect(look).toBeInViewport();
+  await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toBeInViewport({
+    ratio: 1,
+  });
+  expect(
+    await dialog.locator('.item-body').evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1);
+  await capture('finder');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
+test('macOS cleanup keeps preview separate from selection and restores focus after review', async ({
+  page,
+}, info) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'platform', { value: 'MacIntel' }),
+  );
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.reload();
+  await page.getByRole('button', { name: 'Storage', exact: true }).click();
+  await openStorageSection(page, 'Cleanup Review');
+  const area = page.getByRole('region', { name: 'Storage recommendations' });
+  await area.getByRole('button', { name: 'Scan for cleanup' }).click();
+  const check = area.getByRole('checkbox', { name: 'Select work.tmp' });
+  const preview = area.getByRole('button', { name: 'Preview work.tmp' });
+  const capture = (name: string) =>
+    page.screenshot({ path: info.outputPath(name + '.png'), scale: 'css', animations: 'disabled' });
+  await expect(check).toBeEnabled();
+  await expect(area.locator('[data-protected] .cleanup-glyph')).toBeVisible();
+  await capture('cleanup');
+  await preview.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused();
+  await expect(check).not.toBeChecked();
+  await expect(area.locator('[data-previewing]')).toHaveCount(1);
+  await capture('preview');
+  await page.keyboard.press('Escape');
+  await expect(preview).toBeFocused();
+  await check.press('Space');
+  const plan = area.getByRole('button', { name: 'Preview cleanup plan' });
+  await expect(plan).toBeEnabled();
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await capture('selected');
+  await plan.press('Enter');
+  const cancel = dialog.getByRole('button', { name: 'Cancel' });
+  const move = dialog.getByRole('button', { name: 'Move to Trash' });
+  await expect(cancel).toBeFocused();
+  await expect(move).toBeDisabled();
+  await page.setViewportSize({ width: 420, height: 420 });
+  await expect(cancel).toBeInViewport({ ratio: 1 });
+  await expect(dialog.getByRole('checkbox')).toBeInViewport({ ratio: 1 });
+  const details = dialog.getByRole('region', { name: 'Review details' });
+  await details.press('End');
+  await expect(dialog.getByText('draft contents')).toBeInViewport();
+  await expect(move).toBeInViewport({ ratio: 1 });
+  expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await capture('compact');
+  await dialog.getByRole('checkbox').check();
+  await expect(move).toBeEnabled();
+  await page.setViewportSize({ width: 800, height: 600 });
+  await capture('review');
+  await cancel.click();
+  await expect(plan).toBeFocused();
+  await expect(check).toBeChecked();
+  await expect(page.locator('body')).not.toHaveAttribute('data-cleaned', '1');
+});
+
+test('macOS duplicate review preserves focus and locks stale proposals during swaps', async ({
+  page,
+}, info) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'platform', { value: 'MacIntel' }),
+  );
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await page.reload();
+  await page.getByRole('button', { name: 'Duplicates', exact: true }).click();
+  const area = page.getByRole('region', { name: 'Duplicate detection' });
+  const button = (name: string) => area.getByRole('button', { name, exact: true });
+  const capture = (name: string) =>
+    page.screenshot({ path: info.outputPath(name + '.png'), scale: 'css', animations: 'disabled' });
+  const options = area.locator('summary').first();
+  await options.click();
+  await capture('options');
+  await page.setViewportSize({ width: 420, height: 480 });
+  const slider = area.getByRole('slider');
+  await slider.scrollIntoViewIfNeeded();
+  await expect(slider).toBeInViewport();
+  expect(await area.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await capture('options-compact');
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await options.click();
+  await button('Scan folder').click();
+  await expect(area.locator('.duplicate-keeper h3')).toHaveText('original.txt');
+  await capture('groups');
+  await button('Show previews').press('Enter');
+  await expect(button('Hide previews')).toBeFocused();
+  await expect(area.locator('pre')).toHaveCount(2);
+  await capture('compare');
+  await page.evaluate(() => {
+    document.body.dataset.holdComparison = '1';
+  });
+  const swap = button('Swap sides');
+  const review = button('Review for Trash');
+  await swap.press('Enter');
+  await expect(area.locator('.duplicate-pair')).toHaveAttribute('aria-busy', 'true');
+  await expect(review).toBeDisabled();
+  await expect(area.locator('.duplicate-keeper h3')).toHaveText('original.txt');
+  await page.evaluate(() => window.dispatchEvent(new Event('finish-comparison')));
+  await expect(review).toBeEnabled();
+  await expect(swap).toBeFocused();
+  await expect(area.locator('.duplicate-keeper h3')).toHaveText('copy.txt');
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 800, height: 600 });
+  await review.scrollIntoViewIfNeeded();
+  await capture('swapped');
+  await review.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await expect(dialog.locator('.duplicate-confirm-row bdi')).toHaveText([
+    'copy.txt',
+    'original.txt',
+  ]);
+  await page.setViewportSize({ width: 420, height: 420 });
+  await expect(dialog.getByRole('button', { name: 'Move to Trash' })).toBeInViewport({ ratio: 1 });
+  await expect(dialog.getByText(/This is the suggested keeper/)).toBeInViewport();
+  await capture('confirm');
+  await page.keyboard.press('Escape');
+  await expect(review).toBeFocused();
+  await expect(area.getByText(/Only the file marked/)).toBeVisible();
+  await capture('stacked');
+  await expect(page.locator('body')).not.toHaveAttribute('data-trashed', 'confirmed');
+  expect(await area.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test('macOS disk analyzer links chart hover and keyboard focus to directory shares', async ({
+  page,
+}, info) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'platform', { value: 'MacIntel' }),
+  );
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await page.reload();
+  await page.getByRole('button', { name: 'Analyze folder', exact: true }).click();
+  await page.getByRole('button', { name: 'Analyze current folder' }).click();
+  const panel = page.getByRole('region', { name: 'Disk analysis' });
+  const capture = (name: string) =>
+    page.screenshot({ path: info.outputPath(name + '.png'), scale: 'css', animations: 'disabled' });
+  const row = panel.locator('.usage-directory-row').filter({ hasText: 'Photographs' });
+  const travel = panel.getByRole('button', { name: /Open Travel:/ });
+  await travel.focus();
+  await expect(row).toHaveAttribute('data-highlighted', 'true');
+  await expect(row).toContainText('60.0%');
+  await expect(panel.locator('.chart-caption')).toHaveText('Travel');
+  await expect(panel.locator('.usage-chart text').first()).toHaveText('300 KB');
+  await capture('sunburst');
+  await row.hover();
+  await expect(panel.getByRole('button', { name: /Open Photographs:/ })).toHaveAttribute(
+    'data-highlighted',
+    'true',
+  );
+  await panel.getByRole('button', { name: 'Treemap' }).click();
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  const documents = panel.getByRole('button', { name: /Open Documents:/ });
+  await documents.hover();
+  await expect(panel.locator('.usage-directory-row[data-highlighted]')).toContainText('Documents');
+  await capture('treemap');
+  await page.setViewportSize({ width: 800, height: 600 });
+  await panel.locator('.analyzer-body').scrollIntoViewIfNeeded();
+  await capture('medium');
+  await row.press('Enter');
+  await expect(panel.locator('.analyzer-focus-path strong')).toHaveText('Photographs');
+  await expect(panel.locator('.usage-directory-row')).toContainText('Travel');
+  await page.setViewportSize({ width: 420, height: 480 });
+  await panel.locator('.usage-chart').scrollIntoViewIfNeeded();
+  expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await capture('compact');
+  await panel.getByRole('button', { name: 'Parent', exact: true }).click();
+  await expect(row).toBeVisible();
+});
+
+test('macOS storage rankings keep actions and file evidence reachable in narrow panels', async ({
+  page,
+}, info) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'platform', { value: 'MacIntel' }),
+  );
+  const wide = { width: 1350, height: 850 };
+  const narrow = { width: 420, height: 480 };
+  await page.setViewportSize(wide);
+  await page.reload();
+  const capture = (name: string) =>
+    page.screenshot({ path: info.outputPath(name + '.png'), scale: 'css', animations: 'disabled' });
+  await page.getByRole('button', { name: 'Analyze folder', exact: true }).click();
+  await page.getByRole('button', { name: 'Analyze current folder' }).click();
+  await expect(page.getByRole('region', { name: 'Scan totals' })).toBeVisible();
+  await openStorageSection(page, 'Largest Folders');
+  await page.getByLabel('Sort folders').selectOption('name');
+  await expect(page.getByRole('columnheader', { name: 'Folder', exact: true })).toHaveAttribute(
+    'aria-sort',
+    'ascending',
+  );
+  await page.getByRole('button', { name: 'Folder size chart', exact: true }).click();
+  await capture('folders');
+  const table = page.locator('.storage-ranking-table');
+  const fits = async () =>
+    expect(await table.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await page.setViewportSize(narrow);
+  const analyze = page.getByRole('button', { name: 'Analyze Photographs' });
+  await analyze.scrollIntoViewIfNeeded();
+  await fits();
+  await expect(analyze).toBeInViewport({ ratio: 1 });
+  await capture('folders-compact');
+  await page.setViewportSize(wide);
+  await page.getByRole('button', { name: 'Large Files', exact: true }).click();
+  const file = table.locator('.storage-file-name').first();
+  await file.press('Enter');
+  const evidence = page.getByRole('region', { name: 'Usage evidence' });
+  await expect(evidence).toBeVisible();
+  await expect(file).toHaveAttribute('aria-pressed', 'true');
+  await fits();
+  await capture('files');
+  await evidence.getByRole('button', { name: 'Close evidence' }).click();
+  await expect(file).toBeFocused();
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.setViewportSize(narrow);
+  await file.scrollIntoViewIfNeeded();
+  await fits();
+  await expect(table.getByRole('button', { name: 'Add to review' }).first()).toBeInViewport({
+    ratio: 1,
+  });
+  await capture('files-compact');
+  await file.press('Enter');
+  await expect(evidence).toBeFocused();
+  await expect(evidence.getByRole('button', { name: 'Close evidence' })).toBeInViewport({
+    ratio: 1,
+  });
+  await capture('evidence');
+  await page.keyboard.press('Escape');
+  await expect(file).toBeFocused();
+  await expect(evidence).toHaveCount(0);
+  await page.setViewportSize(wide);
+  await page.getByRole('button', { name: 'File size chart', exact: true }).click();
+  await page.getByRole('button', { name: 'Inspect Document 299.txt' }).click();
+  await expect(file).toHaveAttribute('aria-pressed', 'true');
+  await capture('chart');
+});
+
+test('macOS storage history keeps scan markers and changes aligned when reversing the comparison', async ({
+  page,
+}, info) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'platform', { value: 'MacIntel' }),
+  );
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.reload();
+  await page.getByRole('button', { name: 'Analyze folder', exact: true }).click();
+  const analyze = page.getByRole('button', { name: 'Analyze current folder' });
+  await analyze.click();
+  await expect(page.getByRole('region', { name: 'Scan totals' })).toBeVisible();
+  await analyze.click();
+  await openStorageSection(page, 'Storage History');
+  const history = page.getByRole('region', { name: 'Saved storage history' });
+  const comparison = history.getByRole('region', { name: 'Scan comparison' });
+  const swap = comparison.getByRole('button', { name: 'Swap scans' });
+  const from = comparison.getByRole('combobox', { name: 'From scan' });
+  const to = comparison.getByRole('combobox', { name: 'To scan' });
+  const capture = (name: string) =>
+    page.screenshot({ path: info.outputPath(name + '.png'), scale: 'css', animations: 'disabled' });
+  await expect(comparison).toContainText('+250 KB');
+  await expect(history.locator('.history-chart circle').first()).toHaveAttribute(
+    'data-endpoint',
+    'From',
+  );
+  await capture('history');
+  const chart = history.locator('.history-chart');
+  await chart.locator('circle').first().hover();
+  await expect(history.locator('.storage-history-plot strong')).toContainText('1 MB');
+  await chart.press('End');
+  await expect(history.locator('.storage-history-plot strong')).toContainText('1.3 MB');
+  await expect(from).toHaveValue('history-1');
+  await expect(to).toHaveValue('history-2');
+  await swap.press('Enter');
+  await expect(from).toHaveValue('history-2');
+  await expect(to).toHaveValue('history-1');
+  await expect(comparison).toContainText('−250 KB');
+  await expect(comparison).toContainText('+100 KB');
+  await expect(history.locator('.history-chart circle').first()).toHaveAttribute(
+    'data-endpoint',
+    'To',
+  );
+  await expect(history.locator('.history-list > div').first()).toHaveAttribute(
+    'data-endpoint',
+    'From',
+  );
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await capture('reversed');
+  await page.setViewportSize({ width: 420, height: 480 });
+  await comparison.scrollIntoViewIfNeeded();
+  for (const area of [history, comparison.locator('.storage-table-scroll')]) {
+    expect(await area.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  }
+  await capture('compact');
+  await from.selectOption('history-1');
+  await expect(swap).toBeDisabled();
+  await expect(comparison.getByText('Choose two different scans.')).toBeVisible();
+  await expect(history.locator('circle[data-endpoint="Both"]')).toHaveCount(1);
+  await to.selectOption('history-2');
+  await expect(swap).toBeEnabled();
+  await expect(comparison).toContainText('+250 KB');
 });

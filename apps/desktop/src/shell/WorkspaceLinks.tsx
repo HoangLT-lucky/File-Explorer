@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
+import { materialPlatform } from './material';
 import { NavigationIcon } from './Visuals';
 
 export function WorkspaceLinks({
@@ -8,6 +9,7 @@ export function WorkspaceLinks({
   profile,
   children,
   afterStorage,
+  tools,
 }: {
   current: string;
   open: (name: string) => void;
@@ -15,7 +17,9 @@ export function WorkspaceLinks({
   profile?: React.ReactNode;
   children?: React.ReactNode;
   afterStorage?: React.ReactNode;
+  tools?: React.ReactNode;
 }) {
+  const mac = !compact && materialPlatform(navigator.platform) === 'mac';
   const places = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const list = places.current;
@@ -54,10 +58,14 @@ export function WorkspaceLinks({
     <nav className={compact ? 'workspace-rail' : 'workspace-links'} aria-label="Workspaces">
       <div ref={places} className="workspace-places">
         {!compact && <div className="workspace-label">Workspace</div>}
-        {['Explorer', 'Gallery', 'Photography', 'Search', 'Storage'].map(link)}
+        {['Explorer', 'Gallery', 'Photography', 'Search'].map(link)}
+        {link('Storage')}
         {afterStorage}
+        {mac && children}
+        {mac && <div className="workspace-label">Insights</div>}
         {['Duplicates', 'Applications', 'System Monitor', 'Activity'].map(link)}
-        {children}
+        {!mac && children}
+        {tools}
       </div>
       <div className="settings-link">
         {profile}

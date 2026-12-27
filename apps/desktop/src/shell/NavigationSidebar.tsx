@@ -210,6 +210,10 @@ export function NavigationSidebar({
           </>
         )}
       </details>
+    </>
+  );
+  const tools = (
+    <>
       {shell?.current !== 'Storage' && (
         <details open>
           <summary>Tools</summary>
@@ -239,6 +243,7 @@ export function NavigationSidebar({
             File Explorer
           </div>
           <WorkspaceLinks
+            tools={tools}
             current={shell.current}
             open={shell.open}
             afterStorage={
@@ -316,7 +321,8 @@ export function NavigationSidebar({
             </div>
             <Icon name="down" />
           </div>
-          {places}{' '}
+          {places}
+          {tools}
           <div className="sidebar-bottom">
             <Icon name="lock" />
             <span>On your device. In your control.</span>

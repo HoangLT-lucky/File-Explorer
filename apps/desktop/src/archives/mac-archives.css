@@ -1,0 +1,212 @@
+/* Only the form body scrolls. Keep actions, progress and cancellation in reach. */
+.app-shell[data-palette] .archive-dialog[open] {
+  --archive-inset: clamp(12px, 2vw, 20px);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+.app-shell[data-palette] .archive-dialog .archive-form {
+  display: contents;
+}
+.app-shell[data-palette] .archive-scroll {
+  display: block;
+  padding: 14px var(--archive-inset);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 12px;
+}
+.app-shell[data-palette] .archive-dialog :is(.archive-header, footer, .archive-progress) {
+  position: static;
+  flex: none;
+  padding: 10px var(--archive-inset);
+  margin: 0;
+  background: var(--mac-subtle);
+  border-color: var(--mac-line);
+}
+.app-shell[data-palette] .archive-dialog h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.app-shell[data-palette] .archive-dialog > p {
+  margin: 0;
+  padding: 16px var(--archive-inset);
+  color: var(--text-primary);
+  max-height: 25vh;
+  overflow: auto;
+}
+.app-shell[data-palette] .archive-dialog > [role='alert'] {
+  color: var(--danger);
+}
+.app-shell[data-palette] .archive-form:disabled footer {
+  display: none;
+}
+.app-shell[data-palette] .archive-progress {
+  border-top: 1px solid var(--mac-line);
+}
+.app-shell[data-palette] .archive-progress button {
+  margin-left: auto;
+}
+.app-shell[data-palette] .archive-dialog .archive-mode {
+  margin: auto;
+  max-width: 380px;
+  padding: 3px;
+  gap: 2px;
+  border: none;
+  background: var(--state-active);
+  border-radius: 10px;
+}
+.app-shell[data-palette] .archive-mode button {
+  border-radius: 8px;
+  min-height: 28px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.app-shell[data-palette] .archive-mode button[aria-pressed='true'] {
+  color: var(--text-primary);
+  background: var(--mac-group-bg);
+  box-shadow: var(--mac-group-shadow);
+}
+.app-shell[data-palette] .archive-dialog :is(.archive-source, .archive-advanced) {
+  border-radius: var(--mac-group-radius);
+  background: var(--mac-subtle);
+  border: 1px solid var(--mac-group-edge);
+  padding: 10px 12px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.app-shell[data-palette] .archive-scroll > :first-child {
+  margin-top: 0;
+}
+.app-shell[data-palette] .archive-scroll > :last-child {
+  margin-bottom: 0;
+}
+.app-shell[data-palette] .archive-source strong {
+  color: var(--text-primary);
+}
+.app-shell[data-palette] .archive-advanced summary:hover {
+  color: var(--accent);
+}
+.app-shell[data-palette] .archive-limits {
+  grid-template-columns: repeat(auto-fit, minmax(min(166px, 100%), 1fr));
+}
+.app-shell[data-palette] .archive-dialog label,
+.app-shell[data-palette] .archive-actions,
+.app-shell[data-palette] .archive-destination-note {
+  font-size: 12px;
+}
+.app-shell[data-palette] .archive-dialog :is(input:not([type='checkbox']), select) {
+  border: 1px solid var(--mac-group-edge);
+  border-radius: 8px;
+  font-size: 13px;
+  background: var(--content-bg);
+}
+.app-shell[data-palette] .archive-dialog :is(input:not([type='checkbox']), select):enabled:hover {
+  border-color: var(--text-muted);
+}
+.app-shell[data-palette] .archive-browser {
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(235px, 100%), 1fr));
+}
+.app-shell[data-palette] .archive-browser > :is(div, section) {
+  background: var(--content-bg);
+  border-color: var(--mac-group-edge);
+  border-radius: var(--mac-group-radius);
+  overscroll-behavior: contain;
+  padding: 5px;
+}
+.app-shell[data-palette] .archive-browser > section {
+  padding: 12px;
+  font-size: 12px;
+  user-select: text;
+}
+.app-shell[data-palette] .archive-browser section p {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  height: 100%;
+  gap: 8px;
+  text-align: center;
+  padding-inline: 6px;
+  margin: 0;
+  color: var(--text-secondary);
+}
+.app-shell[data-palette] .archive-browser section .ui-icon {
+  width: 26px;
+  height: 26px;
+}
+.app-shell[data-palette] .archive-row {
+  gap: 6px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 7px;
+  font-size: 12px;
+}
+.app-shell[data-palette] .archive-row button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+}
+.app-shell[data-palette] .archive-row .ui-icon {
+  flex: none;
+  color: var(--accent);
+}
+.app-shell[data-palette] .archive-row:hover {
+  background: var(--state-hover);
+}
+.app-shell[data-palette] .archive-row:has(button:active) {
+  background: var(--state-active);
+}
+.app-shell[data-palette] .archive-row:has(input:checked) {
+  background: var(--state-selected);
+}
+.app-shell[data-palette] .archive-row:has([aria-current]) {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.app-shell[data-palette] .archive-row span {
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+.app-shell[data-palette] .archive-dialog .archive-fields select {
+  width: 100%;
+  max-width: none;
+  min-height: 32px;
+  height: 32px;
+}
+.app-shell[data-palette] .archive-row input[type='checkbox'] {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0 3px;
+}
+.app-shell[data-palette] .archive-row button:enabled:hover {
+  background: transparent;
+}
+.app-shell[data-palette] .archive-mode button[aria-pressed='false']:not(:hover) {
+  background: transparent;
+}
+@media (max-height: 600px) {
+  .app-shell[data-palette] .archive-scroll:has(.archive-browser) {
+    padding-block: 8px;
+  }
+  .app-shell[data-palette] .archive-scroll:has(.archive-browser) .archive-source {
+    padding-block: 5px;
+    margin-bottom: 6px;
+  }
+  .app-shell[data-palette] .archive-scroll .archive-actions {
+    margin-bottom: 6px;
+  }
+  .app-shell[data-palette] .archive-browser {
+    margin-block: 6px;
+  }
+  .app-shell[data-palette] .archive-browser > :is(div, section) {
+    height: clamp(98px, 22vh, 130px);
+  }
+  .app-shell[data-palette] .archive-destination {
+    padding-top: 6px;
+    margin-block: 6px;
+  }
+}

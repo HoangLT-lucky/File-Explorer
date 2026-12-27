@@ -89,3 +89,22 @@ it('rejects mismatched scan response identity and offers retry', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByRole('rowheader')).toHaveTextContent('photo.jpg');
 });
+
+it('scales bars relative to the largest file even if it arrives after the first row', async () => {
+  const first = page.items[0]!;
+  vi.mocked(storageFiles).mockResolvedValue({
+    ...page,
+    total: 2,
+    items: [
+      first,
+      { ...first, entry: { ...first.entry, id: 'b', name: 'large.jpg', bytes: '400' } },
+    ],
+  });
+  render(<StorageFiles {...props} mode="large" />);
+  const row = await screen.findByRole('row', { name: /photo.jpg/ });
+  expect(row.querySelector('.usage-share-track span')).toHaveStyle({ width: '25%' });
+  fireEvent.click(screen.getByRole('button', { name: 'File size chart' }));
+  const bar = screen.getByRole('progressbar', { name: 'photo.jpg relative size' });
+  expect(bar).toHaveAttribute('max', '400');
+  expect(bar).toHaveAttribute('value', '100');
+});

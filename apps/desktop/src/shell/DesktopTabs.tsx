@@ -37,10 +37,37 @@ export function DesktopTabs({
 }) {
   const [menu, setMenu] = useState<{ x: number; y: number; index: number } | null>(null);
   useLayoutEffect(() => {
-    document
-      .getElementById(`tab-${active}`)
-      ?.closest('.desktop-tab')
-      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    const tab = document.getElementById(`tab-${active}`)?.closest('.desktop-tab');
+    if (!tab) return;
+    const reveal = () => tab.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    reveal();
+    const list = tab.parentElement;
+    const bar = list?.parentElement;
+    if (
+      !list ||
+      !bar ||
+      !bar.closest('.app-shell[data-palette]') ||
+      typeof ResizeObserver === 'undefined'
+    )
+      return;
+    const add = list.nextElementSibling;
+    if (!add) return;
+    const observer = new ResizeObserver(() => {
+      const { paddingLeft, paddingRight, columnGap } = getComputedStyle(bar);
+      const available =
+        bar.clientWidth -
+        parseFloat(paddingLeft) -
+        parseFloat(paddingRight) -
+        parseFloat(columnGap) -
+        add.getBoundingClientRect().width;
+      if (available <= 0) return;
+      const slots = Math.max(1, Math.floor(available / 130));
+      list.style.setProperty('--mac-tab-width', available / slots + 'px');
+      reveal();
+    });
+    observer.observe(bar);
+    observer.observe(add);
+    return () => observer.disconnect();
   }, [active, tabs.length]);
   return (
     <div className="desktop-tabbar">

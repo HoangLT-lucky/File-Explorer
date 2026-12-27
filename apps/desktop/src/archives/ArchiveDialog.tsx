@@ -12,7 +12,9 @@ import { manageArchive } from '../gateway';
 import { selectedIndices, type Selection } from '../features/selection';
 import { formatBytes } from '../features/file-format';
 import type { PageCache } from '../features/explorer-model';
+import { materialPlatform } from '../shell/material';
 import './archives.css';
+import './mac-archives.css';
 
 const formats: Record<ArchiveFormat, string> = {
   Zip: 'zip',
@@ -77,6 +79,7 @@ export function ArchiveDialog({
   const [both, setBoth] = useState(false);
   const [name, setName] = useState('');
   const [page, setPage] = useState<ArchivePage>();
+  const mac = materialPlatform(navigator.platform) === 'mac';
   const [preview, setPreview] = useState<{ path: string; data: ArchivePage }>();
   const [paths, setPaths] = useState<string[]>([]);
   const [progress, setProgress] = useState('');
@@ -186,245 +189,254 @@ export function ArchiveDialog({
           <p>Select one archive to browse, or up to 256 files and folders to compress.</p>
         ) : (
           <fieldset className="archive-form" disabled={!!progress}>
-            {!page && (
-              <div className="archive-mode" role="group" aria-label="Archive mode">
-                <Button
-                  aria-pressed={!create}
-                  disabled={indices.length !== 1}
-                  onClick={() => {
-                    setCreate(false);
-                    setPassword('');
-                    setError('');
-                  }}
-                >
-                  Browse &amp; extract
-                </Button>
-                <Button
-                  aria-pressed={create}
-                  disabled={readOnly}
-                  onClick={() => {
-                    setCreate(true);
-                    setPassword('');
-                    setError('');
-                  }}
-                >
-                  Create
-                </Button>
-              </div>
-            )}
-            <p className="archive-source">
-              <strong>{source || indices.length + ' selected'}</strong>
-              {page
-                ? ' · Read only · ' + formatBytes(page.total) + ' unpacked'
-                : create
-                  ? ' · Selected items, including contents of any folders'
-                  : ' · ZIP, TAR, TAR.GZ, GZIP or 7Z'}
-            </p>
-            {page ? (
-              <>
-                <div className="archive-actions">
+            <div className="archive-scroll">
+              {!page && (
+                <div className="archive-mode" role="group" aria-label="Archive mode">
                   <Button
-                    disabled={!page.parent}
-                    onClick={() => browse(page.parent.split('/').slice(0, -1).join('/'))}
+                    aria-pressed={!create}
+                    disabled={indices.length !== 1}
+                    onClick={() => {
+                      setCreate(false);
+                      setPassword('');
+                      setError('');
+                    }}
                   >
-                    Up
-                  </Button>
-                  <strong>/{page.parent}</strong>
-                  <span>
-                    {page.count
-                      ? page.offset +
-                        1 +
-                        '–' +
-                        (page.offset + page.entries.length) +
-                        ' of ' +
-                        page.count
-                      : 'Empty folder'}
-                  </span>
-                  <Button
-                    disabled={!page.offset}
-                    onClick={() => browse(page.parent, page.offset - 64)}
-                  >
-                    Previous
+                    Browse &amp; extract
                   </Button>
                   <Button
-                    disabled={page.offset + page.entries.length >= page.count}
-                    onClick={() => browse(page.parent, page.offset + 64)}
+                    aria-pressed={create}
+                    disabled={readOnly}
+                    onClick={() => {
+                      setCreate(true);
+                      setPassword('');
+                      setError('');
+                    }}
                   >
-                    Next
+                    Create
                   </Button>
                 </div>
-                <div className="archive-browser">
-                  <div className="archive-list">
-                    {page.entries.map((item) => {
-                      const checked = paths.includes(item.path);
-                      return (
-                        <div className="archive-row" key={item.path}>
-                          <input
-                            type="checkbox"
-                            aria-label={'Select ' + item.path}
-                            checked={checked}
-                            disabled={!checked && paths.length >= 256}
-                            onChange={() =>
-                              setPaths(
-                                checked
-                                  ? paths.filter((p) => p !== item.path)
-                                  : [...paths, item.path],
-                              )
-                            }
-                          />
-                          <button
-                            title={item.path}
-                            onClick={() =>
-                              item.directory
-                                ? browse(item.path)
-                                : void run({
-                                    type: 'preview',
-                                    path: item.path,
-                                    scan: page.scan,
-                                    password,
-                                  })
-                            }
-                          >
-                            {item.path.split('/').at(-1)}
-                            {item.directory ? '/' : ''}
-                          </button>
-                          <span>{item.directory ? 'Folder' : formatBytes(item.bytes)}</span>
-                        </div>
-                      );
-                    })}
+              )}
+              <p className="archive-source">
+                <strong>{source || indices.length + ' selected'}</strong>
+                {page
+                  ? ' · Read only · ' + formatBytes(page.total) + ' unpacked'
+                  : create
+                    ? ' · Selected items, including contents of any folders'
+                    : ' · ZIP, TAR, TAR.GZ, GZIP or 7Z'}
+              </p>
+              {page ? (
+                <>
+                  <div className="archive-actions">
+                    <Button
+                      disabled={!page.parent}
+                      onClick={() => browse(page.parent.split('/').slice(0, -1).join('/'))}
+                    >
+                      Up
+                    </Button>
+                    <strong>/{page.parent}</strong>
+                    <span>
+                      {page.count
+                        ? page.offset +
+                          1 +
+                          '–' +
+                          (page.offset + page.entries.length) +
+                          ' of ' +
+                          page.count
+                        : 'Empty folder'}
+                    </span>
+                    <Button
+                      disabled={!page.offset}
+                      onClick={() => browse(page.parent, page.offset - 64)}
+                    >
+                      Previous
+                    </Button>
+                    <Button
+                      disabled={page.offset + page.entries.length >= page.count}
+                      onClick={() => browse(page.parent, page.offset + 64)}
+                    >
+                      Next
+                    </Button>
                   </div>
-                  <section aria-label="Member preview">
-                    {preview ? (
-                      <>
-                        <strong>{preview.path}</strong>
-                        {preview.data.picture ? (
-                          <img src={preview.data.picture} alt={preview.path} />
-                        ) : (
-                          <pre>{preview.data.excerpt}</pre>
-                        )}
-                      </>
-                    ) : (
-                      <p>
-                        Choose a file to preview an image, first PDF page, text or hex sample. Check
-                        files or folders to extract them.
-                      </p>
-                    )}
-                  </section>
-                </div>
-                <div className="archive-actions">
-                  <span>{paths.length} selected across folders</span>
-                  <Button disabled={!paths.length} onClick={() => setPaths([])}>
-                    Clear selection
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <>
-                {create && (
-                  <div className="archive-fields">
-                    <label>
-                      Format
-                      <select
-                        value={format}
-                        onChange={(e) => {
-                          setFormat(e.target.value as ArchiveFormat);
-                          setLevel(5);
-                          setPassword('');
-                        }}
-                      >
-                        {Object.entries(formats).map(([key, ext]) => (
-                          <option key={key} value={key}>
-                            {key === 'Gzip' ? 'GZIP' : ext.toUpperCase()}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    {format !== 'Tar' && (
+                  <div className="archive-browser">
+                    <div className="archive-list">
+                      {page.entries.map((item) => {
+                        const checked = paths.includes(item.path);
+                        return (
+                          <div className="archive-row" key={item.path}>
+                            <input
+                              type="checkbox"
+                              aria-label={'Select ' + item.path}
+                              checked={checked}
+                              disabled={!checked && paths.length >= 256}
+                              onChange={() =>
+                                setPaths(
+                                  checked
+                                    ? paths.filter((p) => p !== item.path)
+                                    : [...paths, item.path],
+                                )
+                              }
+                            />
+                            <button
+                              aria-current={mac && preview?.path === item.path ? 'true' : undefined}
+                              title={item.path}
+                              onClick={() =>
+                                item.directory
+                                  ? browse(item.path)
+                                  : void run({
+                                      type: 'preview',
+                                      path: item.path,
+                                      scan: page.scan,
+                                      password,
+                                    })
+                              }
+                            >
+                              {mac && <Icon name={item.directory ? 'folder' : 'document'} />}
+                              <bdi>
+                                {item.path.split('/').at(-1)}
+                                {item.directory ? '/' : ''}
+                              </bdi>
+                            </button>
+                            <span>{item.directory ? 'Folder' : formatBytes(item.bytes)}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <section aria-label="Member preview">
+                      {preview ? (
+                        <>
+                          <strong>{preview.path}</strong>
+                          {preview.data.picture ? (
+                            <img src={preview.data.picture} alt={preview.path} />
+                          ) : (
+                            <pre>{preview.data.excerpt}</pre>
+                          )}
+                        </>
+                      ) : (
+                        <p>
+                          {mac && <Icon name="quickPreview" />}
+                          Choose a file to preview an image, first PDF page, text or hex sample.
+                          Check files or folders to extract them.
+                        </p>
+                      )}
+                    </section>
+                  </div>
+                  <div className="archive-actions">
+                    <span>{paths.length} selected across folders</span>
+                    <Button disabled={!paths.length} onClick={() => setPaths([])}>
+                      Clear selection
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  {create && (
+                    <div className="archive-fields">
                       <label>
-                        Compression level
-                        <select value={level} onChange={(e) => setLevel(Number(e.target.value))}>
-                          {Array.from({ length: format === 'Seven' ? 7 : 10 }, (_, n) => (
-                            <option key={n} value={n}>
-                              {n}
-                              {n === 0 ? (format === 'Seven' ? ' · Fastest' : ' · Store') : ''}
+                        Format
+                        <select
+                          value={format}
+                          onChange={(e) => {
+                            setFormat(e.target.value as ArchiveFormat);
+                            setLevel(5);
+                            setPassword('');
+                          }}
+                        >
+                          {Object.entries(formats).map(([key, ext]) => (
+                            <option key={key} value={key}>
+                              {key === 'Gzip' ? 'GZIP' : ext.toUpperCase()}
                             </option>
                           ))}
                         </select>
                       </label>
-                    )}
-                    {format === 'Gzip' && <span>One file only</span>}
-                  </div>
-                )}
-                {encrypted && (
-                  <label className="archive-password">
-                    Password (optional)
-                    <input
-                      type="password"
-                      autoComplete="off"
-                      maxLength={256}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                    />
-                  </label>
-                )}
-                {create && password && format === 'Zip' && (
-                  <p>ZIP encrypts file contents. Names remain visible.</p>
-                )}
-                <details className="archive-advanced">
-                  <summary>Advanced · Archive limits</summary>
-                  <div className="archive-limits">
-                    {fields.map(([key, label, max]) => (
-                      <label key={key}>
-                        {label}
-                        <input
-                          type="number"
-                          min={1}
-                          max={max}
-                          value={limits[key] || ''}
-                          onChange={(e) => setLimits({ ...limits, [key]: Number(e.target.value) })}
-                        />
-                      </label>
-                    ))}
-                  </div>
-                  <Button onClick={() => setLimits(defaults)}>Reset limits</Button>
-                </details>
-                {!valid(limits) && (
-                  <p role="alert">
-                    Use positive values within each limit. Per file must fit within Total.
-                  </p>
-                )}
-              </>
-            )}
-            {(create || page) && (
-              <>
-                <div className="archive-fields archive-destination">
-                  <label>
-                    {page ? 'New folder' : 'Archive name'}
-                    <div className="archive-name-field">
-                      <input
-                        maxLength={245}
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                      />
-                      {!page && <span>{'.' + formats[format]}</span>}
+                      {format !== 'Tar' && (
+                        <label>
+                          Compression level
+                          <select value={level} onChange={(e) => setLevel(Number(e.target.value))}>
+                            {Array.from({ length: format === 'Seven' ? 7 : 10 }, (_, n) => (
+                              <option key={n} value={n}>
+                                {n}
+                                {n === 0 ? (format === 'Seven' ? ' · Fastest' : ' · Store') : ''}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                      {format === 'Gzip' && <span>One file only</span>}
                     </div>
-                  </label>
-                  <label>
-                    If name exists
-                    <select
-                      value={both ? 'both' : 'stop'}
-                      onChange={(e) => setBoth(e.target.value === 'both')}
-                    >
-                      <option value="stop">Stop</option>
-                      <option value="both">Keep both</option>
-                    </select>
-                  </label>
-                </div>
-                <p className="archive-destination-note">
-                  Saved in the current folder. Existing items stay untouched.
-                </p>
-              </>
-            )}
+                  )}
+                  {encrypted && (
+                    <label className="archive-password">
+                      Password (optional)
+                      <input
+                        type="password"
+                        autoComplete="off"
+                        maxLength={256}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                      />
+                    </label>
+                  )}
+                  {create && password && format === 'Zip' && (
+                    <p>ZIP encrypts file contents. Names remain visible.</p>
+                  )}
+                  <details className="archive-advanced">
+                    <summary>Advanced · Archive limits</summary>
+                    <div className="archive-limits">
+                      {fields.map(([key, label, max]) => (
+                        <label key={key}>
+                          {label}
+                          <input
+                            type="number"
+                            min={1}
+                            max={max}
+                            value={limits[key] || ''}
+                            onChange={(e) =>
+                              setLimits({ ...limits, [key]: Number(e.target.value) })
+                            }
+                          />
+                        </label>
+                      ))}
+                    </div>
+                    <Button onClick={() => setLimits(defaults)}>Reset limits</Button>
+                  </details>
+                  {!valid(limits) && (
+                    <p role="alert">
+                      Use positive values within each limit. Per file must fit within Total.
+                    </p>
+                  )}
+                </>
+              )}
+              {(create || page) && (
+                <>
+                  <div className="archive-fields archive-destination">
+                    <label>
+                      {page ? 'New folder' : 'Archive name'}
+                      <div className="archive-name-field">
+                        <input
+                          maxLength={245}
+                          value={name}
+                          onChange={(e) => setName(e.target.value)}
+                        />
+                        {!page && <span>{'.' + formats[format]}</span>}
+                      </div>
+                    </label>
+                    <label>
+                      If name exists
+                      <select
+                        value={both ? 'both' : 'stop'}
+                        onChange={(e) => setBoth(e.target.value === 'both')}
+                      >
+                        <option value="stop">Stop</option>
+                        <option value="both">Keep both</option>
+                      </select>
+                    </label>
+                  </div>
+                  <p className="archive-destination-note">
+                    Saved in the current folder. Existing items stay untouched.
+                  </p>
+                </>
+              )}
+            </div>
             <footer>
               {page ? (
                 <>
@@ -476,7 +488,7 @@ export function ArchiveDialog({
           </fieldset>
         )}
         {progress && (
-          <div className="archive-actions" role="status">
+          <div className="archive-actions archive-progress" role="status">
             <progress aria-label="Archive progress" />
             {progress}
             <Button onClick={() => running.current?.abort()}>Cancel operation</Button>

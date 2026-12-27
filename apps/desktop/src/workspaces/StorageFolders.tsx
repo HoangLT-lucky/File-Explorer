@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, Icon } from '@explorer/ui';
 import type { UsageView } from '@explorer/contracts';
-import { displayPath, formatBytes } from '../features/file-format';
+import { displayPath, formatBytes, formatCount } from '../features/file-format';
 import { storageShare } from './storage-geometry';
 
 type Folder = UsageView['nodes'][number];
@@ -196,6 +196,12 @@ export function StorageFolders({
                               <small className="scan-path">{displayPath(folder.path)}</small>
                             </span>
                           </button>
+                          <small className="ranking-meta">
+                            Allocated{' '}
+                            {folder.allocated == null ? 'unknown' : formatBytes(folder.allocated)} ·{' '}
+                            {formatCount(folder.files, 'file')} ·{' '}
+                            {formatCount(folder.directories, 'folder')}
+                          </small>
                         </th>
                         <td className="storage-size-cell">
                           <strong>{formatBytes(folder.bytes)}</strong>

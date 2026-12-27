@@ -1,0 +1,224 @@
+.ranking-meta {
+  display: none;
+}
+.app-shell[data-palette] .storage-ranking-toolbar {
+  align-items: end;
+  gap: 8px;
+}
+.app-shell[data-palette] .storage-ranking-toolbar :is(.storage-ranking-search, select) {
+  height: 32px;
+  min-height: 32px;
+  background: var(--mac-subtle);
+  border: 1px solid var(--mac-group-edge);
+  border-radius: 9px;
+}
+.app-shell[data-palette] .storage-ranking-toolbar select {
+  width: 100%;
+  min-width: 0;
+}
+.app-shell[data-palette] .storage-ranking-toolbar :is(.storage-ranking-search, select):hover {
+  border-color: var(--text-muted);
+}
+.app-shell[data-palette] .storage-ranking-search input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.app-shell[data-palette] .storage-ranking-toolbar button {
+  min-height: 32px;
+  font-size: 12px;
+  border-radius: 9px;
+}
+.app-shell[data-palette] .storage-ranking-toolbar button[aria-pressed='true'] {
+  color: var(--text-primary);
+  background: var(--state-selected);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.app-shell[data-palette] .storage-ranking-toolbar > label:not(.storage-ranking-search) {
+  color: var(--text-secondary);
+}
+.app-shell[data-palette] .storage-results-summary {
+  background: var(--mac-subtle);
+  border-color: var(--mac-group-edge);
+  border-radius: var(--mac-group-radius);
+  margin-block: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.app-shell[data-palette] .storage-results-summary > div {
+  background: transparent;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.app-shell[data-palette] .storage-results-summary small {
+  color: var(--text-secondary);
+}
+.app-shell[data-palette] .storage-results-summary strong {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.app-shell[data-palette]
+  .storage-detail-panel
+  :is(.storage-ranking-table, .file-heatmap, .usage-evidence) {
+  border-color: var(--mac-group-edge);
+  border-radius: var(--mac-group-radius);
+  background: var(--mac-group-bg);
+}
+.app-shell[data-palette] .storage-ranking-table {
+  container: ranking / inline-size;
+  scroll-padding-block-start: 36px;
+}
+.app-shell[data-palette] .storage-ranking-table .usage-table {
+  min-width: 0;
+}
+.app-shell[data-palette] .storage-ranking-table .usage-table :is(td, th) {
+  padding: 7px 9px;
+  border-color: var(--mac-line);
+}
+.app-shell[data-palette] .storage-ranking-table .usage-table thead th {
+  background: var(--mac-subtle);
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+.app-shell[data-palette] .storage-ranking-table th[aria-sort] {
+  color: var(--text-primary);
+}
+.app-shell[data-palette] .storage-ranking-table th[aria-sort]::after {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-left: 6px;
+  vertical-align: 2px;
+  border: solid var(--accent);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.app-shell[data-palette] .storage-ranking-table th[aria-sort='ascending']::after {
+  transform: rotate(225deg);
+  vertical-align: 0;
+}
+.app-shell[data-palette] .storage-ranking-table .storage-file-name {
+  gap: 7px;
+  font-size: 12px;
+  white-space: normal;
+}
+.app-shell[data-palette] .storage-ranking-table .usage-share-track > span {
+  background: var(--accent);
+}
+.app-shell[data-palette] .storage-ranking-table .usage-table tr[data-selected='true'] {
+  background: var(--state-selected);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.app-shell[data-palette] .storage-row-actions .button {
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+}
+.app-shell[data-palette] .storage-row-actions .button:enabled:hover {
+  color: var(--accent);
+  background: var(--mac-group-bg);
+  box-shadow: var(--mac-group-shadow);
+}
+.app-shell[data-palette] .storage-detail-panel .file-heatmap {
+  margin-bottom: 10px;
+  max-height: min(38vh, 340px);
+  overflow: auto;
+}
+.app-shell[data-palette] .file-heatmap button {
+  border-radius: 7px;
+}
+.app-shell[data-palette] .storage-detail-panel .usage-evidence {
+  padding: 12px;
+  scroll-margin-top: 12px;
+  --inline-details: 1;
+}
+.app-shell[data-palette] .usage-evidence header h2 {
+  font-size: 14px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.app-shell[data-palette] .usage-evidence dl {
+  user-select: text;
+  gap: 8px 10px;
+  grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
+  line-height: 1.4;
+}
+.app-shell[data-palette] .storage-evidence-kind {
+  background: var(--mac-subtle);
+  border-radius: 10px;
+}
+@container storage-content (min-width:1000px) {
+  .app-shell[data-palette] .storage-ranked-layout .usage-evidence {
+    --inline-details: 0;
+  }
+}
+@container ranking (width < 630px) {
+  .app-shell[data-palette] .storage-ranking-table .usage-table {
+    table-layout: fixed;
+  }
+  .app-shell[data-palette]
+    .storage-ranking-table
+    .usage-table
+    tr
+    > :nth-child(n + 3):not(:last-child) {
+    display: none;
+  }
+  .app-shell[data-palette] .storage-ranking-table .usage-table :is(td, th) {
+    padding: 7px 5px;
+  }
+  .app-shell[data-palette] .storage-ranking-table .usage-table th:first-child {
+    width: auto;
+  }
+  .app-shell[data-palette] .storage-ranking-table thead th:nth-child(2) {
+    width: 88px;
+  }
+  .app-shell[data-palette] .storage-ranking-table thead th:last-child {
+    width: 78px;
+  }
+  .app-shell[data-palette] .storage-ranking-table .storage-size-cell {
+    min-width: 0;
+  }
+  .app-shell[data-palette] .storage-ranking-table .ranking-meta {
+    display: block;
+    color: var(--text-secondary);
+    font-size: 10px;
+    font-weight: 400;
+    margin-top: 4px;
+    line-height: 1.4;
+  }
+}
+@container storage-content (width < 480px) {
+  .app-shell[data-palette] .storage-results-summary > div {
+    padding: 8px 6px;
+  }
+  .app-shell[data-palette] .storage-results-summary strong {
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-shell[data-mac-motion='system'] .storage-ranking-table tbody tr {
+    transition: background-color var(--duration-fast) var(--ease-ui);
+  }
+  .app-shell[data-mac-motion='system'] .usage-evidence {
+    animation: mac-fade var(--duration-normal) var(--ease-ui);
+  }
+}
+@container storage-content (width < 600px) {
+  .app-shell[data-palette] .storage-detail-panel .usage-evidence {
+    padding: 10px;
+    scroll-margin-top: 5px;
+  }
+  .app-shell[data-palette] .usage-evidence dl {
+    gap: 5px 8px;
+    margin-block: 8px;
+    font-size: 11px;
+  }
+  .app-shell[data-palette] .usage-evidence .storage-evidence-kind {
+    padding: 8px;
+    margin: 6px 0;
+  }
+  .app-shell[data-palette] .storage-results-summary > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+}

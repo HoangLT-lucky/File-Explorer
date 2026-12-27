@@ -49,7 +49,15 @@ function highlight(value: string, language: string) {
 
 const CHARS = 8192,
   ROWS = 10;
-export function DocumentView({ view, zoom }: { view: PreviewView; zoom: number }) {
+export function DocumentView({
+  view,
+  zoom,
+  tools,
+}: {
+  view: PreviewView;
+  zoom: number;
+  tools?: ReactNode;
+}) {
   const [query, setQuery] = useState('');
   const [match, setMatch] = useState(0);
   const [page, setPage] = useState(0);
@@ -101,51 +109,60 @@ export function DocumentView({ view, zoom }: { view: PreviewView; zoom: number }
     return (
       <>
         {format(value.slice(0, at))}
-        <mark>{value.slice(at, at + query.length)}</mark>
+        <mark aria-current="true">{value.slice(at, at + query.length)}</mark>
         {format(value.slice(at + query.length))}
       </>
     );
   };
   const start = activePage * CHARS;
   const rowStart = activePage * ROWS;
+  const find = view.searchable && (
+    <div className="preview-tools preview-find">
+      {tools && <Icon name="search" />}
+      <input
+        type="search"
+        placeholder="Find in preview"
+        aria-label="Find in preview"
+        maxLength={128}
+        value={query}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setMatch(0);
+          setPage(0);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            step(e.shiftKey ? -1 : 1);
+          }
+        }}
+      />
+      {query && (
+        <>
+          <span role="status">
+            {hits.length
+              ? `${match + 1} / ${hits.length}${hits.length === 1000 ? '+' : ''}`
+              : 'No matches'}
+          </span>
+          <IconButton label="Previous match" disabled={!hits.length} onClick={() => step(-1)}>
+            <Icon name="up" />
+          </IconButton>
+          <IconButton label="Next match" disabled={!hits.length} onClick={() => step(1)}>
+            <Icon name="down" />
+          </IconButton>
+        </>
+      )}
+    </div>
+  );
   return (
     <>
-      {view.searchable && (
-        <div className="preview-tools preview-find">
-          <input
-            type="search"
-            placeholder="Find in preview"
-            aria-label="Find in preview"
-            maxLength={128}
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setMatch(0);
-              setPage(0);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                step(e.shiftKey ? -1 : 1);
-              }
-            }}
-          />
-          {query && (
-            <>
-              <span role="status">
-                {hits.length
-                  ? `${match + 1} / ${hits.length}${hits.length === 1000 ? '+' : ''}`
-                  : 'No matches'}
-              </span>
-              <IconButton label="Previous match" disabled={!hits.length} onClick={() => step(-1)}>
-                <Icon name="up" />
-              </IconButton>
-              <IconButton label="Next match" disabled={!hits.length} onClick={() => step(1)}>
-                <Icon name="down" />
-              </IconButton>
-            </>
-          )}
+      {tools ? (
+        <div className="preview-command-row">
+          {tools}
+          {find}
         </div>
+      ) : (
+        find
       )}
       <div
         ref={body}

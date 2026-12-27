@@ -168,7 +168,7 @@
   flex: 1;
   min-width: 160px;
 }
-.usage-chart svg {
+.usage-chart > svg {
   width: 100%;
   display: block;
   max-height: var(--chart-height);

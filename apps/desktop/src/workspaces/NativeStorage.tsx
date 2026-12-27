@@ -23,7 +23,9 @@ import type { BrowsePage, UsageView, ShellVolumes } from '@explorer/contracts';
 import { storageUsage, controlTask } from '../gateway';
 import type { NativeEntry } from './NativeDirectory';
 import { formatCount, formatBytes, displayPath } from '../features/file-format';
+import { materialPlatform } from '../shell/material';
 import { StorageOverviewActions } from './StorageOverviewActions';
+import './mac-analyzer.css';
 function arc(start: number, end: number, inner: number, outer: number) {
   end = Math.min(end, start + Math.PI * 2 - 0.0001);
   const point = (angle: number, radius: number) =>
@@ -76,9 +78,15 @@ export function NativeStorage({
   ].includes(section);
   const [data, setData] = useState<UsageView>();
   const [mode, setMode] = useState<'Sunburst' | 'Treemap'>('Sunburst');
+  const mac = materialPlatform(navigator.platform) === 'mac';
+  const [hovered, setHovered] = useState<number>();
+  const [focused, setFocused] = useState<number>();
+  const activeId = hovered ?? focused;
   const [requestedFocus, updateFocus] = useState(0);
   const [legendOffset, setLegendOffset] = useState(0);
   const setFocus = (id: number) => {
+    setHovered(undefined);
+    setFocused(undefined);
     updateFocus(id);
     setLegendOffset(0);
   };
@@ -162,6 +170,23 @@ export function NativeStorage({
   }, [requestedFocus, legendOffset, scanId, starting, running]);
   const nodes = (data?.nodes ?? []).map((n, i) => ({ ...n, id: n.id ?? i }));
   const focus = data?.focus ?? requestedFocus;
+  // The outer ring represents grandchildren. Its legend entry belongs to the parent.
+  const highlighted = activeId == null ? undefined : nodes.find((n) => n.id === activeId);
+  const caption = highlighted ? Array.from(highlighted.name) : [];
+  const activeDirectory = highlighted?.parent === focus ? activeId : highlighted?.parent;
+  const highlight = (id: number) =>
+    mac
+      ? {
+          'data-highlighted': activeId === id || undefined,
+          onMouseEnter: () => setHovered(id),
+          onMouseLeave: () => setHovered(undefined),
+          onFocus: () => {
+            setHovered(undefined);
+            setFocused(id);
+          },
+          onBlur: () => setFocused(undefined),
+        }
+      : {};
   const node = nodes.find((n) => n.id === focus) ?? nodes[0];
   const children = nodes
     .filter((n) => n.parent === focus)
@@ -412,17 +437,17 @@ export function NativeStorage({
             />
           </section>
         ) : section === 'Disk Analyzer' ? (
-          <section className="storage-detail-panel" aria-label="Disk analysis">
+          <section className="storage-detail-panel disk-analysis" aria-label="Disk analysis">
             {data && <ScanSummary data={data} />}
             <div className="analyzer-toolbar">
               <Button
                 disabled={!node || node.parent === null}
                 onClick={() => node && setFocus(node.parent ?? 0)}
               >
-                Parent
+                {mac && <Icon name="up" />} Parent
               </Button>
               <Button disabled={!node || node.parent == null} onClick={() => setFocus(0)}>
-                Scan root
+                {mac && <Icon name="home" />} Scan root
               </Button>
               <span
                 className="analyzer-focus-path"
@@ -439,7 +464,15 @@ export function NativeStorage({
               </span>
               <div className="analyzer-view-switch" role="group" aria-label="Chart view">
                 {(['Sunburst', 'Treemap'] as const).map((m) => (
-                  <Button key={m} aria-pressed={m === mode} onClick={() => setMode(m)}>
+                  <Button
+                    key={m}
+                    aria-pressed={m === mode}
+                    onClick={() => {
+                      setHovered(undefined);
+                      setFocused(undefined);
+                      setMode(m);
+                    }}
+                  >
                     {m}
                   </Button>
                 ))}
@@ -470,6 +503,7 @@ export function NativeStorage({
                         {segments.map((segment) => (
                           <path
                             key={segment.id}
+                            {...highlight(segment.id)}
                             d={segment.d}
                             fill={segment.color}
                             role="button"
@@ -487,10 +521,14 @@ export function NativeStorage({
                           </path>
                         ))}
                         <text x="200" y="194" textAnchor="middle">
-                          {formatBytes(node.bytes)}
+                          {formatBytes(highlighted?.bytes ?? node.bytes)}
                         </text>
                         <text x="200" y="217" textAnchor="middle" className="chart-caption">
-                          observed logical size
+                          {highlighted
+                            ? caption.length > 16
+                              ? caption.slice(0, 15).join('') + '…'
+                              : highlighted.name
+                            : 'observed logical size'}
                         </text>
                       </svg>
                     ) : (
@@ -502,6 +540,8 @@ export function NativeStorage({
                         }))}
                         total={total}
                         open={setFocus}
+                        highlight={highlight}
+                        largeLabels={mac}
                       />
                     )}
                   </div>
@@ -514,6 +554,8 @@ export function NativeStorage({
                       return (
                         <button
                           className="usage-directory-row"
+                          {...highlight(child.id)}
+                          data-highlighted={activeDirectory === child.id || undefined}
                           key={child.id}
                           onClick={() => setFocus(child.id)}
                         >
@@ -538,8 +580,8 @@ export function NativeStorage({
                     )}
                     {total > 0 && (
                       <p className="storage-muted">
-                        <i className="usage-remainder-key" /> Gray: direct files and directories
-                        outside this page. Shares use the focused folder's logical size.
+                        <i className="usage-remainder-key" /> Gray represents direct files and
+                        directories outside this page. Shares use the focused folder's logical size.
                       </p>
                     )}
                     {childCount > 64 && (

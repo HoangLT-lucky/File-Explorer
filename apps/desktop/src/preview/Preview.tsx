@@ -11,7 +11,9 @@ import type { PreviewTarget, NativeEntry } from '../workspaces/NativeDirectory';
 import { ImageViewer, type Review } from '../viewer/ImageViewer';
 import { isImage } from '../viewer/images';
 import { DocumentView } from './Document';
+import { materialPlatform } from '../shell/material';
 import './preview.css';
+import './mac-preview.css';
 
 function Properties({ entry }: { entry: NativeEntry }) {
   const date = (value: number | null | undefined) =>
@@ -134,24 +136,29 @@ function Content({ target }: { target: PreviewTarget }) {
       tiff: 'First image',
     } as Record<string, string>
   )[view.extension];
+  const mac = materialPlatform(navigator.platform) === 'mac';
+  const options = (
+    <div className="preview-tools preview-options">
+      <span className="preview-format">{hint ?? view.extension.toUpperCase()}</span>
+      {view.zoom && (
+        <div className="preview-tools preview-zoom" role="group" aria-label="Zoom">
+          <Button aria-label="Zoom out" disabled={zoom <= 50} onClick={() => setZoom(zoom - 25)}>
+            {mac ? <Icon name="minus" /> : '−'}
+          </Button>
+          <Button aria-label="Reset zoom" title="Reset zoom" onClick={() => setZoom(100)}>
+            {zoom}%
+          </Button>
+          <Button aria-label="Zoom in" disabled={zoom >= 400} onClick={() => setZoom(zoom + 25)}>
+            {mac ? <Icon name="plus" /> : '+'}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+  const documentTools = mac && !view.playback && !view.url;
   return (
     <>
-      <div className="preview-tools">
-        <span className="preview-format">{hint ?? view.extension.toUpperCase()}</span>
-        {view.zoom && (
-          <div className="preview-tools">
-            <Button aria-label="Zoom out" disabled={zoom <= 50} onClick={() => setZoom(zoom - 25)}>
-              −
-            </Button>
-            <Button aria-label="Reset zoom" title="Reset zoom" onClick={() => setZoom(100)}>
-              {zoom}%
-            </Button>
-            <Button aria-label="Zoom in" disabled={zoom >= 400} onClick={() => setZoom(zoom + 25)}>
-              +
-            </Button>
-          </div>
-        )}
-      </div>
+      {!documentTools && options}
       {view.playback ? (
         <Playback view={view} name={entry.name} failed={badMedia} />
       ) : view.url ? (
@@ -165,7 +172,7 @@ function Content({ target }: { target: PreviewTarget }) {
           </div>
         </div>
       ) : (
-        <DocumentView view={view} zoom={zoom} />
+        <DocumentView view={view} zoom={zoom} tools={documentTools ? options : undefined} />
       )}
       {view.kind === 'pdf' && (
         <div className="preview-tools">
@@ -201,6 +208,8 @@ function Viewer({
   full?: boolean;
   toggle?: () => void;
 }) {
+  const mac = materialPlatform(navigator.platform) === 'mac';
+  const fullLabel = full ? 'Exit full screen' : 'Full screen';
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(false);
   const navigation = useRef<AbortController | null>(null);
@@ -284,6 +293,11 @@ function Viewer({
             <Icon name="forward" />
           </IconButton>
         </div>
+        {mac && !close && !open && (
+          <span className="preview-position">
+            {(index + 1).toLocaleString()} / {total.toLocaleString()}
+          </span>
+        )}
         {close && (
           <strong title={entry.name} aria-live="polite">
             {entry.name}
@@ -295,7 +309,14 @@ function Viewer({
             {isImage(entry) ? 'Open image viewer' : 'Quick preview'}
           </Button>
         )}
-        {toggle && <Button onClick={toggle}>{full ? 'Exit full screen' : 'Full screen'}</Button>}
+        {toggle &&
+          (mac ? (
+            <IconButton label={fullLabel} title={fullLabel} onClick={toggle}>
+              <Icon name={full ? 'collapse' : 'expand'} />
+            </IconButton>
+          ) : (
+            <Button onClick={toggle}>{fullLabel}</Button>
+          ))}
         {close && (
           <IconButton label="Close preview" onClick={close}>
             <Icon name="close" />

@@ -1,0 +1,225 @@
+.duplicate-confirm-body {
+  display: contents;
+}
+.app-shell[data-palette] .duplicates {
+  container: duplicates / inline-size;
+  font-size: 12px;
+}
+.app-shell[data-palette] .duplicates :is(.duplicate-status, .duplicate-group) {
+  background: var(--mac-subtle);
+  border: 1px solid var(--mac-group-edge);
+  border-radius: var(--mac-group-radius);
+  padding: 9px 12px;
+}
+.app-shell[data-palette] .duplicates .duplicate-options {
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+  column-gap: 24px;
+}
+.app-shell[data-palette] .duplicate-options label:has(input[type='range']) {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(70px, 155px) auto;
+  justify-content: start;
+}
+.app-shell[data-palette] .duplicate-options input[type='range'] {
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+}
+@container duplicates (width < 460px) {
+  .app-shell[data-palette] .duplicate-options label:has(input[type='range']) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    justify-content: stretch;
+  }
+  .app-shell[data-palette] .duplicate-options input[type='range'] {
+    grid-column: 1;
+    grid-row: 2;
+    max-width: none;
+  }
+}
+.app-shell[data-palette] .duplicates .duplicate-options label:has(input[type='checkbox']) {
+  justify-content: flex-start;
+}
+.app-shell[data-palette] .duplicates :is(input:not([type='checkbox'], [type='range']), select) {
+  padding: 6px 9px;
+  height: 31px;
+  border: 1px solid var(--mac-group-edge);
+  background: var(--mac-subtle);
+  border-radius: 8px;
+}
+.app-shell[data-palette] .duplicates :is(input, select):enabled:hover {
+  border-color: var(--text-muted);
+}
+.app-shell[data-palette] .duplicates nav {
+  margin-block: 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.app-shell[data-palette] .duplicates nav button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 64px;
+  height: auto;
+  padding: 9px 12px;
+  gap: 2px 6px;
+  white-space: normal;
+  background: var(--mac-group-bg);
+  border: 1px solid var(--mac-group-edge);
+  border-radius: 11px;
+  color: var(--text-primary);
+}
+.app-shell[data-palette] .duplicates .duplicate-category-note {
+  grid-column: 1 / -1;
+}
+.app-shell[data-palette] .duplicates nav button:disabled {
+  opacity: 1;
+  color: var(--text-muted);
+  background: var(--mac-subtle);
+}
+.app-shell[data-palette] .duplicates nav button:enabled:hover {
+  background: var(--state-hover);
+}
+.app-shell[data-palette] .duplicates nav button[aria-pressed='true'] {
+  background: var(--state-selected);
+  border-color: var(--accent);
+}
+.app-shell[data-palette] .duplicates nav button[aria-pressed='true'] .ui-icon {
+  color: var(--accent);
+}
+.app-shell[data-palette] .duplicates .duplicate-evidence {
+  margin-top: 6px;
+}
+.app-shell[data-palette] .duplicates .duplicate-pair article {
+  padding: 12px;
+  background: var(--mac-group-bg);
+  border: 1px solid var(--mac-group-edge);
+  border-radius: var(--mac-group-radius);
+}
+.app-shell[data-palette] .duplicates .duplicate-pair article.duplicate-keeper {
+  border-color: color-mix(in srgb, var(--success) 65%, var(--mac-group-edge));
+}
+.app-shell[data-palette] .duplicates article .duplicate-candidate-role {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.app-shell[data-palette] .duplicates .duplicate-path[data-redundant='true'] {
+  display: none;
+}
+.app-shell[data-palette] .duplicates .duplicate-pair :is(pre, .duplicate-preview-placeholder) {
+  background: var(--mac-subtle);
+  border-radius: 9px;
+  border: 1px solid var(--mac-group-edge);
+  user-select: text;
+}
+.app-shell[data-palette] .duplicate-pair .duplicate-preview-placeholder {
+  min-height: 88px;
+}
+.app-shell[data-palette] .duplicates .duplicate-pair img {
+  background: #18191b;
+  border-radius: 9px;
+}
+.app-shell[data-palette] .duplicates .duplicate-pair :is(pre, img) {
+  height: clamp(120px, 22vh, 300px);
+}
+.app-shell[data-palette] .duplicates article :is(p, h3) {
+  margin: 4px 0;
+  user-select: text;
+}
+.app-shell[data-palette] .duplicates article p:last-of-type {
+  margin-bottom: 10px;
+}
+.app-shell[data-palette] .duplicates .duplicate-controls button {
+  min-height: 30px;
+  height: auto;
+  padding: 6px 10px;
+  font-size: 12px;
+  border-radius: 9px;
+  white-space: normal;
+}
+.app-shell[data-palette] .duplicates .duplicate-controls button.duplicate-review:enabled:hover {
+  background: color-mix(in srgb, var(--danger) 10%, var(--mac-group-bg));
+  border-color: var(--danger);
+}
+.app-shell[data-palette] .duplicates dialog[open] {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+}
+.app-shell[data-palette] .duplicates dialog :is(h2, .duplicate-controls) {
+  background: var(--mac-subtle);
+  flex: none;
+  padding: 12px 16px;
+  margin: 0;
+  border-bottom: 1px solid var(--mac-line);
+}
+.app-shell[data-palette] .duplicates dialog .duplicate-controls {
+  border-bottom: 0;
+  border-top: 1px solid var(--mac-line);
+}
+.app-shell[data-palette] .duplicate-confirm-body {
+  display: block;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 16px;
+  user-select: text;
+}
+.app-shell[data-palette] .duplicate-confirm-row {
+  border-radius: 10px;
+  background: var(--mac-subtle);
+  border-color: var(--mac-group-edge);
+}
+.app-shell[data-palette] .duplicate-confirm-row p {
+  color: var(--text-primary);
+}
+.app-shell[data-palette] .duplicate-confirm-trash {
+  background: color-mix(in srgb, var(--danger) 7%, var(--mac-group-bg));
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+}
+.app-shell[data-palette] .duplicates dialog button.duplicate-danger {
+  background: var(--danger);
+  color: var(--content-bg);
+}
+.app-shell[data-palette] .duplicates dialog button.duplicate-danger:hover {
+  background: color-mix(in srgb, var(--danger) 88%, var(--text-primary));
+}
+@container duplicates (width < 740px) {
+  .app-shell[data-palette] .duplicates nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .app-shell[data-palette] .duplicates .duplicate-group-title {
+    flex-basis: 100%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-shell[data-mac-motion='system'] .duplicates nav button {
+    transition: background-color var(--duration-fast) var(--ease-ui);
+  }
+}
+
+.app-shell[data-palette] .duplicates .duplicate-caution {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  color: var(--warning);
+  font-weight: 500;
+}
+.app-shell[data-palette] .duplicates .duplicate-caution .ui-icon {
+  margin-top: 1px;
+}
+.app-shell[data-palette] .duplicates .duplicate-review:disabled {
+  color: var(--text-disabled);
+}
+@container duplicates (width < 390px) {
+  .app-shell[data-palette] .duplicates nav button {
+    padding: 8px;
+  }
+  .app-shell[data-palette] .duplicates .duplicate-category-label {
+    gap: 4px;
+  }
+  .app-shell[data-palette] .duplicate-comparison-toolbar h2 {
+    flex-basis: 100%;
+  }
+}

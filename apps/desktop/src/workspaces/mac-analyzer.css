@@ -1,0 +1,190 @@
+.app-shell[data-palette] .disk-analysis {
+  container: disk-analysis / inline-size;
+  font-variant-numeric: tabular-nums;
+}
+.app-shell[data-palette] .disk-analysis .scan-summary {
+  margin-bottom: 8px;
+}
+.app-shell[data-palette] .disk-analysis .scan-progress {
+  gap: 6px 10px;
+  color: var(--text-secondary);
+}
+.app-shell[data-palette] .disk-analysis .scan-metrics {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding: 10px 12px;
+  margin: 7px 0;
+  background: var(--mac-subtle);
+  border: 1px solid var(--mac-group-edge);
+  border-radius: var(--mac-group-radius);
+}
+.app-shell[data-palette] .disk-analysis .scan-metrics > div {
+  color: var(--text-secondary);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.app-shell[data-palette] .disk-analysis .scan-metrics strong {
+  margin-top: 3px;
+  font-weight: 600;
+}
+.app-shell[data-palette] .disk-analysis .analyzer-toolbar {
+  padding: 5px 0;
+  border: 0;
+}
+.app-shell[data-palette] .disk-analysis .analyzer-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 12px;
+  border-radius: 8px;
+  min-height: 28px;
+}
+.app-shell[data-palette] .analyzer-focus-path {
+  padding-inline: 6px;
+  color: var(--text-primary);
+  font-size: 13px;
+}
+.app-shell[data-palette] .disk-analysis .analyzer-view-switch {
+  padding: 3px;
+  gap: 2px;
+  background: var(--state-active);
+  border: 0;
+  border-radius: 10px;
+}
+.app-shell[data-palette] .disk-analysis .analyzer-view-switch button[aria-pressed='true'] {
+  color: var(--text-primary);
+  background: var(--mac-group-bg);
+  box-shadow: var(--mac-group-shadow);
+  font-weight: 600;
+}
+.app-shell[data-palette]
+  .disk-analysis
+  .analyzer-view-switch
+  button[aria-pressed='false']:not(:hover) {
+  background: transparent;
+}
+.app-shell[data-palette] .disk-analysis .analyzer-body {
+  background: var(--mac-group-bg);
+  border: 1px solid var(--mac-group-edge);
+  border-radius: var(--mac-group-radius);
+  flex-direction: row;
+  gap: 12px;
+}
+.app-shell[data-palette] .disk-analysis .usage-chart {
+  min-width: 0;
+}
+.app-shell[data-palette] .disk-analysis .usage-chart .chart-caption {
+  font-size: 13px;
+  fill: var(--text-secondary);
+}
+.app-shell[data-palette] .disk-analysis .usage-chart path[role='img'] {
+  cursor: default;
+  filter: none;
+  stroke: var(--content-bg);
+}
+.app-shell[data-palette] .disk-analysis .usage-legend {
+  width: clamp(245px, 40%, 405px);
+  border-color: var(--mac-line);
+  padding: 0 6px 0 12px;
+  overscroll-behavior: contain;
+}
+.app-shell[data-palette] .disk-analysis .usage-legend h2 {
+  position: sticky;
+  top: 0;
+  background: var(--mac-group-bg);
+  padding-block: 7px;
+  margin: 0;
+  font-size: 13px;
+}
+.app-shell[data-palette] .usage-legend .usage-directory-row {
+  border: none;
+  border-radius: 8px;
+  padding: 7px;
+  font-size: 12px;
+  color: var(--text-primary);
+  gap: 9px;
+  scroll-margin-block-start: 32px;
+}
+.app-shell[data-palette] .usage-directory-row i {
+  width: 9px;
+  height: 9px;
+}
+.app-shell[data-palette] .usage-directory-row .usage-share-track {
+  height: 5px;
+}
+.app-shell[data-palette] .usage-directory-row .usage-directory-size small {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.app-shell[data-palette] .usage-directory-row[data-highlighted] {
+  background: var(--state-selected);
+}
+.app-shell[data-palette] .usage-directory-row:focus-visible {
+  outline-offset: -2px;
+}
+.app-shell[data-palette] .usage-chart :is(path[data-highlighted], g[data-highlighted] rect) {
+  stroke: var(--text-primary);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.app-shell[data-palette] .disk-analysis .usage-treemap text {
+  font-size: 15px;
+  font-weight: 600;
+}
+.app-shell[data-palette] .disk-analysis .usage-treemap tspan {
+  font-size: 13px;
+  font-weight: 400;
+}
+@container disk-analysis (width < 680px) {
+  .app-shell[data-palette] .disk-analysis .scan-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .app-shell[data-palette] .disk-analysis .analyzer-focus-path {
+    order: -1;
+    flex-basis: 100% !important;
+    padding: 0;
+  }
+  .app-shell[data-palette] .disk-analysis .analyzer-view-switch {
+    margin-left: auto;
+  }
+}
+@container disk-analysis (width < 540px) {
+  .app-shell[data-palette] .disk-analysis .analyzer-body {
+    flex-direction: column;
+  }
+  .app-shell[data-palette] .disk-analysis .usage-legend {
+    width: 100%;
+    border-left: 0;
+    border-top: 1px solid var(--mac-line);
+    padding: 0 5px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-shell[data-mac-motion='system'] .usage-directory-row {
+    transition: background-color var(--duration-fast) var(--ease-ui);
+  }
+  .app-shell[data-mac-motion='system'] .usage-chart :is(path, rect) {
+    transition: stroke var(--duration-fast) var(--ease-ui);
+  }
+}
+
+@container disk-analysis (width < 900px) {
+  .app-shell[data-palette] .disk-analysis .usage-treemap text {
+    font-size: 22px;
+  }
+  .app-shell[data-palette] .disk-analysis .usage-treemap tspan {
+    font-size: 19px;
+  }
+}
+@container disk-analysis (width < 400px) {
+  .app-shell[data-palette] .disk-analysis .analyzer-toolbar button {
+    padding-inline: 6px;
+  }
+  .app-shell[data-palette] .disk-analysis .analyzer-toolbar button .ui-icon {
+    display: none;
+  }
+  .app-shell[data-palette] .disk-analysis .analyzer-toolbar {
+    gap: 4px;
+  }
+}

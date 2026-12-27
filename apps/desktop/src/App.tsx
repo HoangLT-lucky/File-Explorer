@@ -8,6 +8,12 @@ import { usePanelVisibility } from './shell/usePanelVisibility';
 import { materialPlatform, useWindowMaterial } from './shell/material';
 import './shell/flat.css';
 import './shell/glass.css';
+import './shell/mac-motion.css';
+import './shell/mac-layout.css';
+import './shell/mac-controls.css';
+import './shell/mac-workspaces.css';
+import './shell/mac-item-dialogs.css';
+import './workspaces/mac-rankings.css';
 
 import { displayPath } from './features/file-format';
 import { SessionDirectory } from './shell/SessionDirectory';
@@ -24,7 +30,7 @@ import './workspaces/native.css';
 
 import { NavigationSidebar } from './shell/NavigationSidebar';
 import { DesktopTabs } from './shell/DesktopTabs';
-import { AppearanceControls, SearchField, Notification, Icon } from '@explorer/ui';
+import { AppearanceControls, SearchField, Notification, Icon, StatusBadge } from '@explorer/ui';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { shellEvents } from './gateway';
 import { ShellController } from './shell/controller';
@@ -388,7 +394,10 @@ export function App() {
   return (
     <div
       className="app-shell flat-shell"
+      data-palette={material.mac ? material.palette : undefined}
+      data-tint={material.mac && material.tint ? 'on' : undefined}
       data-material={material.applied}
+      data-mac-motion={material.mac ? (material.reduceMotion ? 'reduced' : 'system') : undefined}
       data-material-preference={material.preference}
       data-platform={platform === 'windows' ? 'windows' : 'mac'}
       aria-busy={state.phase === 'closing'}
@@ -864,9 +873,13 @@ export function App() {
                   <section className="activity-workspace">
                     <div className="workspace-heading">
                       <div>
-                        <div className="eyebrow">Background work</div>
+                        {!material.mac && <div className="eyebrow">Background work</div>}
                         <h1>Activity</h1>
-                        <p>Directory browsing and storage scans share the Rust job scheduler.</p>
+                        <p>
+                          {material.mac
+                            ? 'Track folder reads and storage scans.'
+                            : 'Directory browsing and storage scans share the Rust job scheduler.'}
+                        </p>
                       </div>
                     </div>
                     {state.jobs.length ? (
@@ -874,7 +887,23 @@ export function App() {
                         <div className="activity-row" key={job.id}>
                           <Icon name="activity" />
                           <strong>{job.kind}</strong>
-                          <span>{job.state}</span>
+                          {material.mac ? (
+                            <StatusBadge
+                              tone={
+                                job.state === 'Succeeded'
+                                  ? 'success'
+                                  : job.state === 'Failed'
+                                    ? 'danger'
+                                    : job.state === 'Cancelled'
+                                      ? 'neutral'
+                                      : 'info'
+                              }
+                            >
+                              {job.state}
+                            </StatusBadge>
+                          ) : (
+                            <span>{job.state}</span>
+                          )}
                           <span>
                             {job.completed} / {job.total ?? 'Unknown'}
                           </span>
@@ -890,7 +919,16 @@ export function App() {
                         </div>
                       ))
                     ) : (
-                      <div className="empty-state">No background jobs</div>
+                      <div className="empty-state">
+                        {material.mac ? (
+                          <>
+                            <Icon name="activity" />
+                            <p>No background jobs</p>
+                          </>
+                        ) : (
+                          'No background jobs'
+                        )}
+                      </div>
                     )}
                   </section>
                 ) : (

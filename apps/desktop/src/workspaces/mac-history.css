@@ -1,0 +1,218 @@
+.app-shell[data-palette] .scan-history {
+  container: history / inline-size;
+  --history-from: var(--chart-memory);
+  --history-to: var(--accent);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.app-shell[data-palette] .scan-history .storage-panel-heading {
+  align-items: center;
+  margin-bottom: 6px;
+}
+.app-shell[data-palette] .scan-history .history-folder {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-block: 12px;
+}
+.app-shell[data-palette] .scan-history select {
+  min-width: 0;
+  max-width: 100%;
+  height: 32px;
+  padding-inline: 9px;
+  border-radius: 9px;
+  border: 1px solid var(--mac-group-edge);
+  background: var(--mac-subtle);
+}
+.app-shell[data-palette] .scan-history select:hover {
+  border-color: var(--text-muted);
+}
+.app-shell[data-palette] .scan-history .history-folder select {
+  flex: 1;
+  max-width: 420px;
+}
+.app-shell[data-palette]
+  .scan-history
+  :is(.storage-history-plot, .history-list, .storage-table-scroll) {
+  border: 1px solid var(--mac-group-edge);
+  border-radius: var(--mac-group-radius);
+  background: var(--mac-group-bg);
+}
+.app-shell[data-palette] .scan-history .storage-history-plot {
+  padding: 10px 14px;
+  background: var(--mac-subtle);
+  margin: 12px 0;
+}
+.app-shell[data-palette] .storage-history-plot strong {
+  font-size: 17px;
+}
+.app-shell[data-palette] .storage-history-plot small {
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 400;
+}
+.app-shell[data-palette] .scan-history :is(.history-chart, .history-axis) {
+  max-width: 600px;
+  margin: 0 auto;
+}
+.app-shell[data-palette] .history-chart line {
+  stroke: var(--mac-line);
+  stroke-dasharray: 5 4;
+}
+.app-shell[data-palette] .history-chart circle {
+  stroke: var(--mac-group-bg);
+  stroke-width: 2;
+}
+.app-shell[data-palette] .history-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.app-shell[data-palette] .history-axis time:only-child {
+  margin: auto;
+}
+.app-shell[data-palette] .history-axis time:last-child {
+  text-align: right;
+}
+.app-shell[data-palette] .scan-history [data-endpoint='From'] {
+  --endpoint: var(--history-from);
+}
+.app-shell[data-palette] .scan-history [data-endpoint='To'] {
+  --endpoint: var(--history-to);
+}
+.app-shell[data-palette] .scan-history [data-endpoint='Both'] {
+  --endpoint: var(--text-primary);
+}
+.app-shell[data-palette] .scan-history .history-chart circle[data-endpoint] {
+  fill: var(--endpoint);
+  stroke-width: 3;
+}
+.app-shell[data-palette] .scan-history .storage-history-comparison {
+  border: none;
+  padding: 0;
+  margin: 14px 0;
+}
+.app-shell[data-palette] .storage-history-comparison .storage-file-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: end;
+  margin: 10px 0;
+}
+.app-shell[data-palette] .storage-history-comparison label {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr);
+  gap: 6px;
+  color: var(--text-secondary);
+}
+.app-shell[data-palette] .storage-history-comparison label::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--endpoint);
+}
+.app-shell[data-palette] .storage-history-comparison select {
+  grid-column: 1/-1;
+  width: 100%;
+}
+.app-shell[data-palette] .storage-history-comparison .button {
+  height: 32px;
+  border-radius: 9px;
+}
+.app-shell[data-palette] .storage-history-comparison [role='status'] {
+  background: color-mix(in srgb, var(--warning) 9%, var(--mac-group-bg));
+  padding: 9px 12px;
+  border-radius: 9px;
+}
+.app-shell[data-palette] .scan-history .usage-table {
+  font-variant-numeric: tabular-nums;
+}
+.app-shell[data-palette] .scan-history .usage-table :is(th, td) {
+  padding: 8px 10px;
+  border-color: var(--mac-line);
+}
+.app-shell[data-palette] .scan-history .usage-table thead th {
+  color: var(--text-secondary);
+  background: var(--mac-subtle);
+}
+.app-shell[data-palette] .scan-history .usage-table tbody th {
+  font-weight: 500;
+}
+.app-shell[data-palette] .scan-history td[data-direction] {
+  font-weight: 600;
+  color: var(--accent);
+}
+.app-shell[data-palette] .scan-history td[data-direction='decrease'] {
+  color: color-mix(in srgb, var(--success) 80%, var(--text-primary));
+}
+.app-shell[data-palette] .scan-history .history-list > div {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1.5fr 48px;
+  gap: 8px;
+  align-items: center;
+  padding: 9px 12px;
+  border-color: var(--mac-line);
+}
+.app-shell[data-palette] .scan-history .history-list > div[data-endpoint] {
+  box-shadow: inset 3px 0 var(--endpoint);
+}
+.app-shell[data-palette] .history-marker {
+  color: var(--endpoint);
+  font-weight: 600;
+  text-align: right;
+}
+@container history (width < 600px) {
+  .app-shell[data-palette] .storage-history-comparison .storage-file-controls {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .app-shell[data-palette] .storage-history-comparison .button {
+    grid-area: 1 / 2 / 3;
+  }
+  .app-shell[data-palette] .storage-history-comparison .button svg {
+    rotate: 90deg;
+  }
+  .app-shell[data-palette] .scan-history .history-list > div {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 4px 8px;
+  }
+  .app-shell[data-palette] .history-list time {
+    grid-column: 1 / 3;
+  }
+  .app-shell[data-palette] .history-list .history-marker {
+    grid-area: 1 / 3;
+  }
+  .app-shell[data-palette] .scan-history .usage-table :is(th, td) {
+    padding: 8px 4px;
+    font-size: 11px;
+  }
+  .app-shell[data-palette] .scan-history .usage-table th:first-child {
+    width: 30%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-shell[data-mac-motion='system'] .history-chart circle {
+    transition: fill var(--duration-fast) var(--ease-ui);
+  }
+}
+.app-shell[data-palette] .scan-history .history-chart .history-cursor {
+  fill: none;
+  stroke: var(--text-primary);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+.app-shell[data-palette] .scan-history .history-chart:focus-visible {
+  border-radius: 8px;
+  outline-offset: 2px;
+}
+@container history (width < 460px) {
+  .app-shell[data-palette] .storage-history-plot .storage-panel-heading strong {
+    display: flex;
+    flex-basis: 100%;
+    align-items: center;
+    justify-content: space-between;
+  }
+}

@@ -1,3 +1,4 @@
+import { materialPlatform } from '../shell/material';
 import { useAnchoredPopover } from '../shell/use-anchored-popover';
 import { useStoredState } from '../hooks/useStoredState';
 import { FolderTrail } from './FolderTrail';
@@ -61,7 +62,7 @@ function ToolbarChoice({
   children: React.ReactNode;
 }) {
   return (
-    <label className="toolbar-choice" title={label}>
+    <label className="toolbar-choice" title={label + ' · ' + text}>
       {icon && <Icon name={icon} />}
       <span aria-hidden="true">{text}</span>
       <Icon name="down" className="choice-chevron" />
@@ -175,6 +176,7 @@ export function NativeDirectory({
     (value): value is FileView => typeof value === 'string' && Object.hasOwn(viewIcons, value),
   );
   const view = gallery ? galleryView : preferences.view;
+  const mac = materialPlatform(navigator.platform) === 'mac';
   const [gridSize, setGridSize] = useStoredState<number>(
     'explorer.grid-thumbnail-size.v1',
     160,
@@ -474,6 +476,9 @@ export function NativeDirectory({
   );
   const index = selection.focus;
   const entry = busy || error || !isSelected(selection, index) ? undefined : cache.get(index);
+  // Show the focused file on entry without selecting it for file operations.
+  const galleryEntry =
+    view === 'gallery' ? (entry ?? (mac && page?.total ? cache.get(index) : undefined)) : undefined;
   const preview = useMemo<PreviewTarget | undefined>(() => {
     if (!entry || !page) return;
     const previewAllowed =
@@ -659,6 +664,23 @@ export function NativeDirectory({
     });
   };
 
+  const sizeControl = (view === 'grid' || view === 'gallery') && (
+    <label className="thumbnail-size-control" title="Thumbnail size">
+      <Icon name="image" />
+      <input
+        aria-label="Explorer thumbnail size"
+        type="range"
+        min={100}
+        max={320}
+        step={10}
+        value={thumbnailSize}
+        onChange={(e) =>
+          (view === 'gallery' ? setGallerySize : setGridSize)(e.target.valueAsNumber)
+        }
+      />
+      <output>{thumbnailSize} px</output>
+    </label>
+  );
   const drivePicker = (
     <ToolbarChoice
       label="Mounted drives"
@@ -773,200 +795,204 @@ export function NativeDirectory({
         }
       }}
     >
-      <nav className="location-row" aria-label="Navigation toolbar">
-        {splitPane && <small className="active-pane">{paneActive ? 'Active' : 'Pane'}</small>}
-        <div className="navigation-cluster" role="group" aria-label="Folder navigation">
-          <Button
-            aria-label="Back"
-            title={windows ? 'Back (Alt+Left)' : 'Back (⌘[)'}
-            disabled={!cursor}
-            onClick={() => travel(-1)}
-          >
-            <Icon name="back" />
-          </Button>
-          <Button
-            aria-label="Forward"
-            title={windows ? 'Forward (Alt+Right)' : 'Forward (⌘])'}
-            disabled={cursor >= history.length - 1}
-            onClick={() => travel(1)}
-          >
-            <Icon name="forward" />
-          </Button>
-          <Button
-            aria-label="Parent directory"
-            title={windows ? 'Parent directory (Alt+Up)' : 'Parent directory (⌘↑)'}
-            disabled={!page?.parent}
-            onClick={() => page?.parent && navigate({ label: 'Parent', path: page.parent })}
-          >
-            <Icon name="parent" />
-          </Button>
-          <Button
-            aria-label="Home"
-            title="Home"
-            onClick={() => navigate({ label: 'Home', path: null })}
-          >
-            <Icon name="home" />
-          </Button>
-          <Button
-            aria-label="Refresh"
-            title={windows ? 'Refresh (Ctrl+R)' : 'Refresh (⌘R)'}
-            onClick={() => {
-              setVolumeLoading(true);
-              setVolumeRevision((n) => n + 1);
-              setRevision((n) => n + 1);
+      <div className="directory-header">
+        <nav className="location-row" aria-label="Navigation toolbar">
+          {splitPane && <small className="active-pane">{paneActive ? 'Active' : 'Pane'}</small>}
+          <div className="navigation-cluster" role="group" aria-label="Folder navigation">
+            <Button
+              aria-label="Back"
+              title={windows ? 'Back (Alt+Left)' : 'Back (⌘[)'}
+              disabled={!cursor}
+              onClick={() => travel(-1)}
+            >
+              <Icon name="back" />
+            </Button>
+            <Button
+              aria-label="Forward"
+              title={windows ? 'Forward (Alt+Right)' : 'Forward (⌘])'}
+              disabled={cursor >= history.length - 1}
+              onClick={() => travel(1)}
+            >
+              <Icon name="forward" />
+            </Button>
+            <Button
+              aria-label="Parent directory"
+              title={windows ? 'Parent directory (Alt+Up)' : 'Parent directory (⌘↑)'}
+              disabled={!page?.parent}
+              onClick={() => page?.parent && navigate({ label: 'Parent', path: page.parent })}
+            >
+              <Icon name="parent" />
+            </Button>
+            <Button
+              aria-label="Home"
+              title="Home"
+              onClick={() => navigate({ label: 'Home', path: null })}
+            >
+              <Icon name="home" />
+            </Button>
+            <Button
+              aria-label="Refresh"
+              title={windows ? 'Refresh (Ctrl+R)' : 'Refresh (⌘R)'}
+              onClick={() => {
+                setVolumeLoading(true);
+                setVolumeRevision((n) => n + 1);
+                setRevision((n) => n + 1);
+              }}
+            >
+              <Icon name="refresh" />
+            </Button>
+          </div>
+          <form
+            className="explorer-address"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (address.trim()) {
+                if (addressDirty.current) navigate({ label: address.trim(), path: null });
+                else navigate(resolved);
+                e.currentTarget.querySelector('input')?.blur();
+              }
             }}
           >
-            <Icon name="refresh" />
-          </Button>
-        </div>
-        <form
-          className="explorer-address"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (address.trim()) {
-              if (addressDirty.current) navigate({ label: address.trim(), path: null });
-              else navigate(resolved);
-              e.currentTarget.querySelector('input')?.blur();
-            }
-          }}
-        >
-          <div className="path-editor" data-dirty={address !== resolved.label}>
-            <input
-              id={paneActive ? 'address' : undefined}
-              aria-label="Address"
-              title={windows ? 'Address (Ctrl+L)' : 'Address (⌘L)'}
-              onFocus={(e) => e.currentTarget.select()}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') {
-                  e.preventDefault();
-                  addressDirty.current = false;
-                  setAddress(resolved.label);
-                  e.currentTarget.blur();
-                }
-              }}
-              maxLength={32767}
-              value={address}
-              onChange={(e) => {
-                addressDirty.current = true;
-                setAddress(e.target.value);
-              }}
-            />
-            <FolderTrail location={resolved} navigate={navigate} />
-          </div>
-          <Button title="Go" aria-label="Go" type="submit">
-            <Icon name="go" />
-          </Button>
-        </form>
-        {searchField}
-      </nav>
-      <div className="explorer-toolbar folder-tools">
-        <ToolbarChoice label="View mode" icon={viewIcons[view]} text={viewName(view)}>
-          <select
-            aria-label="View mode"
-            value={view}
-            onChange={(e) => configure({ view: e.target.value as FileView })}
-          >
-            {(Object.keys(viewIcons) as FileView[]).map((v) => (
-              <option key={v} value={v}>
-                {viewName(v)}
-              </option>
-            ))}
-          </select>
-        </ToolbarChoice>
-        <ToolbarChoice label="Sort by" text={columnLabels[preferences.sort] ?? 'Name'}>
-          <select
-            title="Sort by"
-            aria-label="Sort by"
-            value={preferences.sort}
-            onChange={(e) => configure({ sort: e.target.value })}
-          >
-            {Object.entries(columnLabels)
-              .filter(([k]) => !['tag', 'rating'].includes(k))
-              .map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
+            <div className="path-editor" data-dirty={address !== resolved.label}>
+              <input
+                id={paneActive ? 'address' : undefined}
+                aria-label="Address"
+                title={windows ? 'Address (Ctrl+L)' : 'Address (⌘L)'}
+                onFocus={(e) => e.currentTarget.select()}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.preventDefault();
+                    addressDirty.current = false;
+                    setAddress(resolved.label);
+                    e.currentTarget.blur();
+                  }
+                }}
+                maxLength={32767}
+                value={address}
+                onChange={(e) => {
+                  addressDirty.current = true;
+                  setAddress(e.target.value);
+                }}
+              />
+              <FolderTrail location={resolved} navigate={navigate} />
+            </div>
+            <Button title="Go" aria-label="Go" type="submit">
+              <Icon name="go" />
+            </Button>
+          </form>
+          {searchField}
+        </nav>
+        <div className="explorer-toolbar folder-tools">
+          {mac && (
+            <div role="group" aria-label="Quick views" className="mac-views">
+              {(['grid', 'details', 'columns', 'gallery'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  title={viewName(mode)}
+                  aria-label={'Show ' + viewName(mode).toLowerCase() + ' view'}
+                  aria-pressed={view === mode}
+                  onClick={() => configure({ view: mode })}
+                >
+                  <Icon name={viewIcons[mode]} />
+                </button>
+              ))}
+            </div>
+          )}
+          <ToolbarChoice label="View mode" icon={viewIcons[view]} text={viewName(view)}>
+            <select
+              aria-label="View mode"
+              value={view}
+              onChange={(e) => configure({ view: e.target.value as FileView })}
+            >
+              {(Object.keys(viewIcons) as FileView[]).map((v) => (
+                <option key={v} value={v}>
+                  {viewName(v)}
                 </option>
               ))}
-          </select>
-        </ToolbarChoice>
-        <Button
-          aria-label={preferences.descending ? 'Descending' : 'Ascending'}
-          title={preferences.descending ? 'Descending' : 'Ascending'}
-          onClick={() => configure({ descending: !preferences.descending })}
-        >
-          <Icon name="sort" style={{ transform: preferences.descending ? 'none' : 'scaleY(-1)' }} />
-        </Button>
-        {drivePicker}
-        {(view === 'grid' || view === 'gallery') && (
-          <label className="thumbnail-size-control" title="Thumbnail size">
-            <Icon name="image" />
-            <input
-              aria-label="Explorer thumbnail size"
-              type="range"
-              min={100}
-              max={320}
-              step={10}
-              value={thumbnailSize}
-              onChange={(e) =>
-                (view === 'gallery' ? setGallerySize : setGridSize)(e.target.valueAsNumber)
-              }
-            />
-            <output>{thumbnailSize} px</output>
-          </label>
-        )}
-
-        {navigationRef && (
-          <button
-            className="more-tools"
-            ref={folderTrigger}
-            popoverTarget={optionsId}
-            title="More folder options"
-            aria-label="More folder options"
-          >
-            <Icon name="more" />
-          </button>
-        )}
-        {windows && page && !busy && !error && (
-          <Button disabled={page.provider?.write === false} onClick={() => command('folder')}>
-            <Icon name="plus" />
-            New folder
-          </Button>
-        )}
-        {page && !busy && !error && (
-          <>
-            <ArchiveDialog
-              readOnly={page.provider?.write === false}
-              key={page.snapshot}
-              snapshot={page.snapshot}
-              selection={selection}
-              total={page.total}
-              cache={cache}
-              refresh={() => setRevision((n) => n + 1)}
-            />
-            <FileOperations
-              shortcut={operations}
-              windows={windows}
-              provider={page.provider}
-              snapshot={page.snapshot}
-              selection={selection}
-              cache={cache}
-              total={page.total}
-              refresh={() => setRevision((n) => n + 1)}
-            />
-          </>
-        )}
-        {busy && (
+            </select>
+          </ToolbarChoice>
+          <ToolbarChoice label="Sort by" text={columnLabels[preferences.sort] ?? 'Name'}>
+            <select
+              title="Sort by"
+              aria-label="Sort by"
+              value={preferences.sort}
+              onChange={(e) => configure({ sort: e.target.value })}
+            >
+              {Object.entries(columnLabels)
+                .filter(([k]) => !['tag', 'rating'].includes(k))
+                .map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+            </select>
+          </ToolbarChoice>
           <Button
-            onClick={() => {
-              controller.current?.abort();
-              generation.current++;
-              setBusy(false);
-              setError('Navigation cancelled. Refresh to retry.');
-            }}
+            aria-label={preferences.descending ? 'Descending' : 'Ascending'}
+            title={preferences.descending ? 'Descending' : 'Ascending'}
+            onClick={() => configure({ descending: !preferences.descending })}
           >
-            Cancel navigation
+            <Icon
+              name="sort"
+              style={{ transform: preferences.descending ? 'none' : 'scaleY(-1)' }}
+            />
           </Button>
-        )}
+          {drivePicker}
+          {!mac && sizeControl}
+          {navigationRef && (
+            <button
+              className="more-tools"
+              ref={folderTrigger}
+              popoverTarget={optionsId}
+              title="More folder options"
+              aria-label="More folder options"
+            >
+              <Icon name="more" />
+            </button>
+          )}
+          {windows && page && !busy && !error && (
+            <Button disabled={page.provider?.write === false} onClick={() => command('folder')}>
+              <Icon name="plus" />
+              New folder
+            </Button>
+          )}
+          {page && !busy && !error && (
+            <>
+              <ArchiveDialog
+                readOnly={page.provider?.write === false}
+                key={page.snapshot}
+                snapshot={page.snapshot}
+                selection={selection}
+                total={page.total}
+                cache={cache}
+                refresh={() => setRevision((n) => n + 1)}
+              />
+              <FileOperations
+                shortcut={operations}
+                windows={windows}
+                provider={page.provider}
+                snapshot={page.snapshot}
+                selection={selection}
+                cache={cache}
+                total={page.total}
+                refresh={() => setRevision((n) => n + 1)}
+              />
+            </>
+          )}
+          {busy && (
+            <Button
+              onClick={() => {
+                controller.current?.abort();
+                generation.current++;
+                setBusy(false);
+                setError('Navigation cancelled. Refresh to retry.');
+              }}
+            >
+              Cancel navigation
+            </Button>
+          )}
+        </div>
       </div>
       <div
         id={optionsId}
@@ -1103,16 +1129,21 @@ export function NativeDirectory({
               navigate={(next) => navigate(next, 'sibling')}
             />
           )}
-          {view === 'gallery' && entry && (
+          {galleryEntry && (
             <div className="explorer-gallery-preview">
               <FileVisual file={file(selection.focus)} thumbnail pixels={512} />
               <div className="explorer-gallery-caption">
-                <strong title={entry.name}>{entry.name}</strong>
+                <strong title={galleryEntry.name}>{galleryEntry.name}</strong>
                 <span>
-                  {entry.kind} · {formatBytes(entry.bytes)}
+                  {galleryEntry.kind} · {formatBytes(galleryEntry.bytes)}
                 </span>
               </div>
-              <Button onClick={quick} title="Quick preview (Space)" aria-label="Quick preview">
+              <Button
+                disabled={!entry}
+                onClick={quick}
+                title="Quick preview (Space)"
+                aria-label="Quick preview"
+              >
                 <Icon name="quickPreview" />
                 <span>Quick preview</span>
               </Button>
@@ -1120,6 +1151,7 @@ export function NativeDirectory({
           )}
           {page?.total ? (
             <FileCanvas
+              filmstrip={mac}
               initialScroll={scroll}
               onScrollPosition={setScroll}
               count={page.total}
@@ -1169,6 +1201,7 @@ export function NativeDirectory({
         />
       )}
       <footer className="directory-pagination">
+        {mac && sizeControl}
         <span>
           {page
             ? `${formatCount(page.total, 'item')}${page.partial ? ' · Partial scan' : ''}`

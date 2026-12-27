@@ -30,15 +30,17 @@ export function Avatar({ profile }: { profile: Profile }) {
 }
 
 export function ProfileSettings({
+  heading: Heading = 'h2',
   profile,
   change,
 }: {
+  heading?: 'h1' | 'h2';
   profile: Profile;
   change: (p: Profile) => void;
 }) {
   return (
     <section className="profile-settings">
-      <h2>Local profile</h2>
+      <Heading>Local profile</Heading>
       <label>
         Display name{' '}
         <input

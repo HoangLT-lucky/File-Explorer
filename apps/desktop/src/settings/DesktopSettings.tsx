@@ -13,7 +13,12 @@ import {
 } from '@explorer/ui';
 import { resetAppearance } from '@explorer/ui/appearance-store';
 import { ProfileSettings, type Profile } from '../shell/LocalProfile';
-import { materialOptions, isWindowMaterial, type useWindowMaterial } from '../shell/material';
+import {
+  palettes,
+  materialOptions,
+  isWindowMaterial,
+  type useWindowMaterial,
+} from '../shell/material';
 import {
   defaults,
   folderDefaultsKey,
@@ -38,6 +43,18 @@ type SectionId =
   | 'privacy'
   | 'developer';
 type Category = { id: SectionId; label: string; icon: IconName; keywords: string };
+const macLabels: Record<SectionId, string> = {
+  all: 'All',
+  profile: 'Profile',
+  appearance: 'Appearance',
+  explorer: 'Explorer',
+  photography: 'Photos',
+  workspace: 'Layouts',
+  storage: 'Storage',
+  shortcuts: 'Shortcuts',
+  privacy: 'Privacy',
+  developer: 'Developer',
+};
 const categories: Category[] = [
   { id: 'all', label: 'All settings', icon: 'sliders', keywords: '' },
   {
@@ -51,7 +68,7 @@ const categories: Category[] = [
     label: 'Appearance',
     icon: 'desktop',
     keywords:
-      'theme light dark system compact comfortable density window style glass frosted solid transparency contrast color reduce',
+      'theme light dark system compact comfortable density window style glass frosted solid palette color tint ocean sage violet graphite rose transparency motion animations transitions contrast color reduce',
   },
   {
     id: 'explorer',
@@ -104,7 +121,7 @@ const categories: Category[] = [
 type ResetId = 'appearance' | 'explorer' | 'photography' | 'workspace' | 'storage';
 const resetMessages: Record<ResetId, string> = {
   appearance:
-    'Restore System appearance, Compact density, Liquid Glass-inspired window style and the default transparency preference.',
+    'Restore System appearance, Compact density, Liquid Glass-inspired window style and default colors and visual effects.',
   explorer:
     'Restore defaults for new panes. Existing tab sessions and saved folder preferences will remain unchanged.',
   photography:
@@ -116,6 +133,7 @@ const resetMessages: Record<ResetId, string> = {
 };
 
 function Section({
+  heading: Heading = 'h2',
   title,
   id,
   description,
@@ -124,7 +142,8 @@ function Section({
 }: {
   title: string;
   id: SectionId;
-  description?: string;
+  heading?: 'h1' | 'h2';
+  description?: string | undefined;
   children: ReactNode;
   reset?: () => void;
 }) {
@@ -132,7 +151,7 @@ function Section({
     <section className="desktop-settings-section" aria-labelledby={'settings-heading-' + id}>
       <div className="settings-section-head">
         <div>
-          <h2 id={'settings-heading-' + id}>{title}</h2>
+          <Heading id={'settings-heading-' + id}>{title}</Heading>
           {description && <p>{description}</p>}
         </div>
         {reset && (
@@ -193,6 +212,8 @@ export function DesktopSettings({
         ? terms.every((term) => (c.label + ' ' + c.keywords).toLowerCase().includes(term))
         : category === 'all' || c.id === category),
   );
+  const singlePage = material.mac && category !== 'all' && !terms.length;
+  const heading = singlePage ? 'h1' : 'h2';
   const selected = (id: SectionId) => matching.some((c) => c.id === id);
   const changeFolder = (patch: Partial<FolderPreferences>) =>
     setFolder((old) => ({ ...old, ...patch }));
@@ -202,6 +223,11 @@ export function DesktopSettings({
       resetAppearance();
       material.setPreference('glass');
       material.setReduce(false);
+      if (material.mac) {
+        material.setReduceMotion(false);
+        material.setPalette('System');
+        material.setTint(true);
+      }
     }
     if (reset === 'explorer') setFolder(defaults);
     if (reset === 'photography') {
@@ -218,6 +244,11 @@ export function DesktopSettings({
     setNotice('Defaults restored for ' + visible.find((c) => c.id === reset)!.label + '.');
     setReset(undefined);
   };
+  const resetButton = (
+    <Button variant="primary" onClick={confirmReset}>
+      Restore defaults
+    </Button>
+  );
   return (
     <div className="desktop-settings">
       <aside className="settings-navigation" aria-label="Settings categories">
@@ -236,6 +267,7 @@ export function DesktopSettings({
           {visible.map((c) => (
             <button
               key={c.id}
+              aria-label={c.label}
               aria-current={!terms.length && category === c.id ? 'page' : undefined}
               onClick={() => {
                 setCategory(c.id);
@@ -244,20 +276,24 @@ export function DesktopSettings({
               }}
             >
               <Icon name={c.icon} />
-              <span>{c.label}</span>
+              <span>{material.mac ? macLabels[c.id] : c.label}</span>
             </button>
           ))}
         </nav>
       </aside>
       <div ref={content} className="settings-content" tabIndex={-1}>
-        <header className="settings-page-heading">
-          <h1>{terms.length ? 'Search results' : visible.find((c) => c.id === category)?.label}</h1>
-          <p>
-            {terms.length
-              ? matching.length + ' matching ' + (matching.length === 1 ? 'section' : 'sections')
-              : 'Preferences are saved on this device.'}
-          </p>
-        </header>
+        {!singlePage && (
+          <header className="settings-page-heading">
+            <h1>
+              {terms.length ? 'Search results' : visible.find((c) => c.id === category)?.label}
+            </h1>
+            <p>
+              {terms.length
+                ? matching.length + ' matching ' + (matching.length === 1 ? 'section' : 'sections')
+                : 'Preferences are saved on this device.'}
+            </p>
+          </header>
+        )}
         {notice && (
           <p role="status" className="settings-notice">
             {notice}
@@ -279,13 +315,75 @@ export function DesktopSettings({
         )}
         {selected('profile') && (
           <div className="desktop-settings-section">
-            <ProfileSettings profile={profile} change={changeProfile} />
+            <ProfileSettings heading={heading} profile={profile} change={changeProfile} />
           </div>
         )}
         {selected('appearance') && (
-          <Section id="appearance" title="Appearance" reset={() => setReset('appearance')}>
+          <Section
+            heading={heading}
+            id="appearance"
+            description={singlePage ? 'Preferences are saved on this device.' : undefined}
+            title="Appearance"
+            reset={() => setReset('appearance')}
+          >
             <div className="settings-material-controls">
               <AppearanceControls />
+              {material.mac && (
+                <>
+                  <strong>Color theme</strong>
+                  <div
+                    className="material-samples palette-samples"
+                    role="group"
+                    aria-label="Color theme"
+                  >
+                    {palettes.map((name) => (
+                      <button
+                        key={name}
+                        type="button"
+                        data-sample="palette"
+                        data-palette={name}
+                        aria-pressed={material.palette === name}
+                        onClick={() => material.setPalette(name)}
+                      >
+                        <span className="mini-window" aria-hidden="true">
+                          <span />
+                        </span>
+                        {name}
+                      </button>
+                    ))}
+                  </div>
+                  <Checkbox
+                    label="Window tint"
+                    checked={material.tint}
+                    onChange={(event) => material.setTint(event.target.checked)}
+                  />
+                  <strong>Window material</strong>
+                </>
+              )}
+              {material.mac && (
+                <div className="material-samples" role="group" aria-label="Surface previews">
+                  {materialOptions
+                    .filter((style) => style.value !== 'system')
+                    .map((style) => (
+                      <button
+                        type="button"
+                        key={style.value}
+                        data-sample={style.value}
+                        aria-pressed={material.preference === style.value}
+                        onClick={() => material.setPreference(style.value)}
+                      >
+                        <span className="mini-window" aria-hidden="true">
+                          <span />
+                        </span>
+                        {style.value === 'glass'
+                          ? 'Liquid Glass'
+                          : style.value === 'frosted'
+                            ? 'Frosted'
+                            : style.label}
+                      </button>
+                    ))}
+                </div>
+              )}
               <Select
                 label="Window style"
                 value={material.preference}
@@ -304,6 +402,13 @@ export function DesktopSettings({
                 checked={material.reduce}
                 onChange={(e) => material.setReduce(e.target.checked)}
               />
+              {material.mac && (
+                <Checkbox
+                  label="Reduce motion"
+                  checked={material.reduceMotion}
+                  onChange={(e) => material.setReduceMotion(e.target.checked)}
+                />
+              )}
             </div>
             {material.preference !== 'solid' &&
               (material.reduce || material.systemReduce || !material.supported) && (
@@ -320,6 +425,7 @@ export function DesktopSettings({
         )}
         {selected('explorer') && (
           <Section
+            heading={heading}
             id="explorer"
             title="Explorer & Gallery"
             description="Defaults for new panes without saved folder preferences. Existing sessions and folder overrides take precedence."
@@ -383,6 +489,7 @@ export function DesktopSettings({
         )}
         {selected('photography') && (
           <Section
+            heading={heading}
             id="photography"
             title="Photography"
             description="Applies when opening the Photography workspace."
@@ -408,6 +515,7 @@ export function DesktopSettings({
         )}
         {selected('workspace') && (
           <Section
+            heading={heading}
             id="workspace"
             title="Workspace & layouts"
             description="Navigation stays on the left. Collapsing the sidebar keeps an icon rail accessible. Panel preferences apply to Explorer and Gallery."
@@ -447,6 +555,7 @@ export function DesktopSettings({
         )}
         {selected('storage') && (
           <Section
+            heading={heading}
             id="storage"
             title="Storage & cleanup"
             description="These settings apply to future disk-analysis scans, not a running scan."
@@ -467,6 +576,7 @@ export function DesktopSettings({
         )}
         {selected('shortcuts') && (
           <Section
+            heading={heading}
             id="shortcuts"
             title="Keyboard shortcuts"
             description="Application commands use the native platform modifier."
@@ -491,7 +601,7 @@ export function DesktopSettings({
           </Section>
         )}
         {selected('privacy') && (
-          <Section id="privacy" title="Privacy & safety">
+          <Section heading={heading} id="privacy" title="Privacy & safety">
             <p>
               File browsing and analysis run locally. Files are not uploaded by this application.
               Native permissions and protected system locations are enforced by Rust.
@@ -504,16 +614,19 @@ export function DesktopSettings({
           </Section>
         )}
         {selected('developer') && (
-          <Section id="developer" title="Developer tools">
+          <Section heading={heading} id="developer" title="Developer tools">
             {developerTools}
           </Section>
         )}
       </div>
-      <Dialog open={!!reset} title="Restore defaults?" onClose={() => setReset(undefined)}>
+      <Dialog
+        actions={material.mac && resetButton}
+        open={!!reset}
+        title="Restore defaults?"
+        onClose={() => setReset(undefined)}
+      >
         <p>{reset && resetMessages[reset]}</p>
-        <Button variant="primary" onClick={confirmReset}>
-          Restore defaults
-        </Button>
+        {!material.mac && resetButton}
       </Dialog>
     </div>
   );

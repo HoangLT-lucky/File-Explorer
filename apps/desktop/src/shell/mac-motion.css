@@ -1,0 +1,222 @@
+.material-samples {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 108px), 1fr));
+  gap: 10px;
+}
+.material-samples button[data-sample] {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding: 4px;
+  height: auto;
+  font-size: var(--font-sm);
+  background: transparent;
+  border: 0;
+  color: var(--text);
+}
+.mini-window {
+  position: relative;
+  display: block;
+  height: 68px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: linear-gradient(
+    125deg,
+    var(--chart-3),
+    var(--chart-1) 32%,
+    var(--chart-4) 72%,
+    var(--accent)
+  );
+  box-shadow: inset 0 0 0 1px var(--border-color);
+}
+.mini-window::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--sidebar-bg);
+}
+[data-sample='frosted'] .mini-window::before {
+  background: var(--material-frosted-tint);
+}
+[data-sample='glass'] .mini-window::before {
+  background: var(--material-chrome-tint);
+}
+.mini-window::after {
+  content: '';
+  position: absolute;
+  top: 7px;
+  left: 8px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  box-shadow:
+    7px 0 var(--text-muted),
+    14px 0 var(--text-muted);
+}
+.mini-window span {
+  position: absolute;
+  inset: 17px 5px 5px 26%;
+  padding: 6px;
+  background: var(--content-bg);
+  border-radius: 4px;
+}
+.mini-window span::before {
+  content: '';
+  display: block;
+  height: 6px;
+  background: var(--accent);
+  box-shadow:
+    0 11px var(--border-color),
+    0 22px var(--border-color);
+  border-radius: 2px;
+}
+.mini-window span::after {
+  content: '';
+  position: absolute;
+  left: -28%;
+  top: 6px;
+  width: 20%;
+  height: 5px;
+  border-radius: 2px;
+  background: var(--text-muted);
+  box-shadow:
+    0 11px var(--text-muted),
+    0 22px var(--text-muted);
+  opacity: 0.6;
+}
+.material-samples button:hover .mini-window {
+  outline: 1px solid var(--text-muted);
+}
+.material-samples button[aria-pressed='true'] .mini-window {
+  outline: 2px solid var(--accent);
+}
+.material-samples button[aria-pressed='true']::after {
+  content: '✓';
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  color: var(--accent-contrast);
+  background: var(--accent);
+  border-radius: 50%;
+  width: 17px;
+  line-height: 17px;
+}
+.app-shell[data-mac-motion]
+  :is(.file-detail-row, .thumbnail-item):not([aria-selected='true']):hover {
+  background-color: var(--state-hover);
+}
+.app-shell[data-mac-motion]
+  :is(.file-detail-row, .thumbnail-item):not([aria-selected='true']):active {
+  background-color: var(--state-active);
+}
+.app-shell[data-mac-motion]
+  :is(
+    .native-directory[aria-busy='true'] > .empty-state[role='status'],
+    .workspace-loading,
+    .history-loading,
+    .ranking-loading,
+    .duplicate-loading,
+    .cleanup-loading,
+    .item-loading,
+    .preview-message[role='status'],
+    .iv-loading > [role='status']
+  )::before {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-inline: 6px;
+  vertical-align: middle;
+  border: 2px solid var(--border-color);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+}
+@keyframes mac-enter {
+  from {
+    opacity: 0;
+    translate: var(--enter-x, 0) 0;
+  }
+}
+@keyframes mac-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes mac-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-shell[data-mac-motion='system'] :is(.navigation-sidebar, .preview) {
+    animation: mac-enter var(--material-motion) var(--ease-ui);
+  }
+  .app-shell[data-mac-motion='system'] .navigation-sidebar {
+    --enter-x: -7px;
+  }
+  .app-shell[data-mac-motion='system'] .preview {
+    --enter-x: 7px;
+  }
+  .app-shell[data-mac-motion='system']
+    :is(.desktop-popover:not([hidden]), .explorer-content, .settings-content) {
+    --enter-x: 0px;
+    animation: mac-enter var(--duration-normal) var(--ease-ui);
+  }
+  /* Animate the viewport once, never recycled cells. Keep scroll and focus intact. */
+  .app-shell[data-mac-motion='system'] .explorer-content:is(.explorer-grid, .explorer-columns) {
+    animation-name: mac-fade;
+  }
+  .app-shell[data-mac-motion='system']:is([data-material='glass'], [data-material='frosted']) {
+    transition: background-color var(--material-motion) var(--ease-ui);
+  }
+  .app-shell[data-mac-motion='system']
+    :is(.file-detail-row, .thumbnail-item):not([aria-selected='true']) {
+    transition: background-color var(--duration-fast) var(--ease-ui);
+  }
+  .app-shell[data-mac-motion='system']
+    :is(
+      .navigation-cluster button,
+      .layout-controls button,
+      .material-samples button,
+      .folder-tools > button
+    ):not(:disabled) {
+    transition:
+      scale var(--duration-fast) var(--ease-ui),
+      background-color var(--duration-normal) var(--ease-ui);
+  }
+  .app-shell[data-mac-motion='system']
+    :is(
+      .navigation-cluster button,
+      .layout-controls button,
+      .material-samples button,
+      .folder-tools > button
+    ):active:not(:disabled) {
+    scale: 0.96;
+  }
+  .app-shell[data-mac-motion='system']
+    :is(
+      .native-directory[aria-busy='true'] > .empty-state[role='status'],
+      .workspace-loading,
+      .history-loading,
+      .ranking-loading,
+      .duplicate-loading,
+      .cleanup-loading,
+      .item-loading,
+      .preview-message[role='status'],
+      .iv-loading > [role='status']
+    )::before {
+    animation:
+      mac-fade 80ms linear 140ms backwards,
+      mac-spin 850ms linear 140ms infinite;
+  }
+}
+.app-shell[data-mac-motion='reduced'] *,
+.app-shell[data-mac-motion='reduced'] *::before,
+.app-shell[data-mac-motion='reduced'] *::after {
+  animation: none !important;
+  transition: none !important;
+}

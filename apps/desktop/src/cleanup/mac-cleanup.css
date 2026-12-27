@@ -1,0 +1,194 @@
+.cleanup-detail {
+  display: contents;
+}
+.cleanup .cleanup-glyph {
+  display: none;
+}
+.app-shell[data-palette] .cleanup :is(.cleanup-overview, .cleanup-list, ol) {
+  background: var(--mac-group-bg);
+  border: 1px solid var(--mac-group-edge);
+  border-radius: var(--mac-group-radius);
+}
+.app-shell[data-palette] .cleanup .cleanup-overview {
+  background: var(--mac-subtle);
+  padding: 9px 12px;
+}
+.app-shell[data-palette] .cleanup .cleanup-overview strong {
+  font-size: 14px;
+}
+.app-shell[data-palette] .cleanup-source {
+  margin-top: 0;
+}
+.app-shell[data-palette] .cleanup-source .ui-icon {
+  color: var(--accent);
+}
+.app-shell[data-palette] .cleanup .cleanup-actions select {
+  border: 1px solid var(--mac-group-edge);
+  border-radius: 9px;
+  background: var(--mac-subtle);
+  height: 31px;
+  min-height: 31px;
+}
+.app-shell[data-palette] .cleanup .cleanup-actions select:enabled:hover {
+  border-color: var(--text-muted);
+}
+.app-shell[data-palette] .cleanup-filters {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-color: var(--mac-line);
+}
+.app-shell[data-palette] .cleanup-review-bar {
+  background: var(--mac-group-bg);
+}
+.app-shell[data-palette] .cleanup-selection {
+  background: var(--mac-subtle);
+  border-radius: 10px;
+  padding: 6px 8px;
+  margin: 5px 0;
+}
+.app-shell[data-palette] .cleanup .cleanup-list {
+  margin-top: 8px;
+}
+.app-shell[data-palette] .cleanup :is(.cleanup-row, .cleanup-columns) {
+  border-color: var(--mac-line);
+  padding-block: 6px;
+}
+.app-shell[data-palette] .cleanup-columns {
+  color: var(--text-secondary);
+  background: var(--mac-subtle);
+}
+.app-shell[data-palette] .cleanup .cleanup-row input {
+  width: 15px;
+  height: 15px;
+  place-self: center;
+}
+.app-shell[data-palette] .cleanup .cleanup-row:has(input:checked) {
+  background: var(--state-selected);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.app-shell[data-palette] .cleanup .cleanup-row[data-previewing] {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.app-shell[data-palette] .cleanup-list .cleanup-preview {
+  width: 30px;
+  height: 28px;
+  border-radius: 8px;
+}
+.app-shell[data-palette] .cleanup .cleanup-preview:enabled:active {
+  background: var(--state-selected);
+  color: var(--accent);
+}
+.app-shell[data-palette] .cleanup :is(.attention, .reviewable) {
+  font-size: 12px;
+}
+.app-shell[data-palette] .cleanup .attention {
+  color: color-mix(in srgb, var(--warning) 82%, var(--text-primary));
+}
+.app-shell[data-palette] .cleanup .reviewable {
+  color: color-mix(in srgb, var(--success) 84%, var(--text-primary));
+}
+.app-shell[data-palette] .cleanup dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  gap: 0;
+  overflow: auto;
+  white-space: normal;
+}
+.app-shell[data-palette] .cleanup dialog > :is(h2, .cleanup-actions) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 16px;
+  background: var(--mac-subtle);
+  flex: none;
+}
+.app-shell[data-palette] .cleanup dialog h2 {
+  border-bottom: 1px solid var(--mac-line);
+  font-weight: 600;
+}
+.app-shell[data-palette] .cleanup dialog .cleanup-glyph {
+  display: block;
+  color: var(--accent);
+}
+.app-shell[data-palette] .cleanup dialog .cleanup-detail {
+  display: block;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px 16px;
+  min-height: 70px;
+}
+.app-shell[data-palette] .cleanup-detail > p:first-child {
+  margin-top: 0;
+  user-select: text;
+}
+.app-shell[data-palette] .cleanup-estimate {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+.app-shell[data-palette] .cleanup .cleanup-samples {
+  overflow: visible;
+  min-height: 0;
+  user-select: text;
+}
+.app-shell[data-palette] .cleanup .cleanup-samples article {
+  padding: 10px 12px;
+  border-radius: var(--mac-group-radius);
+  background: var(--mac-subtle);
+  border: 1px solid var(--mac-group-edge);
+  margin-top: 8px;
+}
+.app-shell[data-palette] .cleanup .cleanup-samples pre {
+  background: var(--content-bg);
+  padding: 10px;
+  margin: 8px 0 0;
+  font:
+    12px/1.5 ui-monospace,
+    monospace;
+}
+.app-shell[data-palette] .cleanup dialog > label {
+  margin: 6px 16px 12px;
+  background: color-mix(in srgb, var(--warning) 8%, var(--mac-group-bg));
+  padding: 10px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.app-shell[data-palette] .cleanup dialog > label input {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.app-shell[data-palette] .cleanup dialog > .cleanup-actions {
+  border-top: 1px solid var(--mac-line);
+}
+.app-shell[data-palette] .cleanup dialog button {
+  min-width: 78px;
+  min-height: 30px;
+}
+.app-shell[data-palette] .cleanup button.primary:disabled {
+  background: var(--field-bg);
+  color: var(--text-disabled);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-shell[data-mac-motion='system'] .cleanup :is(.cleanup-row, .cleanup-preview) {
+    transition: background-color var(--duration-fast) var(--ease-ui);
+  }
+}
+
+.app-shell[data-palette] .cleanup .cleanup-row[data-protected] .reviewable {
+  color: var(--text-secondary);
+}
+.app-shell[data-palette] .cleanup-name .cleanup-glyph {
+  display: inline-block;
+  vertical-align: -2px;
+  width: 14px;
+  height: 14px;
+  margin-right: 5px;
+  color: var(--text-secondary);
+}
+.app-shell[data-palette] .cleanup-detail:focus-visible {
+  outline-offset: -3px;
+}

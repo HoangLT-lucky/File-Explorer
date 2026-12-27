@@ -5,7 +5,9 @@ import type { Location } from '../features/explorer-model';
 import { displayPath, formatBytes } from '../features/file-format';
 import type { NativeEntry } from '../workspaces/NativeDirectory';
 import { browseDirectory, fileOperation, releaseDirectory, storageCleanup } from '../gateway';
+import { materialPlatform } from '../shell/material';
 import './cleanup.css';
+import './mac-cleanup.css';
 
 type Action = CleanupRequest['action'];
 type Item = CleanupPage['items'][number];
@@ -50,36 +52,44 @@ function ReviewDialog({
   confirm: (caution: boolean) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const dismiss = useRef<HTMLButtonElement>(null);
   const [ack, setAck] = useState(false);
   const caution = page.items.some((i) => i.caution);
   useEffect(() => {
     ref.current?.showModal();
+    if (materialPlatform(navigator.platform) === 'mac')
+      dismiss.current?.focus({ preventScroll: true });
   }, []);
   return (
     <dialog ref={ref} aria-labelledby="cleanup-title" onCancel={close}>
-      <h2 id="cleanup-title">{page.proposal ? 'Review cleanup plan' : 'File preview'}</h2>
-      <p>
-        <bdi>{folder}</bdi>
-      </p>
-      {page.proposal && (
-        <>
-          <strong>
-            {page.items.length} selected · Estimated reclaimable {estimate(page.estimate)}
-          </strong>
-          <p>{accounting} Identical file contents can have different tags and extra streams.</p>
-        </>
-      )}
-      <div className="cleanup-samples">
-        {page.items.map((item) => (
-          <article key={item.index}>
-            <Evidence item={item} />
-            {item.picture ? (
-              <img src={item.picture} alt={'Preview of ' + item.path} />
-            ) : (
-              <pre dir="auto">{item.excerpt ?? 'Preview unavailable'}</pre>
-            )}
-          </article>
-        ))}
+      <h2 id="cleanup-title">
+        <Icon className="cleanup-glyph" name={page.proposal ? 'checklist' : 'quickPreview'} />
+        {page.proposal ? 'Review cleanup plan' : 'File preview'}
+      </h2>
+      <div className="cleanup-detail" role="region" aria-label="Review details" tabIndex={0}>
+        <p>
+          <bdi>{folder}</bdi>
+        </p>
+        {page.proposal && (
+          <>
+            <strong className="cleanup-estimate">
+              {page.items.length} selected · Estimated reclaimable {estimate(page.estimate)}
+            </strong>
+            <p>{accounting} Identical file contents can have different tags and extra streams.</p>
+          </>
+        )}
+        <div className="cleanup-samples">
+          {page.items.map((item) => (
+            <article key={item.index}>
+              <Evidence item={item} />
+              {item.picture ? (
+                <img src={item.picture} alt={'Preview of ' + item.path} />
+              ) : (
+                <pre dir="auto">{item.excerpt ?? 'Preview unavailable'}</pre>
+              )}
+            </article>
+          ))}
+        </div>
       </div>
       {page.proposal && caution && (
         <label>
@@ -88,7 +98,9 @@ function ReviewDialog({
         </label>
       )}
       <div className="cleanup-actions">
-        <button onClick={close}>{page.proposal ? 'Cancel' : 'Close'}</button>
+        <button ref={dismiss} onClick={close}>
+          {page.proposal ? 'Cancel' : 'Close'}
+        </button>
         {page.proposal && (
           <button className="primary" disabled={caution && !ack} onClick={() => confirm(ack)}>
             Move to Trash
@@ -130,7 +142,9 @@ export function CleanupHistory() {
           History is unavailable. Wait for active operations to finish and refresh.
         </p>
       ) : !rows ? (
-        <p>Loading history…</p>
+        <p role="status" className="cleanup-loading">
+          Loading history…
+        </p>
       ) : rows.length ? (
         <ol>
           {rows.map((r, i) => (
@@ -169,6 +183,14 @@ export function CleanupDashboard({
   const [filter, setFilter] = useState(first);
   const [indices, setIndices] = useState<number[]>([]);
   const [dialog, setDialog] = useState<CleanupPage>();
+  const opener = useRef<HTMLButtonElement | null>(null);
+  function closeReview() {
+    setDialog(undefined);
+    if (materialPlatform(navigator.platform) === 'mac') {
+      const button = opener.current;
+      requestAnimationFrame(() => button?.focus({ preventScroll: true }));
+    }
+  }
   const [busy, setBusy] = useState<Action['type']>();
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
@@ -325,7 +347,11 @@ export function CleanupDashboard({
       {invalidRules && (
         <p role="alert">Use up to 64 excluded names of 128 bytes each without path separators.</p>
       )}
-      {status && <p role="status">{status}</p>}
+      {status && (
+        <p role="status" className={busy ? 'cleanup-loading' : undefined}>
+          {status}
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
       {!page && !busy && (
         <p>
@@ -402,7 +428,11 @@ export function CleanupDashboard({
                   <button onClick={() => setIndices([])}>Clear selection</button>
                   <button
                     className="primary"
-                    onClick={() => void run({ type: 'plan', scan: page.scan, indices })}
+                    aria-haspopup="dialog"
+                    onClick={(event) => {
+                      opener.current = event.currentTarget;
+                      void run({ type: 'plan', scan: page.scan, indices });
+                    }}
                   >
                     Preview cleanup plan
                   </button>
@@ -423,7 +453,16 @@ export function CleanupDashboard({
               {page.items.map((item) => {
                 const checked = indices.includes(item.index);
                 return (
-                  <div key={item.index} className="cleanup-row">
+                  <div
+                    key={item.index}
+                    className="cleanup-row"
+                    data-protected={!item.selectable || undefined}
+                    data-previewing={
+                      dialog && !dialog.proposal && dialog.items[0]?.index === item.index
+                        ? true
+                        : undefined
+                    }
+                  >
                     <input
                       type="checkbox"
                       aria-label={'Select ' + item.path}
@@ -439,7 +478,10 @@ export function CleanupDashboard({
                       }
                     />
                     <div className="cleanup-name">
-                      <bdi title={[item.path, ...item.categories].join(' · ')}>{item.path}</bdi>
+                      <bdi title={[item.path, ...item.categories].join(' · ')}>
+                        {!item.selectable && <Icon className="cleanup-glyph" name="lock" />}
+                        {item.path}
+                      </bdi>
                       {item.keeper && (
                         <small>
                           Keep <bdi>{item.keeper}</bdi>
@@ -459,9 +501,11 @@ export function CleanupDashboard({
                         className="cleanup-preview"
                         title={'Preview ' + item.path}
                         aria-label={'Preview ' + item.path}
-                        onClick={() =>
-                          void run({ type: 'preview', scan: page.scan, index: item.index })
-                        }
+                        aria-haspopup="dialog"
+                        onClick={(event) => {
+                          opener.current = event.currentTarget;
+                          void run({ type: 'preview', scan: page.scan, index: item.index });
+                        }}
                       >
                         <Icon name="quickPreview" />
                       </button>
@@ -495,7 +539,7 @@ export function CleanupDashboard({
         <ReviewDialog
           page={dialog}
           folder={folder}
-          close={() => setDialog(undefined)}
+          close={closeReview}
           confirm={(caution) => {
             if (dialog.proposal)
               void run({

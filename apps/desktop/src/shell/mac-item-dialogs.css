@@ -1,0 +1,155 @@
+.item-dialog .item-glyph,
+.item-dialog .item-read-only {
+  display: none;
+}
+.item-dialog > :is(.item-body, .item-footer) {
+  display: contents;
+}
+.app-shell[data-palette] .item-dialog {
+  white-space: normal;
+  text-align: start;
+  font-variant-numeric: tabular-nums;
+}
+.app-shell[data-palette] .item-dialog > :is(h2, .item-footer) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: none;
+  padding: 10px 16px;
+  background: var(--mac-subtle);
+  font-size: 15px;
+  font-weight: 600;
+}
+.app-shell[data-palette] .item-dialog h2 {
+  min-height: 52px;
+  border-bottom: 1px solid var(--mac-line);
+}
+.app-shell[data-palette] .item-dialog h2 bdi {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.app-shell[data-palette] .item-dialog .item-glyph {
+  display: inline-block;
+  flex: none;
+}
+.app-shell[data-palette] .item-dialog h2 .item-glyph {
+  width: 21px;
+  height: 21px;
+  color: var(--accent);
+}
+.app-shell[data-palette] .system-actions h2 :is(img, .item-glyph) {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+.app-shell[data-palette] .item-dialog > .item-body {
+  display: block;
+  padding: 14px 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 10px;
+}
+.app-shell[data-palette] .item-dialog .item-footer {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--mac-line);
+}
+.app-shell[data-palette] .item-dialog .item-footer .button {
+  min-width: 76px;
+  margin: 0;
+}
+.app-shell[data-palette] .item-dialog .item-body > :first-child {
+  margin-top: 0;
+}
+.app-shell[data-palette] .item-dialog .item-body > :last-child {
+  margin-bottom: 0;
+}
+.app-shell[data-palette] .item-dialog .item-body p {
+  line-height: 1.55;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.app-shell[data-palette] .item-dialog .item-body [role='alert'] {
+  color: var(--danger);
+}
+.app-shell[data-palette] .item-dialog :is(dl, .download-name) {
+  padding: 12px;
+  border-radius: var(--mac-group-radius);
+  background: var(--mac-subtle);
+  border: 1px solid var(--mac-group-edge);
+  margin: 0;
+  user-select: text;
+  font-size: 12px;
+}
+.app-shell[data-palette] .item-dialog .download-name bdi {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.app-shell[data-palette] .system-actions dt {
+  color: var(--text-secondary);
+}
+.app-shell[data-palette] .system-actions .operation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.app-shell[data-palette] .system-actions .operation-actions button {
+  flex: 1 1 155px;
+  min-height: 36px;
+  height: auto;
+  padding: 7px;
+  font-size: 12px;
+  white-space: normal;
+  border: 1px solid var(--mac-group-edge);
+  box-shadow: var(--mac-group-shadow);
+}
+.app-shell[data-palette] .operation-actions .button:enabled .item-glyph {
+  color: var(--accent);
+}
+.app-shell[data-palette] .storage-info.item-dialog {
+  width: min(456px, calc(100vw - 32px));
+}
+.app-shell[data-palette] .storage-info .item-read-only {
+  display: block;
+  margin-left: auto;
+  flex: none;
+  color: var(--text-secondary);
+  background: var(--mac-group-bg);
+  font-size: 11px;
+  font-weight: 500;
+  border-radius: var(--radius-pill);
+  padding: 4px 9px;
+}
+.app-shell[data-palette] .storage-info dl {
+  padding-block: 3px;
+}
+.app-shell[data-palette] .storage-info dl > div {
+  gap: 8px;
+  align-items: center;
+  border-color: var(--mac-line);
+}
+.app-shell[data-palette] .storage-info dl > div:last-child {
+  border: none;
+}
+.app-shell[data-palette] .storage-info dd {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  color: var(--text-secondary);
+  flex: none;
+}
+.app-shell[data-palette] .storage-info dd[data-supported='true'] {
+  color: color-mix(in srgb, var(--success) 85%, var(--text-primary));
+}
+.app-shell[data-palette] .storage-info dd .item-glyph {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.25;
+}
+.app-shell[data-palette] .item-footer .button[data-variant='primary']:enabled:hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text-primary));
+  color: var(--accent-contrast);
+}

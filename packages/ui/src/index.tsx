@@ -69,8 +69,10 @@ export function Dialog({
   open,
   title,
   children,
+  actions,
   onClose,
 }: {
+  actions?: ReactNode;
   open: boolean;
   title: string;
   children: ReactNode;
@@ -118,7 +120,8 @@ export function Dialog({
       <h2 id={id}>{title}</h2>
       {children}
       <footer>
-        <Button onClick={onClose}>Close</Button>
+        <Button onClick={onClose}>{actions ? 'Cancel' : 'Close'}</Button>
+        {actions}
       </footer>
     </dialog>
   );

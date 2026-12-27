@@ -76,6 +76,8 @@
   --layer-menu: 100;
   --layer-tooltip: 110;
   --material-chrome-tint: light-dark(rgb(237 240 245 / 73%), rgb(17 19 23 / 82%));
+  --material-workspace-tint: light-dark(rgb(252 253 255 / 58%), rgb(25 27 32 / 58%));
+  --material-workspace-edge: light-dark(rgb(36 50 71 / 9%), rgb(255 255 255 / 7%));
   --material-frosted-tint: light-dark(rgb(239 241 245 / 90%), rgb(25 27 31 / 92%));
   --material-control: light-dark(rgb(255 255 255 / 67%), rgb(255 255 255 / 9%));
   --material-control-hover: light-dark(rgb(255 255 255 / 88%), rgb(255 255 255 / 15%));
