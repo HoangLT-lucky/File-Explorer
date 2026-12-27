@@ -10,6 +10,8 @@ Disk Analyzer on macOS links pointer and keyboard highlights between the chart a
 
 Duplicate comparison on macOS keeps both files visible during swaps and preview changes. Trash review stays disabled until the new comparison is ready. The confirmation warns when the proposed copy was the suggested keeper.
 
+On macOS, Command+X cuts selected files and folders in the file grid. Command+V in a destination grid opens the move review, matching Ctrl+X and Ctrl+V on Windows.
+
 Cleanup Review on macOS distinguishes the previewed file, selected files and protected originals. The review dialog keeps confirmation controls visible while details scroll. Cancel and Escape return keyboard focus to the button that opened the dialog.
 
 On macOS, System Actions, Storage Capabilities and cloud download confirmations keep their title and controls visible while details scroll. The storage dialog shows the available space reported by the provider. System Actions uses a fallback icon while the native icon loads.

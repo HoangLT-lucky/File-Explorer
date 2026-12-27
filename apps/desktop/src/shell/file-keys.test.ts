@@ -16,6 +16,10 @@ it('maps the native file grid conventions and leaves destructive alternatives un
   expect(key('o', false, { metaKey: true })).toBe('open');
   expect(key('o', false, { ctrlKey: true })).toBeUndefined();
   expect(key('x', true, { ctrlKey: true })).toBe('cut');
-  expect(key('x', false, { metaKey: true })).toBeUndefined();
+  expect(key('x', false, { metaKey: true })).toBe('cut');
+  expect(key('x', false, { ctrlKey: true })).toBeUndefined();
+  expect(key('x', true, { metaKey: true })).toBeUndefined();
+  expect(key('x', false, { metaKey: true, repeat: true })).toBeUndefined();
+  expect(key('x', false, { metaKey: true, isComposing: true })).toBeUndefined();
   expect(key('Enter', false, { isComposing: true })).toBeUndefined();
 });

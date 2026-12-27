@@ -23,7 +23,7 @@ export function fileKey(event: KeyboardEvent, windows: boolean): FileCommand | u
   if (primary) {
     if (key === 'c') return 'copy';
     if (key === 'v') return 'paste';
-    if (windows && key === 'x') return 'cut';
+    if (key === 'x') return 'cut';
     if (key === 'r') return 'refresh';
     if (!windows) {
       if (key === 'i') return 'describe';

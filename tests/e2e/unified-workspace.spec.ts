@@ -102,6 +102,7 @@ test.beforeEach(async ({ page }, testInfo) => {
     }
     let hydrated = false;
     let disconnected = input.cloud;
+    let cutPending = false;
     const calls: string[] = [];
     Object.assign(window, { storageCalls: calls });
     let scanned = false;
@@ -334,6 +335,29 @@ test.beforeEach(async ({ page }, testInfo) => {
           return null;
         }
         if (command === 'file_operation') {
+          if (
+            request.action === 'cut' &&
+            request.snapshot === '1' &&
+            JSON.stringify(request.indices) === '[0]'
+          ) {
+            cutPending = true;
+            calls.push('cut');
+            return { clipboard: true };
+          }
+          if (request.action === 'paste' && cutPending && request.snapshot === '2') {
+            calls.push('paste');
+            return {
+              plan: 'move-plan',
+              operation: 'Move',
+              items: [
+                {
+                  from: '/fixture/Document 000.txt',
+                  to: '/target/Document 000.txt',
+                  conflict: false,
+                },
+              ],
+            };
+          }
           if (request.action === 'trash' && JSON.stringify(request.indices) === '[0]') {
             calls.push('trash');
             return {
@@ -477,18 +501,21 @@ test.beforeEach(async ({ page }, testInfo) => {
               retryable: false,
             };
           }
+          const destination = cutPending && request.location === '/target';
           const filtered = entries.filter((e) =>
             e.name.toLowerCase().includes(String(request.query ?? '').toLowerCase()),
           );
           const offset = Number(request.offset ?? 0);
           return {
-            snapshot: '1',
-            location: input.artwork ? album : '/fixture',
-            path: input.artwork
-              ? nativePath(album)
-              : input.windows
-                ? { Windows: [67, 58, 92] }
-                : path,
+            snapshot: destination ? '2' : '1',
+            location: destination ? '/target' : input.artwork ? album : '/fixture',
+            path: destination
+              ? nativePath('/target')
+              : input.artwork
+                ? nativePath(album)
+                : input.windows
+                  ? { Windows: [67, 58, 92] }
+                  : path,
             parent: input.artwork ? nativePath(album.slice(0, -6)) : { Unix: [47] },
             provider:
               input.cloud || input.share
@@ -1561,6 +1588,31 @@ test('Windows actions on a writable share never substitute permanent delete', as
   expect(
     await page.evaluate(() => (window as unknown as { storageCalls: string[] }).storageCalls),
   ).toEqual([]);
+});
+
+test('macOS Command+X cuts the grid selection and Command+V reviews a move in another folder', async ({
+  page,
+}) => {
+  const grid = page.getByRole('grid', { name: 'Files' });
+  const dialog = page.getByRole('dialog', { name: 'File operations' });
+  const address = page.getByRole('textbox', { name: 'Address', exact: true });
+  await page.locator('[data-file-index="0"]').first().click();
+  await address.focus();
+  await address.dispatchEvent('keydown', { key: 'x', metaKey: true });
+  await expect(dialog).toBeHidden();
+  await grid.press('Meta+x');
+  await expect(dialog.getByRole('status')).toContainText('Ready to paste');
+  await page.keyboard.press('Escape');
+  await address.fill('/target');
+  await address.press('Enter');
+  await expect(grid).toBeVisible();
+  await grid.press('Meta+v');
+  await expect(dialog.getByRole('heading', { name: 'Review · Move' })).toBeVisible();
+  await expect(dialog).toContainText('/target/Document 000.txt');
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  expect(
+    await page.evaluate(() => (window as unknown as { storageCalls: string[] }).storageCalls),
+  ).toEqual(['cut', 'paste']);
 });
 
 for (const windows of [true, false]) {

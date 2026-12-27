@@ -1,5 +1,7 @@
 # Development roadmap and acceptance criteria
 
+> [File Operations improvement plan](FILE_OPERATIONS_PLAN.md) · Proposal covering Cut/Paste, keyboard shortcuts, quick destinations and operation reliability.
+
 > [Phase 25](PHASE25_VALIDATION.md) · Test packages are available locally. The production release gate remains closed pending P1 resolution and native verification.
 
 > [Phase 24](PHASE24_VALIDATION.md) · Performance changes and macOS measurements are available. Native Windows, long-duration memory, large photo workloads and slower providers still need qualification.

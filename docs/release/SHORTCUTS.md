@@ -13,6 +13,7 @@ Use Command on macOS and Ctrl on Windows for **Mod**. File actions apply when th
 | Open                                  | Command+O or Command+Down             | Enter                        |
 | System actions                        | Command+I                             | Alt+Enter                    |
 | Rename                                | Return                                | F2                           |
+| Cut                                   | Command+X                             | Ctrl+X                       |
 | Copy, paste, new folder               | Command+C, Command+V, Command+Shift+N | Ctrl+C, Ctrl+V, Ctrl+Shift+N |
 | Review recycling                      | Command+Backspace                     | Delete                       |
 
@@ -20,4 +21,5 @@ Use Command on macOS and Ctrl on Windows for **Mod**. File actions apply when th
 - In the tab strip use Left/Right to switch and Option/Alt+Left/Right to reorder. On a sidebar favorite use Option/Alt+Up/Down to reorder. Shift+F10 opens its context menu.
 - In the image viewer use Left/Right for neighbors, Shift+arrows to pan, +/− to zoom, 0 for fit and 1 for actual size. C compares. Escape exits full screen before closing.
 - In Photography use 0–5 for stars, P/X/U to pick, reject or clear, 6–9 for red through blue, V for purple and B to clear a label. Use the viewer buttons for fit and actual size here. Space opens review and F requests full screen.
-- Cut is available through File operations and Ctrl+X on Windows. Paste opens a review step. Permanent deletion has no Shift+Delete shortcut.
+- Cut stores the selection in the app clipboard. Close File operations, open the destination folder and choose Paste to review the move. The source stays in place until you confirm Move.
+- Permanent deletion has no Shift+Delete shortcut.
