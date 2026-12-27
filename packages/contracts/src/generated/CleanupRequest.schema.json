@@ -22,6 +22,13 @@
           "type": "object",
           "properties": {
             "exclusions": { "type": "array", "items": { "type": "string" } },
+            "mode": {
+              "anyOf": [
+                { "$ref": "#/definitions/CleanupMode" },
+                { "type": "null" }
+              ],
+              "default": null
+            },
             "type": { "type": "string", "const": "scan" }
           },
           "additionalProperties": false,
@@ -30,11 +37,26 @@
         {
           "type": "object",
           "properties": {
+            "paused": { "type": "boolean" },
+            "type": { "type": "string", "const": "pause" }
+          },
+          "additionalProperties": false,
+          "required": ["type", "paused"]
+        },
+        {
+          "type": "object",
+          "properties": {
             "category": { "type": "string" },
             "days": { "type": "integer", "format": "uint32", "minimum": 0 },
             "offset": { "type": "integer", "format": "uint", "minimum": 0 },
             "scan": { "type": "string" },
-            "type": { "type": "string", "const": "list" }
+            "type": { "type": "string", "const": "list" },
+            "view": {
+              "anyOf": [
+                { "$ref": "#/definitions/CleanupView" },
+                { "type": "null" }
+              ]
+            }
           },
           "additionalProperties": false,
           "required": ["type", "scan", "category", "days", "offset"]
@@ -75,6 +97,60 @@
           "required": ["type", "scan", "proposal", "confirmation", "caution"]
         }
       ]
+    },
+    "CleanupMode": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": { "type": { "type": "string", "const": "quick" } },
+          "additionalProperties": false,
+          "required": ["type"]
+        },
+        {
+          "type": "object",
+          "properties": { "type": { "type": "string", "const": "deep" } },
+          "additionalProperties": false,
+          "required": ["type"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "minimumMiB": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "type": { "type": "string", "const": "custom" }
+          },
+          "additionalProperties": false,
+          "required": ["type", "minimumMiB"]
+        },
+        {
+          "type": "object",
+          "properties": { "type": { "type": "string", "const": "safe" } },
+          "additionalProperties": false,
+          "required": ["type"]
+        }
+      ]
+    },
+    "CleanupRisk": {
+      "type": "string",
+      "enum": ["all", "verified", "caution", "protected"]
+    },
+    "CleanupSort": {
+      "type": "string",
+      "enum": ["largest", "smallest", "name", "oldest", "newest"]
+    },
+    "CleanupView": {
+      "type": "object",
+      "properties": {
+        "minimumMib": { "type": "integer", "format": "uint32", "minimum": 0 },
+        "pathContains": { "type": "string" },
+        "risk": { "$ref": "#/definitions/CleanupRisk" },
+        "sort": { "$ref": "#/definitions/CleanupSort" }
+      },
+      "additionalProperties": false,
+      "required": ["sort", "risk", "minimumMib", "pathContains"]
     }
   }
 }

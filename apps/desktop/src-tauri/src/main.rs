@@ -15,6 +15,7 @@ mod thumbnails;
 #[cfg(feature = "signed-updates")]
 mod updates;
 mod usage;
+mod usage_index;
 use explorer_application::platform::DesktopProvider;
 use explorer_application::{AppError, FoundationService, validate_request};
 use explorer_contracts::{ApiError, ErrorCode, FoundationRequest, FoundationStatus};

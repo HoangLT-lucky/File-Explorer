@@ -1,5 +1,31 @@
 # Development roadmap and acceptance criteria
 
+> [Phase 28.13](PHASE28_VALIDATION.md) adds Gaming and communication in Cleanup Review. Results cover Steam shader cache layouts, launcher installer names, meeting folders and messaging thumbnail folders.
+
+> [Phase 28.12](PHASE28_VALIDATION.md) adds Photography and video in Cleanup Review. Eight editor families have protected folder hints and instructions for review in the editor.
+
+> [Phase 28.11](PHASE28_VALIDATION.md) adds developer folder review, recent-change warnings and rebuild guidance for Cargo, Xcode, Node, Python, Docker, Gradle and Homebrew.
+
+> [Phase 28.10](PHASE28_VALIDATION.md) adds Storage → Uninstaller with a macOS bundle review and Windows Installed apps handoff. The user completes removal in native UI.
+
+> [Phase 28.9](PHASE28_VALIDATION.md) protects backup and dependency copies in both Duplicate Files and Cleanup Review. Phase 28.10 covers uninstall and leftovers.
+
+> [Phase 28.8](PHASE28_VALIDATION.md) adds general cleanup and browser cache guidance. This covers the last planned P0 feature. Native Windows and live browser compatibility checks remain open. Phase 28.9 covers duplicates.
+
+> [Phase 28.7](PHASE28_VALIDATION.md) adds per-item cleanup outcomes and reviewed recovery where native receipts are available. Phase 28.8 covers general and browser cleanup.
+
+> [Phase 28.6](PHASE28_VALIDATION.md) connects Cleanup Review to disk capacity and adds category drill-down, global sorting, filters, file inspection and a selection footer. Phase 28.7 covers execution and recovery.
+
+> [Phase 28.5](PHASE28_VALIDATION.md) adds four read-only scan modes with progressive category counts and pause, resume and cancel controls. Phase 28.6 covers the cleanup dashboard.
+
+> [Phase 28.4](PHASE28_VALIDATION.md) validates the 13 existing Cleanup Review categories. Phase 28.5 adds Smart Scan.
+
+> [Phase 28.3](PHASE28_VALIDATION.md) adds native change tracking checks and disables unsupported cleanup actions. Windows runtime validation remains open.
+
+> [Phase 28.2](PHASE28_VALIDATION.md) shares safety checks across recommendation-driven Trash. Native Windows, provider coverage and live recovery remain open.
+
+> [Phase 28 · Smart Disk Cleanup](PHASE28_VALIDATION.md) includes the audit and the first shared SQLite listing index. Large-volume and Windows qualification remain open. [Phase 27](PHASE27_VALIDATION.md) still has open validation work.
+
 > [File Operations improvement plan](FILE_OPERATIONS_PLAN.md) · Proposal covering Cut/Paste, keyboard shortcuts, quick destinations and operation reliability.
 
 > [Phase 25](PHASE25_VALIDATION.md) · Test packages are available locally. The production release gate remains closed pending P1 resolution and native verification.

@@ -1,5 +1,9 @@
 # Platform compatibility
 
+> [Phase 28.10](PHASE28_VALIDATION.md) uses Finder on macOS and delegates inventory and removal to Installed apps on Windows. Windows x64 cross-checks passed. Native Windows dispatch awaits verification.
+
+> [Phase 28.3](PHASE28_VALIDATION.md) · Native macOS Trash and restore passed with a disposable fixture. Windows x64 and ARM64 libraries passed cross-target Clippy. USN availability, actual Recycle Bin behavior and fixed-drive classification still require native Windows testing.
+
 > [Phase 25 compatibility results](PHASE25_VALIDATION.md) · Tested ARM64 and translated x86_64 disk-image copies on macOS 27.2.1. Native Intel and Windows 11 remain unverified.
 
 > [Phase 23](PHASE23_VALIDATION.md) · macOS ARM64 recovery and disposable image tests passed. Windows x64 and ARM64 application and platform library cross-checks passed. Native Windows 11 behavior and physical hot-unplug remain unverified.

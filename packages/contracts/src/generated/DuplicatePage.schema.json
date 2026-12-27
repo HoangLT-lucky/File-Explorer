@@ -3,6 +3,7 @@
   "title": "DuplicatePage",
   "type": "object",
   "properties": {
+    "blockedReason": { "type": ["string", "null"] },
     "distance": {
       "type": ["integer", "null"],
       "format": "uint32",

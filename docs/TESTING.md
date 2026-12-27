@@ -1,5 +1,11 @@
 # Testing strategy and validation workflow
 
+> [Phase 28.13](PHASE28_VALIDATION.md) checks cross-library ID collisions, empty and linked game manifests, opaque meeting and messaging folders, installer protection, mixed result counts and disabled selection with disposable fixtures.
+
+> [Phase 28.12](PHASE28_VALIDATION.md) uses generated media trees to verify parent-dependent cache names, excluded paths, links, catalog and preset protection, direct plan refusal and offline preview guidance. No real editor catalog is required.
+
+> [Phase 28.11](PHASE28_VALIDATION.md) covers developer directory boundaries with generated fixtures and an indexed listing. Run the desktop cleanup tests and the developer cleanup case in unified-workspace.spec.ts. Verify the protected checkbox, unknown size and missing preview action.
+
 > [Phase 25 test report](release/TEST_REPORT.md) · Reproduction steps, coverage by workflow, Mac installation probes, known UI gaps and Windows [installer validation](../.github/workflows/packages.yml).
 
 > [Phase 24](PHASE24_VALIDATION.md) · Use the release smoke benchmark on a quiet Mac, the two-million-record catalog test, the large filesystem fixture and the independent Playwright profile. See the report for reproduction commands, measured scope and caveats.

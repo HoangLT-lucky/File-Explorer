@@ -1,3 +1,5 @@
+import { Uninstaller } from '../cleanup/Uninstaller';
+import { CleanupCapacity } from '../cleanup/CleanupResults';
 import { DuplicateWorkspace } from '../duplicates/DuplicateWorkspace';
 import { CleanupDashboard, CleanupHistory } from '../cleanup/CleanupDashboard';
 import type { Location } from '../features/explorer-model';
@@ -73,6 +75,7 @@ export function NativeStorage({
     'Duplicate Files',
     'Review Queue',
     'Cleanup Review',
+    'Uninstaller',
     'Cleanup History',
     'Storage History',
   ].includes(section);
@@ -422,11 +425,20 @@ export function NativeStorage({
             </section>
             <StorageOverviewActions open={setSection} reviewedCount={queue.length} />
           </>
+        ) : section === 'Uninstaller' ? (
+          <Uninstaller />
         ) : section === 'Cleanup Review' ? (
           <section className="storage-cleanup-panel" aria-label="Cleanup review">
+            <CleanupCapacity
+              volumes={volumeDetails}
+              ready={inventoryReady}
+              selected={selectedVolume}
+              choose={setSelectedVolume}
+              refresh={refreshVolumes}
+            />
             <p className="storage-muted">
-              Cleanup scope uses the current folder and review queue, independent of disk analysis.
-              Review candidates before moving anything.
+              Disk selection updates capacity and analysis. Only the folder below is scanned for
+              cleanup.
             </p>
             <CleanupDashboard
               key={JSON.stringify(location)}

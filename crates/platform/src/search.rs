@@ -3,7 +3,7 @@ use crate::{NativePlatform, from_path};
 use explorer_application::{
     filesystem::{FileKind, FilesystemProvider, FsMetadata, ObjectId},
     operations::Native,
-    platform::Knowledge,
+    platform::{Knowledge, NativePath},
     search::{Entry, Policy, Result},
 };
 use std::{
@@ -12,6 +12,27 @@ use std::{
 };
 
 const DENIED: &str = "Choose an accessible, local folder outside protected system directories.";
+pub type Listing<'a> = dyn Fn(&NativePath, &FsMetadata) -> Option<Vec<NativePath>> + 'a;
+type Paths = std::iter::Peekable<Box<dyn Iterator<Item = std::io::Result<PathBuf>>>>;
+
+// Open the directory even on a hit. Current list permission is mandatory.
+// Never accept an empty-folder claim from cached observations.
+fn listing(path: &Path, meta: &FsMetadata, lookup: Option<&Listing<'_>>) -> std::io::Result<Paths> {
+    let live = fs::read_dir(path)?;
+    let root = from_path(path);
+    let cached = lookup
+        .and_then(|get| get(&root, meta))
+        .filter(|v| !v.is_empty());
+    let iter: Box<dyn Iterator<Item = std::io::Result<PathBuf>>> = match cached {
+        Some(names) => Box::new(names.into_iter().map(move |name| {
+            let full = explorer_application::disk_usage::join(&root, &name)
+                .ok_or(std::io::ErrorKind::InvalidData)?;
+            crate::to_path(&full).map_err(|_| std::io::ErrorKind::InvalidData.into())
+        })),
+        None => Box::new(live.map(|entry| entry.map(|e| e.path()))),
+    };
+    Ok(iter.peekable())
+}
 pub struct Scope {
     root: PathBuf,
     id: ObjectId,
@@ -89,6 +110,21 @@ impl Candidate {
         Ok(file)
     }
 }
+fn protected_folder_hint(path: &Path) -> bool {
+    use explorer_application::cleanup::rules;
+    let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+        return false;
+    };
+    let parent = path
+        .parent()
+        .and_then(|p| p.file_name())
+        .and_then(|s| s.to_str())
+        .unwrap_or_default();
+    rules::developer_directory(name).is_some()
+        || rules::media_directory(parent, name).is_some()
+        || explorer_application::cleanup::gaming::directory(parent, name).is_some()
+}
+
 fn cleanup_allowed(path: &Path, meta: &FsMetadata) -> bool {
     #[cfg(windows)]
     {
@@ -102,7 +138,23 @@ fn cleanup_allowed(path: &Path, meta: &FsMetadata) -> bool {
         return false;
     };
     let lower = name.trim_end_matches([' ', '.']).to_lowercase();
-    !meta.hidden
+    let parent = path
+        .parent()
+        .and_then(|p| p.file_name())
+        .and_then(|s| s.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    if !explorer_application::cleanup::gaming::child_allowed(&parent, &lower)
+        || (parent == "shadercache" && (name != lower || meta.kind != FileKind::Directory))
+        || (lower == "shadercache" && parent != "steamapps")
+        || (parent == "steamapps" && lower != "shadercache" && meta.kind != FileKind::File)
+    {
+        return false;
+    }
+    !(meta.kind == FileKind::Directory
+        && explorer_application::cleanup::rules::media_container(&lower))
+        && !explorer_application::cleanup::general::private_store(&lower)
+        && !meta.hidden
         && meta.package == Knowledge::No
         && meta.application_bundle != Knowledge::Yes
         && !name.chars().any(char::is_control)
@@ -128,6 +180,7 @@ fn cleanup_allowed(path: &Path, meta: &FsMetadata) -> bool {
                 | "syswow64"
                 | "winsxs"
                 | "drivers"
+                | "volumes"
                 | "containers"
                 | "group containers"
                 | "backups.backupdb"
@@ -156,7 +209,12 @@ impl Scope {
             if ancestor == Path::new("/Volumes") {
                 continue;
             }
-            if !cleanup_allowed(ancestor, &inspect(ancestor)?) {
+            if ancestor
+                .file_name()
+                .is_some_and(|s| s.eq_ignore_ascii_case("shadercache"))
+                || protected_folder_hint(ancestor)
+                || !cleanup_allowed(ancestor, &inspect(ancestor)?)
+            {
                 return Err(DENIED);
             }
         }
@@ -279,6 +337,51 @@ impl Scope {
             meta,
         })
     }
+    pub fn check_removal_root(&self) -> Result<()> {
+        self.check()?;
+        self.check_protected_components()?;
+        crate::cleanup_safety::check_storage(&self.root, &self.root)
+    }
+
+    fn check_protected_components(&self) -> Result<()> {
+        for part in self.root.components() {
+            if let Component::Normal(name) = part {
+                explorer_application::cleanup_safety::component(name.to_str().ok_or(DENIED)?)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Rebuild the stricter cleanup scope even for a duplicate comparison.
+    /// Use the original root identity, not the current occupant of the path.
+    pub fn check_removal(&self, file: &explorer_application::duplicates::File) -> Result<()> {
+        use explorer_application::cleanup_safety;
+        cleanup_safety::target(file)?;
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_err(|_| DENIED)?
+            .as_secs() as i64;
+        explorer_application::cleanup::general::retention(file, now)?;
+        self.check_protected_components()?;
+        let scope = Self::for_cleanup(
+            &self.root,
+            self.id,
+            Policy {
+                excluded: self.policy.excluded.clone(),
+                content: false,
+            },
+        )?;
+        let candidate = scope.resolve(&file.path)?;
+        if candidate.snapshot()? != *file {
+            return Err(DENIED);
+        }
+        crate::cleanup_safety::check(&candidate.path)?;
+        if scope.resolve(&file.path)?.snapshot()? != *file {
+            return Err(DENIED);
+        }
+        Ok(())
+    }
+
     /// Recheck every ancestor of indexed and native hits before disclosing a path.
     pub fn resolve(&self, relative: &str) -> Result<Candidate> {
         self.check()?;
@@ -318,7 +421,18 @@ impl Scope {
         include_empty: bool,
         visit: impl FnMut(Candidate) -> Result<bool>,
     ) -> Result<u64> {
-        self.walk_with_depth(cancel, include_empty, true, visit)
+        self.walk_with_depth(cancel, include_empty, true, None, visit)
+    }
+    pub fn walk_cleanup(
+        &self,
+        cancel: &dyn Fn() -> bool,
+        lookup: Option<&Listing<'_>>,
+        visit: impl FnMut(Candidate) -> Result<bool>,
+    ) -> Result<u64> {
+        if !self.cleanup {
+            return Err(DENIED);
+        }
+        self.walk_with_depth(cancel, true, true, lookup, visit)
     }
     /// A nonrecursive, read-only search visits files immediately within the scope.
     pub fn walk_shallow(
@@ -326,18 +440,19 @@ impl Scope {
         cancel: &dyn Fn() -> bool,
         visit: impl FnMut(Candidate) -> Result<bool>,
     ) -> Result<u64> {
-        self.walk_with_depth(cancel, false, false, visit)
+        self.walk_with_depth(cancel, false, false, None, visit)
     }
     fn walk_with_depth(
         &self,
         cancel: &dyn Fn() -> bool,
         include_empty: bool,
         recursive: bool,
+        lookup: Option<&Listing<'_>>,
         mut visit: impl FnMut(Candidate) -> Result<bool>,
     ) -> Result<u64> {
         self.check()?;
         let mut stack = vec![(
-            fs::read_dir(&self.root).map_err(|_| DENIED)?.peekable(),
+            listing(&self.root, &inspect(&self.root)?, lookup).map_err(|_| DENIED)?,
             self.id,
         )];
         let mut skipped = 0;
@@ -349,12 +464,37 @@ impl Scope {
                 stack.pop();
                 continue;
             };
-            let Ok(item) = next else {
+            let Ok(path) = next else {
                 skipped += 1;
                 continue;
             };
-            let path = item.path();
             Self::verify_parent(&path, *parent)?;
+            // Protected stores are opaque. Observe the directory itself even for
+            // target/node_modules, never enter it or override a user exclusion.
+            if self.cleanup
+                && include_empty
+                && let Some(name) = path.file_name().and_then(|s| s.to_str())
+                && protected_folder_hint(&path)
+            {
+                if path.as_os_str().len() <= 4096
+                    && self
+                        .policy
+                        .excluded
+                        .binary_search(&name.to_lowercase())
+                        .is_err()
+                    && let Ok(m) = inspect(&path)
+                    && m.kind == FileKind::Directory
+                    && m.object_id.is_some_and(|id| id.volume == self.id.volume)
+                    && cleanup_allowed(&path, &m)
+                {
+                    if !visit(self.candidate(&path, *parent, m)?)? {
+                        break;
+                    }
+                } else {
+                    skipped += 1;
+                }
+                continue;
+            }
             let Ok(m) = self.child(&path) else {
                 skipped += 1;
                 continue;
@@ -365,10 +505,9 @@ impl Scope {
                 }
                 let parent_id = *parent;
                 if stack.len() < 64
-                    && let Ok(sub) = fs::read_dir(&path)
+                    && let Ok(mut sub) = listing(&path, &m, lookup)
                     && inspect(&path).is_ok_and(|s| s.object_id == m.object_id)
                 {
-                    let mut sub = sub.peekable();
                     // Any raw entry, even hidden, excluded or unreadable, prevents an empty result.
                     if include_empty && sub.peek().is_none() {
                         if !visit(self.candidate(&path, parent_id, m)?)? {

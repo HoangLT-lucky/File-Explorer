@@ -1,0 +1,326 @@
+# Built into File Explorer. All rules inherit these limits.
+schema = 1
+platforms = ["macos", "windows"]
+application = "file-explorer"
+application_version = "0.3.0"
+exclusions = ["user-exclusions", "protected-resources", "unsafe-links", "unverified-storage"]
+retention = "manual-review-only"
+
+[[rules]]
+id = "scope"
+version = 1
+resolver = "selected-scope"
+risk = "review"
+evidence = "Categories can overlap within the selected folder."
+impact = "Nothing is selected automatically."
+recovery = "Check your backups."
+
+[[rules]]
+id = "copies"
+version = 1
+resolver = "verified-group"
+risk = "verify"
+evidence = "File contents match byte for byte."
+impact = "Tags and sidecars can differ."
+recovery = "Keep a verified copy."
+
+[[rules]]
+id = "large"
+version = 1
+resolver = "logical-bytes"
+minimum_bytes = 100000000
+risk = "review"
+evidence = "These files are at least 100 MB each."
+impact = "Shared blocks can reduce savings."
+recovery = "Verify a backup before moving the original."
+
+[[rules]]
+id = "old"
+version = 1
+resolver = "modified-days"
+age_days = 180
+risk = "review"
+evidence = "Last modified at least 180 days ago."
+impact = "These files may still be in use."
+recovery = "Check your backups."
+
+[[rules]]
+id = "empty"
+version = 1
+resolver = "empty-directory"
+risk = "protected"
+evidence = "No entries were found during the scan."
+impact = "Apps can depend on empty folders."
+recovery = "Folder removal is disabled."
+
+[[rules]]
+id = "downloads"
+version = 1
+resolver = "name-hints"
+risk = "review"
+evidence = "A parent folder is named Downloads."
+impact = "A download can be your only copy."
+recovery = "Check whether you can get it again."
+
+[[rules]]
+id = "temporary"
+version = 1
+resolver = "name-hints"
+risk = "caution"
+evidence = "The name suggests a temporary file."
+impact = "It may contain active work or recovery data."
+recovery = "Check the creating app first."
+
+[[rules]]
+id = "caches"
+version = 1
+resolver = "name-hints"
+risk = "protected"
+evidence = "A folder name suggests cached data."
+impact = "It may contain offline work."
+recovery = "Manage it in the original app."
+
+[[rules]]
+id = "logs"
+version = 1
+resolver = "name-hints"
+risk = "caution"
+evidence = "The name suggests a log."
+impact = "Logs can help diagnose problems."
+recovery = "Keep a copy during troubleshooting."
+
+[[rules]]
+id = "installers"
+version = 1
+resolver = "name-hints"
+risk = "review"
+evidence = "The extension suggests an installer."
+impact = "Older versions may be unavailable."
+recovery = "Keep installers you cannot download again."
+
+[[rules]]
+id = "archives"
+version = 1
+resolver = "name-hints"
+risk = "review"
+evidence = "The extension suggests an archive or disk image."
+impact = "It may contain unique files."
+recovery = "Check the contents and backup first."
+
+[[rules]]
+id = "videos"
+version = 1
+resolver = "name-hints"
+risk = "protected"
+evidence = "The extension suggests video footage."
+impact = "Projects may reference the original."
+recovery = "Review video files in their editing app."
+
+[[rules]]
+id = "photos"
+version = 1
+resolver = "name-hints"
+risk = "protected"
+evidence = "The extension suggests a photo or RAW original."
+impact = "Edits can depend on sidecars."
+recovery = "Review photos in their catalog."
+
+[[rules]]
+id = "aged-temporary"
+version = 1
+resolver = "aged-temp"
+age_days = 30
+risk = "caution"
+evidence = "A .tmp or .temp file was last modified at least 30 days ago."
+impact = "Age cannot establish that work has expired."
+recovery = "Close the creating app and check its recovery options first."
+
+[[rules]]
+id = "archived-logs"
+version = 1
+resolver = "rotated-log"
+age_days = 30
+risk = "caution"
+evidence = "A numbered or compressed .log archive is at least 30 days old."
+impact = "Removing it can erase diagnostic evidence."
+recovery = "Check retention requirements and keep any needed copies."
+
+[[rules]]
+id = "browser-cache"
+version = 1
+resolver = "cache-layout"
+risk = "protected"
+evidence = "The cache directory, index and entry name match a supported layout."
+impact = "Clearing cached files can remove offline resources."
+recovery = "Use the browser’s cached files control. Keep cookies, sign-ins and browsing history separate."
+
+[[rules]]
+id = "developer-cargo"
+version = 1
+resolver = "developer-directory"
+risk = "protected"
+evidence = "A target folder can hold Rust build outputs or unrelated work."
+impact = "A clean build may recompile every dependency."
+recovery = "Check the workspace and stop builds before reviewing outputs with Cargo."
+
+[[rules]]
+id = "developer-xcode"
+version = 1
+resolver = "developer-directory"
+risk = "protected"
+evidence = "The folder name suggests Xcode build or index data."
+impact = "Rebuilding and indexing a large project can take time."
+recovery = "Finish builds and use Xcode to review generated data. Keep archives and signing keys."
+
+[[rules]]
+id = "developer-node"
+version = 1
+resolver = "developer-directory"
+risk = "protected"
+evidence = "The name suggests installed dependencies or a package cache."
+impact = "Reinstallation may need network access and native compilation."
+recovery = "Finish package operations. Verify lockfiles and private registry access before using your package manager."
+
+[[rules]]
+id = "developer-python"
+version = 1
+resolver = "developer-directory"
+risk = "protected"
+evidence = "The name suggests Python bytecode, an environment or installed packages."
+impact = "Bytecode regenerates on import. Recreating an environment may require downloads and builds."
+recovery = "Stop Python jobs and verify environment specifications. Keep source and local packages."
+
+[[rules]]
+id = "developer-docker"
+version = 1
+resolver = "developer-directory"
+risk = "protected"
+evidence = "This folder may hold Docker data, including persistent volumes."
+impact = "Image rebuilds may require large downloads. Lost volume data may be irreplaceable."
+recovery = "Check active builds and containers in Docker. Keep volumes and disk images."
+
+[[rules]]
+id = "developer-gradle"
+version = 1
+resolver = "developer-directory"
+risk = "protected"
+evidence = "The name suggests Gradle configuration, wrapper files or caches."
+impact = "A cold build may download dependencies and recompile modules."
+recovery = "Check builds and daemons in Gradle. Preserve wrapper files, settings and credentials."
+
+[[rules]]
+id = "developer-homebrew"
+version = 1
+resolver = "developer-directory"
+risk = "protected"
+evidence = "The name suggests a Homebrew package or cache location."
+impact = "Reinstalling packages can require downloads or compilation."
+recovery = "Wait for upgrades to finish. Review outdated packages in Homebrew and retain shared dependencies."
+
+[[rules]]
+id = "media-lightroom"
+version = 1
+resolver = "media-directory"
+risk = "protected"
+evidence = "The folder name suggests Lightroom previews."
+impact = "Smart Previews may be the only available working copies while originals are offline."
+recovery = "Reconnect originals and review previews in Lightroom Classic. Keep catalogs and edits."
+
+[[rules]]
+id = "media-photoshop"
+version = 1
+resolver = "media-directory"
+risk = "protected"
+evidence = "Camera Raw caches may be shared by several Adobe applications."
+impact = "Reopening RAW images may take longer."
+recovery = "Review cache preferences in Camera Raw. Keep Photoshop documents, presets and recovery files."
+
+[[rules]]
+id = "media-luminar"
+version = 1
+resolver = "media-directory"
+risk = "protected"
+evidence = "This name may indicate Luminar cached data or edit history."
+impact = "Discarding history may lose previous editing states."
+recovery = "Back up the catalog and check storage in Luminar. Preserve edits and original images."
+
+[[rules]]
+id = "media-capture-one"
+version = 1
+resolver = "media-directory"
+risk = "protected"
+evidence = "A Cache folder inside CaptureOne suggests session previews."
+impact = "Rebuilding proxies requires access to the originals."
+recovery = "Review previews in Capture One. Keep the session, settings and sidecars together."
+
+[[rules]]
+id = "media-on1"
+version = 1
+resolver = "media-directory"
+risk = "protected"
+evidence = "The name suggests an ON1 browsing cache."
+impact = "Rebuilding previews can slow browsing."
+recovery = "Review the cache in ON1 Photo RAW. Preserve sidecars, presets and edits."
+
+[[rules]]
+id = "media-premiere"
+version = 1
+resolver = "media-directory"
+risk = "protected"
+evidence = "These names suggest Premiere previews or a shared Adobe cache."
+impact = "Audio conforming and preview rendering may run again."
+recovery = "Close active projects and review Media Cache in Premiere. Keep source footage and auto-saves."
+
+[[rules]]
+id = "media-resolve"
+version = 1
+resolver = "media-directory"
+risk = "protected"
+evidence = "CacheClip may contain DaVinci Resolve render data."
+impact = "Rebuilding effects and color grades can take significant render time."
+recovery = "Review render cache in Resolve. Preserve project databases, proxies and original footage."
+
+[[rules]]
+id = "media-final-cut"
+version = 1
+resolver = "media-directory"
+risk = "protected"
+evidence = "The name suggests an external Final Cut cache."
+impact = "Generated media can include proxies required for offline editing."
+recovery = "Check original media in Final Cut Pro before reviewing generated files. Keep libraries intact."
+
+[[rules]]
+id = "steam-shaders"
+version = 1
+resolver = "steam-layout"
+risk = "protected"
+evidence = "A Steam shader folder and a nonempty app manifest share an app ID in this library."
+impact = "Rebuilding shaders can cause stutter. The layout cannot establish that a game is idle."
+recovery = "Close running games and review storage in Steam. Keep saves, Workshop items and mods."
+
+[[rules]]
+id = "game-installers"
+version = 1
+resolver = "launcher-name"
+risk = "protected"
+evidence = "The filename resembles a game launcher installer. Publisher and contents are unverified."
+impact = "This may be the only local installer."
+recovery = "Verify the publisher and a replacement download in the launcher. File Explorer never runs the installer."
+
+[[rules]]
+id = "meeting-media"
+version = 1
+resolver = "meeting-folder"
+risk = "protected"
+evidence = "The folder name suggests local meeting recordings."
+impact = "Audio, video and transcripts may exist only here."
+recovery = "Check recordings in the meeting app and verify a separate backup before making changes."
+
+[[rules]]
+id = "message-thumbnails"
+version = 1
+resolver = "chat-thumbnails"
+risk = "protected"
+evidence = "A thumbnail folder is inside a recognized messaging folder."
+impact = "A thumbnail may be the last visible copy of an attachment."
+recovery = "Review storage in the messaging app. Preserve local messages, attachments and offline files."

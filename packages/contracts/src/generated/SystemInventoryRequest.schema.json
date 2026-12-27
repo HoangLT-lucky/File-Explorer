@@ -18,7 +18,14 @@
   "definitions": {
     "InventoryAction": {
       "type": "string",
-      "enum": ["applications", "resources", "processes", "applicationSize"]
+      "enum": [
+        "applications",
+        "resources",
+        "processes",
+        "applicationSize",
+        "uninstallReview",
+        "nativeUninstall"
+      ]
     }
   }
 }

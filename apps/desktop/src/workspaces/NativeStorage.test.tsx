@@ -117,6 +117,15 @@ it('changes capacity and analysis scope together without scanning or retargeting
   expect(cleanup).toHaveValue('0');
   expect(cleanup).toHaveTextContent('Current · /c');
   expect(cleanup).not.toHaveTextContent('Drive B');
+  const capacity = screen.getByRole('combobox', { name: 'Disk capacity' });
+  expect(capacity).toHaveValue(volumeKey(volumeB));
+  fireEvent.change(capacity, { target: { value: volumeKey(volumeA) } });
+  expect(screen.getByRole('progressbar', { name: 'Disk space used' })).toHaveAttribute(
+    'value',
+    '40',
+  );
+  expect(cleanup).toHaveValue('0');
+  expect(cleanup).toHaveTextContent('Current · /c');
   expect(screen.queryByRole('combobox', { name: 'Disk analysis scope' })).toBeNull();
   expect(vi.mocked(storageUsage).mock.calls.every(([path]) => path === null)).toBe(true);
 });

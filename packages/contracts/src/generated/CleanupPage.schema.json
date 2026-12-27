@@ -9,6 +9,12 @@
     },
     "count": { "type": "integer", "format": "uint", "minimum": 0 },
     "estimate": { "type": ["string", "null"] },
+    "execution": {
+      "anyOf": [
+        { "$ref": "#/definitions/CleanupExecution" },
+        { "type": "null" }
+      ]
+    },
     "files": { "type": "integer", "format": "uint", "minimum": 0 },
     "groups": { "type": "integer", "format": "uint", "minimum": 0 },
     "items": {
@@ -46,9 +52,22 @@
       "additionalProperties": false,
       "required": ["name", "count", "advice"]
     },
+    "CleanupExecution": {
+      "type": "object",
+      "properties": {
+        "journalIncomplete": { "type": "boolean" },
+        "results": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/CleanupResult" }
+        }
+      },
+      "additionalProperties": false,
+      "required": ["journalIncomplete", "results"]
+    },
     "CleanupItem": {
       "type": "object",
       "properties": {
+        "allocated": { "type": ["string", "null"] },
         "bytes": { "type": "string" },
         "categories": { "type": "array", "items": { "type": "string" } },
         "caution": { "type": "boolean" },
@@ -72,6 +91,19 @@
         "reason",
         "selectable"
       ]
+    },
+    "CleanupOutcome": {
+      "type": "string",
+      "enum": ["moved", "blocked", "uncertain", "notStarted"]
+    },
+    "CleanupResult": {
+      "type": "object",
+      "properties": {
+        "outcome": { "$ref": "#/definitions/CleanupOutcome" },
+        "path": { "type": "string" }
+      },
+      "additionalProperties": false,
+      "required": ["path", "outcome"]
     }
   }
 }

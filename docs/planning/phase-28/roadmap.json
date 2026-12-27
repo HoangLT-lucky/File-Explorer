@@ -1,0 +1,328 @@
+{
+  "project": "File Explorer",
+  "status": "proposed",
+  "phases": [
+    {
+      "id": "28.0",
+      "priority": "P0",
+      "title": "Research and audit",
+      "requirements": "Inspect workspace, dependencies, licenses, existing scanners and design tokens; verify rule evidence",
+      "icon": "clipboard-check",
+      "acceptance": "Architecture audit and feature matrix; no destructive operations",
+      "status": "planned",
+      "depends_on": []
+    },
+    {
+      "id": "28.1",
+      "priority": "P0",
+      "title": "Unified storage index",
+      "requirements": "Shared SQLite metadata, volume/file identity, allocated and logical sizes, incremental events, bounded queues",
+      "icon": "database",
+      "acceptance": "Shared index, cancellation, no redundant full scans",
+      "status": "planned",
+      "depends_on": [
+        "28.0"
+      ]
+    },
+    {
+      "id": "28.2",
+      "priority": "P0",
+      "title": "Central safety engine",
+      "requirements": "Validate roots, ownership, permissions, identity, links, active apps, cloud and protected resources; fail closed",
+      "icon": "shield-check",
+      "acceptance": "All destructive entry points enforce policy",
+      "status": "planned",
+      "depends_on": [
+        "28.1"
+      ]
+    },
+    {
+      "id": "28.3",
+      "priority": "P0",
+      "title": "Platform adapters",
+      "requirements": "macOS FSEvents/Foundation and Windows USN/Win32; native Trash and Recycle Bin; capability detection",
+      "icon": "hard-drive",
+      "acceptance": "Unsupported actions disabled; no permanent fallback",
+      "status": "planned",
+      "depends_on": [
+        "28.2"
+      ]
+    },
+    {
+      "id": "28.4",
+      "priority": "P0",
+      "title": "Rule registry",
+      "requirements": "Versioned declarative rules with evidence, supported versions, exclusions, retention and impact",
+      "icon": "list-checks",
+      "acceptance": "Reject unknown or corrupt rules; no arbitrary commands",
+      "status": "planned",
+      "depends_on": [
+        "28.3"
+      ]
+    },
+    {
+      "id": "28.5",
+      "priority": "P0",
+      "title": "Smart scan",
+      "requirements": "Quick, Deep, Custom and Safe modes; progressive results, pause, cancel, partial errors",
+      "icon": "scan-search",
+      "acceptance": "Read-only scan; responsive UI",
+      "status": "planned",
+      "depends_on": [
+        "28.4"
+      ]
+    },
+    {
+      "id": "28.6",
+      "priority": "P0",
+      "title": "Cleanup dashboard",
+      "requirements": "Disk selector, capacity metrics, category table, filters, inspector, selection footer",
+      "icon": "sparkles",
+      "acceptance": "Drill-down, sorting, selection and explanations",
+      "status": "planned",
+      "depends_on": [
+        "28.5"
+      ]
+    },
+    {
+      "id": "28.7",
+      "priority": "P0",
+      "title": "Executor and recovery",
+      "requirements": "Immutable reviewed plans, final identity validation, per-item journal, native recoverable removal",
+      "icon": "trash-2",
+      "acceptance": "No silent permanent deletion; accurate partial results",
+      "status": "planned",
+      "depends_on": [
+        "28.6"
+      ]
+    },
+    {
+      "id": "28.8",
+      "priority": "P0",
+      "title": "General and browser cleanup",
+      "requirements": "Verified caches, expired temporary files, archived logs, installers, downloads; privacy separate",
+      "icon": "globe",
+      "acceptance": "Protect credentials, active databases and user content",
+      "status": "planned",
+      "depends_on": [
+        "28.7"
+      ]
+    },
+    {
+      "id": "28.9",
+      "priority": "P1",
+      "title": "Duplicates",
+      "requirements": "Size grouping, identity filtering, partial/full BLAKE3, byte verification; perceptual similarity advisory",
+      "icon": "files",
+      "acceptance": "Keep verified copy; protect backups and dependencies",
+      "status": "planned",
+      "depends_on": [
+        "28.8"
+      ]
+    },
+    {
+      "id": "28.10",
+      "priority": "P1",
+      "title": "Uninstaller and leftovers",
+      "requirements": "Application inventory, native uninstall, separate support files and user data",
+      "icon": "package-minus",
+      "acceptance": "No force uninstall or shared dependency removal",
+      "status": "planned",
+      "depends_on": [
+        "28.9"
+      ]
+    },
+    {
+      "id": "28.11",
+      "priority": "P1",
+      "title": "Developer cleanup",
+      "requirements": "Cargo, Xcode, Node, Python, Docker, Gradle, Homebrew; rebuild cost and activity",
+      "icon": "code-2",
+      "acceptance": "Protect source, lockfiles, credentials, volumes and active builds",
+      "status": "planned",
+      "depends_on": [
+        "28.10"
+      ]
+    },
+    {
+      "id": "28.12",
+      "priority": "P1",
+      "title": "Photography and video",
+      "requirements": "Lightroom, Photoshop, Luminar, Capture One, ON1, Premiere, Resolve, Final Cut; previews and caches",
+      "icon": "camera",
+      "acceptance": "Protect originals, catalogs, sidecars, presets and projects",
+      "status": "planned",
+      "depends_on": [
+        "28.11"
+      ]
+    },
+    {
+      "id": "28.13",
+      "priority": "P2",
+      "title": "Gaming and communication",
+      "requirements": "Verified game caches, installers, meeting media and messaging thumbnails",
+      "icon": "gamepad-2",
+      "acceptance": "Protect saves, mods, messages and local-only content",
+      "status": "planned",
+      "depends_on": [
+        "28.12"
+      ]
+    },
+    {
+      "id": "28.14",
+      "priority": "P1",
+      "title": "Native maintenance",
+      "requirements": "OS-managed update cleanup, snapshots and backups; advisory for recovery and hibernation",
+      "icon": "settings",
+      "acceptance": "No direct protected system deletion",
+      "status": "planned",
+      "depends_on": [
+        "28.13"
+      ]
+    },
+    {
+      "id": "28.15",
+      "priority": "P1",
+      "title": "Storage growth",
+      "requirements": "Daily/weekly/monthly snapshots, growth contributors, capacity forecasts with sufficient data",
+      "icon": "trending-up",
+      "acceptance": "No invented history or unsupported predictions",
+      "status": "planned",
+      "depends_on": [
+        "28.14"
+      ]
+    },
+    {
+      "id": "28.16",
+      "priority": "P1",
+      "title": "Application advisor",
+      "requirements": "Read supported settings; performance-first, balanced and storage-saving profiles",
+      "icon": "sliders-horizontal",
+      "acceptance": "Advisory unless documented write mechanism exists",
+      "status": "planned",
+      "depends_on": [
+        "28.15"
+      ]
+    },
+    {
+      "id": "28.17",
+      "priority": "P1",
+      "title": "Migration and archive",
+      "requirements": "Destination validation, metadata preservation, copy/checksum verification, separate source removal approval",
+      "icon": "arrow-right-left",
+      "acceptance": "Preserve source on failure or cancellation",
+      "status": "planned",
+      "depends_on": [
+        "28.16"
+      ]
+    },
+    {
+      "id": "28.18",
+      "priority": "P2",
+      "title": "Cloud optimization",
+      "requirements": "Detect online-only, local, pinned, syncing and error states; supported offload only",
+      "icon": "cloud",
+      "acceptance": "No remote deletion or unintended hydration",
+      "status": "planned",
+      "depends_on": [
+        "28.17"
+      ]
+    },
+    {
+      "id": "28.19",
+      "priority": "P1",
+      "title": "Recovery planner",
+      "requirements": "Rank eligible actions by recovery, risk, rebuild cost, time and workflow impact",
+      "icon": "list-filter",
+      "acceptance": "Safety constraints override scoring; no guaranteed uncertain savings",
+      "status": "planned",
+      "depends_on": [
+        "28.18"
+      ]
+    },
+    {
+      "id": "28.20",
+      "priority": "P1",
+      "title": "Scheduled maintenance",
+      "requirements": "Read-only scheduled scans, low capacity notifications, quiet hours and resource throttling",
+      "icon": "calendar-clock",
+      "acceptance": "No unattended destructive actions",
+      "status": "planned",
+      "depends_on": [
+        "28.19"
+      ]
+    },
+    {
+      "id": "28.21",
+      "priority": "P1",
+      "title": "Process integration",
+      "requirements": "Detect running apps, builds, rendering and disk activity; defer unsafe actions",
+      "icon": "activity",
+      "acceptance": "No automatic termination; unknown state defers cleanup",
+      "status": "planned",
+      "depends_on": [
+        "28.20"
+      ]
+    },
+    {
+      "id": "28.22",
+      "priority": "P0",
+      "title": "Performance",
+      "requirements": "Virtualized tables, bounded workers, batched SQL, lazy thumbnails, incremental scanning",
+      "icon": "gauge",
+      "acceptance": "Benchmark 1\u201310 million files; no UI-thread I/O",
+      "status": "planned",
+      "depends_on": [
+        "28.21"
+      ]
+    },
+    {
+      "id": "28.23",
+      "priority": "P0",
+      "title": "Functional automation",
+      "requirements": "Unit, integration, property and end-to-end tests; isolated destructive fixtures",
+      "icon": "test-tube",
+      "acceptance": "Mandatory tests pass and regressions resolved",
+      "status": "planned",
+      "depends_on": [
+        "28.22"
+      ]
+    },
+    {
+      "id": "28.24",
+      "priority": "P0",
+      "title": "Visual automation",
+      "requirements": "Light/dark, scaling, contrast, dialogs, menus, charts, icons, keyboard and accessibility",
+      "icon": "layout-dashboard",
+      "acceptance": "Approved screenshot baselines and visual review",
+      "status": "planned",
+      "depends_on": [
+        "28.23"
+      ]
+    },
+    {
+      "id": "28.25",
+      "priority": "P0",
+      "title": "Security audit",
+      "requirements": "Race conditions, symlink/junction escapes, malicious rules, disconnection, crash recovery",
+      "icon": "shield-alert",
+      "acceptance": "Any unauthorized destructive operation blocks release",
+      "status": "planned",
+      "depends_on": [
+        "28.24"
+      ]
+    },
+    {
+      "id": "28.26",
+      "priority": "P0",
+      "title": "Release validation",
+      "requirements": "Build, launch, test, capture screenshots, fix, repeat; platform compatibility reports",
+      "icon": "check-circle",
+      "acceptance": "Verified release reports and documented limitations",
+      "status": "planned",
+      "depends_on": [
+        "28.25"
+      ]
+    }
+  ]
+}

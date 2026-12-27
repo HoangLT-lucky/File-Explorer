@@ -130,7 +130,9 @@ struct Transaction<'a> {
     id: &'a str,
     index: usize,
     links: Links,
-    before_trash: &'a dyn Fn() -> Result<()>,
+    before_trash: &'a dyn Fn(usize) -> Result<()>,
+    outcome: TrashOutcome,
+    unrecorded_receipt: Option<Receipt>,
 }
 impl Transaction<'_> {
     fn record(&mut self, phase: &str, paths: &[&Path]) -> Result<()> {
@@ -193,28 +195,37 @@ impl Transaction<'_> {
         if action == Action::Trash {
             let p = src.unwrap();
             self.record("trashing", &[p])?;
-            (self.before_trash)()?;
+            (self.before_trash)(self.index)?;
             item.check(n, c)?;
             if Some(directory(n, parent(p)?)?) != item.source_parent
                 || stamp(n, p)? != item.tree[Path::new("")]
             {
                 return Err(changed());
             }
-            if let Some(path) = n.trash_checked(
-                p,
-                item.source_parent.ok_or_else(changed)?,
-                item.tree[Path::new("")].id,
-            )? {
-                self.record("trashed", &[p, &path])?;
-                if scan(n, &path, c).is_ok_and(|t| t == item.tree) {
-                    return Ok(Some(Receipt {
+            let parent_id = item.source_parent.ok_or_else(changed)?;
+            self.outcome = TrashOutcome::Uncertain;
+            let location = n.trash_checked(p, parent_id, item.tree[Path::new("")].id)?;
+            // A native success with a still-present source is ambiguous.
+            if !matches!(fs::symlink_metadata(p),Err(e) if e.kind()==ErrorKind::NotFound) {
+                return Err(changed());
+            }
+            self.outcome = TrashOutcome::Moved;
+            if let Some(path) = location {
+                let recorded = self.record("trashed", &[p, &path]);
+                let receipt = scan(n, &path, c)
+                    .is_ok_and(|t| t == item.tree)
+                    .then(|| Receipt {
                         path,
                         original: p.into(),
                         tree: item.tree.clone(),
-                        parent: item.source_parent.unwrap(),
+                        parent: parent_id,
                         trash: true,
-                    }));
+                    });
+                if let Err(error) = recorded {
+                    self.unrecorded_receipt = receipt;
+                    return Err(error);
                 }
+                return Ok(receipt);
             }
             return Ok(None);
         }
@@ -313,7 +324,105 @@ impl Transaction<'_> {
         Ok(None)
     }
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TrashOutcome {
+    NotStarted,
+    Blocked,
+    Uncertain,
+    Moved,
+}
+
+pub struct TrashBatch {
+    pub outcomes: Vec<TrashOutcome>,
+    pub receipts: Vec<Receipt>,
+    pub journal_incomplete: bool,
+}
+
 impl Plan {
+    /// Once dispatch starts, return observed outcomes even if a later write fails.
+    /// No error following the first native call may discard a successful receipt.
+    pub fn execute_cleanup(
+        self,
+        n: &dyn Native,
+        j: &mut dyn Journal,
+        id: &str,
+        c: &Control,
+        verify: &dyn Fn(usize) -> Result<()>,
+    ) -> Result<TrashBatch> {
+        if self.action != Action::Trash
+            || self.items.len() > crate::cleanup::MAX_PLAN
+            || !id.starts_with("cleanup-")
+            || id.len() > 64
+            || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        {
+            return Err(changed());
+        }
+        for item in &self.items {
+            if item.tree.len() != 1 || !item.tree[Path::new("")].kind.is_file() {
+                return Err(changed());
+            }
+            item.check(n, c)?;
+        }
+        let mut tx = Transaction {
+            n,
+            c,
+            j,
+            id,
+            index: 0,
+            links: Links::new(),
+            before_trash: verify,
+            outcome: TrashOutcome::NotStarted,
+            unrecorded_receipt: None,
+        };
+        // Persist every reviewed source before allowing the first handoff.
+        for (i, item) in self.items.iter().enumerate() {
+            tx.index = i;
+            tx.record(
+                "planned Trash",
+                &[item.source.as_deref().ok_or_else(changed)?],
+            )?;
+        }
+        let mut batch = TrashBatch {
+            outcomes: vec![TrashOutcome::NotStarted; self.items.len()],
+            receipts: Vec::new(),
+            journal_incomplete: false,
+        };
+        let mut stopped = false;
+        for (i, item) in self.items.iter().enumerate() {
+            tx.index = i;
+            let phase = if stopped {
+                "not started"
+            } else {
+                tx.outcome = TrashOutcome::Blocked;
+                let result = tx.run(Action::Trash, item);
+                batch.outcomes[i] = tx.outcome;
+                match result {
+                    Ok(receipt) => {
+                        batch.receipts.extend(receipt);
+                        "completed"
+                    }
+                    Err(_) => {
+                        stopped = true;
+                        match tx.outcome {
+                            TrashOutcome::Moved => {
+                                batch.receipts.extend(tx.unrecorded_receipt.take());
+                                batch.journal_incomplete = true;
+                                "completed"
+                            }
+                            TrashOutcome::Uncertain => "outcome unknown",
+                            _ => "stopped before Trash",
+                        }
+                    }
+                }
+            };
+            if tx.record(phase, &[]).is_err() {
+                batch.journal_incomplete = true;
+                stopped = true;
+            }
+        }
+        Ok(batch)
+    }
+
     pub fn execute(
         self,
         n: &dyn Native,
@@ -323,7 +432,7 @@ impl Plan {
         confirmed: bool,
         c: &Control,
     ) -> Result<Vec<Receipt>> {
-        self.execute_inner(n, j, id, (decisions, confirmed), c, &|| Ok(()))
+        self.execute_inner(n, j, id, (decisions, confirmed), c, &|_| Ok(()))
     }
     /// Run the comparison after journal writes, immediately before the final
     /// plan stamp check and native Trash call.
@@ -338,7 +447,7 @@ impl Plan {
         if self.action != Action::Trash || self.items.len() != 1 {
             return Err(changed());
         }
-        self.execute_inner(n, j, id, (&[], false), c, verify)
+        self.execute_inner(n, j, id, (&[], false), c, &|_| verify())
     }
     fn execute_inner(
         mut self,
@@ -347,7 +456,7 @@ impl Plan {
         id: &str,
         (decisions, confirmed): (&[Decision], bool),
         c: &Control,
-        before_trash: &dyn Fn() -> Result<()>,
+        before_trash: &dyn Fn(usize) -> Result<()>,
     ) -> Result<Vec<Receipt>> {
         if id.is_empty()
             || id.len() > 64
@@ -373,6 +482,8 @@ impl Plan {
         c.start(total, self.items.len());
         let mut tx = Transaction {
             before_trash,
+            outcome: TrashOutcome::NotStarted,
+            unrecorded_receipt: None,
             n,
             c,
             j,

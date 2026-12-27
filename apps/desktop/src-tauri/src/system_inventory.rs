@@ -14,10 +14,15 @@ pub async fn system_inventory(
     validate_request(window.label(), request.version, &request.request_id)
         .map_err(super::api_error)?;
     match (&request.action, &request.app_key) {
-        (InventoryAction::ApplicationSize, Some(key))
-            if !key.is_empty()
-                && key.len() <= 8192
-                && key.bytes().all(|c| c.is_ascii_hexdigit()) => {}
+        #[cfg(target_os = "windows")]
+        (InventoryAction::NativeUninstall, None) => {}
+        (
+            InventoryAction::ApplicationSize
+            | InventoryAction::UninstallReview
+            | InventoryAction::NativeUninstall,
+            Some(key),
+        ) if !key.is_empty() && key.len() <= 8192 && key.bytes().all(|c| c.is_ascii_hexdigit()) => {
+        }
         (
             InventoryAction::Applications | InventoryAction::Resources | InventoryAction::Processes,
             None,
@@ -137,6 +142,18 @@ pub async fn system_inventory(
                             .collect(),
                     })
                 }
+                InventoryAction::UninstallReview => {
+                    let review = provider
+                        .uninstall_review(request.app_key.as_deref().unwrap_or_default())
+                        .ok_or_else(|| super::api_error(AppError::InvalidRequest))?;
+                    SystemInventoryView::UninstallReview(explorer_contracts::UninstallReview {
+                        support_folders: review.support_folders,
+                        complete: review.complete,
+                    })
+                }
+                InventoryAction::NativeUninstall => SystemInventoryView::NativeUninstall(
+                    provider.native_uninstall(request.app_key.as_deref()),
+                ),
                 InventoryAction::ApplicationSize => {
                     let size = provider
                         .application_size(request.app_key.as_deref().unwrap_or_default())

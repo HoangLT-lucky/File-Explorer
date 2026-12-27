@@ -22,106 +22,19 @@ const INSTALLERS: &str = "Installers";
 const ARCHIVES: &str = "Archives";
 const VIDEOS: &str = "Videos";
 const PHOTOS: &str = "Photos";
-pub const CATEGORIES: [(&str, &str); 13] = [
-    (
-        ALL,
-        "Review the largest items in this folder first. Categories overlap. Nothing is selected automatically.",
-    ),
-    (
-        COPIES,
-        "Compare each exact copy with its keeper. Tags, sidecars and other streams can differ.",
-    ),
-    (
-        LARGE,
-        "Check files of 100 MB or more for projects you could move to another drive.",
-    ),
-    (
-        OLD,
-        "Last modified at least 180 days ago. Older files can still be in use.",
-    ),
-    (
-        EMPTY,
-        "These directories contained no entries. Applications may rely on the folder structure.",
-    ),
-    (
-        DOWNLOADS,
-        "Check whether you saved another copy before removing a download.",
-    ),
-    (
-        TEMP,
-        "Temporary names can indicate work in progress or recovery data. Check the creating app.",
-    ),
-    (
-        CACHE,
-        "Cache folders can hold offline work. Manage them in the app that created them.",
-    ),
-    (LOG, "Keep diagnostic logs while investigating a problem."),
-    (
-        INSTALLERS,
-        "Keep installers for software you cannot download again.",
-    ),
-    (
-        ARCHIVES,
-        "Check the contents and confirm you have a backup before removing an archive.",
-    ),
-    (
-        VIDEOS,
-        "Review large clips and check project references before moving originals.",
-    ),
-    (
-        PHOTOS,
-        "Check originals, edits and sidecars together. Matching previews can hide differences.",
-    ),
-];
+pub mod gaming;
+pub mod general;
+pub mod rules;
 
 fn old(modified: i64, now: i64, days: u32) -> bool {
     days == 0 || now.saturating_sub(modified) >= i64::from(days) * 86400
 }
-fn classify(root: &str, f: &duplicates::File, now: i64) -> Vec<&'static str> {
-    let mut tags = vec![ALL];
-    if f.size >= 100_000_000 {
-        tags.push(LARGE);
-    }
-    if old(f.modified.seconds, now, 180) {
-        tags.push(OLD);
-    }
-    let mut add = |tag| {
-        if !tags.contains(&tag) {
-            tags.push(tag)
-        }
-    };
-    for part in root
-        .split('/')
-        .chain(f.path.rsplit_once('/').map_or("", |p| p.0).split('/'))
-    {
-        match part.to_ascii_lowercase().as_str() {
-            "downloads" => add(DOWNLOADS),
-            "temp" | "tmp" | "temporary files" => add(TEMP),
-            "cache" | "caches" | "code cache" | "gpucache" | "cachedata" => add(CACHE),
-            "log" | "logs" => add(LOG),
-            _ => {}
-        }
-    }
-    match f.ext().to_ascii_lowercase().as_str() {
-        "tmp" | "temp" | "part" | "crdownload" => add(TEMP),
-        "log" | "etl" => add(LOG),
-        "dmg" | "pkg" | "mpkg" | "msi" | "msix" | "appx" | "exe" => add(INSTALLERS),
-        "zip" | "7z" | "rar" | "tar" | "tgz" | "gz" | "bz2" | "xz" | "zst" | "iso" => add(ARCHIVES),
-        "mp4" | "mov" | "mkv" | "avi" | "m4v" | "webm" | "mts" | "wmv" | "mxf" => add(VIDEOS),
-        "jpeg" | "jpg" | "png" | "heic" | "heif" | "avif" | "webp" | "gif" | "bmp" | "tiff"
-        | "tif" | "dng" | "arw" | "cr2" | "cr3" | "nef" | "raf" | "rw2" | "orf" | "raw" => {
-            add(PHOTOS)
-        }
-        _ => {}
-    }
-    tags
-}
-
 pub struct Row {
     pub tags: Vec<&'static str>,
     pub modified: i64,
     pub caution: bool,
     pub selectable: bool,
+    pub metadata_only: bool,
     pub reason: &'static str,
     pub allocation: Option<u64>,
     // Position zero is always retained, across every category and page.
@@ -130,7 +43,7 @@ pub struct Row {
 
 pub struct Analysis {
     pub report: Report,
-    pub empty: Vec<(String, i64)>,
+    pub directories: Vec<(String, i64)>,
     pub rows: Vec<Row>,
     pub logical: u128,
     pub groups: usize,
@@ -144,18 +57,21 @@ pub struct Selection {
 impl Analysis {
     pub fn new(
         mut report: Report,
-        empty: Vec<(String, i64)>,
+        mut directories: Vec<(String, i64)>,
         allocation: HashMap<ObjectId, Option<u64>>,
         root: &str,
         now: i64,
     ) -> Self {
+        report.skipped += gaming::verify_caches(root, &report.files, &mut directories) as u64;
         let tags: Vec<_> = report
             .files
             .iter()
-            .map(|f| classify(root, f, now))
+            .map(|f| rules::classify(root, f, now))
             .collect();
+        let browser = general::cache_entries(&report.files, root);
         let mut exact = vec![None; report.files.len()];
         let mut groups = 0;
+        let mut no_keeper = HashSet::new();
         for (g, group) in report
             .groups
             .iter_mut()
@@ -165,12 +81,13 @@ impl Analysis {
             groups += 1;
             // Never rely on a disposable cache, temporary file or log as the
             // only retained copy of an otherwise ordinary user file.
-            if let Some(stable) = group
-                .members
-                .iter()
-                .position(|&i| !tags[i].iter().any(|&t| matches!(t, CACHE | TEMP | LOG)))
-            {
+            if let Some(stable) = group.members.iter().position(|&i| {
+                crate::cleanup_safety::keeper(&report.files[i]).is_ok()
+                    && !tags[i].iter().any(|&t| matches!(t, CACHE | TEMP | LOG))
+            }) {
                 group.members.swap(0, stable);
+            } else {
+                no_keeper.insert(g);
             }
             for (pos, &i) in group.members.iter().enumerate() {
                 exact[i] = Some((g, pos));
@@ -183,50 +100,138 @@ impl Analysis {
             if seen.insert(f.id) {
                 logical += u128::from(f.size);
             }
+            if browser.contains(&i) {
+                tags.push(general::BROWSER);
+            }
             if exact[i].is_some() {
                 tags.push(COPIES);
             }
-            let (selectable, caution, reason) = if !f.removable() {
-                (false, true, "Read-only, linked or unknown link count")
+            let metadata_only = general::metadata_only(root, f);
+            let (selectable, caution, reason) = if tags.contains(&gaming::INSTALLERS) {
+                (
+                    false,
+                    true,
+                    "Unverified launcher installer. Keep until a replacement is confirmed",
+                )
+            } else if browser.contains(&i) {
+                (
+                    false,
+                    true,
+                    "Cache index and entry layout match. Clear cached files in the browser",
+                )
+            } else if let Err(reason) = crate::cleanup_safety::target(f) {
+                (false, true, reason)
+            } else if metadata_only {
+                (false, true, "Protected application data. Metadata only")
+            } else if let Err(reason) = general::retention(f, now) {
+                (false, true, reason)
             } else if tags.contains(&CACHE) {
                 (false, true, "Manage cache data in its application")
+            } else if exact[i].is_some_and(|(g, _)| no_keeper.contains(&g)) {
+                (false, true, "No independent working copy to keep")
             } else if matches!(exact[i], Some((_, 0))) {
                 (
                     false,
                     tags.contains(&TEMP) || tags.contains(&LOG),
                     "Keeper for identical copies",
                 )
+            } else if tags.contains(&general::EXPIRED) {
+                (
+                    true,
+                    true,
+                    "30 days without changes. Check for recovery data",
+                )
+            } else if tags.contains(&general::ROTATED) {
+                (true, true, "Archived log. Check diagnostic retention needs")
             } else if tags.contains(&TEMP) || tags.contains(&LOG) {
                 (true, true, "May contain active work or diagnostics")
+            } else if tags.contains(&INSTALLERS) {
+                (
+                    true,
+                    true,
+                    "Installer or executable. Confirm a trusted replacement is available",
+                )
             } else if exact[i].is_some() {
                 (true, false, "Verified copy with a retained keeper")
             } else {
-                (true, true, "No verified keeper. Check your backup")
+                (
+                    true,
+                    true,
+                    if tags.contains(&DOWNLOADS) {
+                        "Download may be unique. Check your backup"
+                    } else {
+                        "No verified keeper. Check your backup"
+                    },
+                )
             };
             rows.push(Row {
                 tags,
                 modified: f.modified.seconds,
                 selectable,
+                metadata_only,
                 caution,
                 reason,
                 allocation: allocation.get(&f.id).copied().flatten(),
-                exact: exact[i],
+                exact: exact[i].filter(|(g, _)| !no_keeper.contains(g)),
             });
         }
-        rows.extend(empty.iter().map(|&(_, modified)| Row {
-            tags: vec![ALL, EMPTY],
-            modified,
-            caution: false,
-            selectable: false,
-            reason: "Empty at scan time. Folder removal is disabled",
-            allocation: None,
-            exact: None,
+        rows.extend(directories.iter().map(|(path, modified)| {
+            let modified = *modified;
+            let (base, name) = path.rsplit_once('/').unwrap_or((root, path.as_str()));
+            let parent = base.rsplit('/').next().unwrap_or_default();
+            let hint = gaming::directory(parent, name)
+                .map(|tag| {
+                    (
+                        tag,
+                        match tag {
+                            gaming::SHADERS => {
+                                "Steam app ID matches a local manifest. Review in Steam"
+                            }
+                            gaming::MEETINGS => "Recording may be local only. Verify a backup",
+                            _ => "Keep messages and offline attachments in the app",
+                        },
+                    )
+                })
+                .or_else(|| {
+                    rules::developer_directory(name)
+                        .map(|tool| (tool, rules::developer_activity(modified, now)))
+                })
+                .or_else(|| {
+                    rules::media_directory(parent, name).map(|tool| {
+                        (
+                            tool,
+                            "Possible previews or editing data. Review in the editor",
+                        )
+                    })
+                });
+            if let Some((tool, reason)) = hint {
+                return Row {
+                    tags: vec![ALL, tool],
+                    modified,
+                    caution: true,
+                    selectable: false,
+                    metadata_only: true,
+                    reason,
+                    allocation: None,
+                    exact: None,
+                };
+            }
+            Row {
+                tags: vec![ALL, EMPTY],
+                modified,
+                caution: false,
+                selectable: false,
+                metadata_only: true,
+                reason: "Empty at scan time. Folder removal is disabled",
+                allocation: None,
+                exact: None,
+            }
         }));
         let mut order: Vec<_> = (0..rows.len()).collect();
         order.sort_by_key(|&i| std::cmp::Reverse(report.files.get(i).map(|f| f.size)));
         Self {
             report,
-            empty,
+            directories,
             rows,
             groups,
             logical,
@@ -355,6 +360,60 @@ mod tests {
         });
         Analysis::new(report, vec![], sizes, "Downloads", 180 * 86400)
     }
+    #[test]
+    fn general_retention_boundary_and_rotated_names() {
+        let mut file = analysis(&["draft.tmp", "copy"], None)
+            .report
+            .files
+            .remove(0);
+        let cutoff = 30 * 86400;
+        for (name, tag) in [
+            ("draft.TmP", general::EXPIRED),
+            ("error.LOG.3.gz", general::ROTATED),
+            ("service.log.xz", general::ROTATED),
+        ] {
+            file.path = name.into();
+            assert!(!rules::classify("", &file, cutoff - 1).contains(&tag));
+            assert!(general::retention(&file, cutoff - 1).is_err());
+            assert!(rules::classify("", &file, cutoff).contains(&tag));
+            assert!(general::retention(&file, cutoff).is_ok());
+        }
+        for name in [
+            "current.log",
+            "current.log.0",
+            "project.log.docx",
+            "a.log.1.tmp",
+            "current.etl",
+        ] {
+            file.path = name.into();
+            assert!(!general::archived(name));
+            assert!(general::retention(&file, cutoff).is_err());
+        }
+    }
+    #[test]
+    fn name_hints_are_distinct_from_size_age_and_verified_matches() {
+        let mut file = analysis(&["Logs/CACHE/LOGS/draft.LOG", "copy"], None)
+            .report
+            .files
+            .remove(0);
+        let cutoff = 180 * 86400;
+        file.size = 99_999_999;
+        assert_eq!(
+            rules::classify("/Downloads", &file, cutoff - 1),
+            [ALL, DOWNLOADS, LOG, CACHE]
+        );
+        file.size += 1;
+        assert_eq!(
+            rules::classify("/Downloads", &file, cutoff),
+            [ALL, LARGE, OLD, DOWNLOADS, LOG, CACHE]
+        );
+        file.path = "NotDownloads/Copy.TmP".into();
+        assert_eq!(
+            rules::classify("/Downloads-old", &file, -1),
+            [ALL, LARGE, TEMP]
+        );
+    }
+
     #[test]
     fn ordinary_original_is_retained_ahead_of_disposable_copies() {
         let a = analysis(&["Cache/a", "b.tmp", "Logs/c", "photo.jpg"], Some(512));

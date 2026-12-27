@@ -1,11 +1,48 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect x="32" y="32" width="448" height="448" rx="104" fill="#202332"/>
-  <path fill="#ee9f34" d="M92 154q0-30 30-30h80q13 0 23 10l28 28h137q30 0 30 30v154H92Z"/>
-  <rect x="110" y="184" width="292" height="146" rx="16" fill="#fff8e9"/>
-  <rect x="92" y="206" width="328" height="180" rx="30" fill="#ffd071"/>
-  <circle cx="326" cy="320" r="87" fill="#fff"/>
-  <circle cx="326" cy="320" r="74" fill="#395ae0"/>
-  <path fill="#fff" d="M368 278l-24 60-36-36Z"/>
-  <path fill="#172764" d="M284 362l24-60 36 36Z"/>
-  <circle cx="326" cy="320" r="8" fill="#395ae0"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 512 512">
+  <title>File Explorer</title>
+  <defs>
+    <linearGradient id="back" x2="0" y2="1">
+      <stop stop-color="#67e4ff"/>
+      <stop offset=".22" stop-color="#299cfa"/>
+      <stop offset=".6" stop-color="#1659df"/>
+      <stop offset="1" stop-color="#092f9e"/>
+    </linearGradient>
+    <linearGradient id="paper" x2="0" y2=".32">
+      <stop stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#a2d7ff"/>
+    </linearGradient>
+    <linearGradient id="blue" x1=".25" x2=".68" y2="1">
+      <stop stop-color="#4ed6ff"/>
+      <stop offset=".43" stop-color="#2196ff"/>
+      <stop offset="1" stop-color="#1553ed"/>
+    </linearGradient>
+    <linearGradient id="ice" x1=".6" x2=".32" y2="1">
+      <stop stop-color="#ffffff"/>
+      <stop offset=".48" stop-color="#e3f8ff"/>
+      <stop offset="1" stop-color="#91daff"/>
+    </linearGradient>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="#ffffff" stop-opacity=".75"/>
+      <stop offset=".45" stop-color="#ffffff" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#003986" stop-opacity=".3"/>
+    </linearGradient>
+    <path id="tile" d="M177 46H335C425 46 466 87 466 177V335C466 425 425 466 335 466H177C87 466 46 425 46 335V177C46 87 87 46 177 46Z"/>
+    <clipPath id="inside"><use href="#tile"/></clipPath>
+  </defs>
+  <use href="#tile" fill="#062959" opacity=".14" transform="translate(0 5)"/>
+  <use href="#tile" fill="url(#back)"/>
+  <g clip-path="url(#inside)">
+    <rect x="78" y="92" width="356" height="227" rx="32" fill="#0752b5" opacity=".25"/>
+    <rect x="78" y="87" width="356" height="226" rx="32" fill="url(#paper)"/>
+    <path fill="url(#blue)" stroke="#a7edff" stroke-width="3" d="M36 155Q36 112 87 112H182C214 112 219 152 253 152H480V475H36Z"/>
+    <path fill="#0636b9" opacity=".26" d="M294 153C259 180 225 235 214 277Q210 294 228 294H261L230 471H480V153Z"/>
+    <path fill="url(#ice)" d="M307 152H475V478H224C253 428 268 366 270 286H232Q217 286 223 270C240 221 266 187 307 152Z"/>
+    <path fill="none" stroke="white" stroke-opacity=".78" stroke-width="3" d="M226 473C255 423 270 364 272 284H232Q220 284 225 270C242 221 268 188 308 154H475"/>
+    <g fill="#09295b">
+      <rect x="144" y="207" width="23" height="56" rx="11.5"/>
+      <rect x="345" y="207" width="23" height="56" rx="11.5"/>
+    </g>
+    <path d="M151 329C202 389 310 389 361 329" fill="none" stroke="#09295b" stroke-width="19" stroke-linecap="round"/>
+  </g>
+  <use href="#tile" fill="none" stroke="url(#rim)" stroke-width="3"/>
 </svg>

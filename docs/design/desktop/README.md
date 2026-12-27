@@ -60,6 +60,6 @@ Calculated contrast for the selection text is 6.13:1 in light mode and 6.42:1 in
 
 ## Identity
 
-The [launcher](../../../apps/desktop/src-tauri/icons/source.svg) pairs a gold folder with a compass needle. Nova, Milo and Iris join the existing portraits and initials in Settings. The choices are stored locally. Existing profile choices are preserved.
+The [launcher](../../../apps/desktop/src-tauri/icons/source.svg) combines a sky-blue folder, a white paper edge and a smiling two-tone face. Nova, Milo and Iris join the existing portraits and initials in Settings. The choices are stored locally. Existing profile choices are preserved.
 
 The screenshots use a synthetic directory in Chromium. [Windows light](windows-light.png) and [Windows dark](windows-grid.png) show the Windows controls in simulation. [Compact layout](small.png) shows the sidebar and inspector collapsed.

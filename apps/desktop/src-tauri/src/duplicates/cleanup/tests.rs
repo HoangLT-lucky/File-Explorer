@@ -6,6 +6,14 @@ use explorer_application::{
 use explorer_platform::NativePlatform;
 use std::{fs, path::Path};
 
+fn age(path: &Path) {
+    fs::File::options()
+        .write(true)
+        .open(path)
+        .unwrap()
+        .set_modified(UNIX_EPOCH + Duration::from_secs(1_600_000_000))
+        .unwrap();
+}
 fn temp() -> tempfile::TempDir {
     tempfile::Builder::new()
         .prefix("cleanup-fixture")
@@ -20,7 +28,7 @@ fn scope(path: &Path) -> ScanResult<Scope> {
 }
 fn review(root: &Path) -> Review {
     let folder = Folder::new(scope(root).unwrap());
-    let analysis = analyze(&folder, &|| false, &|_| {}).unwrap();
+    let analysis = analyze(CleanupMode::Deep, &folder, &|| false, &|_| {}, None).unwrap();
     Review {
         folder,
         analysis,
@@ -85,9 +93,23 @@ fn categories_and_filters_respect_raw_empty_checks_and_protection() {
     let page = s.list(ALL, 0, 0).unwrap();
     assert_eq!(
         (page.files, page.count, page.groups, page.categories.len()),
-        (8, 9, 0, 13)
+        (8, 10, 0, 35)
     );
-    for c in page.categories.iter().skip(1).filter(|c| c.name != COPIES) {
+    let guidance = page
+        .categories
+        .iter()
+        .find(|c| c.name == "Temporary files")
+        .unwrap();
+    assert!(guidance.advice.contains("temporary file"));
+    assert!(guidance.advice.contains("recovery data"));
+    assert!(guidance.advice.contains("creating app"));
+    for c in page
+        .categories
+        .iter()
+        .take(13)
+        .skip(1)
+        .filter(|c| c.name != COPIES)
+    {
         assert_eq!(s.list(&c.name, 0, 0).unwrap().count, 1, "{}", c.name);
     }
     assert_eq!(s.list(ALL, 180, 0).unwrap().items[0].path, "large");
@@ -98,7 +120,7 @@ fn categories_and_filters_respect_raw_empty_checks_and_protection() {
     let cache = &s.list("Application caches", 0, 0).unwrap().items[0];
     assert!(s.prepare(&[cache.index], &|| false).is_err());
     assert!(s.list("bogus", 0, 0).is_err());
-    assert!(analyze(&s.folder, &|| true, &|_| {}).is_err());
+    assert!(analyze(CleanupMode::Deep, &s.folder, &|| true, &|_| {}, None).is_err());
 }
 #[test]
 fn keeper_and_links_are_never_targets_and_changed_files_stop_trash() {
@@ -141,6 +163,7 @@ fn unconfirmed_expired_replayed_or_mutated_plans_fail_closed() {
     let dir = temp();
     let path = dir.path().join("only.tmp");
     fs::write(&path, b"draft").unwrap();
+    age(&path);
     let mut s = review(dir.path());
     let journal = temp();
     let ops = Operations::new(journal.path().into());
@@ -213,4 +236,811 @@ fn cleanup_benchmark() {
             .unwrap()
             .parent_peak_rss
     );
+}
+
+#[test]
+fn shared_listing_reuses_batches_but_rechecks_policy_and_content() {
+    use crate::usage_index::{Generation, SharedIndex, indexed_step};
+    use explorer_application::{
+        disk_usage::UsageScan,
+        jobs::{JobContext, JobKind, JobManager, JobSpec, JobState, Step},
+    };
+    use explorer_platform::from_path;
+    use std::cell::Cell;
+    let dir = temp();
+    let root = dir.path();
+    fs::create_dir(root.join("sub")).unwrap();
+    fs::write(root.join("sub/file"), b"before").unwrap();
+    fs::create_dir(root.join("DerivedData")).unwrap();
+    fs::write(root.join("DerivedData/build.log"), b"active").unwrap();
+    fs::write(root.join("ignore"), b"excluded").unwrap();
+    for i in 0..260 {
+        fs::write(root.join(format!("n{i}")), i.to_string()).unwrap();
+    }
+    let path = from_path(root);
+    let mut draft = Some(Generation::begin(&path, None).unwrap());
+    let mut scan = UsageScan::new(Arc::new(NativePlatform::default()), path);
+    let manager = JobManager::new(Default::default()).unwrap();
+    let published = SharedIndex::default();
+    let writer = published.clone();
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    let id = manager
+        .submit(JobSpec::new(JobKind::DiskUsage), move |cx: &JobContext| {
+            let step = indexed_step(&mut scan, cx, &mut draft)?;
+            if matches!(step, Step::Complete) {
+                writer.publish(draft.take(), cx)?;
+                tx.send(()).unwrap();
+            } else {
+                assert!(writer.snapshot().is_none());
+            }
+            Ok(step)
+        })
+        .unwrap();
+    rx.recv_timeout(Duration::from_secs(10)).unwrap();
+    let first = published.snapshot().unwrap();
+    let index = first.lock().unwrap();
+    assert_ne!(manager.snapshot(id).unwrap().state, JobState::Failed);
+    // Cancellation at the publication boundary cannot clear an older good scan.
+    let writer = published.clone();
+    let (ready, started) = std::sync::mpsc::sync_channel(1);
+    let (go, resume) = std::sync::mpsc::sync_channel(1);
+    let (done, finished) = std::sync::mpsc::sync_channel(1);
+    let next = manager
+        .submit(JobSpec::new(JobKind::DiskUsage), move |cx: &JobContext| {
+            ready.send(()).unwrap();
+            resume.recv_timeout(Duration::from_secs(5)).unwrap();
+            let result = writer.publish(None, cx);
+            done.send(result.is_err()).unwrap();
+            result.map(|()| Step::Complete)
+        })
+        .unwrap();
+    started.recv_timeout(Duration::from_secs(5)).unwrap();
+    manager.cancel(next).unwrap();
+    go.send(()).unwrap();
+    assert!(finished.recv_timeout(Duration::from_secs(5)).unwrap());
+    assert!(Arc::ptr_eq(&published.snapshot().unwrap(), &first));
+    let folder = Folder::new(scope(root).unwrap());
+    let hits = Cell::new(0);
+    let mut seen = vec![];
+    folder
+        .scope
+        .walk_cleanup(
+            &|| false,
+            Some(&|path, meta| {
+                // Late notifications from fixture setup may conservatively invalidate
+                // a live listing. Test the immutable SQLite snapshot separately.
+                let snapshot = index.observations();
+                assert!(snapshot.names(path, meta, &|| true).is_none());
+                let mut stale = meta.clone();
+                stale.object_id.as_mut().unwrap().file ^= 1 << 100;
+                assert!(snapshot.names(path, &stale, &|| false).is_none());
+                let result = snapshot.names(path, meta, &|| false)?;
+                hits.set(hits.get() + 1);
+                Some(result)
+            }),
+            |entry| {
+                seen.push(entry.entry.path);
+                Ok(true)
+            },
+        )
+        .unwrap();
+    assert_eq!(hits.get(), 2);
+    assert_eq!(seen.len(), 262);
+    assert!(seen.iter().any(|p| p == "DerivedData"));
+    assert!(!seen.iter().any(|p| p.starts_with("DerivedData/")));
+    assert!(!seen.iter().any(|p| p == "ignore"));
+    assert!(analyze(CleanupMode::Deep, &folder, &|| true, &|_| {}, Some(&index)).is_err());
+    let start = Instant::now();
+    let reuse = analyze(CleanupMode::Deep, &folder, &|| false, &|_| {}, Some(&index)).unwrap();
+    assert_eq!(reuse.report.files.len(), 261);
+    eprintln!(
+        "261 files: cleanup with index available {:?}",
+        start.elapsed()
+    );
+    fs::write(root.join("sub/file"), b"after changes").unwrap();
+    fs::write(root.join("sub/added"), b"new").unwrap();
+    let analysis = analyze(CleanupMode::Deep, &folder, &|| false, &|_| {}, Some(&index)).unwrap();
+    assert_eq!(analysis.report.files.len(), 262);
+    assert!(
+        analysis
+            .report
+            .files
+            .iter()
+            .any(|f| f.path == "sub/file" && f.size == 13)
+    );
+    assert!(analysis.report.files.iter().any(|f| f.path == "sub/added"));
+}
+
+#[test]
+fn protected_resources_stay_visible_but_cannot_enter_a_plan() {
+    let dir = temp();
+    for name in [
+        "catalog.lrcat",
+        "photo.ARW",
+        "photo.xmp",
+        "login.sqlite-wal",
+        "key.pem",
+        "build.rs",
+        "data.bak",
+    ] {
+        fs::write(dir.path().join(name), name).unwrap();
+    }
+    let mut review = review(dir.path());
+    let page = review.list(ALL, 0, 0).unwrap();
+    assert_eq!(page.items.len(), 7);
+    for item in page.items {
+        assert!(!item.selectable && item.caution);
+        assert!(review.prepare(&[item.index], &|| false).is_err());
+        assert!(review.plan.is_none());
+    }
+}
+
+#[test]
+fn an_open_file_blocks_review_then_becomes_eligible_after_close() {
+    let dir = temp();
+    let path = dir.path().join("draft.tmp");
+    fs::write(&path, b"draft").unwrap();
+    age(&path);
+    let mut review = review(dir.path());
+    let open = fs::File::open(&path).unwrap();
+    assert!(review.prepare(&[0], &|| false).is_err());
+    drop(open);
+    let plan = review.prepare(&[0], &|| false).unwrap();
+    let open = fs::File::open(&path).unwrap();
+    let journal = temp();
+    let ops = Operations::new(journal.path().into());
+    assert!(
+        review
+            .execute(&plan.proposal.unwrap(), "TRASH", true, &ops, &|| false)
+            .is_err()
+    );
+    drop(open);
+    assert!(!journal.path().join("operations.sqlite3").exists());
+    assert_eq!(fs::read(path).unwrap(), b"draft");
+}
+
+#[test]
+fn scan_modes_limit_reading_and_plan_eligibility() {
+    let dir = temp();
+    for name in ["a", "b", "c.tmp"] {
+        fs::write(dir.path().join(name), b"same").unwrap();
+    }
+    fs::File::create(dir.path().join("large"))
+        .unwrap()
+        .set_len(1 << 20)
+        .unwrap();
+    let folder = Folder::new(scope(dir.path()).unwrap());
+    let stages = std::cell::RefCell::new(Vec::new());
+    let run = |mode| {
+        analyze(
+            mode,
+            &folder,
+            &|| false,
+            &|s| stages.borrow_mut().push(s.to_owned()),
+            None,
+        )
+    };
+    let quick = run(CleanupMode::Quick).unwrap();
+    assert_eq!(
+        (quick.report.sampled, quick.report.hashed, quick.groups),
+        (0, 0, 0)
+    );
+    assert!(quick.rows.iter().all(|r| !r.selectable));
+    assert!(quick.plan(&folder, &[0], &|| false).is_err());
+    assert!(stages.borrow().iter().any(|s| s.contains("4 scanned")));
+    let safe = run(CleanupMode::Safe).unwrap();
+    assert_eq!(safe.groups, 1);
+    assert_eq!(safe.rows.iter().filter(|r| r.selectable).count(), 1);
+    for (i, row) in safe.rows.iter().enumerate() {
+        if row.selectable {
+            assert!(!row.caution && safe.keeper(i).is_some());
+        } else {
+            assert!(safe.plan(&folder, &[i], &|| false).is_err());
+        }
+    }
+    let custom = run(CleanupMode::Custom { minimum_mib: 1 }).unwrap();
+    assert_eq!(custom.rows.len(), 1);
+    assert_eq!(custom.report.files[0].path, "large");
+    for minimum_mib in [0, 1_048_577] {
+        assert!(run(CleanupMode::Custom { minimum_mib }).is_err());
+    }
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 4);
+    assert_eq!(fs::read(dir.path().join("c.tmp")).unwrap(), b"same");
+}
+
+#[test]
+fn only_the_live_owner_can_pause_and_cancel_wakes_the_worker() {
+    let service = Service::default();
+    let flag = Arc::new(AtomicBool::new(false));
+    let stop = Arc::new(AtomicBool::new(false));
+    *service.active.lock().unwrap() = Some(Running {
+        owner: "main".into(),
+        id: "job".into(),
+        stop: stop.clone(),
+        cleanup_pause: Some((12, flag.clone())),
+    });
+    for (owner, id, scope) in [
+        ("other", "job", 12),
+        ("main", "old", 12),
+        ("main", "job", 11),
+    ] {
+        assert!(set_paused(&service, owner, id, scope, true).is_err());
+    }
+    assert!(!flag.load(Ordering::Acquire));
+    for abort in [false, true] {
+        set_paused(&service, "main", "job", 12, true).unwrap();
+        std::thread::scope(|s| {
+            let worker = s.spawn(|| checkpoint(&flag, &|| stop.load(Ordering::Acquire)));
+            std::thread::sleep(Duration::from_millis(50));
+            assert!(!worker.is_finished());
+            if abort {
+                stop.store(true, Ordering::Release);
+            } else {
+                set_paused(&service, "main", "job", 12, false).unwrap();
+            }
+            assert_eq!(worker.join().unwrap(), abort);
+        });
+    }
+    assert!(set_paused(&service, "main", "job", 12, false).is_err());
+}
+
+#[test]
+fn dashboard_queries_filter_and_sort_before_paging_without_renumbering() {
+    let dir = temp();
+    fs::create_dir(dir.path().join("ExampleApp")).unwrap();
+    for n in 0..40 {
+        fs::write(
+            dir.path().join(format!("ExampleApp/{n:02}.log.1")),
+            vec![0; 40 - n],
+        )
+        .unwrap();
+        age(&dir.path().join(format!("ExampleApp/{n:02}.log.1")));
+    }
+    fs::File::create(dir.path().join("large"))
+        .unwrap()
+        .set_len(1 << 20)
+        .unwrap();
+    fs::create_dir(dir.path().join("empty")).unwrap();
+    let review = review(dir.path());
+    let page = review
+        .query(
+            ALL,
+            0,
+            32,
+            CleanupView {
+                sort: CleanupSort::Name,
+                path_contains: "exampleAPP".into(),
+                risk: CleanupRisk::Caution,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!((page.count, page.items.len()), (40, 8));
+    assert_eq!(page.items[0].path, "ExampleApp/32.log.1");
+    assert_eq!(review.item(page.items[0].index).path, page.items[0].path);
+    assert_eq!(
+        page.categories
+            .iter()
+            .find(|c| c.name == "Logs")
+            .unwrap()
+            .count,
+        40
+    );
+    let large = review
+        .query(
+            ALL,
+            0,
+            0,
+            CleanupView {
+                minimum_mib: 1,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(large.count, 1);
+    assert_eq!(large.items[0].path, "large");
+    let protected = review
+        .query(
+            ALL,
+            0,
+            0,
+            CleanupView {
+                risk: CleanupRisk::Protected,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(protected.items[0].path, "empty");
+    let small = review
+        .query(
+            ALL,
+            0,
+            0,
+            CleanupView {
+                sort: CleanupSort::Smallest,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(small.items[0].path, "empty");
+    assert!(
+        review
+            .query(
+                ALL,
+                0,
+                0,
+                CleanupView {
+                    path_contains: "x".repeat(513),
+                    ..Default::default()
+                }
+            )
+            .is_err()
+    );
+}
+
+#[test]
+fn browser_layout_requires_a_local_index_and_keeps_private_content_out_of_hashes() {
+    use explorer_application::cleanup::general::BROWSER;
+    let dir = temp();
+    let root = dir.path();
+    for path in [
+        "Chrome/Default/Cache/Cache_Data/index",
+        "Chrome/Default/Cache/Cache_Data/0123456789abcdef_0",
+        "Chrome/Default/Cache/Cache_Data/notes.txt",
+        "Browser/Cache/Cache_Data/1234567890abcdef_0",
+        "Firefox/cache2/index",
+        "Firefox/cache2/entries/0123456789abcdef0123456789abcdef01234567",
+        "Chrome/Default/Cookies",
+        "Chrome/Default/Login Data",
+        "Chrome/Default/Local Storage/value",
+        "Firefox/logins.json",
+        "Firefox/places.sqlite",
+        "Firefox/sessionstore-backups/data",
+        "Profile 3/personal.txt",
+        "data.sqlite",
+        "id_rsa.tmp",
+        "ordinary.txt",
+    ] {
+        let target = root.join(path);
+        fs::create_dir_all(target.parent().unwrap()).unwrap();
+        fs::write(target, b"private content").unwrap();
+    }
+    let mut r = review(root);
+    let page = r.list(BROWSER, 0, 0).unwrap();
+    assert_eq!(page.count, 2);
+    assert_eq!(page.groups, 0);
+    assert_eq!(r.analysis.report.sampled, 0);
+    assert_eq!(r.analysis.report.hashed, 0);
+    assert!(page.skipped >= 6);
+    assert!(scope(&root.join("Chrome/Default/Local Storage")).is_err());
+    let all = r.list(ALL, 0, 0).unwrap();
+    assert_eq!(all.files, 10);
+    for row in all.items.iter().filter(|row| row.path != "ordinary.txt") {
+        assert!(!row.selectable, "{}", row.path);
+        assert!(r.prepare(&[row.index], &|| false).is_err());
+        let preview = r
+            .preview(row.index, &ThumbnailResources::default(), &|| false)
+            .unwrap();
+        assert_eq!(
+            preview.items[0].excerpt.as_deref(),
+            Some("Protected data. Content preview is disabled.")
+        );
+    }
+}
+
+#[test]
+fn retention_and_download_guards_apply_before_review_and_at_the_native_boundary() {
+    let dir = temp();
+    for (i, name) in [
+        "fresh.tmp",
+        "active.log",
+        "setup.part",
+        "work.crdownload",
+        "draft.pdf.tmp",
+        "Downloads/notes.docx",
+        "rotated.log.1.gz",
+        "aged.temp",
+        "Downloads/setup.msi",
+        "Downloads/receipt.txt",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let path = dir.path().join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, name).unwrap();
+        if i > 0 {
+            age(&path);
+        }
+    }
+    let mut r = review(dir.path());
+    for (tag, count) in [
+        ("Archived logs", 1),
+        ("Aged temporary files", 2),
+        ("Installers", 1),
+        ("Downloads", 3),
+    ] {
+        assert_eq!(r.list(tag, 0, 0).unwrap().count, count, "{tag}");
+    }
+    for row in r.list(ALL, 0, 0).unwrap().items {
+        let selectable = matches!(
+            row.path.as_str(),
+            "rotated.log.1.gz" | "aged.temp" | "Downloads/setup.msi" | "Downloads/receipt.txt"
+        );
+        assert_eq!(row.selectable, selectable, "{}", row.path);
+        assert!(row.caution);
+        if !selectable {
+            assert!(
+                r.folder
+                    .scope
+                    .check_removal(&r.analysis.report.files[row.index])
+                    .is_err()
+            );
+            assert!(r.prepare(&[row.index], &|| false).is_err());
+        } else {
+            assert!(r.prepare(&[row.index], &|| false).is_ok(), "{}", row.path);
+        }
+    }
+}
+
+#[test]
+fn cleanup_retains_a_working_copy_and_only_counts_independent_extras() {
+    let dir = temp();
+    let root = dir.path();
+    for name in ["vendor", "Backups"] {
+        fs::create_dir(root.join(name)).unwrap();
+        fs::write(root.join(name).join("copy.txt"), b"same").unwrap();
+    }
+    fs::write(root.join("working.txt"), b"same").unwrap();
+    let mut first = review(root);
+    let page = first.list(COPIES, 0, 0).unwrap();
+    assert_eq!(page.count, 3);
+    assert_eq!(page.estimate.as_deref(), Some("0"));
+    for item in page.items {
+        assert!(!item.selectable);
+        assert!(first.prepare(&[item.index], &|| false).is_err());
+    }
+    fs::write(root.join("extra.txt"), b"same").unwrap();
+    let mut second = review(root);
+    let page = second.list(COPIES, 0, 0).unwrap();
+    let eligible: Vec<_> = page.items.iter().filter(|i| i.selectable).collect();
+    assert_eq!(eligible.len(), 1);
+    let item = eligible[0];
+    assert!(matches!(
+        item.keeper.as_deref(),
+        Some("working.txt" | "extra.txt")
+    ));
+    assert!(second.prepare(&[item.index], &|| false).is_ok());
+}
+
+#[test]
+fn aged_temporary_pair_cannot_supply_its_own_keeper() {
+    let dir = temp();
+    for name in ["one.tmp", "two.tmp"] {
+        let path = dir.path().join(name);
+        fs::write(&path, b"same").unwrap();
+        age(&path);
+    }
+    let mut review = review(dir.path());
+    let page = review.list(COPIES, 0, 0).unwrap();
+    assert_eq!(page.count, 2);
+    for item in page.items {
+        assert!(!item.selectable && item.keeper.is_none());
+        assert!(review.prepare(&[item.index], &|| false).is_err());
+    }
+}
+
+#[test]
+fn developer_directories_are_opaque_and_never_authorize_a_plan() {
+    let dir = temp();
+    let root = dir.path();
+    let cases = [
+        ("target", "Cargo outputs"),
+        ("DerivedData", "Xcode builds"),
+        ("node_modules", "Node dependencies"),
+        ("__pycache__", "Python environments"),
+        ("Docker", "Docker storage"),
+        ("gradle", "Gradle builds"),
+        ("Cellar", "Homebrew packages"),
+    ];
+    for (name, _) in cases {
+        let folder = root.join(name);
+        fs::create_dir_all(folder.join("nested")).unwrap();
+        fs::write(folder.join("nested/secret"), b"shared").unwrap();
+        assert!(scope(&folder).is_err());
+        assert!(scope(&folder.join("nested")).is_err());
+    }
+    fs::create_dir_all(root.join("volumes/data")).unwrap();
+    fs::write(root.join("volumes/data/private"), b"shared").unwrap();
+    fs::create_dir_all(root.join("ignore/target")).unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(root.join("Docker"), root.join("BuildKit")).unwrap();
+    let mut review = review(root);
+    assert_eq!(review.analysis.report.files.len(), 0);
+    assert_eq!(review.analysis.report.hashed, 0);
+    assert_eq!(review.analysis.logical, 0);
+    assert_eq!(review.list(EMPTY, 0, 0).unwrap().count, 0);
+    assert_eq!(review.list(ALL, 0, 0).unwrap().count, 7);
+    for (name, category) in cases {
+        let page = review.list(category, 0, 0).unwrap();
+        assert_eq!(page.count, 1);
+        let item = &page.items[0];
+        assert_eq!(item.path, name);
+        assert!(!item.selectable);
+        assert!(item.reason.contains("24 hours"));
+        assert!(review.prepare(&[item.index], &|| false).is_err());
+        assert!(
+            review
+                .preview(item.index, &ThumbnailResources::default(), &|| false)
+                .is_err()
+        );
+    }
+    let id = NativePlatform::default()
+        .identity(root, &fs::symlink_metadata(root).unwrap())
+        .unwrap();
+    let folder = Folder::new(
+        Scope::for_cleanup(
+            root,
+            id,
+            Policy::new(vec!["TARGET".into(), "ignore".into()], false).unwrap(),
+        )
+        .unwrap(),
+    );
+    let analysis = analyze(CleanupMode::Quick, &folder, &|| false, &|_| {}, None).unwrap();
+    assert_eq!(analysis.directories.len(), 6);
+}
+#[test]
+fn developer_inputs_and_build_work_are_not_trash_targets() {
+    let dir = temp();
+    for name in [
+        "Dockerfile",
+        "src/main.rs",
+        "gradle.properties",
+        "gradle.lockfile",
+        "yarn.lock.tmp",
+        "package-lock.json",
+        "auth.json",
+        "build/output.tmp",
+        "docker.raw",
+        "source/app.vue",
+    ] {
+        let file = dir.path().join(name);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(&file, b"same").unwrap();
+        age(&file);
+    }
+    let mut r = review(dir.path());
+    let page = r.list(ALL, 0, 0).unwrap();
+    assert_eq!(page.files, 10);
+    for row in page.items {
+        assert!(!row.selectable, "{}", row.path);
+        assert!(r.prepare(&[row.index], &|| false).is_err());
+        assert!(
+            r.folder
+                .scope
+                .check_removal(&r.analysis.report.files[row.index])
+                .is_err()
+        );
+    }
+}
+
+#[test]
+fn media_cache_review_never_enters_stores_or_counts_recoverable_bytes() {
+    let dir = temp();
+    let root = dir.path();
+    let cases = [
+        ("Travel Smart Previews.lrdata", "Lightroom previews"),
+        ("CameraRaw/Cache", "Photoshop and Camera Raw"),
+        ("CacheDocuments", "Luminar cache hints"),
+        ("Session/CaptureOne/Cache", "Capture One cache"),
+        ("PerfectBrowseCache", "ON1 previews"),
+        ("Media Cache Files", "Premiere media cache"),
+        ("CacheClip", "Resolve render cache"),
+        ("Film.fcpcache", "Final Cut generated media"),
+    ];
+    for (path, _) in cases {
+        let folder = root.join(path);
+        fs::create_dir_all(folder.join("nested")).unwrap();
+        fs::write(folder.join("nested/work"), b"do not read").unwrap();
+        assert!(scope(&folder).is_err(), "{path}");
+        assert!(scope(&folder.join("nested")).is_err());
+    }
+    for name in [
+        "Original Media",
+        "Edit.fcpbundle",
+        "Work.cocatalog",
+        "Presets",
+        "Settings165",
+        "ignore/CacheClip",
+    ] {
+        let path = root.join(name);
+        fs::create_dir_all(&path).unwrap();
+        fs::write(path.join("work"), b"do not read").unwrap();
+    }
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(root.join("CacheClip"), root.join("Photoshop Cache")).unwrap();
+    let mut r = review(root);
+    assert_eq!(r.analysis.report.files.len(), 0);
+    assert_eq!(r.analysis.logical, 0);
+    assert_eq!(r.list(EMPTY, 0, 0).unwrap().count, 0);
+    for (path, category) in cases {
+        let page = r.list(category, 0, 0).unwrap();
+        assert_eq!(page.count, 1, "{path}");
+        assert_eq!(page.estimate.as_deref(), Some("0"));
+        let item = &page.items[0];
+        assert_eq!(item.path, path);
+        assert!(!item.selectable);
+        assert!(r.prepare(&[item.index], &|| false).is_err());
+        assert!(
+            r.preview(item.index, &ThumbnailResources::default(), &|| false)
+                .is_err()
+        );
+    }
+    assert_eq!(r.list(ALL, 0, 0).unwrap().count, 8);
+    let nested = review(&root.join("Session/CaptureOne"));
+    assert_eq!(nested.list("Capture One cache", 0, 0).unwrap().count, 1);
+}
+
+#[test]
+fn preserve_originals_edits_and_project_files_even_when_old() {
+    let dir = temp();
+    let names = [
+        "film.BRAW",
+        "shot.IIQ",
+        "still.NRW",
+        "edit.psb",
+        "photo.xmp.tmp",
+        "shot.on1",
+        "session.cosessiondb",
+        "photo.comask",
+        "catalog.lrcat",
+        "edit.lhzd",
+        "preset.costyle",
+        "export.prfpset",
+        "project.prproj",
+        "movie.fcpxml",
+        "edit.drp",
+        "recording.r3d",
+        "Photoshop Temp1234",
+        "grade.cube",
+    ];
+    for name in names {
+        let file = dir.path().join(name);
+        fs::write(&file, b"same").unwrap();
+        age(&file);
+    }
+    let mut r = review(dir.path());
+    let page = r.list(ALL, 0, 0).unwrap();
+    assert_eq!(page.files, names.len());
+    for item in page.items {
+        assert!(!item.selectable, "{}", item.path);
+        assert!(r.prepare(&[item.index], &|| false).is_err());
+        assert!(
+            r.folder
+                .scope
+                .check_removal(&r.analysis.report.files[item.index])
+                .is_err()
+        );
+    }
+}
+
+#[test]
+fn steam_cache_requires_same_library_manifest_and_stays_opaque() {
+    use explorer_application::cleanup::gaming::SHADERS;
+    let dir = temp();
+    let root = dir.path();
+    for path in [
+        "A/steamapps/shadercache/123/log",
+        "A/steamapps/shadercache/124/data",
+        "A/steamapps/shadercache/125/cache",
+        "A/steamapps/shadercache/0123/other",
+        "A/steamapps/common/Game/mods/edit",
+        "B/steamapps/shadercache/123/data",
+        "other/shadercache/123/data",
+        "A/steamapps/appmanifest_123.acf",
+        "B/steamapps/appmanifest_124.acf",
+        "A/steamapps/shadercache/126/data",
+    ] {
+        let file = root.join(path);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, b"same").unwrap();
+    }
+    fs::write(root.join("A/steamapps/appmanifest_125.acf"), b"").unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(
+        root.join("A/steamapps/appmanifest_123.acf"),
+        root.join("A/steamapps/appmanifest_126.acf"),
+    )
+    .unwrap();
+    let mut r = review(root);
+    let page = r.list(SHADERS, 0, 0).unwrap();
+    assert_eq!(page.count, 1);
+    assert_eq!(page.items[0].path, "A/steamapps/shadercache/123");
+    assert_eq!(page.estimate.as_deref(), Some("0"));
+    assert_eq!(r.analysis.report.hashed, 0);
+    assert_eq!(r.analysis.report.sampled, 0);
+    assert_eq!(page.files, 3);
+    assert!(r.prepare(&[page.items[0].index], &|| false).is_err());
+    assert!(scope(&root.join("A/steamapps/shadercache/123")).is_err());
+    assert_eq!(
+        review(&root.join("A/steamapps"))
+            .list(SHADERS, 0, 0)
+            .unwrap()
+            .count,
+        1
+    );
+    let id = NativePlatform::default()
+        .identity(root, &fs::symlink_metadata(root).unwrap())
+        .unwrap();
+    for name in ["shadercache", "123", "APPMANIFEST_123.ACF"] {
+        let folder = Folder::new(
+            Scope::for_cleanup(root, id, Policy::new(vec![name.into()], false).unwrap()).unwrap(),
+        );
+        let inventory = analyze(CleanupMode::Quick, &folder, &|| false, &|_| {}, None).unwrap();
+        assert!(
+            !inventory.rows.iter().any(|row| row.tags.contains(&SHADERS)),
+            "{name}"
+        );
+    }
+    let manifest = root.join("A/steamapps/appmanifest_123.acf");
+    fs::hard_link(&manifest, root.join("linked.acf")).unwrap();
+    assert_eq!(review(root).list(SHADERS, 0, 0).unwrap().count, 0);
+    fs::remove_file(manifest).unwrap();
+    assert_eq!(review(root).list(SHADERS, 0, 0).unwrap().count, 0);
+}
+
+#[test]
+fn games_and_communication_protect_offline_data_and_installer_contents() {
+    use explorer_application::cleanup::gaming::{INSTALLERS, MEETINGS, THUMBNAILS};
+    let dir = temp();
+    let root = dir.path();
+    for path in [
+        "Saves/game.sav",
+        "Mods/addon",
+        "Workshop/asset",
+        "userdata/save",
+        "Messages/body",
+        "Local Only/attachment",
+        "Discord/Thumbnails/preview",
+        "Discord/unread/secret",
+        "Zoom/meeting/audio.m4a",
+        "Zoom/meeting/chat.txt",
+        "SteamSetup.exe",
+        "clip.zoom",
+        "meeting_saved_chat.txt",
+        "game.sav.tmp",
+    ] {
+        let file = root.join(path);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(&file, b"same").unwrap();
+        age(&file);
+    }
+    for path in [
+        "Saves",
+        "Mods",
+        "Workshop",
+        "Messages",
+        "Discord/unread",
+        "Discord/Thumbnails",
+        "Zoom/meeting",
+    ] {
+        assert!(scope(&root.join(path)).is_err(), "{path}");
+    }
+    let mut r = review(root);
+    let page = r.list(ALL, 0, 0).unwrap();
+    assert_eq!((page.files, page.count, page.groups), (4, 6, 0));
+    assert_eq!(r.analysis.report.sampled, 0);
+    for category in [MEETINGS, THUMBNAILS, INSTALLERS] {
+        let result = r.list(category, 0, 0).unwrap();
+        assert_eq!(result.count, 1);
+        assert_eq!(result.estimate.as_deref(), Some("0"));
+    }
+    for item in page.items {
+        assert!(!item.selectable, "{}", item.path);
+        assert!(r.prepare(&[item.index], &|| false).is_err());
+        if let Some(file) = r.analysis.report.files.get(item.index) {
+            assert!(r.folder.scope.check_removal(file).is_err());
+            assert!(r.analysis.rows[item.index].metadata_only);
+        }
+    }
 }

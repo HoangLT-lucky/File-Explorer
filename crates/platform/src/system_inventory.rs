@@ -1,8 +1,8 @@
-//! Bounded read-only host inventory. No user-supplied path or process action.
+//! Bounded host inventory and native UI dispatch. No user-supplied path or process action.
 use crate::NativePlatform;
 use explorer_application::system_inventory::{
     ApplicationInventory, ApplicationSize, ProcessInventory, ResourceSample,
-    SystemInventoryProvider,
+    SystemInventoryProvider, UninstallReview,
 };
 
 impl SystemInventoryProvider for NativePlatform {
@@ -11,6 +11,29 @@ impl SystemInventoryProvider for NativePlatform {
     }
     fn application_size(&self, key: &str) -> Option<ApplicationSize> {
         native::application_size(key)
+    }
+    fn uninstall_review(&self, key: &str) -> Option<UninstallReview> {
+        #[cfg(target_os = "macos")]
+        {
+            native::review(key)
+        }
+        #[cfg(target_os = "windows")]
+        {
+            let _ = key;
+            None
+        }
+    }
+    fn native_uninstall(&self, key: Option<&str>) -> bool {
+        #[cfg(target_os = "macos")]
+        {
+            use explorer_application::platform::ShellProvider;
+            key.and_then(|id| native::target(&native::roots(), id))
+                .is_some_and(|path| self.reveal_file(&crate::from_path(&path)).is_ok())
+        }
+        #[cfg(target_os = "windows")]
+        {
+            key.is_none() && crate::windows::installed_apps()
+        }
     }
     fn processes(&self) -> ProcessInventory {
         #[cfg(target_os = "macos")]
@@ -47,15 +70,28 @@ mod native {
     };
     const CAP: usize = 512;
     const ENTRY_CAP: usize = 8192;
-    fn key(path: &Path) -> String {
+    fn key(path: &Path) -> Option<String> {
+        let m = fs::symlink_metadata(path).ok()?;
+        if !m.is_dir() {
+            return None;
+        }
+        Some(identity(path, &m))
+    }
+    fn identity(path: &Path, m: &fs::Metadata) -> String {
         use std::fmt::Write;
-        path.as_os_str()
-            .as_bytes()
-            .iter()
-            .fold(String::new(), |mut out, b| {
+        path.as_os_str().as_bytes().iter().fold(
+            format!(
+                "{:016x}{:016x}{:016x}{:016x}",
+                m.dev(),
+                m.ino(),
+                m.ctime(),
+                m.ctime_nsec()
+            ),
+            |mut out, b| {
                 let _ = write!(out, "{b:02x}");
                 out
-            })
+            },
+        )
     }
     pub(super) fn roots() -> Vec<(PathBuf, &'static str)> {
         use explorer_application::platform::{DirectoryProvider, UserDirectory};
@@ -130,7 +166,10 @@ mod native {
                     .extension()
                     .is_some_and(|ext| ext.eq_ignore_ascii_case("app"))
                 {
-                    let id = key(&path);
+                    let Some(id) = key(&path) else {
+                        complete = false;
+                        continue;
+                    };
                     if id.len() > 8192 {
                         complete = false;
                         continue;
@@ -169,6 +208,60 @@ mod native {
             complete,
             applications: found.into_iter().map(|(a, _)| a).collect(),
         }
+    }
+    fn directory(path: &Path) -> std::io::Result<fs::Metadata> {
+        use std::os::unix::fs::OpenOptionsExt;
+        fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW_ANY)
+            .open(path)?
+            .metadata()
+    }
+    // Resolve only a current inventory member. Never turn a caller string into a path.
+    pub(super) fn target(roots: &[(PathBuf, &'static str)], id: &str) -> Option<PathBuf> {
+        let (_, path) = discover(roots)
+            .0
+            .into_iter()
+            .find(|(app, _)| app.key == id && matches!(app.scope, "Local" | "User"))?;
+        let metadata = directory(&path).ok()?;
+        if identity(&path, &metadata) != id || std::env::current_exe().ok()?.starts_with(&path) {
+            return None;
+        }
+        Some(path)
+    }
+    fn support(home: &Path, name: &str) -> UninstallReview {
+        let mut review = UninstallReview {
+            support_folders: vec![],
+            complete: true,
+        };
+        if name.is_empty() || matches!(name, "." | "..") || name.contains('/') {
+            review.complete = false;
+            return review;
+        }
+        for parent in [
+            "Library/Application Support",
+            "Library/Caches",
+            "Library/Logs",
+        ] {
+            let relative = format!("{parent}/{name}");
+            match directory(&home.join(&relative)) {
+                Ok(_) => review.support_folders.push(format!("~/{relative}")),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(_) => review.complete = false,
+            }
+        }
+        review
+    }
+    pub(super) fn review(id: &str) -> Option<UninstallReview> {
+        use explorer_application::platform::{DirectoryProvider, UserDirectory};
+        let path = target(&roots(), id)?;
+        let home = NativePlatform::default()
+            .directory(UserDirectory::Home)
+            .ok()?;
+        Some(support(
+            &crate::to_path(&home).ok()?,
+            path.file_stem()?.to_str()?,
+        ))
     }
     fn measure(root: &Path, cap: usize, duration: Duration) -> Option<ApplicationSize> {
         let root_meta = fs::symlink_metadata(root).ok()?;
@@ -430,6 +523,35 @@ mod native {
     #[cfg(test)]
     mod tests {
         use super::*;
+        #[test]
+        fn uninstall_refuses_stale_system_and_linked_targets() {
+            let tmp = tempfile::tempdir().unwrap();
+            let root = tmp.path().canonicalize().unwrap();
+            let app = root.join("Test.app");
+            fs::create_dir(&app).unwrap();
+            let roots = [(root.clone(), "User")];
+            let id = key(&app).unwrap();
+            assert_eq!(target(&roots, &id), Some(app.clone()));
+            assert!(target(&[(root.clone(), "System")], &id).is_none());
+            fs::rename(&app, root.join("old")).unwrap();
+            fs::create_dir(&app).unwrap();
+            assert!(target(&roots, &id).is_none());
+            std::os::unix::fs::symlink(&app, root.join("Other.app")).unwrap();
+            assert!(key(&root.join("Other.app")).is_none());
+        }
+        #[test]
+        fn support_matches_only_exact_directories_without_following_links() {
+            let tmp = tempfile::tempdir().unwrap();
+            let home = tmp.path().canonicalize().unwrap();
+            fs::create_dir_all(home.join("Library/Caches/Test")).unwrap();
+            fs::create_dir_all(home.join("Library/Application Support/Test Pro")).unwrap();
+            fs::create_dir_all(home.join("Documents/Test")).unwrap();
+            std::os::unix::fs::symlink(home.join("Documents"), home.join("Library/Logs")).unwrap();
+            let review = support(&home, "Test");
+            assert_eq!(review.support_folders, ["~/Library/Caches/Test"]);
+            assert!(!review.complete);
+            assert!(support(&home, "..").support_folders.is_empty());
+        }
         #[test]
         fn fixed_roots_never_follow_links_or_descend_into_bundle_inventory() {
             let tmp = tempfile::tempdir().unwrap();

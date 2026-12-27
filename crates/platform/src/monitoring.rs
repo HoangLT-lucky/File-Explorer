@@ -361,9 +361,169 @@ pub fn subscribe_volumes() -> Option<impl Drop> {
     }
 }
 
+// A checkpoint is only a continuity test. Directory notifications still
+// identify changes, and neither source authorizes file operations.
+#[cfg(any(windows, test))]
+#[derive(Clone, Copy)]
+pub(crate) struct JournalCheckpoint {
+    id: u64,
+    first: i64,
+    next: i64,
+}
+#[cfg(any(windows, test))]
+impl JournalCheckpoint {
+    pub(crate) fn new(id: u64, first: i64, lowest: i64, next: i64) -> Option<Self> {
+        let floor = first.max(lowest);
+        (id != 0 && first >= 0 && lowest >= 0 && next >= floor).then_some(Self {
+            id,
+            first: floor,
+            next,
+        })
+    }
+    fn continuous(self, current: Option<Self>) -> bool {
+        current
+            .is_some_and(|now| now.id == self.id && now.first <= self.next && now.next >= self.next)
+    }
+}
+
+#[derive(Default)]
+struct Invalidations {
+    listings: HashSet<PathBuf>,
+    subtrees: HashSet<PathBuf>,
+}
+impl Invalidations {
+    // Return None on lost coverage, including FSEvents dropped streams,
+    // mount changes and unresolved root renames.
+    fn record(&mut self, root: &Path, event: notify::Event) -> Option<()> {
+        if event.need_rescan()
+            || event.paths.is_empty()
+            || matches!(event.info(), Some("root changed" | "mount"))
+        {
+            return None;
+        }
+        if event.kind.is_access() {
+            return Some(());
+        }
+        for path in event.paths {
+            if self.listings.len() + self.subtrees.len() + 2 > OVERFLOW
+                || path == root
+                || !path.starts_with(root)
+            {
+                return None;
+            }
+            self.listings.insert(path.parent()?.to_owned());
+            self.subtrees.insert(path);
+        }
+        Some(())
+    }
+    fn unchanged(&self, path: &Path) -> bool {
+        !self.listings.contains(path) && !path.ancestors().any(|p| self.subtrees.contains(p))
+    }
+}
+
+/// Native FSEvents on macOS and ReadDirectoryChangesW on Windows via notify.
+pub struct ListingWatch {
+    _watch: RecommendedWatcher,
+    root: PathBuf,
+    dirty: Arc<std::sync::Mutex<Option<Invalidations>>>,
+    #[cfg(windows)]
+    journal: Option<JournalCheckpoint>,
+}
+impl ListingWatch {
+    pub fn start(root: &Path) -> Option<Self> {
+        let root = fs::canonicalize(root).ok()?;
+        #[cfg(windows)]
+        let journal = crate::windows::journal_checkpoint(&root);
+        let dirty = Arc::new(std::sync::Mutex::new(Some(Invalidations::default())));
+        let shared = dirty.clone();
+        let base = root.clone();
+        let mut watcher =
+            notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
+                let Ok(mut guard) = shared.lock() else { return };
+                let Some(set) = guard.as_mut() else { return };
+                if event.ok().and_then(|e| set.record(&base, e)).is_none() {
+                    *guard = None
+                }
+            })
+            .ok()?;
+        watcher.watch(&root, RecursiveMode::Recursive).ok()?;
+        Some(Self {
+            _watch: watcher,
+            root,
+            dirty,
+            #[cfg(windows)]
+            journal,
+        })
+    }
+    /// Run once before consuming a snapshot on the cleanup worker. If the
+    /// USN journal was unavailable at admission, keep using Win32 events.
+    pub fn check_continuity(&self) -> bool {
+        #[cfg(windows)]
+        if let Some(start) = self.journal
+            && !start.continuous(crate::windows::journal_checkpoint(&self.root))
+        {
+            if let Ok(mut guard) = self.dirty.lock() {
+                *guard = None;
+            }
+            return false;
+        }
+        self.dirty.lock().is_ok_and(|state| state.is_some())
+    }
+    pub fn unchanged(&self, path: &Path) -> bool {
+        path.starts_with(&self.root)
+            && self
+                .dirty
+                .lock()
+                .is_ok_and(|g| g.as_ref().is_some_and(|set| set.unchanged(path)))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn journal_wrap_reset_and_unreadable_checkpoints_retire_reuse() {
+        let start = JournalCheckpoint::new(1, 10, 5, 30).unwrap();
+        assert!(start.continuous(JournalCheckpoint::new(1, 30, 5, 60)));
+        for current in [
+            None,
+            JournalCheckpoint::new(2, 10, 5, 60),
+            JournalCheckpoint::new(1, 31, 5, 60),
+            JournalCheckpoint::new(1, 10, 31, 60),
+            JournalCheckpoint::new(1, 10, 5, 29),
+        ] {
+            assert!(!start.continuous(current));
+        }
+        assert!(JournalCheckpoint::new(1, 30, 0, 5).is_none());
+    }
+    #[test]
+    fn invalidation_covers_descendants_and_dropped_streams() {
+        use notify::{Event, event::Flag};
+        let mut changes = Invalidations::default();
+        let root = Path::new("disk");
+        changes
+            .record(root, Event::default().add_path(root.join("photos")))
+            .unwrap();
+        assert!(!changes.unchanged(root));
+        assert!(!changes.unchanged(&root.join("photos/edited")));
+        assert!(changes.unchanged(&root.join("music")));
+        for event in [
+            Event::default().set_flag(Flag::Rescan),
+            Event::default().set_info("mount"),
+            Event::default().set_info("root changed"),
+        ] {
+            assert!(
+                changes
+                    .record(root, event.add_path(root.join("child")))
+                    .is_none()
+            );
+        }
+        assert!(
+            changes
+                .record(root, Event::default().add_path(root.into()))
+                .is_none()
+        );
+    }
     #[test]
     fn partial_volume_list_is_not_an_ejection() {
         let mut mounts = Mounts::default();

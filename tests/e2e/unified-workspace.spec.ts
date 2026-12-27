@@ -14,6 +14,9 @@ test.beforeEach(async ({ page }, testInfo) => {
   const photography = testInfo.title.includes('photography workspace');
   const withImages = photography || /thumbnail scroll|image workspace/.test(testInfo.title);
   const fixture = {
+    staleApp: testInfo.title.includes('stale uninstaller'),
+    uninstall: testInfo.title.includes('uninstaller'),
+    settings: testInfo.title.includes('Windows uninstaller'),
     thumbnailFixture: withImages,
     photography,
     archive: testInfo.title.includes('archive browser'),
@@ -23,6 +26,12 @@ test.beforeEach(async ({ page }, testInfo) => {
     artwork: testInfo.title.includes('folder artwork'),
     deep: testInfo.title.includes('long breadcrumb'),
     movies: testInfo.title.includes('gallery movie'),
+    gamingCleanup: testInfo.title.includes('gaming and communication cleanup'),
+    mediaCleanup: testInfo.title.includes('photography and video cleanup'),
+    developerCleanup: testInfo.title.includes('developer cleanup'),
+    browserCleanup: testInfo.title.includes('browser cleanup keeps'),
+    dependencyPair: testInfo.title.includes('duplicate dependency'),
+    partialCleanup: testInfo.title.includes('partial cleanup outcome'),
     oldFiles: testInfo.title.includes('shared cleanup warning'),
     volumeOverview: testInfo.title.includes('volume capacity and filesystem'),
   };
@@ -152,6 +161,25 @@ test.beforeEach(async ({ page }, testInfo) => {
         if (command === 'task_manager_status')
           return { version: 1, latestSequence: '0', resyncRequired: false, jobs: [], events: [] };
         if (command === 'system_inventory') {
+          if (input.uninstall) {
+            if (request.action === 'nativeUninstall') {
+              document.body.dataset.handoff = JSON.stringify(request.appKey);
+              return {
+                kind: 'nativeUninstall',
+                data: !input.staleApp && request.appKey === (input.settings ? null : 'abcd'),
+              };
+            }
+            if (input.settings && request.action === 'applications')
+              return {
+                kind: 'applications',
+                data: { supported: false, complete: false, applications: [] },
+              };
+            if (request.action === 'uninstallReview' && request.appKey === 'abcd')
+              return {
+                kind: 'uninstallReview',
+                data: { supportFolders: ['~/Library/Caches/Fixture Editor'], complete: false },
+              };
+          }
           if (request.action === 'applications')
             return {
               kind: 'applications',
@@ -159,6 +187,16 @@ test.beforeEach(async ({ page }, testInfo) => {
                 supported: true,
                 complete: true,
                 applications: [
+                  ...(input.uninstall
+                    ? [
+                        {
+                          key: 'cafe',
+                          name: 'System Tool',
+                          location: '/System/Applications/System Tool.app',
+                          scope: 'System',
+                        },
+                      ]
+                    : []),
                   {
                     key: 'abcd',
                     name: 'Fixture Editor',
@@ -379,7 +417,27 @@ test.beforeEach(async ({ page }, testInfo) => {
               ],
             };
           if (request.action === 'cleanupHistory')
-            return { history: document.body.dataset.cleaned ? ['Moved to Trash · work.tmp'] : [] };
+            return {
+              history: document.body.dataset.restored
+                ? ['Restored from Trash · work.tmp']
+                : document.body.dataset.cleaned
+                  ? ['Moved to Trash · work.tmp']
+                  : [],
+              undo:
+                document.body.dataset.cleaned && !document.body.dataset.restored
+                  ? 'Restore from Trash'
+                  : null,
+            };
+          if (request.action === 'cleanupRestore' && document.body.dataset.cleaned)
+            return {
+              plan: 'restore-work',
+              operation: 'Restore',
+              items: [{ from: '/Trash/work.tmp', to: '/fixture/work.tmp', conflict: false }],
+            };
+          if (request.action === 'execute' && request.plan === 'restore-work') {
+            document.body.dataset.restored = '1';
+            return { done: true };
+          }
           if (request.action === 'history') return { history: [] };
           if (
             request.action === 'delete' &&
@@ -615,8 +673,13 @@ test.beforeEach(async ({ page }, testInfo) => {
           if (request.snapshot !== '1' || (action.type !== 'scan' && action.scan !== 'review'))
             throw new Error('Wrong scope');
           if (action.type === 'list')
+            document.body.dataset.cleanupView = JSON.stringify((action as { view?: unknown }).view);
+          if (action.type === 'list')
             document.body.dataset.filter = action.category + ' ' + action.days;
-          if (action.type === 'plan' && JSON.stringify(action.indices) !== '[0]')
+          if (
+            action.type === 'plan' &&
+            JSON.stringify(action.indices) !== (input.partialCleanup ? '[0,1]' : '[0]')
+          )
             throw new Error('Wrong plan');
           if (action.type === 'trash') {
             if (
@@ -625,12 +688,22 @@ test.beforeEach(async ({ page }, testInfo) => {
               action.proposal !== 'reviewed'
             )
               throw new Error('Unconfirmed');
-            document.body.dataset.cleaned = '1';
+            if (!input.partialCleanup) document.body.dataset.cleaned = '1';
           }
           const categories = [
-            { name: 'User-selected folders', count: 3, advice: 'Check your backups.' },
+            {
+              name: 'User-selected folders',
+              count: 3,
+              advice:
+                'Categories can overlap within the selected folder. Nothing is selected automatically. Check your backups.',
+            },
             { name: 'Duplicate files', count: 2, advice: 'Compare each copy with its keeper.' },
-            { name: 'Temporary files', count: 1, advice: 'Check for work in progress.' },
+            {
+              name: 'Temporary files',
+              count: 1,
+              advice:
+                'The name suggests a temporary file. It may contain active work or recovery data. Check the creating app first.',
+            },
           ];
           const items = ['work.tmp', 'Archive/copy.txt', 'original.txt'].map((path, index) => ({
             path,
@@ -644,6 +717,196 @@ test.beforeEach(async ({ page }, testInfo) => {
             keeper: index === 1 ? 'original.txt' : null,
             excerpt: 'draft contents',
           }));
+          if (input.gamingCleanup) {
+            const matches = [
+              {
+                name: 'Steam shader caches',
+                path: 'SteamApps/shadercache/123',
+                advice:
+                  'A Steam shader folder and a nonempty app manifest share an app ID in this library. Close running games and review storage in Steam.',
+              },
+              {
+                name: 'Game launcher installers',
+                path: 'SteamSetup.exe',
+                advice:
+                  'Publisher and contents are unverified. This may be the only local installer.',
+              },
+              {
+                name: 'Meeting recordings',
+                path: 'Zoom',
+                advice:
+                  'Audio, video and transcripts may exist only here. Check recordings in the meeting app.',
+              },
+              {
+                name: 'Messaging thumbnails',
+                path: 'Discord/Thumbnails',
+                advice:
+                  'A thumbnail may be the last visible copy of an attachment. Review storage in the messaging app.',
+              },
+            ];
+            const rows = matches
+              .map(({ name, path }, index) => ({
+                ...items[0]!,
+                path,
+                index,
+                bytes: index === 1 ? '5000' : '0',
+                selectable: false,
+                categories: [name],
+                reason: 'Review in the original app',
+                excerpt: null,
+              }))
+              .filter((row) => action.type !== 'list' || row.categories[0] === action.category);
+            return {
+              scan: 'review',
+              files: 1,
+              count: rows.length,
+              logical: '5000',
+              estimate: '0',
+              skipped: 0,
+              groups: 0,
+              categories: [
+                { ...categories[0]!, count: 4 },
+                ...matches.map(({ name, advice }) => ({ name, count: 1, advice })),
+              ],
+              items: rows,
+              moved: 0,
+              stopped: false,
+            };
+          }
+          if (input.mediaCleanup) {
+            const name = 'Lightroom previews';
+            return {
+              scan: 'review',
+              files: 0,
+              count: 1,
+              logical: '0',
+              estimate: '0',
+              skipped: 0,
+              groups: 0,
+              categories: [
+                { ...categories[0]!, count: 1 },
+                {
+                  name,
+                  count: 1,
+                  advice:
+                    'Smart Previews may be the only available working copies while originals are offline. Reconnect originals and review previews in Lightroom Classic. Keep catalogs and edits.',
+                },
+                ...[
+                  'Photoshop and Camera Raw',
+                  'Luminar cache hints',
+                  'Capture One cache',
+                  'ON1 previews',
+                  'Premiere media cache',
+                  'Resolve render cache',
+                  'Final Cut generated media',
+                ].map((name) => ({ name, count: 0, advice: 'Protected folder.' })),
+              ],
+              items: [
+                {
+                  ...items[0]!,
+                  path: 'Travel Smart Previews.lrdata',
+                  index: 0,
+                  bytes: '0',
+                  selectable: false,
+                  categories: [name],
+                  reason: 'Possible previews or editing data. Review in the editor',
+                },
+              ],
+              moved: 0,
+              stopped: false,
+            };
+          }
+          if (input.developerCleanup) {
+            const name = 'Cargo outputs';
+            return {
+              scan: 'review',
+              files: 0,
+              count: 1,
+              logical: '0',
+              skipped: 0,
+              groups: 0,
+              categories: [
+                { ...categories[0]!, count: 1 },
+                {
+                  name,
+                  count: 1,
+                  advice:
+                    'A clean build may recompile every dependency. Check the workspace and stop builds before reviewing outputs with Cargo.',
+                },
+                ...[
+                  'Xcode builds',
+                  'Node dependencies',
+                  'Python environments',
+                  'Docker storage',
+                  'Gradle builds',
+                  'Homebrew packages',
+                ].map((name) => ({ name, count: 0, advice: 'Protected folder.' })),
+              ],
+              items: [
+                {
+                  ...items[0]!,
+                  path: 'project/target',
+                  modified: Math.floor(Date.now() / 1000) - 3600,
+                  index: 0,
+                  bytes: '0',
+                  selectable: false,
+                  categories: [name],
+                  reason: 'Folder changed within 24 hours. Work may be active',
+                },
+              ],
+              moved: 0,
+              stopped: false,
+            };
+          }
+          if (input.browserCleanup) {
+            const name = 'Browser cache entries';
+            const advice =
+              'The cache directory, index and entry name match a supported layout. Clear cached files in the browser.';
+            const entry = {
+              ...items[0]!,
+              path: 'Cache/Cache_Data/0123456789abcdef_0',
+              selectable: false,
+              categories: [name],
+              reason: 'Cache index and entry layout match. Clear cached files in the browser',
+            };
+            return {
+              scan: 'review',
+              files: 1,
+              count: 1,
+              logical: '5000',
+              skipped: 2,
+              groups: 0,
+              categories: [
+                { ...categories[0]!, count: 1 },
+                { name, count: 1, advice },
+                { name: 'Archived logs', count: 0, advice: 'Retain for 30 days.' },
+              ],
+              items: [entry],
+              moved: 0,
+              stopped: false,
+            };
+          }
+          if (input.partialCleanup && action.type === 'trash') {
+            return {
+              scan: '',
+              files: 0,
+              skipped: 0,
+              logical: '0',
+              groups: 0,
+              categories: [],
+              count: 0,
+              items: [],
+              moved: 1,
+              stopped: true,
+              execution: {
+                journalIncomplete: true,
+                results: [
+                  { path: 'work.tmp', outcome: 'moved' },
+                  { path: 'Archive/copy.txt', outcome: 'uncertain' },
+                ],
+              },
+            };
+          }
           if (input.oldFiles) {
             const older = Array.from({ length: 16 }, (_, index) => ({
               ...items[0]!,
@@ -681,8 +944,12 @@ test.beforeEach(async ({ page }, testInfo) => {
             categories,
             count: 3,
             estimate: '4096',
-            items: action.type === 'scan' ? items : items.slice(0, 1),
+            items: action.type === 'scan' ? items : items.slice(0, input.partialCleanup ? 2 : 1),
             proposal: action.type === 'plan' ? 'reviewed' : null,
+            execution:
+              action.type === 'trash'
+                ? { journalIncomplete: false, results: [{ path: 'work.tmp', outcome: 'moved' }] }
+                : null,
             moved: action.type === 'trash' ? 1 : 0,
             stopped: false,
           };
@@ -701,7 +968,7 @@ test.beforeEach(async ({ page }, testInfo) => {
               window.addEventListener('finish-comparison', () => resolve(), { once: true }),
             );
           }
-          const paths = ['original.txt', 'copy.txt'];
+          const paths = ['original.txt', input.dependencyPair ? 'vendor/copy.txt' : 'copy.txt'];
           if (action.type === 'trash') {
             if (action.confirmation !== 'TRASH' || action.proposal !== 'proposal')
               throw new Error('Missing confirmation');
@@ -719,7 +986,8 @@ test.beforeEach(async ({ page }, testInfo) => {
             links: 0,
             group: 0,
             members: 2,
-            proposal: 'proposal',
+            proposal: input.dependencyPair ? null : 'proposal',
+            blockedReason: input.dependencyPair ? 'Protected dependency or package manifest' : null,
             trashed: action.type === 'trash',
             pair: [action.left ?? 0, action.right ?? 1].map((index) => ({
               index,
@@ -1468,6 +1736,25 @@ test('disk analysis covers exclusions, allocation, age, folder navigation, revea
   await expect(comparison).toContainText('−100 KB');
 });
 
+test('duplicate dependency is review only even after swapping sides', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 750 });
+  await page.getByRole('button', { name: 'Duplicates', exact: true }).click();
+  await page.getByRole('button', { name: 'Scan folder' }).click();
+  const reason = page.getByText(/Protected dependency or package manifest/);
+  const review = page.getByRole('button', { name: 'Review for Trash' });
+  await expect(reason).toBeVisible();
+  await expect(review).toHaveCount(0);
+  await page.getByRole('button', { name: 'Swap sides' }).click();
+  await expect(page.locator('.duplicate-candidate').first()).toContainText('vendor/copy.txt');
+  await expect(page.locator('.duplicate-keeper')).toHaveCount(0);
+  await expect(page.getByText(/Both files will be kept/)).toBeVisible();
+  await expect(reason).toBeVisible();
+  await expect(review).toHaveCount(0);
+  await expect(page.locator('body')).not.toHaveAttribute('data-trashed', 'confirmed');
+  await reason.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath('protected.png'), scale: 'css' });
+});
+
 test('duplicate review previews both files and requires a separate confirmation', async ({
   page,
 }) => {
@@ -1489,6 +1776,109 @@ test('duplicate review previews both files and requires a separate confirmation'
   await expect(review).not.toBeVisible();
 });
 
+test('cleanup scan modes validate the custom size and preserve the folder', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 600 });
+  await page.getByRole('button', { name: 'Storage', exact: true }).click();
+  await openStorageSection(page, 'Cleanup Review');
+  const mode = page.getByLabel('Scan mode');
+  await expect(mode).toHaveValue('deep');
+  await mode.selectOption('quick');
+  await expect(page.getByText(/Inventory only/)).toBeVisible();
+  await mode.selectOption('safe');
+  await expect(page.getByText(/Only verified copies/)).toBeVisible();
+  await mode.selectOption('custom');
+  const minimum = page.getByLabel('Minimum size in MiB');
+  await minimum.fill('0');
+  const scan = page.getByRole('button', { name: 'Scan for cleanup' });
+  await expect(scan).toBeDisabled();
+  await minimum.fill('8');
+  await expect(scan).toBeEnabled();
+  await expect(page.getByLabel('Folder to review')).toHaveValue('0');
+  await page.screenshot({ path: test.info().outputPath('custom.png') });
+  await scan.click();
+  await expect(page.getByText(/Verified copy/)).toBeVisible();
+  await mode.selectOption('quick');
+  await expect(page.getByText(/Verified copy/)).toHaveCount(0);
+  await expect(page.locator('body')).not.toHaveAttribute('data-cleaned', '1');
+});
+
+test('cleanup dashboard inspects without selecting and keeps selections across filtered views', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole('button', { name: 'Storage', exact: true }).click();
+  await openStorageSection(page, 'Cleanup Review');
+  await expect(page.getByLabel('Disk capacity')).toBeVisible();
+  await page.getByRole('button', { name: 'Scan for cleanup' }).click();
+  const area = page.getByRole('region', { name: 'Storage recommendations' });
+  await area.getByText('Categories (3)').click();
+  await area.getByRole('button', { name: 'Temporary files' }).click();
+  await expect(area.getByLabel('Category')).toHaveValue('Temporary files');
+  const inspect = area.getByRole('button', { name: 'Inspect work.tmp' });
+  await inspect.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Allocated unknown');
+  await expect(dialog).toContainText('active work or recovery data');
+  await page.screenshot({ path: test.info().outputPath('inspector.png'), scale: 'css' });
+  await page.keyboard.press('Escape');
+  await expect(inspect).toBeFocused();
+  const check = area.getByLabel('Select work.tmp');
+  await expect(check).not.toBeChecked();
+  await check.check();
+  await area.getByLabel('Sort by').selectOption('oldest');
+  await area.getByLabel('Risk').selectOption('caution');
+  await area.getByRole('combobox', { name: 'Size', exact: true }).selectOption('1');
+  await area.getByLabel('App or path contains').fill('work');
+  await area.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(page.locator('body')).toHaveAttribute(
+    'data-cleanup-view',
+    /oldest.*caution.*1.*work/,
+  );
+  await expect(check).toBeChecked();
+  await expect(area.getByText('1/32 selected across filters')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('results.png'), scale: 'css' });
+});
+
+test('browser cleanup keeps cache guidance separate from privacy and forbids selection', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 600 });
+  await page.getByRole('button', { name: 'Storage', exact: true }).click();
+  await openStorageSection(page, 'Cleanup Review');
+  const area = page.getByRole('region', { name: 'Storage recommendations' });
+  await area.getByRole('button', { name: 'Scan for cleanup' }).click();
+  await area.getByText('General and browser cleanup').click();
+  await expect(area.getByText(/Manage history, cookies/)).toBeVisible();
+  await expect(area.getByRole('button', { name: 'Archived logs (0)' })).toBeDisabled();
+  await area.getByRole('button', { name: 'Browser cache entries (1)' }).click();
+  await expect(area.getByLabel('Category')).toHaveValue('Browser cache entries');
+  await expect(area.getByRole('checkbox')).toBeDisabled();
+  await expect(area.getByRole('button', { name: 'Preview cleanup plan' })).toHaveCount(0);
+  await area.getByText('Privacy settings', { exact: true }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath('browser-cleanup.png'), scale: 'css' });
+  expect(await area.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
+test('partial cleanup outcome identifies uncertain files and prevents replay', async ({ page }) => {
+  await page.getByRole('button', { name: 'Storage', exact: true }).click();
+  await openStorageSection(page, 'Cleanup Review');
+  const area = page.getByRole('region', { name: 'Storage recommendations' });
+  await area.getByRole('button', { name: 'Scan for cleanup' }).click();
+  await area.getByLabel('Select work.tmp').check();
+  await area.getByLabel('Select Archive/copy.txt').check();
+  await area.getByRole('button', { name: 'Preview cleanup plan' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('checkbox').check();
+  await dialog.getByRole('button', { name: 'Move to Trash' }).click();
+  await expect(area).toContainText('1 of 2');
+  const results = area.getByRole('region', { name: 'Cleanup results' });
+  await expect(results).toContainText('journal is incomplete');
+  await expect(results).toContainText('work.tmp · Moved to Trash');
+  await expect(results).toContainText('Archive/copy.txt · Outcome unknown');
+  await expect(area.getByRole('button', { name: 'Preview cleanup plan' })).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('partial.png'), scale: 'css' });
+});
+
 test('storage cleanup dashboard filters, previews and requires acknowledged confirmation', async ({
   page,
 }) => {
@@ -1501,6 +1891,9 @@ test('storage cleanup dashboard filters, previews and requires acknowledged conf
   await expect(area.getByRole('button', { name: 'Preview cleanup plan' })).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath('dashboard.png') });
   await area.getByRole('combobox', { name: 'Category' }).selectOption('Temporary files');
+  await expect(area.getByText(/active work or recovery data/)).toBeVisible();
+  await expect(area.getByText(/Categories can overlap/)).toHaveCount(0);
+  await expect(area.getByRole('button', { name: 'Preview cleanup plan' })).toHaveCount(0);
   await area.getByRole('combobox', { name: 'Last modified' }).selectOption('180');
   await expect(page.locator('body')).toHaveAttribute('data-filter', 'Temporary files 180');
   await area.getByRole('button', { name: 'Preview work.tmp' }).click();
@@ -1519,10 +1912,24 @@ test('storage cleanup dashboard filters, previews and requires acknowledged conf
   await dialog.getByRole('checkbox').check();
   await trash.click();
   await expect(area).toContainText('Moved 1 to Trash');
+  await expect(area.getByRole('region', { name: 'Cleanup results' })).toContainText(
+    'work.tmp · Moved to Trash',
+  );
   await openStorageSection(page, 'Cleanup History');
   await expect(page.getByRole('region', { name: 'Cleanup journal' })).toContainText(
     'Moved to Trash · work.tmp',
   );
+  const review = page.getByRole('button', { name: 'Review latest restore' });
+  await review.click();
+  const recovery = page.getByRole('region', { name: 'Restore review' });
+  await expect(recovery).toContainText('/fixture/work.tmp');
+  await recovery.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.locator('body')).not.toHaveAttribute('data-restored', '1');
+  await review.click();
+  await page.screenshot({ path: test.info().outputPath('recovery.png'), scale: 'css' });
+  await recovery.getByRole('button', { name: 'Restore file' }).click();
+  await expect(page.getByText('Restored from Trash · work.tmp')).toBeVisible();
+  await expect(review).toHaveCount(0);
 });
 
 test('archive browser previews inert text and extracts checked members', async ({ page }) => {
@@ -3420,4 +3827,152 @@ test('macOS storage history keeps scan markers and changes aligned when reversin
   await to.selectOption('history-2');
   await expect(swap).toBeEnabled();
   await expect(comparison).toContainText('+250 KB');
+});
+
+test('uninstaller separates support and user data before a selected Finder handoff', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Storage', exact: true }).click();
+  await openStorageSection(page, 'Uninstaller');
+  await page.getByRole('button', { name: /System Tool/ }).click();
+  await expect(page.getByText(/Removal is unavailable/)).toBeVisible();
+  const reveal = page.getByRole('button', { name: 'Show in Finder' });
+  await expect(reveal).toHaveCount(0);
+  await page.getByRole('button', { name: /Fixture Editor/ }).click();
+  await expect(page.getByText('~/Library/Caches/Fixture Editor')).toBeVisible();
+  await expect(page.getByText(/Some locations could/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'User data' })).toBeVisible();
+  await expect(page.locator('body')).not.toHaveAttribute('data-handoff');
+  await page.screenshot({ path: test.info().outputPath('uninstall.png'), scale: 'css' });
+  await reveal.click();
+  await expect(page.locator('body')).toHaveAttribute('data-handoff', '"abcd"');
+  await page.getByLabel('Filter installed apps').fill('system');
+  await expect(reveal).toHaveCount(0);
+});
+test('Windows uninstaller delegates inventory to Installed apps without a target', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 600 });
+  await page.getByRole('button', { name: 'Storage', exact: true }).click();
+  await openStorageSection(page, 'Uninstaller');
+  await page.getByRole('button', { name: 'Open Installed apps' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-handoff', 'null');
+  await expect(page.getByText(/Request sent/)).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('settings.png'), scale: 'css' });
+});
+
+test('stale uninstaller target requires a new review after refresh', async ({ page }) => {
+  await page.getByRole('button', { name: 'Storage', exact: true }).click();
+  await openStorageSection(page, 'Uninstaller');
+  await page.getByRole('button', { name: /Fixture Editor/ }).click();
+  const reveal = page.getByRole('button', { name: 'Show in Finder' });
+  await reveal.click();
+  await expect(page.getByText(/Could not open the native view/)).toBeVisible();
+  await expect(reveal).toBeDisabled();
+  await page
+    .getByRole('region', { name: 'Installed applications' })
+    .getByRole('button', { name: 'Refresh' })
+    .click();
+  await expect(page.getByText('Review an application')).toBeVisible();
+  await expect(reveal).toHaveCount(0);
+});
+
+test('developer cleanup explains rebuild costs and protects active folders', async ({ page }) => {
+  await page.setViewportSize({ width: 1050, height: 780 });
+  await page.getByRole('button', { name: 'Storage', exact: true }).click();
+  await openStorageSection(page, 'Cleanup Review');
+  const area = page.getByRole('region', { name: 'Storage recommendations' });
+  await area.getByRole('button', { name: 'Scan for cleanup' }).click();
+  await expect(area.getByText('Developer folder sizes unmeasured')).toBeVisible();
+  await area.getByText('Developer cleanup (1)').click();
+  await expect(area.getByText(/clean build may recompile/)).toBeVisible();
+  await expect(area.getByRole('button', { name: 'Docker storage (0)' })).toBeDisabled();
+  await area.getByRole('button', { name: 'Cargo outputs (1)' }).click();
+  await expect(area.getByLabel('Category')).toHaveValue('Cargo outputs');
+  await expect(area.getByRole('checkbox')).toBeDisabled();
+  await expect(area.getByText('Unmeasured', { exact: true })).toBeVisible();
+  await expect(area.getByRole('button', { name: /Preview/ })).toHaveCount(0);
+  await area
+    .getByText('Build activity and rebuild costs')
+    .evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await page.screenshot({ path: test.info().outputPath('developer.png'), scale: 'css' });
+  await area.getByRole('button', { name: 'Inspect project/target' }).click();
+  await expect(page.getByRole('dialog').getByText(/Contents skipped/)).toBeVisible();
+  await expect(page.getByRole('dialog').getByText(/Work may be active/)).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('developer-detail.png'), scale: 'css' });
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 810, height: 600 });
+  expect(await area.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
+test('photography and video cleanup preserves previews and warns about offline edits', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1110, height: 830 });
+  await page.getByRole('button', { name: 'Storage', exact: true }).click();
+  await openStorageSection(page, 'Cleanup Review');
+  const area = page.getByRole('region', { name: 'Storage recommendations' });
+  await area.getByRole('button', { name: 'Scan for cleanup' }).click();
+  await expect(area.getByText('Protected folder sizes unmeasured')).toBeVisible();
+  await area.getByText('Photography and video (1)').click();
+  await expect(area.getByText(/Previews may be your only/)).toBeVisible();
+  await expect(area.getByRole('button', { name: 'Final Cut generated media (0)' })).toBeDisabled();
+  await area.getByRole('button', { name: 'Lightroom previews (1)' }).click();
+  await expect(area.getByLabel('Category')).toHaveValue('Lightroom previews');
+  await expect(area.getByRole('checkbox')).toBeDisabled();
+  await expect(area.getByText('Unmeasured', { exact: true })).toBeVisible();
+  await expect(area.getByRole('button', { name: /^Preview / })).toHaveCount(0);
+  await area
+    .getByText('Previews and caches', { exact: true })
+    .evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await page.screenshot({ path: test.info().outputPath('media.png'), scale: 'css' });
+  await area.getByRole('button', { name: 'Inspect Travel Smart Previews.lrdata' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText(/Contents skipped/)).toBeVisible();
+  await expect(dialog.getByText(/Reconnect originals/)).toBeVisible();
+  await page.setViewportSize({ width: 810, height: 600 });
+  await page.screenshot({ path: test.info().outputPath('media-detail.png'), scale: 'css' });
+  await page.keyboard.press('Escape');
+  expect(await area.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
+test('gaming and communication cleanup keeps recordings, thumbnails and installers protected', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1130, height: 850 });
+  await page.getByRole('button', { name: 'Storage', exact: true }).click();
+  await openStorageSection(page, 'Cleanup Review');
+  const area = page.getByRole('region', { name: 'Storage recommendations' });
+  await area.getByRole('button', { name: 'Scan for cleanup' }).click();
+  await expect(area.getByText(/^1 file ·/)).toBeVisible();
+  await area.getByText('Gaming and communication (4)').click();
+  await expect(area.getByText(/require an app ID/)).toBeVisible();
+  await expect(area.getByText('Unmeasured', { exact: true })).toHaveCount(3);
+  await expect(area.getByRole('button', { name: /^Preview / })).toHaveCount(0);
+  await area
+    .getByText('Game files and local conversations', { exact: true })
+    .evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await page.screenshot({ path: test.info().outputPath('gaming.png'), scale: 'css' });
+  for (const category of [
+    'Steam shader caches',
+    'Game launcher installers',
+    'Meeting recordings',
+    'Messaging thumbnails',
+  ]) {
+    await area.getByRole('button', { name: category + ' (1)' }).click();
+    await expect(area.getByLabel('Category')).toHaveValue(category);
+    await expect(area.getByRole('checkbox')).toBeDisabled();
+    await expect(area.getByText('Unmeasured', { exact: true })).toHaveCount(
+      category === 'Game launcher installers' ? 0 : 1,
+    );
+    await expect(area.getByRole('button', { name: /^Preview / })).toHaveCount(0);
+  }
+  await area.getByRole('button', { name: 'Inspect Discord/Thumbnails' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText(/Contents skipped/)).toBeVisible();
+  await expect(dialog.getByText(/last visible copy/)).toBeVisible();
+  await page.setViewportSize({ width: 810, height: 600 });
+  await page.screenshot({ path: test.info().outputPath('chat-detail.png'), scale: 'css' });
+  await page.keyboard.press('Escape');
+  expect(await area.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });

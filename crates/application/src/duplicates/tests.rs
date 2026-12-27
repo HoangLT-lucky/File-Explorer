@@ -245,3 +245,49 @@ fn linked_object_can_be_a_keeper_but_never_a_target() {
     assert!(report.revalidate(&f, 0, 1, 0, &|| false).is_err());
     assert!(report.revalidate(&f, 1, 0, 1, &|| false).is_err());
 }
+
+#[test]
+fn preferences_and_swaps_cannot_replace_working_files_with_backups_or_dependencies() {
+    let f = Fixture {
+        bytes: vec![vec![7]; 4],
+        ..Default::default()
+    };
+    for protected in ["My Backups", "vendor", "site-packages", "third_party"] {
+        let mut files = f.files();
+        files[0].path = "work/one.txt".into();
+        files[1].path = "work/two.txt".into();
+        files[2].path = format!("{protected}/copy.txt");
+        files[3].path = "temp/draft.tmp".into();
+        let rules = Rules {
+            folder: protected.into(),
+            ..Default::default()
+        };
+        let report = scan(&f, files, None, &rules, &|| false, &|_| {}).unwrap();
+        let members = &report.groups[0].members;
+        assert!(report.files[members[0]].path.starts_with("work/"));
+        assert!(report.revalidate(&f, 0, 0, 1, &|| false).is_ok());
+        let index = members
+            .iter()
+            .position(|&i| report.files[i].path.starts_with(protected))
+            .unwrap();
+        assert!(report.revalidate(&f, 0, index, 0, &|| false).is_err());
+        assert!(report.revalidate(&f, 0, 0, index, &|| false).is_err());
+        let temp = members
+            .iter()
+            .position(|&i| report.files[i].path == "temp/draft.tmp")
+            .unwrap();
+        assert!(report.revalidate(&f, 0, temp, 0, &|| false).is_err());
+    }
+}
+
+#[test]
+fn both_scanned_digests_are_required_to_revalidate_an_exact_pair() {
+    let f = Fixture {
+        bytes: vec![vec![1, 2]; 2],
+        ..Default::default()
+    };
+    let mut report = f.run(1);
+    let left = report.groups[0].members[0];
+    report.hashes.remove(&left);
+    assert!(report.revalidate(&f, 0, 0, 1, &|| false).is_err());
+}

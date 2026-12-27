@@ -1,0 +1,93 @@
+.uninstaller {
+  container-type: inline-size;
+}
+.uninstaller header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.uninstaller header > span {
+  margin-right: auto;
+  color: var(--text-muted);
+}
+.uninstall-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 18px;
+  align-items: start;
+}
+.uninstall-list,
+.uninstaller aside {
+  border: 1px solid var(--separator);
+  border-radius: 10px;
+  overflow: auto;
+}
+.uninstall-list {
+  max-height: 60vh;
+  padding: 5px;
+}
+.uninstall-list button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 10px;
+  width: 100%;
+  padding: 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.uninstall-list button:hover {
+  background: var(--window-bg);
+}
+.uninstall-list button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+.uninstall-list small {
+  display: block;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+.uninstaller aside {
+  padding: 18px;
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  line-height: 1.5;
+}
+.uninstaller aside > div {
+  min-width: 0;
+  width: 100%;
+}
+.uninstaller aside > div + div {
+  border-top: 1px solid var(--separator);
+  padding-top: 14px;
+}
+.uninstaller aside h2 {
+  font-size: 16px;
+  margin: 0;
+}
+.uninstaller aside h3 {
+  font-size: 13px;
+  margin: 0;
+}
+.uninstaller p {
+  margin: 4px 0;
+  color: var(--text-muted);
+}
+.uninstaller aside button {
+  margin-top: 8px;
+}
+@container (max-width: 580px) {
+  .uninstall-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .uninstall-list {
+    max-height: 25vh;
+  }
+}

@@ -61,7 +61,8 @@ it('scans the chosen folder with exclusions and drops the snapshot after a stale
   );
   expect(storageCleanup).toHaveBeenCalledWith(
     '19',
-    { type: 'scan', exclusions: ['Backups'] },
+    { type: 'scan', exclusions: ['Backups'], mode: { type: 'deep' } },
+    expect.anything(),
     expect.anything(),
     expect.anything(),
   );
@@ -94,4 +95,31 @@ it('retries a busy cleanup journal', async () => {
   fireEvent.click(screen.getByText('Refresh history'));
   expect(await screen.findByText('stopped · draft.log')).toBeVisible();
   expect(fileOperation).toHaveBeenCalledWith('cleanupHistory');
+});
+
+it('reports progressive matches and cancels a paused custom scan', async () => {
+  const pause = vi.fn(async (_paused: boolean) => {});
+  vi.mocked(storageCleanup).mockImplementationOnce(async (_, action, signal, notify, controls) => {
+    expect(action).toEqual({
+      type: 'scan',
+      exclusions: ['Backups'],
+      mode: { type: 'custom', minimumMiB: 8 },
+    });
+    controls?.(pause);
+    notify('Checking files · 4 scanned · 2 category matches');
+    return new Promise((resolve) => signal.addEventListener('abort', () => resolve(page)));
+  });
+  dashboard();
+  fireEvent.change(screen.getByLabelText('Scan mode'), { target: { value: 'custom' } });
+  fireEvent.change(screen.getByLabelText('Minimum size in MiB'), { target: { value: '8' } });
+  fireEvent.click(screen.getByText('Scan for cleanup'));
+  await screen.findByText(/4 scanned/);
+  fireEvent.click(screen.getByText('Pause scan'));
+  fireEvent.click(await screen.findByText('Resume scan'));
+  fireEvent.click(await screen.findByText('Pause scan'));
+  await screen.findByText('Resume scan');
+  expect(pause.mock.calls).toEqual([[true], [false], [true]]);
+  fireEvent.click(screen.getByText('Cancel scan'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Cancelled');
+  expect(screen.queryByText('draft.log')).toBeNull();
 });

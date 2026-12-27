@@ -50,6 +50,7 @@ pub struct DuplicatePage {
     pub distance: Option<u32>,
     pub pair: Vec<DuplicateItem>,
     pub proposal: Option<String>,
+    pub blocked_reason: Option<String>,
     pub trashed: bool,
 }
 #[derive(Debug, Serialize, JsonSchema)]

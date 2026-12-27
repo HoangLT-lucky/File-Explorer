@@ -42,15 +42,22 @@ impl OperationJournal {
         }
         Ok(Self { db, _lock: lock })
     }
-    /// Each cleanup transaction contains one file. Keep interrupted attempts visible.
+    /// Keep the last status of every batch item, including interrupted handoffs.
     pub fn cleanup_history(&self) -> Result<Vec<String>> {
         let mut q = self.db.prepare(
             "WITH latest AS (
-                SELECT operation,min(seq) AS first,max(seq) AS last FROM events
-                WHERE operation GLOB 'cleanup-*' GROUP BY operation ORDER BY last DESC LIMIT 100
+                SELECT operation,item,min(seq) AS first,max(seq) AS last FROM events
+                WHERE operation GLOB 'cleanup-*' OR operation GLOB 'recovery-*'
+                GROUP BY operation,item ORDER BY last DESC LIMIT 100
             )
             SELECT datetime(b.recorded,'unixepoch','localtime') || ' · ' ||
-              CASE b.phase WHEN 'completed' THEN 'Moved to Trash' ELSE b.phase END || ' · ' || a.locations
+              CASE
+                WHEN l.operation GLOB 'recovery-*' AND b.phase='completed' THEN 'Restored from Trash'
+                WHEN b.phase='completed' THEN 'Moved to Trash'
+                WHEN b.phase='trashed' THEN 'Moved to Trash (journal interrupted)'
+                WHEN b.phase IN ('trashing','outcome unknown') THEN 'Outcome unknown. Check Trash and original folder'
+                WHEN b.phase='planned Trash' THEN 'Interrupted before Trash'
+                ELSE b.phase END || ' · ' || a.locations
             FROM latest l JOIN events a ON a.seq=l.first JOIN events b ON b.seq=l.last
             ORDER BY l.last DESC"
         ).map_err(Error::other)?;
@@ -155,5 +162,51 @@ mod tests {
         assert_eq!(db.interrupted().unwrap(), 1);
         assert!(db.recent().unwrap()[0].contains("partial"));
         assert_eq!(std::fs::read(p).unwrap(), b"unverified");
+    }
+}
+
+#[cfg(test)]
+mod cleanup_batch_tests {
+    use super::*;
+    #[test]
+    fn reopened_batches_preserve_partial_results_and_recovery_without_replay() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut journal = OperationJournal::open(dir.path()).unwrap();
+        for (i, name) in ["a", "b", "c"].iter().enumerate() {
+            journal
+                .record("cleanup-batch", i, "planned Trash", &[Path::new(name)])
+                .unwrap();
+        }
+        journal
+            .record("cleanup-batch", 0, "completed", &[])
+            .unwrap();
+        journal.record("cleanup-batch", 1, "trashing", &[]).unwrap();
+        journal
+            .record("cleanup-batch", 2, "not started", &[])
+            .unwrap();
+        journal
+            .record(
+                "recovery-test",
+                0,
+                "planned Restore",
+                &[Path::new("bin"), Path::new("a")],
+            )
+            .unwrap();
+        journal
+            .record("recovery-test", 0, "completed", &[])
+            .unwrap();
+        drop(journal);
+        let reopened = OperationJournal::open(dir.path()).unwrap();
+        let rows = reopened.cleanup_history().unwrap();
+        assert_eq!(rows.len(), 4);
+        for (row, (phase, name)) in rows.iter().zip([
+            ("Restored from Trash", "a"),
+            ("not started", "c"),
+            ("Outcome unknown", "b"),
+            ("Moved to Trash", "a"),
+        ]) {
+            assert!(row.contains(phase) && row.ends_with(&format!("{name:?}")));
+        }
+        assert_eq!(reopened.interrupted().unwrap(), 1);
     }
 }

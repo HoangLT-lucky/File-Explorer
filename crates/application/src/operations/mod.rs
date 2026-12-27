@@ -10,7 +10,7 @@ use std::{
     path::{Path, PathBuf},
     time::SystemTime,
 };
-pub use transfer::stream;
+pub use transfer::{TrashBatch, TrashOutcome, stream};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {

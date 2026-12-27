@@ -184,6 +184,14 @@ fn equal(
     Ok(expected.is_none_or(|digest| hash.finalize() == digest))
 }
 impl Report {
+    /// Inventory only. No content reads or duplicate claims.
+    pub fn inventory(files: Vec<File>) -> Self {
+        Self {
+            files,
+            ..Default::default()
+        }
+    }
+
     pub fn pair(&self, group: usize, left: usize, right: usize) -> Result<(usize, usize)> {
         let g = self.groups.get(group).ok_or(CHANGED)?;
         if left == right {
@@ -204,6 +212,11 @@ impl Report {
     ) -> Result<&File> {
         let (a, b) = self.pair(group, left, right)?;
         let target = &self.files[b];
+        crate::cleanup_safety::keeper(&self.files[a])?;
+        crate::cleanup_safety::independent_target(target)?;
+        if self.hashes.get(&a) != self.hashes.get(&b) {
+            return Err(CHANGED);
+        }
         if self.groups[group].kind != Kind::Exact
             || !target.removable()
             || !equal(
@@ -306,10 +319,7 @@ pub fn scan(
     }
     checkpoint(cancel)?;
     files.sort_unstable_by(|a, b| a.path.cmp(&b.path));
-    let mut report = Report {
-        files,
-        ..Default::default()
-    };
+    let mut report = Report::inventory(files);
     stage("Grouping by size");
     let mut objects = HashMap::<_, Vec<usize>>::new();
     for (i, f) in report.files.iter().enumerate() {
@@ -388,8 +398,10 @@ pub fn scan(
     report.skipped += failed.len() as u64;
     for group in &mut report.groups {
         checkpoint(cancel)?;
-        group.members.sort_unstable_by_key(|&i| {
+        group.members.sort_by_cached_key(|&i| {
             (
+                group.kind == Kind::Exact
+                    && crate::cleanup_safety::keeper(&report.files[i]).is_err(),
                 std::cmp::Reverse(rules.rank(&report.files[i], report.photos.get(&i))),
                 i,
             )

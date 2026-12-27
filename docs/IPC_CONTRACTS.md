@@ -1,5 +1,21 @@
 # Typed IPC contracts
 
+> [Phase 28.13](PHASE28_VALIDATION.md) uses the existing protected cleanup category and item fields. Installer file sizes remain visible. Steam shader caches, meeting folders and messaging thumbnails have unknown folder sizes. All four categories disallow selection.
+
+> [Phase 28.12](PHASE28_VALIDATION.md) uses the existing cleanup category and item schema. Protected media folder rows carry a zero placeholder for bytes and unknown allocation. The renderer displays Unmeasured and offers inspection without a content preview.
+
+> [Phase 28.11](PHASE28_VALIDATION.md) reuses the cleanup page schema. Developer category rows represent protected directories. The zero byte placeholder carries no size measurement, allocation is unknown and the renderer displays Unmeasured. File and logical byte totals exclude their contents.
+
+> [Phase 28.10](PHASE28_VALIDATION.md) extends `system_inventory` with `uninstallReview` (inventory key, possible support folders and completeness) and `nativeUninstall` (macOS inventory key or null on Windows). A true result acknowledges UI dispatch only. Keys expire when bundle identity changes.
+
+> [Phase 28.9](PHASE28_VALIDATION.md) adds optional `DuplicatePage.blockedReason` for an ineligible exact pair. The host withholds the proposal in this case. No new command or capability was added.
+
+> [Phase 28.7](PHASE28_VALIDATION.md) adds optional `CleanupPage.execution` with `journalIncomplete` and ordered results containing a relative path and `moved`, `blocked`, `uncertain` or `notStarted`. The existing file operation channel returns `undo` for available cleanup recovery. `cleanupRestore` requests a window-bound proposal. Only `execute` with its live token can restore the file.
+
+> [Phase 28.6](PHASE28_VALIDATION.md) adds an optional `view` to the cleanup list action. It carries `sort`, `risk`, `minimumMib` and `pathContains`. Omission preserves the existing largest-first order. The path filter matches text in scanned relative paths and cannot request filesystem access. Items now include optional `allocated` bytes as a decimal string.
+
+> [Phase 28.5](PHASE28_VALIDATION.md) extends `storage_cleanup`. The optional scan mode uses a `type` of `quick`, `deep` (default), `safe` or `custom`. Custom requires integer `minimumMiB` from 1 to 1,048,576. The `pause` action sends a boolean `paused` with the same window, request ID and snapshot. It bypasses the worker queue and returns an empty page on acceptance. Cancellation still uses `cancel_duplicates`. No capability was added.
+
 > [Phase 24](PHASE24_VALIDATION.md) · The optional frontend_ready performance payload is accepted only for the main smoke window in perf-audit mode. It carries a fixed metric enum and 30 unsigned microsecond values. It returns null without changing readiness. Normal handshakes, permissions and command names are unchanged. Task polling now supplies the last applied sequence.
 
 > [Phase 23](PHASE23_VALIDATION.md) · The existing frontend_ready handshake returns null for secondary windows or an optional main-window recovery object with boolean unclean and restoredBackup, numeric cacheRepairs and nullable interrupted count. A null count means the journal could not be checked. file_operation failures use ApiError. No new command or grant was added.

@@ -331,17 +331,22 @@ impl ShellProvider for MacPlatform {
         Ok(()) // Native API acknowledges dispatch, not a subsequent Finder selection.
     }
     fn trash(&self, path: &NativePath) -> PlatformResult<TrashReceipt> {
+        use explorer_application::operations::Native;
         let p = absolute(path)?;
-        if p.parent().is_none() {
-            return Err(err(PlatformErrorKind::InvalidPath, "trash"));
-        }
-        let mut result = None;
-        NSFileManager::defaultManager()
-            .trashItemAtURL_resultingItemURL_error(&*file_url(path)?, Some(&mut result))
-            .map_err(|e| cocoa(e, "trash"))?;
+        let parent = p
+            .parent()
+            .ok_or_else(|| err(PlatformErrorKind::InvalidPath, "trash"))?;
+        let identity = |item: &std::path::Path| {
+            std::fs::symlink_metadata(item)
+                .and_then(|m| self.identity(item, &m))
+                .map_err(|e| io_error(e, "trash"))
+        };
+        let receipt = self
+            .trash_checked(&p, identity(parent)?, identity(&p)?)
+            .map_err(|e| io_error(e, "trash"))?;
         Ok(TrashReceipt {
             original: path.clone(),
-            trashed_location: result.as_deref().map(url_path),
+            trashed_location: receipt.as_deref().map(from_path),
         })
     }
 }
@@ -666,6 +671,12 @@ impl explorer_application::operations::Native for MacPlatform {
         use std::{fs, io::Error, os::unix::fs::OpenOptionsExt};
         let changed = || Error::other("Cannot establish a stable Trash target. Refresh and retry.");
         let parent = path.parent().ok_or_else(changed)?;
+        if !trash_available(&from_path(parent)) {
+            return Err(Error::new(
+                std::io::ErrorKind::Unsupported,
+                "Recoverable Trash unavailable",
+            ));
+        }
         let dir = fs::File::options()
             .read(true)
             .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW)
@@ -829,8 +840,16 @@ pub(super) fn trash_available(path: &NativePath) -> bool {
     // Do not create a Trash directory or probe by moving a file. Foundation
     // still decides per-item access and volume support at the actual move.
     file_url(path).is_ok_and(|url| {
-        // SAFETY: immutable Foundation resource-key constant.
-        property(&url, unsafe { NSURLVolumeIsLocalKey }) == Knowledge::Yes
+        // SAFETY: these are immutable Foundation resource-key constants.
+        unsafe {
+            property(&url, NSURLVolumeIsLocalKey) == Knowledge::Yes
+                && property(&url, NSURLVolumeIsReadOnlyKey) == Knowledge::No
+                && property(&url, NSURLVolumeSupportsPersistentIDsKey) == Knowledge::Yes
+                && url
+                    .fileReferenceURL()
+                    .and_then(|reference| reference.filePathURL())
+                    .is_some()
+        }
     })
 }
 

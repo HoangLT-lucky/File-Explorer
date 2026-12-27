@@ -53,6 +53,7 @@ struct Pending {
 struct Session {
     pending: Option<Pending>,
     undo: Vec<Receipt>,
+    cleanup_undo: bool,
 }
 #[derive(Default)]
 struct Writer {
@@ -198,12 +199,15 @@ impl Operations {
     pub(crate) fn trash_verified(
         &self,
         owner: &str,
-        path: PathBuf,
-        expected: ObjectId,
+        scope: &explorer_platform::search::Scope,
+        file: &explorer_application::duplicates::File,
         origin: &str,
         verify: &dyn Fn() -> Result<()>,
     ) -> Result<()> {
         let mut state = self.writer.try_lock().map_err(|_| invalid())?;
+        scope.check_removal(file).map_err(Error::other)?;
+        let path = scope.path().join(&file.path);
+        let expected = file.id;
         let mut journal = OperationJournal::open(&self.dir)?;
         self.protect(&path, true)?;
         let native = NativePlatform::default();
@@ -224,9 +228,67 @@ impl Operations {
                 .as_nanos()
         );
         let receipts =
-            plan.execute_verified_trash(&native, &mut journal, &token, &control, verify)?;
-        state.windows.entry(owner.into()).or_default().undo = receipts;
+            plan.execute_verified_trash(&native, &mut journal, &token, &control, &|| {
+                verify()?;
+                scope.check_removal(file).map_err(Error::other)
+            })?;
+        let session = state.windows.entry(owner.into()).or_default();
+        session.pending = None;
+        session.cleanup_undo = false;
+        session.undo = receipts;
         Ok(())
+    }
+    /// Hold the writer and journal across the entire immutable reviewed batch.
+    pub(crate) fn cleanup_batch(
+        &self,
+        owner: &str,
+        scope: &explorer_platform::search::Scope,
+        files: &[&explorer_application::duplicates::File],
+        verify: &dyn Fn(usize) -> Result<()>,
+    ) -> Result<TrashBatch> {
+        let mut state = self.writer.try_lock().map_err(|_| invalid())?;
+        if files.is_empty() || files.len() > explorer_application::cleanup::MAX_PLAN {
+            return Err(invalid());
+        }
+        let native = NativePlatform::default();
+        let control = Control::default();
+        let mut pairs = Vec::new();
+        let mut ids = Vec::new();
+        for file in files {
+            scope.check_removal(file).map_err(Error::other)?;
+            let path = scope.path().join(&file.path);
+            self.protect(&path, true)?;
+            ids.push(file.id);
+            pairs.push((Some(path), None));
+        }
+        let plan = Plan::new(&native, Action::Trash, pairs, &control)?;
+        if !plan.matches_selection(&ids, ids[0]) {
+            return Err(invalid());
+        }
+        let mut journal = OperationJournal::open(&self.dir)?;
+        let token = format!(
+            "cleanup-{:x}-{}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_err(Error::other)?
+                .as_nanos(),
+            std::process::id()
+        );
+        let mut batch = plan.execute_cleanup(&native, &mut journal, &token, &control, &|i| {
+            verify(i)?;
+            scope.check_removal(files[i]).map_err(Error::other)
+        })?;
+        if batch
+            .outcomes
+            .iter()
+            .any(|s| matches!(s, TrashOutcome::Moved | TrashOutcome::Uncertain))
+        {
+            let session = state.windows.entry(owner.into()).or_default();
+            session.pending = None;
+            session.cleanup_undo = true;
+            session.undo = std::mem::take(&mut batch.receipts);
+        }
+        Ok(batch)
     }
     fn work(
         &self,
@@ -245,7 +307,16 @@ impl Operations {
         let mut journal = OperationJournal::open(&self.dir)?;
         let session = state.windows.entry(owner.clone()).or_default();
         if r.action == "cleanupHistory" {
-            return Ok(json!({"history":journal.cleanup_history()?}));
+            let undo = if session.cleanup_undo {
+                session
+                    .undo
+                    .last()
+                    .and_then(|r| r.restore(&n, c).ok())
+                    .map(|_| "Restore from Trash")
+            } else {
+                None
+            };
+            return Ok(json!({"history":journal.cleanup_history()?,"undo":undo}));
         }
         if r.action == "history" {
             session.pending = None;
@@ -321,11 +392,15 @@ impl Operations {
             if action == Action::Restore {
                 session.undo.pop();
             } else {
+                session.cleanup_undo = false;
                 session.undo = receipts
             }
             return Ok(json!({"done":true}));
         }
-        let plan = if r.action == "undo" {
+        if r.action == "cleanupRestore" && !session.cleanup_undo {
+            return Err(invalid());
+        }
+        let plan = if matches!(r.action.as_str(), "undo" | "cleanupRestore") {
             session.undo.last().ok_or_else(invalid)?.restore(&n, c)?
         } else {
             let id = r
@@ -453,6 +528,11 @@ impl Operations {
                 .as_nanos(),
             std::process::id()
         );
+        let token = if plan.action() == Action::Restore && session.cleanup_undo {
+            format!("recovery-{token}")
+        } else {
+            token
+        };
         let items = plan
             .preview()
             .map(|(from, to, conflict)| {
@@ -482,6 +562,7 @@ impl Request {
             self.action.as_str(),
             "history"
                 | "cleanupHistory"
+                | "cleanupRestore"
                 | "pause"
                 | "resume"
                 | "cancel"
@@ -840,4 +921,67 @@ mod security_tests {
         assert!(ops.protect(dir.path(), true).is_err());
         assert!(ops.protect(&dir.path().join("data2"), true).is_ok());
     }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+#[ignore = "uses native Trash with two generated disposable files"]
+fn native_cleanup_batch_recovery() {
+    use explorer_application::search::Policy;
+    use explorer_platform::search::Scope;
+    let dir = tempfile::Builder::new()
+        .prefix("recovery-fixture")
+        .tempdir_in(std::env::current_dir().unwrap())
+        .unwrap();
+    let journal = tempfile::tempdir().unwrap();
+    let ops = Operations::new(journal.path().into());
+    let n = Arc::new(NativePlatform::default());
+    let root = dir.path();
+    let scope = Scope::for_cleanup(
+        root,
+        n.identity(root, &fs::metadata(root).unwrap()).unwrap(),
+        Policy::new(Vec::new(), false).unwrap(),
+    )
+    .unwrap();
+    let names = ["cleanup-restore-first.txt", "cleanup-restore-second.txt"];
+    let files = names.map(|name| {
+        fs::write(root.join(name), name).unwrap();
+        scope.resolve(name).unwrap().snapshot().unwrap()
+    });
+    let batch = ops
+        .cleanup_batch("main", &scope, &[&files[0], &files[1]], &|i| {
+            if fs::read(root.join(names[i]))? != names[i].as_bytes() {
+                return Err(invalid());
+            }
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(batch.outcomes, [TrashOutcome::Moved; 2]);
+    let cache = BrowseState::default();
+    let engine = FilesystemEngine::new(n, Default::default()).unwrap();
+    let run = |owner: &str, action: &str, plan: Value| {
+        ops.work(
+            owner.into(),
+            serde_json::from_value(
+                json!({"version":1,"requestId":"test","action":action,"plan":plan}),
+            )
+            .unwrap(),
+            &cache,
+            &engine,
+            &Control::default(),
+        )
+    };
+    assert!(run("other", "cleanupRestore", Value::Null).is_err());
+    for name in names.into_iter().rev() {
+        assert!(!root.join(name).exists());
+        let p = run("main", "cleanupRestore", Value::Null).unwrap();
+        assert_eq!(p["operation"], "Restore");
+        assert_eq!(p["items"][0]["to"], root.join(name).to_str().unwrap());
+        run("main", "execute", p["plan"].clone()).unwrap();
+        assert!(run("main", "execute", p["plan"].clone()).is_err());
+        assert_eq!(fs::read(root.join(name)).unwrap(), name.as_bytes());
+    }
+    let history = run("main", "cleanupHistory", Value::Null).unwrap();
+    assert_eq!(history["history"].as_array().unwrap().len(), 4);
+    assert!(history["undo"].is_null());
 }

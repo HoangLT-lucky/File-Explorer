@@ -404,3 +404,16 @@ fn unc_directory_matches_extended_spelling_without_recycling() {
     assert_eq!(first.object_id, second.object_id);
     assert!(platform.read_directory(&verbatim).is_ok());
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn foundation_rejects_ambiguous_links_without_moving_either_name() {
+    let fx = Fixture::new();
+    let file = fx.file();
+    let path = to_path(&file).unwrap();
+    let alias = fx.0.join("alias");
+    std::fs::hard_link(&path, &alias).unwrap();
+    assert!(NativePlatform::default().trash(&file).is_err());
+    assert_eq!(std::fs::read(path).unwrap(), b"fixture");
+    assert_eq!(std::fs::read(alias).unwrap(), b"fixture");
+}

@@ -15,6 +15,8 @@ pub enum InventoryAction {
     Resources,
     Processes,
     ApplicationSize,
+    UninstallReview,
+    NativeUninstall,
 }
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -30,6 +32,12 @@ pub struct ApplicationInventory {
     pub supported: bool,
     pub complete: bool,
     pub applications: Vec<InstalledApplication>,
+}
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UninstallReview {
+    pub support_folders: Vec<String>,
+    pub complete: bool,
 }
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -94,6 +102,8 @@ pub enum SystemInventoryView {
     Resources(Box<ResourceSample>),
     Processes(ProcessInventory),
     ApplicationSize(ApplicationSize),
+    UninstallReview(UninstallReview),
+    NativeUninstall(bool),
 }
 
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]

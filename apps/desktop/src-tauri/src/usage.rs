@@ -2,7 +2,7 @@ use explorer_application::{
     AppError,
     disk_usage::{self, Collection, Record, RecordStore, UsageResult, UsageScan},
     filesystem::{FilesystemProvider, ObjectId},
-    jobs::{JobError, JobId, JobKind, JobManager, JobSpec, JobTask, Priority, Step},
+    jobs::{JobError, JobId, JobKind, JobManager, JobSpec, Priority, Step},
     platform::ShellProvider,
     validate_request,
 };
@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex};
 use tauri::{State, WebviewWindow};
 #[derive(Default)]
 pub struct UsageState {
+    pub(crate) index: crate::usage_index::SharedIndex,
     active: Mutex<Option<(JobId, Arc<Mutex<UsageResult>>)>>,
 }
 pub(crate) fn root_identity(id: ObjectId) -> String {
@@ -79,6 +80,9 @@ pub async fn storage_usage(
             let mut exclusions = request.exclusions;
             exclusions.sort_unstable();
             exclusions.dedup();
+            let published = state.index.clone();
+            let mut draft = None;
+            let mut start = Some(root.clone());
             let mut scan = UsageScan::with_options(
                 Arc::new(explorer_platform::NativePlatform::default()),
                 root,
@@ -100,15 +104,21 @@ pub async fn storage_usage(
             );
             let mut spec = JobSpec::new(JobKind::DiskUsage);
             spec.priority = Priority::Background;
-            spec.memory_bytes = 160 * 1024 * 1024;
+            spec.memory_bytes = 176 * 1024 * 1024;
             spec.pause_supported = true;
             let id = manager
                 .submit(
                     spec,
                     move |context: &explorer_application::jobs::JobContext| {
-                        let step = scan.step(context)?;
+                        context.checkpoint()?;
+                        if let Some(root) = start.take() {
+                            draft = crate::usage_index::Generation::begin(&root, expected);
+                        }
+                        let step =
+                            crate::usage_index::indexed_step(&mut scan, context, &mut draft)?;
                         if matches!(step, Step::Complete) {
                             let value = saved_result.lock().map_err(|_| JobError::Permanent)?;
+                            let complete = !value.partial;
                             let root = &value.nodes[0];
                             let history = UsageHistoryEntry {
                                 allocated: allocation(root),
@@ -149,6 +159,10 @@ pub async fn storage_usage(
                                 .recv()
                                 .map_err(|_| JobError::Permanent)?
                                 .map_err(|_| JobError::Permanent)?;
+                            context.checkpoint()?;
+                            if complete {
+                                published.publish(draft.take(), context)?;
+                            }
                         }
                         Ok(step)
                     },

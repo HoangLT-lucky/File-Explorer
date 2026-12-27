@@ -193,3 +193,59 @@ fn decoded_bitmaps_match_at_different_resolutions_but_not_reversed_gradients() {
             .all(|i| i.picture.is_some() && i.path != "different.bmp")
     );
 }
+
+#[test]
+fn protected_exact_copies_cannot_bypass_cleanup_through_comparison_or_executor() {
+    let dir = temp();
+    for name in ["one.sqlite", "two.sqlite"] {
+        fs::write(dir.path().join(name), b"private").unwrap();
+    }
+    let mut s = session(dir.path());
+    let p = page(&mut s, 0);
+    assert_eq!(p.exact, 1);
+    assert!(p.proposal.is_none());
+    let journal = temp();
+    let ops = Operations::new(journal.path().into());
+    let result = ops.trash_verified("main", &s.folder.scope, &s.report.files[0], "dup", &|| {
+        panic!("protected item reached content verification")
+    });
+    assert!(result.is_err());
+    assert!(!journal.path().join("operations.sqlite3").exists());
+    assert!(dir.path().join("one.sqlite").exists() && dir.path().join("two.sqlite").exists());
+}
+
+#[test]
+fn protected_pairs_are_advisory_in_both_directions_and_nested_scopes() {
+    for parent in ["Backups", "vendor", "deps"] {
+        let dir = temp();
+        let root = dir.path();
+        let folder = root.join(parent);
+        fs::create_dir(&folder).unwrap();
+        fs::write(root.join("original.txt"), b"same").unwrap();
+        fs::write(folder.join("copy.txt"), b"same").unwrap();
+        let mut s = session(root);
+        let result = page(&mut s, 0);
+        assert_eq!(result.exact, 1);
+        assert_eq!(result.pair[0].path, "original.txt");
+        assert!(result.proposal.is_none() && result.blocked_reason.is_some());
+        let swapped = s
+            .page(
+                0,
+                1,
+                0,
+                View {
+                    resources: &ThumbnailResources::default(),
+                    cancel: &|| false,
+                    preview: false,
+                },
+            )
+            .unwrap();
+        assert!(swapped.proposal.is_none() && swapped.blocked_reason.is_some());
+        assert!(s.proposal.is_none());
+        fs::write(folder.join("another.txt"), b"same").unwrap();
+        let mut nested = session(&folder);
+        let p = page(&mut nested, 0);
+        assert!(p.proposal.is_none() && p.blocked_reason.is_some());
+        assert_eq!(fs::read(root.join("original.txt")).unwrap(), b"same");
+    }
+}

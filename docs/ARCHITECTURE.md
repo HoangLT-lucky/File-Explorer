@@ -1,5 +1,31 @@
 # System architecture
 
+> [Phase 28.13](PHASE28_VALIDATION.md) matches Steam shader directory IDs against manifest names from the same authorized library scan. Protected folders share the existing directory review UI. Installer filenames are classified separately as file metadata.
+
+> [Phase 28.12](PHASE28_VALIDATION.md) extends the shared protected folder review with media hints. Rust matches folder names and, for generic caches, checks the parent. The same rules govern root admission and traversal. The renderer groups results by editor.
+
+> [Phase 28.11](PHASE28_VALIDATION.md) adds directory observations to Cleanup Review. The platform walker stops at recognized developer folders. Application rules classify the observed directory and report modification evidence. No build tools or background monitors are started.
+
+> [Phase 28.10](PHASE28_VALIDATION.md) reuses the bounded system inventory and native shell port. Storage owns review state. Only the platform layer resolves a bundle or dispatches the fixed Windows Settings destination.
+
+> [Phase 28.9](PHASE28_VALIDATION.md) applies the shared keeper policy before ranking exact matches. Cleanup Review reserves an independent working copy when available and locks groups without one. Duplicate Files evaluates both sides again after a swap.
+
+> [Phase 28.8](PHASE28_VALIDATION.md) separates private stores and metadata-only observations from cleanup content matching. The host appends protected metadata after duplicate analysis so it cannot become a keeper. Browser cache detection combines index and entry observations within the same scan.
+
+> [Phase 28.7](PHASE28_VALIDATION.md) holds one writer and journal across a reviewed cleanup batch. Every item receives a stable position in the journal. A failure stops further native calls and preserves prior outcomes and verified receipts.
+
+> [Phase 28.6](PHASE28_VALIDATION.md) shares disk capacity selection with Disk Analyzer. Cleanup retains its separate folder snapshot. The host sorts matching indices before returning each page and keeps the original review indices stable.
+
+> [Phase 28.5](PHASE28_VALIDATION.md) keeps Smart Scan on the existing blocking worker. The renderer receives aggregate counts during enumeration. Only a finished analysis can supply review indices. The native host enforces selection limits for Quick and Safe.
+
+> [Phase 28.4](PHASE28_VALIDATION.md) binds a packaged TOML catalog to the application’s approved cleanup classifiers. Infrastructure validates the complete catalog once. The desktop host returns guidance through the existing category response.
+
+> [Phase 28.3](PHASE28_VALIDATION.md) · Storage listing reuse depends on recursive notifications and live directory checks. Windows additionally checks journal continuity when a USN checkpoint is available. The platform adapter supplies Trash capabilities to both the review and execution paths.
+
+> [Phase 28.2](PHASE28_VALIDATION.md) centralizes protected resource classification in the application layer and live checks in the platform adapter. Both cleanup and duplicate comparison pass the same scope and file snapshot to the journaled Trash executor.
+
+> [Phase 28.1](PHASE28_VALIDATION.md) lets Cleanup Review reuse short-lived directory listings from Disk Analyzer. The disk job feeds bounded batches directly to a private SQLite generation. Native events invalidate affected directories. The cleanup worker checks live permissions, scope and metadata before reading any candidate. The renderer receives no database access or new commands.
+
 > [Phase 24](PHASE24_VALIDATION.md) · The desktop requests a sorted snapshot without provisional rows. Streaming consumers keep the two-batch queue. The shell consumes job deltas with a resync snapshot on cursor gaps. Filename search verifies indexed candidates against stored basenames.
 
 > [Phase 23](PHASE23_VALIDATION.md) · The storage worker owns the profile lock, startup checks and backup. A returning Tauri event loop drains background work before the final storage checkpoint. See [ADR 0025](adr/0025-profile-recovery.md).

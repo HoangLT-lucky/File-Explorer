@@ -1,5 +1,9 @@
 # Database and cache architecture — Phase 05
 
+> [Phase 28.7](PHASE28_VALIDATION.md) reuses the events schema. Cleanup History groups by operation and item, including older single-item cleanup records. The latest 100 entries include cleanup and recovery attempts. A recorded handoff without a terminal result requires checking both locations.
+
+> [Phase 28.1](PHASE28_VALIDATION.md) adds a separate in-memory SQLite index. The dirs table keys complete listings by native path, volume/file identity and modification timestamp. Entries retain native child names, identities and nullable logical and allocated sizes. Each directory entry remains distinct, including hard links. IDs and sizes use fixed-width big-endian blobs. Windows path units use little-endian UTF-16. The profile, operation journal and search schemas are unchanged.
+
 > [Phase 24](PHASE24_VALIDATION.md) · The disposable search policy advances to version 2 with NameTrigrams replacing Name. A previous generation is incompatible. An authorized refresh builds a new generation using the existing publication and recovery protocol. The profile database and journal are unchanged.
 
 > [Phase 23](PHASE23_VALIDATION.md) · Schema version 2 is unchanged. The profile uses profile.lock and an unclean marker. A successful final checkpoint publishes last-good.sqlite3. Recovery preserves the original state.sqlite3 and sidecars, creates state-N.sqlite3 and atomically selects it via state.current, a little-endian u32. The operation journal stays separate. Preserve the full directory during offline repair.

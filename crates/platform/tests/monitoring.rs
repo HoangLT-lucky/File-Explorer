@@ -95,3 +95,19 @@ fn search_watcher_observes_nested_writes() {
     }
     panic!("no recursive search notification");
 }
+
+#[test]
+fn storage_listing_invalidates_changed_parent() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(dir.path()).unwrap();
+    let watch = explorer_platform::monitoring::ListingWatch::start(&root).unwrap();
+    let start = Instant::now();
+    while watch.unchanged(&root) {
+        assert!(
+            start.elapsed() < Duration::from_secs(5),
+            "missing storage notification"
+        );
+        fs::write(root.join("added"), b"change").unwrap();
+        thread::sleep(Duration::from_millis(100));
+    }
+}

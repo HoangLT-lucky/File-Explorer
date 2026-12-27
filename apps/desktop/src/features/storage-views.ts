@@ -10,7 +10,13 @@ export const storageViews = {
     'Duplicate Files',
     'Forgotten Downloads',
   ],
-  Cleanup: ['Cleanup Review', 'Review Queue', 'Cleanup History', 'Exclusions and Protected Files'],
+  Cleanup: [
+    'Cleanup Review',
+    'Uninstaller',
+    'Review Queue',
+    'Cleanup History',
+    'Exclusions and Protected Files',
+  ],
 } as const;
 
 export type StorageView = (typeof storageViews)[keyof typeof storageViews][number];
@@ -26,6 +32,7 @@ export const storageViewIcons: Record<StorageView, IconName> = {
   'Duplicate Files': 'duplicate',
   'Forgotten Downloads': 'download',
   'Cleanup Review': 'checklist',
+  Uninstaller: 'packageMinus',
   'Review Queue': 'clipboard',
   'Cleanup History': 'journal',
   'Exclusions and Protected Files': 'lock',

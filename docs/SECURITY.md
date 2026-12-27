@@ -1,5 +1,23 @@
 # Security and privacy architecture
 
+> [Phase 28.13](PHASE28_VALIDATION.md) restricts recognized messaging folders to thumbnail hints and Steam libraries to manifest metadata and shader folder IDs. Recognized saves, Workshop data, mods, conversations and local attachments stay outside cleanup. No launcher executes or service connection occurs.
+
+> [Phase 28.12](PHASE28_VALIDATION.md) treats editor previews as potential working data. Recognized folders do not authorize traversal, preview, or Trash. Catalogs, presets, sidecars and projects have separate vetoes at the cleanup boundary.
+
+> [Phase 28.11](PHASE28_VALIDATION.md) keeps recognized developer folders out of content scanning, previews, plans and savings. Explicit exclusions still apply. Neither an old timestamp nor an empty-looking directory proves that a build is idle.
+
+> [Phase 28.10](PHASE28_VALIDATION.md) keeps uninstall outside the cleanup executor. Finder requests require a fresh local or user bundle identity. Support folder checks refuse symlink traversal. No application code, registry command or removal routine runs.
+
+> [Phase 28.9](PHASE28_VALIDATION.md) prevents recognized backup and dependency paths from authorizing duplicate removal in either role. Both scanned digests must be present and agree before fresh byte comparison. Visual similarity alone remains advisory.
+
+> [Phase 28.8](PHASE28_VALIDATION.md) excludes recognized private stores during cleanup traversal. Cache and sensitive metadata cannot authorize previews or removal. Temporary and archived log retention is checked again at the native removal boundary. Browser privacy changes remain outside File Explorer.
+
+> [Phase 28.7](PHASE28_VALIDATION.md) restricts batch cleanup to regular files and recoverable native Trash. Restoration requires a live window receipt, matching file metadata and identity, the original parent and an unoccupied destination. Recovery never replays stored paths after a restart.
+
+> [Phase 28.4](PHASE28_VALIDATION.md) disables Cleanup Review when the bundled rules fail validation. Rules cannot supply commands or paths, override protected resources or grant permission to move files to Trash.
+
+> [Phase 28.2](PHASE28_VALIDATION.md) applies one policy to Cleanup Review and Duplicate Files. The host checks the target against its original scope, current ownership, permissions, provider state and activity before a plan can reach native Trash. A matching filename, cached row or equal stream cannot grant removal authority. Normal Explorer operations retain their separate explicit plans.
+
 > [Phase 25](PHASE25_VALIDATION.md) · Production signing and update verification remain open. [Packaging controls](release/PACKAGING.md) and [privacy guide](release/PRIVACY.md) document candidate behavior.
 
 > [Phase 23](PHASE23_VALIDATION.md) · The review covers IPC, local navigation, data boundaries, final mutation checks, decoder and extraction limits, interrupted operations, diagnostics, dependencies, licenses and update readiness. Four informational RustSec findings and native release checks remain open.

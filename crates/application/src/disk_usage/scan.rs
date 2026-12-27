@@ -85,7 +85,8 @@ struct Cursor {
 struct Batch {
     cursor: Cursor,
     entries: Vec<PlatformResult<Observation>>,
-    root: Option<FsMetadata>,
+    directory: Option<FsMetadata>,
+    path: NativePath,
 }
 impl Cursor {
     fn read(
@@ -110,9 +111,7 @@ impl Cursor {
                     "usage_directory",
                 ));
             }
-            if self.index == 0 {
-                root = Some(m);
-            }
+            root = Some(m);
             self.stream = Some(provider.usage_directory(path)?);
         }
         let mut entries = Vec::with_capacity(BATCH);
@@ -131,7 +130,8 @@ impl Cursor {
         Ok(Batch {
             cursor: self,
             entries,
-            root,
+            directory: root,
+            path: path.clone(),
         })
     }
 }
@@ -399,6 +399,18 @@ impl UsageScan {
 
 impl JobTask for UsageScan {
     fn step(&mut self, context: &JobContext) -> Result<Step, JobError> {
+        self.step_observed(context, |_, _, _, _| {})
+    }
+}
+
+impl UsageScan {
+    /// Deliver each bounded raw listing on the job worker, before ranking or
+    /// filtering. The first batch carries the directory's opening metadata.
+    pub fn step_observed(
+        &mut self,
+        context: &JobContext,
+        mut observe: impl FnMut(&NativePath, Option<&FsMetadata>, &[PlatformResult<Observation>], bool),
+    ) -> Result<Step, JobError> {
         context.checkpoint()?;
         let shared = self.result.clone();
         // Check the selected mount on the bounded job worker, before every batch
@@ -464,6 +476,17 @@ impl JobTask for UsageScan {
             }
             Ok::<_, JobError>(batches)
         })?;
+        for (_, batch) in &batches {
+            context.checkpoint()?;
+            if let Ok(b) = batch {
+                observe(
+                    &b.path,
+                    b.directory.as_ref(),
+                    &b.entries,
+                    b.cursor.stream.is_none(),
+                );
+            }
+        }
         let mut r = shared.lock().map_err(|_| JobError::Permanent)?;
         for (index, batch) in batches {
             let batch = match batch {
@@ -476,7 +499,9 @@ impl JobTask for UsageScan {
                     continue;
                 }
             };
-            if let Some(root) = batch.root {
+            if index == 0
+                && let Some(root) = batch.directory
+            {
                 self.root_volume = root.volume_id;
                 if let Some(id) = root.object_id {
                     self.seen.insert(id);

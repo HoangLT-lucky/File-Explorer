@@ -1,6 +1,7 @@
 /* Generated from Rust. Run pnpm contracts:generate. */
 
 export interface DuplicatePage {
+  blockedReason?: string | null;
   distance?: number | null;
   exact: number;
   group: number;

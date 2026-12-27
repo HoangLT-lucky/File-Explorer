@@ -1,3 +1,13 @@
+import { folderTitle, gameInstaller, gamingFolders } from './folder-review';
+import { mediaFolders } from './media';
+import {
+  ResultFilters,
+  CategoryTable,
+  FileInspector,
+  GeneralCleanup,
+  FolderReview,
+} from './CleanupResults';
+import { developerFolders } from './developer';
 import { Icon } from '@explorer/ui';
 import { useEffect, useRef, useState } from 'react';
 import { errorMessage, type CleanupPage, type CleanupRequest } from '@explorer/contracts';
@@ -9,10 +19,24 @@ import { materialPlatform } from '../shell/material';
 import './cleanup.css';
 import './mac-cleanup.css';
 
-type Action = CleanupRequest['action'];
+type Action = Exclude<CleanupRequest['action'], { type: 'pause' }>;
+type Mode = NonNullable<Extract<Action, { type: 'scan' }>['mode']>['type'];
+const guidance = {
+  quick:
+    'Inventory only. Checks names, sizes and dates without reading file contents. Selection is disabled.',
+  deep: 'Checks file contents for exact duplicates and shows all categories.',
+  custom: 'Checks contents only for files at or above the minimum size. Excludes empty folders.',
+  safe: 'Only verified copies with a retained keeper and no caution flags can be selected.',
+};
 type Item = CleanupPage['items'][number];
 const all = 'User-selected folders';
-const first = { category: all, days: 0, offset: 0 };
+const defaultView: NonNullable<Extract<Action, { type: 'list' }>['view']> = {
+  sort: 'largest',
+  risk: 'all',
+  minimumMib: 0,
+  pathContains: '',
+};
+const first = { category: all, days: 0, offset: 0, view: defaultView };
 const estimate = (n: CleanupPage['estimate']) => (n == null ? 'Unknown' : formatBytes(n));
 const accounting =
   'Based on private bytes or allocated blocks. Sharing and snapshots can reduce savings. Space may stay in use until Trash is emptied.';
@@ -115,12 +139,51 @@ export function CleanupHistory() {
   const [rows, setRows] = useState<string[]>();
   const [error, setError] = useState(false);
   const [revision, refresh] = useState(0);
+  const [canRestore, setCanRestore] = useState(false);
+  const [restore, setRestore] = useState<{ plan: string; destination: string }>();
+  const [working, setWorking] = useState(false);
+  const [notice, setNotice] = useState('');
+  async function recover() {
+    if (working) return;
+    setWorking(true);
+    setNotice('');
+    try {
+      if (restore) {
+        await fileOperation('execute', { plan: restore.plan });
+        setNotice('File restored to its original folder.');
+        setRestore(undefined);
+        setCanRestore(false);
+        refresh((n) => n + 1);
+      } else {
+        const proposal = await fileOperation('cleanupRestore');
+        const item = proposal.items?.[0];
+        if (
+          !proposal.plan ||
+          proposal.operation !== 'Restore' ||
+          proposal.items?.length !== 1 ||
+          !item?.to ||
+          item.conflict
+        )
+          throw new Error();
+        setRestore({ plan: proposal.plan, destination: item.to });
+      }
+    } catch {
+      setCanRestore(false);
+      setRestore(undefined);
+      setNotice(
+        'Restore could not be confirmed. Check the original folder and Trash or Recycle Bin, then refresh.',
+      );
+    } finally {
+      setWorking(false);
+    }
+  }
   useEffect(() => {
     let live = true;
     void fileOperation('cleanupHistory')
       .then((v) => {
         if (live) {
           setRows(v.history ?? []);
+          setCanRestore(!!v.undo);
           setError(false);
         }
       })
@@ -134,9 +197,44 @@ export function CleanupHistory() {
   return (
     <section className="cleanup" aria-label="Cleanup journal">
       <div className="cleanup-actions">
-        <p>Latest 100 journaled cleanup attempts. Check Trash or Recycle Bin to restore files.</p>
-        <button onClick={() => refresh(revision + 1)}>Refresh history</button>
+        <p>
+          Latest 100 cleanup and recovery entries. You can also restore files in Trash or Recycle
+          Bin.
+        </p>
+        <button
+          disabled={working || !!restore}
+          onClick={() => {
+            setCanRestore(false);
+            setNotice('');
+            refresh(revision + 1);
+          }}
+        >
+          Refresh history
+        </button>
+        {!error && canRestore && !restore && (
+          <button disabled={working} onClick={() => void recover()}>
+            Review latest restore
+          </button>
+        )}
       </div>
+      {restore && (
+        <section aria-label="Restore review">
+          <strong>Restore from Trash</strong>
+          <p>
+            Original destination · <bdi>{restore.destination}</bdi>
+          </p>
+          <p>Restore stops if this location is occupied or the file has changed.</p>
+          <div className="cleanup-actions">
+            <button disabled={working} onClick={() => setRestore(undefined)}>
+              Cancel
+            </button>
+            <button className="primary" disabled={working} onClick={() => void recover()}>
+              Restore file
+            </button>
+          </div>
+        </section>
+      )}
+      {notice && <p role="status">{notice}</p>}
       {error ? (
         <p role="alert">
           History is unavailable. Wait for active operations to finish and refresh.
@@ -171,6 +269,15 @@ export function CleanupDashboard({
   exclusions: string[];
   invalid: boolean;
 }) {
+  const [mode, setMode] = useState<Mode>('deep');
+  const [minimum, setMinimum] = useState('100');
+  const size = Number(minimum);
+  const invalidSize = mode === 'custom' && (!Number.isInteger(size) || size < 1 || size > 1048576);
+  const [elapsed, setElapsed] = useState(0);
+  const [control, setControl] = useState<
+    'opening' | 'running' | 'changing' | 'paused' | 'cancelling'
+  >('opening');
+  const pause = useRef<((paused: boolean) => Promise<void>) | undefined>(undefined);
   const [choice, pick] = useState(0);
   const options = [
     location,
@@ -180,8 +287,10 @@ export function CleanupDashboard({
   const selected = options[choice] ?? location;
   const [folder, setFolder] = useState('');
   const [page, setPage] = useState<CleanupPage>();
+  const [execution, setExecution] = useState<CleanupPage['execution']>();
   const [filter, setFilter] = useState(first);
   const [indices, setIndices] = useState<number[]>([]);
+  const [inspect, setInspect] = useState<Item>();
   const [dialog, setDialog] = useState<CleanupPage>();
   const opener = useRef<HTMLButtonElement | null>(null);
   function closeReview() {
@@ -196,6 +305,32 @@ export function CleanupDashboard({
   const [error, setError] = useState('');
   const job = useRef<AbortController | null>(null);
   const snapshot = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (busy !== 'scan') return;
+    const start = performance.now();
+    const timer = window.setInterval(
+      () => setElapsed(Math.floor((performance.now() - start) / 1000)),
+      1000,
+    );
+    return () => window.clearInterval(timer);
+  }, [busy]);
+  async function togglePause() {
+    const active = job.current;
+    if (!active || !pause.current) return;
+    const paused = control !== 'paused';
+    setControl('changing');
+    setError('');
+    try {
+      await pause.current(paused);
+      if (job.current === active && !active.signal.aborted)
+        setControl(paused ? 'paused' : 'running');
+    } catch {
+      if (job.current === active && !active.signal.aborted) {
+        setControl(paused ? 'running' : 'paused');
+        setError('Could not change scan state. Retry or cancel the scan.');
+      }
+    }
+  }
   function release() {
     if (snapshot.current) void releaseDirectory(snapshot.current).catch(() => {});
     snapshot.current = undefined;
@@ -209,7 +344,9 @@ export function CleanupDashboard({
     [],
   );
   function reset() {
+    setInspect(undefined);
     setPage(undefined);
+    setExecution(undefined);
     setIndices([]);
     setDialog(undefined);
     setFolder('');
@@ -222,7 +359,12 @@ export function CleanupDashboard({
     const controller = new AbortController();
     const { signal } = controller;
     job.current = controller;
-    if (action.type === 'scan') reset();
+    if (action.type === 'scan') {
+      reset();
+      pause.current = undefined;
+      setControl('opening');
+      setElapsed(0);
+    }
     setDialog(undefined);
     setError('');
     setBusy(action.type);
@@ -256,17 +398,25 @@ export function CleanupDashboard({
         setFolder(displayPath(result.path));
       }
       if (!snapshot.current) throw new Error();
-      const next = await storageCleanup(snapshot.current, action, signal, setStatus);
+      const next = await storageCleanup(snapshot.current, action, signal, setStatus, (fn) => {
+        if (!pause.current && job.current === controller && !signal.aborted) {
+          pause.current = fn;
+          setControl('running');
+        }
+      });
       if (job.current !== controller) return;
       signal.throwIfAborted();
       setStatus('');
       if (action.type === 'trash') {
         reset();
+        setExecution(next.execution);
         if (next.stopped)
           setError(
-            'Stopped after ' +
+            'Cleanup stopped. Confirmed moves to Trash · ' +
               next.moved +
-              ' confirmed moves. Check Cleanup History and Trash, then scan again.',
+              ' of ' +
+              indices.length +
+              '. Check Cleanup History and Trash before retrying.',
           );
         else setStatus('Moved ' + next.moved + ' to Trash. Scan again for updated estimates.');
       } else if (action.type === 'preview' || action.type === 'plan') {
@@ -274,7 +424,12 @@ export function CleanupDashboard({
       } else {
         setFilter(
           action.type === 'list'
-            ? { category: action.category, days: action.days, offset: action.offset }
+            ? {
+                category: action.category,
+                days: action.days,
+                offset: action.offset,
+                view: action.view ?? defaultView,
+              }
             : first,
         );
         setPage(next);
@@ -300,6 +455,12 @@ export function CleanupDashboard({
   }
   const list = (change: Partial<typeof first>) =>
     page && void run({ type: 'list', scan: page.scan, ...filter, offset: 0, ...change });
+  const hasProtectedFolders = page?.categories.some(
+    (c) => c.count > 0 && (mediaFolders.has(c.name) || gamingFolders.has(c.name)),
+  );
+  const hasDeveloperFolders = page?.categories.some(
+    (c) => c.count > 0 && developerFolders.has(c.name),
+  );
   const category = page?.categories.find((c) => c.name === filter.category);
   const firstItem = page?.items[0];
   const sharedWarning =
@@ -332,38 +493,152 @@ export function CleanupDashboard({
             ))}
           </select>
         </label>
+        <label className="scan-mode">
+          <Icon name="search" />
+          <select
+            aria-label="Scan mode"
+            disabled={!!busy}
+            value={mode}
+            onChange={(e) => {
+              reset();
+              setMode(e.target.value as Mode);
+            }}
+          >
+            <option value="quick">Quick</option>
+            <option value="deep">Deep</option>
+            <option value="custom">Custom</option>
+            <option value="safe">Safe</option>
+          </select>
+        </label>
+        {mode === 'custom' && (
+          <label className="scan-limit">
+            Minimum{' '}
+            <input
+              type="number"
+              aria-label="Minimum size in MiB"
+              min={1}
+              max={1048576}
+              value={minimum}
+              disabled={!!busy}
+              onChange={(e) => {
+                reset();
+                setMinimum(e.target.value);
+              }}
+            />{' '}
+            MiB
+          </label>
+        )}
         {!busy ? (
           <button
             className="primary"
-            disabled={invalidRules}
-            onClick={() => void run({ type: 'scan', exclusions })}
+            disabled={invalidRules || invalidSize}
+            onClick={() =>
+              void run({
+                type: 'scan',
+                exclusions,
+                mode: mode === 'custom' ? { type: mode, minimumMiB: size } : { type: mode },
+              })
+            }
           >
             {page ? 'Rescan for cleanup' : 'Scan for cleanup'}
           </button>
         ) : (
-          busy !== 'trash' && <button onClick={() => job.current?.abort()}>Cancel scan</button>
+          busy !== 'trash' && (
+            <>
+              {busy === 'scan' && (
+                <button
+                  disabled={control !== 'running' && control !== 'paused'}
+                  onClick={() => void togglePause()}
+                >
+                  {control === 'paused' ? 'Resume scan' : 'Pause scan'}
+                </button>
+              )}
+              <button
+                disabled={busy === 'scan' && control === 'cancelling'}
+                onClick={() => {
+                  setControl('cancelling');
+                  job.current?.abort();
+                }}
+              >
+                Cancel scan
+              </button>
+            </>
+          )
         )}
       </div>
+      <small>{guidance[mode]}</small>
+      {invalidSize && <p role="alert">Enter a whole number from 1 to 1,048,576 MiB.</p>}
       {invalidRules && (
         <p role="alert">Use up to 64 excluded names of 128 bytes each without path separators.</p>
       )}
       {status && (
         <p role="status" className={busy ? 'cleanup-loading' : undefined}>
+          {busy === 'scan' && (
+            <>
+              {control === 'paused' ? (
+                'Paused · '
+              ) : control === 'cancelling' ? (
+                'Cancelling · '
+              ) : (
+                <progress aria-label="Scanning folder" />
+              )}
+              {elapsed}s ·{' '}
+            </>
+          )}
           {status}
         </p>
       )}
       {error && <p role="alert">{error}</p>}
-      {!page && !busy && (
-        <p>
-          Scan a folder for duplicates and files to review. Protected locations are skipped. Nothing
-          moves without your confirmation.
-        </p>
+      {execution && (
+        <section aria-label="Cleanup results">
+          {execution.journalIncomplete && (
+            <p role="alert">
+              The journal is incomplete. Verify these files in Trash or Recycle Bin and their
+              original folders.
+            </p>
+          )}
+          <ul>
+            {execution.results.map((row) => (
+              <li key={row.path}>
+                <bdi>{row.path}</bdi> ·{' '}
+                {
+                  {
+                    moved: 'Moved to Trash',
+                    blocked: 'Stopped before moving',
+                    uncertain: 'Outcome unknown. Check both locations',
+                    notStarted: 'Not started',
+                  }[row.outcome]
+                }
+              </li>
+            ))}
+          </ul>
+          <p>
+            Space may stay in use until Trash is emptied. See Cleanup History for recovery options.
+          </p>
+        </section>
+      )}
+      {!execution && !page && !busy && (
+        <p>Protected locations are skipped. Nothing moves without your confirmation.</p>
       )}
       {page && (
         <>
           <div className="cleanup-overview">
             <span>
-              {page.files.toLocaleString()} files · {formatBytes(page.logical)}
+              {page.files === 0 && (hasDeveloperFolders || hasProtectedFolders) ? (
+                hasProtectedFolders ? (
+                  'Protected folder sizes unmeasured'
+                ) : (
+                  'Developer folder sizes unmeasured'
+                )
+              ) : (
+                <>
+                  {page.files.toLocaleString()} {page.files === 1 ? 'file' : 'files'} ·{' '}
+                  {formatBytes(page.logical)}
+                  {hasProtectedFolders
+                    ? ' · Excludes protected folders'
+                    : hasDeveloperFolders && ' · Excludes developer folders'}
+                </>
+              )}
             </span>
             <span>
               Estimated savings <strong>{estimate(page.estimate)}</strong>
@@ -374,15 +649,26 @@ export function CleanupDashboard({
               </span>
             )}
           </div>
-          <details className="cleanup-breakdown">
-            <summary>Scan details</summary>
-            <p>
-              <bdi>{folder}</bdi> · Logical size {formatBytes(page.logical)} · Duplicate groups{' '}
-              {page.groups}
-            </p>
-            <p>Estimate covers verified, lower-risk copies in this filter. {accounting}</p>
-          </details>
           <fieldset disabled={!!busy}>
+            <div className="cleanup-disclosures">
+              <CategoryTable
+                page={page}
+                category={filter.category}
+                open={(category) => list({ category })}
+              />
+              <GeneralCleanup page={page} open={(category) => list({ category })} />
+              <FolderReview kind="gaming" page={page} open={(category) => list({ category })} />
+              <FolderReview kind="media" page={page} open={(category) => list({ category })} />
+              <FolderReview kind="developer" page={page} open={(category) => list({ category })} />
+              <details className="cleanup-breakdown">
+                <summary>Scan details</summary>
+                <p>
+                  <bdi>{folder}</bdi> · Logical size {formatBytes(page.logical)} · Duplicate groups{' '}
+                  {page.groups}
+                </p>
+                <p>Estimate covers verified, lower-risk copies in this filter. {accounting}</p>
+              </details>
+            </div>
             <div className="cleanup-actions cleanup-filters">
               <label>
                 Category
@@ -392,7 +678,7 @@ export function CleanupDashboard({
                 >
                   {page.categories.map((c) => (
                     <option key={c.name} value={c.name}>
-                      {c.name === all ? 'All files' : c.name} ({c.count})
+                      {c.name === all ? 'All items' : c.name} ({c.count})
                     </option>
                   ))}
                 </select>
@@ -411,6 +697,10 @@ export function CleanupDashboard({
                   ))}
                 </select>
               </label>
+              <ResultFilters
+                view={filter.view}
+                change={(change) => list({ view: { ...filter.view, ...change } })}
+              />
               <span className="cleanup-count">
                 {page.count.toLocaleString()} {page.count === 1 ? 'match' : 'matches'}
               </span>
@@ -419,24 +709,8 @@ export function CleanupDashboard({
             <div className="cleanup-review-bar">
               {sharedWarning && (
                 <p className="attention" role="note">
-                  <Icon name="warning" /> All files on this page · {sharedWarning}
+                  <Icon name="warning" /> All items on this page · {sharedWarning}
                 </p>
-              )}
-              {indices.length > 0 && (
-                <div className="cleanup-actions cleanup-selection">
-                  <strong>{indices.length}/32 selected across filters</strong>
-                  <button onClick={() => setIndices([])}>Clear selection</button>
-                  <button
-                    className="primary"
-                    aria-haspopup="dialog"
-                    onClick={(event) => {
-                      opener.current = event.currentTarget;
-                      void run({ type: 'plan', scan: page.scan, indices });
-                    }}
-                  >
-                    Preview cleanup plan
-                  </button>
-                </div>
               )}
             </div>
             <div className="cleanup-list" data-uniform={!!sharedWarning}>
@@ -478,17 +752,29 @@ export function CleanupDashboard({
                       }
                     />
                     <div className="cleanup-name">
-                      <bdi title={[item.path, ...item.categories].join(' · ')}>
-                        {!item.selectable && <Icon className="cleanup-glyph" name="lock" />}
-                        {item.path}
-                      </bdi>
+                      <button
+                        className="inspect-name"
+                        aria-haspopup="dialog"
+                        aria-label={'Inspect ' + item.path}
+                        onClick={(e) => {
+                          opener.current = e.currentTarget;
+                          setInspect(item);
+                        }}
+                      >
+                        <bdi title={[item.path, ...item.categories].join(' · ')}>
+                          {!item.selectable && <Icon className="cleanup-glyph" name="lock" />}
+                          {item.path}
+                        </bdi>
+                      </button>
                       {item.keeper && (
                         <small>
                           Keep <bdi>{item.keeper}</bdi>
                         </small>
                       )}
                     </div>
-                    <span className="cleanup-size">{formatBytes(item.bytes)}</span>
+                    <span className="cleanup-size">
+                      {folderTitle(item.categories) ? 'Unmeasured' : formatBytes(item.bytes)}
+                    </span>
                     <time>{new Date(item.modified * 1000).toLocaleDateString()}</time>
                     {!sharedWarning && (
                       <span className={item.caution ? 'attention' : 'reviewable'}>
@@ -496,20 +782,22 @@ export function CleanupDashboard({
                         {item.reason}
                       </span>
                     )}
-                    {!item.categories.includes('Empty directories') && (
-                      <button
-                        className="cleanup-preview"
-                        title={'Preview ' + item.path}
-                        aria-label={'Preview ' + item.path}
-                        aria-haspopup="dialog"
-                        onClick={(event) => {
-                          opener.current = event.currentTarget;
-                          void run({ type: 'preview', scan: page.scan, index: item.index });
-                        }}
-                      >
-                        <Icon name="quickPreview" />
-                      </button>
-                    )}
+                    {!item.categories.includes('Empty directories') &&
+                      !folderTitle(item.categories) &&
+                      !item.categories.includes(gameInstaller) && (
+                        <button
+                          className="cleanup-preview"
+                          title={'Preview ' + item.path}
+                          aria-label={'Preview ' + item.path}
+                          aria-haspopup="dialog"
+                          onClick={(event) => {
+                            opener.current = event.currentTarget;
+                            void run({ type: 'preview', scan: page.scan, index: item.index });
+                          }}
+                        >
+                          <Icon name="quickPreview" />
+                        </button>
+                      )}
                   </div>
                 );
               })}
@@ -532,8 +820,38 @@ export function CleanupDashboard({
                 </button>
               </div>
             )}
+            <footer className="cleanup-footer">
+              {' '}
+              {indices.length > 0 && (
+                <div className="cleanup-actions cleanup-selection">
+                  <strong>{indices.length}/32 selected across filters</strong>
+                  <button onClick={() => setIndices([])}>Clear selection</button>
+                  <button
+                    className="primary"
+                    aria-haspopup="dialog"
+                    onClick={(event) => {
+                      opener.current = event.currentTarget;
+                      void run({ type: 'plan', scan: page.scan, indices });
+                    }}
+                  >
+                    Preview cleanup plan
+                  </button>
+                </div>
+              )}
+            </footer>
           </fieldset>
         </>
+      )}
+      {inspect && page && (
+        <FileInspector
+          item={inspect}
+          page={page}
+          folder={folder}
+          close={() => {
+            setInspect(undefined);
+            requestAnimationFrame(() => opener.current?.focus());
+          }}
+        />
       )}
       {dialog && (
         <ReviewDialog

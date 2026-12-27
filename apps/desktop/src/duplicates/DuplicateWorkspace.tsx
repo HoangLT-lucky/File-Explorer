@@ -315,8 +315,8 @@ function Comparison({
         </div>
       </>
     );
-  const suggest = tab.key === 'exact' || tab.key === 'similar';
-  const removable = tab.key === 'exact' && !!page.proposal;
+  const removable = tab.key === 'exact' && !!page.proposal && !page.blockedReason;
+  const suggest = removable || tab.key === 'similar';
   const step = (delta: number) => {
     let next = (b.index + delta + page.members) % page.members;
     if (next === a.index) next = (next + delta + page.members) % page.members;
@@ -355,7 +355,9 @@ function Comparison({
         <p className="duplicate-evidence">
           <Icon name={tab.key === 'exact' ? 'check' : 'info'} />{' '}
           <span>
-            {tab.description}{' '}
+            {tab.key === 'exact' && !removable
+              ? 'Verified byte for byte. Both files will be kept.'
+              : tab.description}{' '}
             {page.distance != null && 'Hash distance ' + page.distance + ' of 64.'}
           </span>
         </p>
@@ -379,13 +381,13 @@ function Comparison({
         <Candidate
           suggest={suggest}
           item={a}
-          heading={tab.key === 'exact' ? 'Keep' : 'Left'}
+          heading={removable ? 'Keep' : 'Left'}
           preview={preview}
         />
         <Candidate
           suggest={suggest}
           item={b}
-          heading={tab.key === 'exact' ? 'Compare copy' : 'Right'}
+          heading={removable ? 'Compare copy' : 'Right'}
           preview={preview}
         />
       </div>
@@ -420,8 +422,8 @@ function Comparison({
       </div>
       {tab.key === 'exact' && !removable && (
         <p className="duplicate-evidence">
-          <Icon name="lock" /> No eligible Trash proposal for this pair. Try another file or swap
-          sides.
+          <Icon name="lock" /> {page.blockedReason ?? 'No eligible Trash proposal for this pair.'} ·
+          Review only
         </p>
       )}
       {removable && (

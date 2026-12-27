@@ -400,9 +400,10 @@ export async function storageCleanup(
   action: CleanupRequest['action'],
   signal: AbortSignal,
   notify: (stage: string) => void,
+  controls?: (pause: (paused: boolean) => Promise<void>) => void,
 ) {
   const page = parseCleanup(
-    await folderRequest('storage_cleanup', snapshot, action, signal, notify),
+    await folderRequest('storage_cleanup', snapshot, action, signal, notify, controls),
   );
   for (const item of page.items)
     if (item.picture) item.picture = convertFileSrc(item.picture, 'thumbnail');
@@ -414,12 +415,23 @@ async function folderRequest(
   action: DuplicateRequest['action'] | CleanupRequest['action'] | ArchiveRequest['action'],
   signal: AbortSignal,
   notify: (stage: string) => void,
+  controls?: (pause: (paused: boolean) => Promise<void>) => void,
 ) {
   const identity = request();
   const progress = new Channel<string>();
   let live = true;
+  const pause = async (paused: boolean) => {
+    if (!live || signal.aborted) return;
+    await invoke('storage_cleanup', {
+      request: { ...identity, snapshot, action: { type: 'pause', paused } },
+      progress: new Channel<string>(),
+    });
+  };
   progress.onmessage = (message) => {
-    if (live && !signal.aborted && typeof message === 'string') notify(message);
+    if (live && !signal.aborted && typeof message === 'string') {
+      if (command === 'storage_cleanup' && action.type === 'scan') controls?.(pause);
+      notify(message);
+    }
   };
   const cancel = () => {
     void invoke('cancel_duplicates', { request: identity }).catch(() => {});

@@ -1,9 +1,12 @@
 /* Generated from Rust. Run pnpm contracts:generate. */
 
+export type CleanupOutcome = "moved" | "blocked" | "uncertain" | "notStarted";
+
 export interface CleanupPage {
   categories: CleanupCategory[];
   count: number;
   estimate?: string | null;
+  execution?: CleanupExecution | null;
   files: number;
   groups: number;
   items: CleanupItem[];
@@ -19,7 +22,16 @@ export interface CleanupCategory {
   count: number;
   name: string;
 }
+export interface CleanupExecution {
+  journalIncomplete: boolean;
+  results: CleanupResult[];
+}
+export interface CleanupResult {
+  outcome: CleanupOutcome;
+  path: string;
+}
 export interface CleanupItem {
+  allocated?: string | null;
   bytes: string;
   categories: string[];
   caution: boolean;

@@ -48,6 +48,7 @@ struct Running {
     owner: String,
     id: String,
     stop: Arc<AtomicBool>,
+    cleanup_pause: Option<(u64, Arc<AtomicBool>)>,
 }
 #[derive(Default)]
 pub struct Service {
@@ -152,7 +153,13 @@ impl Session {
         if (view.cancel)() {
             return Err("Cancelled.");
         }
-        if g.kind == Kind::Exact && report.files[b].removable() {
+        if g.kind == Kind::Exact {
+            if let Err(reason) = explorer_application::cleanup_safety::keeper(&report.files[a])
+                .and_then(|_| self.folder.scope.check_removal(&report.files[b]))
+            {
+                page.blocked_reason = Some(reason.into());
+                return Ok(page);
+            }
             let id = token();
             page.proposal = Some(id.clone());
             self.proposal = Some(Proposal {
@@ -183,8 +190,7 @@ impl Session {
         let (_, b) = self.report.pair(p.group, p.left, p.right)?;
         let file = &self.report.files[b];
         self.folder.check(file)?;
-        let path = self.folder.scope.path().join(&file.path);
-        ops.trash_verified(&self.owner, path, file.id, "dup", &|| {
+        ops.trash_verified(&self.owner, &self.folder.scope, file, "dup", &|| {
             self.report
                 .revalidate(&self.folder, p.group, p.left, p.right, cancel)
                 .map(|_| ())
@@ -239,6 +245,7 @@ pub(crate) async fn scoped<T: Send + 'static>(
             owner: owner.clone(),
             id: request_id,
             stop: stop.clone(),
+            cleanup_pause: None,
         });
     }
     let drain = browse.2.clone();

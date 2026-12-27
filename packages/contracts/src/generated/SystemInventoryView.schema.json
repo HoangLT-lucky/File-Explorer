@@ -33,6 +33,22 @@
         "kind": { "type": "string", "const": "applicationSize" }
       },
       "required": ["kind", "data"]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "data": { "$ref": "#/definitions/UninstallReview" },
+        "kind": { "type": "string", "const": "uninstallReview" }
+      },
+      "required": ["kind", "data"]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "data": { "type": "boolean" },
+        "kind": { "type": "string", "const": "nativeUninstall" }
+      },
+      "required": ["kind", "data"]
     }
   ],
   "definitions": {
@@ -169,6 +185,15 @@
     "ThermalState": {
       "type": "string",
       "enum": ["nominal", "fair", "serious", "critical"]
+    },
+    "UninstallReview": {
+      "type": "object",
+      "properties": {
+        "complete": { "type": "boolean" },
+        "supportFolders": { "type": "array", "items": { "type": "string" } }
+      },
+      "additionalProperties": false,
+      "required": ["supportFolders", "complete"]
     }
   }
 }

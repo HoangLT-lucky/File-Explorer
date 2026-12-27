@@ -57,7 +57,7 @@ fn native(buffer: &[u16]) -> NativePath {
 struct OwnedHandle(HANDLE);
 impl Drop for OwnedHandle {
     fn drop(&mut self) {
-        // SAFETY: created by a successful CreateFileW; owned once by this guard.
+        // SAFETY: owned Win32 file or token handle, closed once by this guard.
         unsafe {
             let _ = CloseHandle(self.0);
         }
@@ -349,24 +349,23 @@ impl VolumeProvider for WindowsPlatform {
         })
     }
 }
-fn storage_kind(path: &NativePath) -> VolumeKind {
-    let Ok(root) = volume_root(path) else {
-        return VolumeKind::Unknown;
-    };
-    let mut guid = vec![0u16; 1024];
-    // SAFETY: bounded root and destination; device handles are queried read-only and owned by RAII.
+// Query-only volume handle. Do not enable the journal or request elevation.
+fn volume_query_handle(path: &NativePath) -> Option<OwnedHandle> {
+    let root = volume_root(path).ok()?;
+    let mut guid = [0u16; 1024];
+    // SAFETY: root is NUL terminated, guid has a bounded native output buffer,
+    // and the trailing separator is removed only from a complete volume name.
     unsafe {
-        if GetVolumeNameForVolumeMountPointW(PCWSTR(root.as_ptr()), &mut guid).is_err() {
-            return VolumeKind::Unknown;
+        if GetDriveTypeW(PCWSTR(root.as_ptr())) != 3 {
+            return None;
         }
-        let Some(n) = guid.iter().position(|u| *u == 0) else {
-            return VolumeKind::Unknown;
-        };
-        if n == 0 {
-            return VolumeKind::Unknown;
+        GetVolumeNameForVolumeMountPointW(PCWSTR(root.as_ptr()), &mut guid).ok()?;
+        let n = guid.iter().position(|u| *u == 0)?;
+        if n < 2 || guid[n - 1] != 92 {
+            return None;
         }
         guid[n - 1] = 0;
-        let Ok(h) = CreateFileW(
+        CreateFileW(
             PCWSTR(guid.as_ptr()),
             0,
             FILE_SHARE_READ | FILE_SHARE_WRITE,
@@ -374,10 +373,51 @@ fn storage_kind(path: &NativePath) -> VolumeKind {
             OPEN_EXISTING,
             FILE_FLAGS_AND_ATTRIBUTES(0),
             None,
-        ) else {
-            return VolumeKind::Unknown;
-        };
-        let h = OwnedHandle(h);
+        )
+        .ok()
+        .map(OwnedHandle)
+    }
+}
+
+pub(crate) fn journal_checkpoint(
+    path: &std::path::Path,
+) -> Option<crate::monitoring::JournalCheckpoint> {
+    let h = volume_query_handle(&from_path(path))?;
+    let mut data = USN_JOURNAL_DATA_V0::default();
+    let size = size_of::<USN_JOURNAL_DATA_V0>() as u32;
+    let mut received = 0;
+    // SAFETY: synchronous metadata query, no input or borrowed storage after return.
+    unsafe {
+        DeviceIoControl(
+            h.0,
+            FSCTL_QUERY_USN_JOURNAL,
+            None,
+            0,
+            Some(ptr::from_mut(&mut data).cast()),
+            size,
+            Some(&mut received),
+            None,
+        )
+        .ok()?;
+    }
+    if received != size {
+        return None;
+    }
+    crate::monitoring::JournalCheckpoint::new(
+        data.UsnJournalID,
+        data.FirstUsn,
+        data.LowestValidUsn,
+        data.NextUsn,
+    )
+}
+
+fn storage_kind(path: &NativePath) -> VolumeKind {
+    let Some(h) = volume_query_handle(path) else {
+        return VolumeKind::Unknown;
+    };
+    // SAFETY: query and byte buffer live through the synchronous operation.
+    // Check the returned length before reading the unaligned descriptor.
+    unsafe {
         let query = STORAGE_PROPERTY_QUERY {
             PropertyId: StorageDeviceProperty,
             QueryType: PropertyStandardQuery,
@@ -406,6 +446,10 @@ fn storage_kind(path: &NativePath) -> VolumeKind {
         }
         if [BusTypeUsb, BusType1394, BusTypeSd, BusTypeMmc].contains(&d.BusType) {
             VolumeKind::External
+        } else if [BusTypeNvme, BusTypeSata, BusTypeAta, BusTypeUfs, BusTypeSCM]
+            .contains(&d.BusType)
+        {
+            VolumeKind::Internal
         } else {
             VolumeKind::Unknown
         }
@@ -768,4 +812,45 @@ pub(super) fn download(
         )
     }
     .map_err(|e| std::io::Error::from_raw_os_error(e.code().0 & 0xffff))
+}
+
+pub(super) fn current_user_sid() -> Option<String> {
+    use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+    let mut token = HANDLE::default();
+    // SAFETY: the process pseudo-handle stays valid, and the token is owned by the guard.
+    unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) }.ok()?;
+    let token = OwnedHandle(token);
+    let mut buffer = [0usize; 128];
+    let mut length = 0;
+    // SAFETY: aligned writable storage with the exact byte capacity. An oversized
+    // result fails closed. The SID is copied before its backing buffer drops.
+    unsafe {
+        GetTokenInformation(
+            token.0,
+            TokenUser,
+            Some(buffer.as_mut_ptr().cast()),
+            size_of_val(&buffer) as u32,
+            &mut length,
+        )
+        .ok()?;
+        let user = &*buffer.as_ptr().cast::<TOKEN_USER>();
+        sid_string(user.User.Sid).ok()
+    }
+}
+
+/// OS-managed inventory and uninstall. Never execute registry uninstall strings.
+pub(crate) fn installed_apps() -> bool {
+    let Ok(_com) = ComApartment::enter() else {
+        return false;
+    };
+    let mut info = SHELLEXECUTEINFOW {
+        cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+        fMask: SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC,
+        lpVerb: w!("open"),
+        lpFile: w!("ms-settings:appsfeatures"),
+        nShow: SW_SHOWNORMAL.0,
+        ..Default::default()
+    };
+    // SAFETY: fixed static strings and a live struct for synchronous ShellExecuteExW.
+    unsafe { ShellExecuteExW(&mut info).is_ok() }
 }

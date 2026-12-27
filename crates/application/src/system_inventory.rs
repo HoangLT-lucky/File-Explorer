@@ -1,4 +1,4 @@
-//! Read-only native application inventory and host resource sampling port.
+//! Native inventory, resource sampling and user-directed uninstall handoff.
 #[derive(Debug, Clone)]
 pub struct InstalledApplication {
     pub key: String,
@@ -83,7 +83,14 @@ pub struct ProcessSample {
     pub read_bytes_per_second: Option<u64>,
     pub write_bytes_per_second: Option<u64>,
 }
+#[derive(Debug)]
+pub struct UninstallReview {
+    pub support_folders: Vec<String>,
+    pub complete: bool,
+}
 pub trait SystemInventoryProvider {
+    fn uninstall_review(&self, key: &str) -> Option<UninstallReview>;
+    fn native_uninstall(&self, key: Option<&str>) -> bool;
     fn applications(&self) -> ApplicationInventory;
     fn application_size(&self, key: &str) -> Option<ApplicationSize>;
     fn processes(&self) -> ProcessInventory;

@@ -88,7 +88,14 @@ impl Native for Fixture {
         {
             return Err(ErrorKind::InvalidData.into());
         }
-        let bin = self.p("bin");
+        if self.fault == "false-success" {
+            return Ok(None);
+        }
+        let bin = if self.fault == "batch" {
+            self.p(&format!("bin-{}", p.file_name().unwrap().to_string_lossy()))
+        } else {
+            self.p("bin")
+        };
         self.exclusive(p, &bin)?;
         Ok(Some(bin))
     }
@@ -586,4 +593,138 @@ fn native_checked_trash_and_restore() {
         .execute(&f.native, &mut Log, "checked-restore", &[], false, &c)
         .unwrap();
     assert_eq!(fs::read(file).unwrap(), b"disposable");
+}
+
+#[derive(Default)]
+struct CleanupLog {
+    events: Vec<(usize, String)>,
+    fail: Option<(usize, &'static str)>,
+}
+impl Journal for CleanupLog {
+    fn record(&mut self, _: &str, i: usize, phase: &str, _: &[&Path]) -> Result<()> {
+        if self.fail == Some((i, phase)) {
+            return Err(ErrorKind::StorageFull.into());
+        }
+        self.events.push((i, phase.to_owned()));
+        Ok(())
+    }
+}
+fn reviewed_batch(f: &Fixture) -> Plan {
+    for name in ["one", "two", "three"] {
+        fs::write(f.p(name), name).unwrap();
+    }
+    f.plan(Action::Trash, &[("one", ""), ("two", ""), ("three", "")])
+        .unwrap()
+}
+#[test]
+fn cleanup_stops_at_changed_item_and_preserves_earlier_receipts() {
+    let mut f = Fixture::new();
+    f.fault = "batch";
+    let mut log = CleanupLog::default();
+    let c = Control::default();
+    let batch = reviewed_batch(&f)
+        .execute_cleanup(&f, &mut log, "cleanup-test", &c, &|i| {
+            if i == 1 {
+                fs::write(f.p("two"), b"changed since review")?;
+            }
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(
+        batch.outcomes,
+        [
+            TrashOutcome::Moved,
+            TrashOutcome::Blocked,
+            TrashOutcome::NotStarted
+        ]
+    );
+    assert!(
+        log.events[..3]
+            .iter()
+            .all(|(_, phase)| phase == "planned Trash")
+    );
+    assert_eq!(log.events.last().unwrap(), &(2, "not started".into()));
+    assert_eq!(fs::read(f.p("two")).unwrap(), b"changed since review");
+    assert_eq!(fs::read(f.p("three")).unwrap(), b"three");
+    f.run(batch.receipts[0].restore(&f, &c).unwrap()).unwrap();
+    assert_eq!(fs::read(f.p("one")).unwrap(), b"one");
+}
+#[test]
+fn cleanup_failure_before_and_after_handoff_is_reported_conservatively() {
+    for phase in ["planned Trash", "trashed", "completed"] {
+        let f = Fixture::new();
+        let mut log = CleanupLog {
+            fail: Some((if phase == "planned Trash" { 2 } else { 0 }, phase)),
+            ..Default::default()
+        };
+        let result = reviewed_batch(&f).execute_cleanup(
+            &f,
+            &mut log,
+            "cleanup-test",
+            &Control::default(),
+            &|_| Ok(()),
+        );
+        if phase == "planned Trash" {
+            assert!(result.is_err());
+            assert!(f.p("one").exists());
+        } else {
+            let batch = result.unwrap();
+            assert!(batch.journal_incomplete);
+            assert_eq!(
+                batch.outcomes,
+                [
+                    TrashOutcome::Moved,
+                    TrashOutcome::NotStarted,
+                    TrashOutcome::NotStarted
+                ]
+            );
+            assert_eq!(batch.receipts.len(), 1);
+            assert_eq!(fs::read(f.p("bin")).unwrap(), b"one");
+        }
+        assert!(f.p("two").exists() && f.p("three").exists());
+    }
+    for fault in ["handoff", "false-success"] {
+        let mut f = Fixture::new();
+        f.fault = fault;
+        let result = reviewed_batch(&f)
+            .execute_cleanup(&f, &mut Log, "cleanup-test", &Control::default(), &|_| {
+                Ok(())
+            })
+            .unwrap();
+        assert_eq!(
+            result.outcomes,
+            [
+                TrashOutcome::Uncertain,
+                TrashOutcome::NotStarted,
+                TrashOutcome::NotStarted
+            ]
+        );
+        assert!(f.p("one").exists() && f.p("two").exists() && f.p("three").exists());
+    }
+}
+#[test]
+fn cleanup_only_accepts_trash_and_keeps_every_verified_receipt() {
+    let mut f = Fixture::new();
+    f.fault = "batch";
+    let c = Control::default();
+    let plan = reviewed_batch(&f);
+    assert!(
+        f.plan(Action::Delete, &[("one", "")])
+            .unwrap()
+            .execute_cleanup(&f, &mut Log, "cleanup-test", &c, &|_| Ok(()))
+            .is_err()
+    );
+    let result = plan
+        .execute_cleanup(&f, &mut Log, "cleanup-test", &c, &|_| Ok(()))
+        .unwrap();
+    assert_eq!(result.receipts.len(), 3);
+    assert_eq!(result.outcomes, [TrashOutcome::Moved; 3]);
+    fs::write(f.p("three"), "new occupant").unwrap();
+    assert!(result.receipts[2].restore(&f, &c).is_err());
+    assert_eq!(fs::read(f.p("three")).unwrap(), b"new occupant");
+    for receipt in &result.receipts[..2] {
+        f.run(receipt.restore(&f, &c).unwrap()).unwrap();
+    }
+    assert_eq!(fs::read(f.p("one")).unwrap(), b"one");
+    assert_eq!(fs::read(f.p("two")).unwrap(), b"two");
 }

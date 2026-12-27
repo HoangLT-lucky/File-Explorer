@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+Cleanup Review now identifies Steam shader caches with matching manifest names, likely game launcher installers, meeting recording folders and chat thumbnails. It warns when content may exist only on this device and keeps these results out of Trash plans.
+
+Cleanup Review now highlights possible photo and video previews and caches. It warns about offline editing and keeps these folders out of cleanup plans and savings estimates.
+
+Cleanup Review now flags likely developer folders and explains rebuild costs. It shows recent directory changes without opening the folders or counting them as recoverable space.
+
+Storage → Uninstaller lists macOS applications and highlights possible support folders separately from personal files. Open Finder to review the selected app or use Installed apps on Windows. File Explorer leaves removal to you.
+
+Duplicate Files explains when both files must be kept. Swapping sides or preferring a folder cannot use a recognized backup or dependency as a substitute for a working copy. Cleanup Review excludes those protected copies from estimated savings.
+
+Cleanup Review now groups aged temporary files, archived logs, installers, downloads and browser cache entries. Recent temporary files, current logs and incomplete downloads are protected. Browser cache guidance is separate from privacy settings.
+
+Cleanup Review reports each confirmed, blocked, uncertain and unattempted move. Cleanup History can restore files from the latest batch one at a time when the system provides a verified Trash location. Review the original destination before restoring.
+
+Cleanup Review shows disk capacity and lets you open a category, filter by risk, age, size or path, and sort the entire result set. Choose a file name to inspect its evidence and recovery guidance. The selection footer keeps checked files across pages and filters.
+
+Cleanup Review now offers Quick, Deep, Custom and Safe scans. You can pause, resume or cancel a scan and see elapsed time, category matches and skipped checks.
+
+Cleanup Review explains why files match each category, what removal could affect and what recovery may require. All 13 categories still require manual review.
+
+Cleanup Review disables selection when the folder lacks verified recoverable Trash support. Disk Analyzer and Cleanup Review discard cached listings after a change notification gap. Windows recognizes fixed NVMe and SATA devices when their storage descriptors are available.
+
+Cleanup Review and Duplicate Files now withhold Trash for recognized databases, credentials, source files, backups, media and creative projects. If a file becomes busy or its ownership, location or permissions change after review, close the file and scan again. Ordinary Explorer commands are unchanged.
+
+After Disk Analyzer finishes, [Cleanup Review](PHASE28_VALIDATION.md) can reuse unchanged directory listings for up to five minutes from scan start. It still checks the live files before offering actions.
+
 Storage History on macOS marks both selected scans on the chart and in the list. Swap scans reverses the comparison. Hover over the chart or use the arrow keys to inspect saved sizes without changing the comparison.
 
 Large Files and Largest Folders on macOS keep row actions visible in narrow windows. Secondary columns move beneath the name. Escape closes file details and returns focus to the source. Relative file sizes use the largest observation on the current page.

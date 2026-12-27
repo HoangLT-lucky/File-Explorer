@@ -16,6 +16,14 @@ export type SystemInventoryView =
   | {
       data: ApplicationSize;
       kind: "applicationSize";
+    }
+  | {
+      data: UninstallReview;
+      kind: "uninstallReview";
+    }
+  | {
+      data: boolean;
+      kind: "nativeUninstall";
     };
 export type MemoryPressure = "normal" | "warning" | "critical";
 export type ThermalState = "nominal" | "fair" | "serious" | "critical";
@@ -85,4 +93,8 @@ export interface ApplicationSize {
   complete: boolean;
   files: number;
   logicalBytes: string;
+}
+export interface UninstallReview {
+  complete: boolean;
+  supportFolders: string[];
 }

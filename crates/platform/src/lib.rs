@@ -26,4 +26,5 @@ pub mod providers;
 
 pub mod desktop;
 
+mod cleanup_safety;
 pub mod system_inventory;
