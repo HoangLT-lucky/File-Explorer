@@ -91,3 +91,34 @@ export function updateManifest(target, version, file, signature, endpoint) {
     platforms: { [platform]: { url: new URL(encodeURIComponent(file), feed).href, signature } },
   };
 }
+
+// Pair the two Mac transports before mounting either candidate.
+export function macTransports(files, manifest) {
+  const images = files.filter((file) => file.endsWith('.dmg'));
+  const archives = files.filter((file) => file.endsWith('.zip'));
+  const image = images[0];
+  const archive = archives[0];
+  const match = /^File-Explorer-(\d+\.\d+\.\d+)-(aarch64|x86_64)-apple-darwin(?:-test)?\.dmg$/.exec(
+    image,
+  );
+  if (
+    images.length !== 1 ||
+    archives.length !== 1 ||
+    !match ||
+    archive !== image.slice(0, -4) + '.zip'
+  )
+    throw Error('Expected matching Mac disk image and ZIP');
+  const names = new Set();
+  for (const line of manifest.trimEnd().split(/\r?\n/)) {
+    const entry = /^[a-f0-9]{64} {2}([A-Za-z0-9_.-]+)$/.exec(line);
+    if (!entry || names.has(entry[1])) throw Error('Invalid checksum manifest');
+    names.add(entry[1]);
+  }
+  if (!names.has(image) || !names.has(archive)) throw Error('Missing transport checksum');
+  return {
+    image,
+    archive,
+    version: match[1],
+    architecture: match[2] === 'aarch64' ? 'arm64' : 'x86_64',
+  };
+}

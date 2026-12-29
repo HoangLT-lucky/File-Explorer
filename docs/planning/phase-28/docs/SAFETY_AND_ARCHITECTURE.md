@@ -1,11 +1,15 @@
 # Architecture and safety contract
+
 Shared storage_core (scanner, metadata, index, accounting, events, volumes); safety_core (policy, path/identity, permissions, app/cloud state); cleanup_core (rules, classifier, planner, executor, scheduler, recovery); duplicate_core; storage_optimization (growth, advisor, migration, archive, offload); platform_macos; platform_windows; operation_audit. Reuse existing modules rather than creating duplicates. Candidate crates: rusqlite, serde, blake3, rayon, jwalk/walkdir, notify, sysinfo, trash, objc2, windows, rustix, tracing, proptest, tempfile, criterion. Audit licenses and compatibility before adoption.
 
 ## Mandatory policy
+
 Read-only scanning. No AI, no paid APIs, no force deletion, no automatic process termination, no privilege escalation or permission takeover. Block protected OS/security resources, other users’ files, unknown ownership, active databases, unsafe links/junctions, unknown rule versions and uncertain cloud state. No direct deletion of WinSxS, Windows Installer, registry, pagefile, recovery partitions, SIP-protected files, APFS system snapshots. Native maintenance only where documented; advisory for hibernation/recovery. Protect original media, catalogs, projects, backups, presets, credentials and source code from generic cleanup. No unattended destructive operations. Revalidate exact file identity and approved scope at execution; use race-resistant platform operations or refuse. Never follow links across boundaries. No permanent fallback when Trash unavailable. Explicit approval for irreversible native actions. Keep at least one verified duplicate; identical bytes do not prove interchangeability. No automatic cloud hydration or remote deletion.
 
 ## Accounting and workflow
+
 Track logical, allocated, estimated recoverable, pending Trash and measured free-space delta separately; hard links, clones, sparse files and snapshots may prevent recovery. Concurrent activity can affect measured delta. Scan → classify → validate → recommend → review → revalidate → execute → verify → journal. Migration: copy, preserve supported metadata, verify checksum, separate approval before source removal; preserve source on errors. Rule schema requires ID, version, platform, application/version, approved resolver, evidence, age, exclusions, impact, risk, recovery limitations. No executable imported rules.
 
 ## Testing and release
+
 Test symlink/junction escapes, TOCTOU replacement, unknown state, active files, cloud sync, duplicate retention, corrupt rules, permission changes, disk disconnect, cancellation, crash journal, failed checksum, unavailable Trash, direct executor calls. Use isolated fixtures/VMs. Test APFS, NTFS, exFAT and external drives; disable unsupported capabilities. Target ordinary UI response under 100 ms, progressive results, bounded memory, no UI-thread filesystem I/O; benchmark rather than claim performance. Every phase: inspect, implement, compile, unit/integration tests, launch, UI automation, screenshots, security tests, regression checks, fix/repeat, update changelog. No phase marked complete without evidence.

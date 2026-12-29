@@ -20,9 +20,7 @@
       "icon": "database",
       "acceptance": "Shared index, cancellation, no redundant full scans",
       "status": "planned",
-      "depends_on": [
-        "28.0"
-      ]
+      "depends_on": ["28.0"]
     },
     {
       "id": "28.2",
@@ -32,9 +30,7 @@
       "icon": "shield-check",
       "acceptance": "All destructive entry points enforce policy",
       "status": "planned",
-      "depends_on": [
-        "28.1"
-      ]
+      "depends_on": ["28.1"]
     },
     {
       "id": "28.3",
@@ -44,9 +40,7 @@
       "icon": "hard-drive",
       "acceptance": "Unsupported actions disabled; no permanent fallback",
       "status": "planned",
-      "depends_on": [
-        "28.2"
-      ]
+      "depends_on": ["28.2"]
     },
     {
       "id": "28.4",
@@ -56,9 +50,7 @@
       "icon": "list-checks",
       "acceptance": "Reject unknown or corrupt rules; no arbitrary commands",
       "status": "planned",
-      "depends_on": [
-        "28.3"
-      ]
+      "depends_on": ["28.3"]
     },
     {
       "id": "28.5",
@@ -68,9 +60,7 @@
       "icon": "scan-search",
       "acceptance": "Read-only scan; responsive UI",
       "status": "planned",
-      "depends_on": [
-        "28.4"
-      ]
+      "depends_on": ["28.4"]
     },
     {
       "id": "28.6",
@@ -80,9 +70,7 @@
       "icon": "sparkles",
       "acceptance": "Drill-down, sorting, selection and explanations",
       "status": "planned",
-      "depends_on": [
-        "28.5"
-      ]
+      "depends_on": ["28.5"]
     },
     {
       "id": "28.7",
@@ -92,9 +80,7 @@
       "icon": "trash-2",
       "acceptance": "No silent permanent deletion; accurate partial results",
       "status": "planned",
-      "depends_on": [
-        "28.6"
-      ]
+      "depends_on": ["28.6"]
     },
     {
       "id": "28.8",
@@ -104,9 +90,7 @@
       "icon": "globe",
       "acceptance": "Protect credentials, active databases and user content",
       "status": "planned",
-      "depends_on": [
-        "28.7"
-      ]
+      "depends_on": ["28.7"]
     },
     {
       "id": "28.9",
@@ -116,9 +100,7 @@
       "icon": "files",
       "acceptance": "Keep verified copy; protect backups and dependencies",
       "status": "planned",
-      "depends_on": [
-        "28.8"
-      ]
+      "depends_on": ["28.8"]
     },
     {
       "id": "28.10",
@@ -128,9 +110,7 @@
       "icon": "package-minus",
       "acceptance": "No force uninstall or shared dependency removal",
       "status": "planned",
-      "depends_on": [
-        "28.9"
-      ]
+      "depends_on": ["28.9"]
     },
     {
       "id": "28.11",
@@ -140,9 +120,7 @@
       "icon": "code-2",
       "acceptance": "Protect source, lockfiles, credentials, volumes and active builds",
       "status": "planned",
-      "depends_on": [
-        "28.10"
-      ]
+      "depends_on": ["28.10"]
     },
     {
       "id": "28.12",
@@ -152,9 +130,7 @@
       "icon": "camera",
       "acceptance": "Protect originals, catalogs, sidecars, presets and projects",
       "status": "planned",
-      "depends_on": [
-        "28.11"
-      ]
+      "depends_on": ["28.11"]
     },
     {
       "id": "28.13",
@@ -164,9 +140,7 @@
       "icon": "gamepad-2",
       "acceptance": "Protect saves, mods, messages and local-only content",
       "status": "planned",
-      "depends_on": [
-        "28.12"
-      ]
+      "depends_on": ["28.12"]
     },
     {
       "id": "28.14",
@@ -176,9 +150,7 @@
       "icon": "settings",
       "acceptance": "No direct protected system deletion",
       "status": "planned",
-      "depends_on": [
-        "28.13"
-      ]
+      "depends_on": ["28.13"]
     },
     {
       "id": "28.15",
@@ -188,9 +160,7 @@
       "icon": "trending-up",
       "acceptance": "No invented history or unsupported predictions",
       "status": "planned",
-      "depends_on": [
-        "28.14"
-      ]
+      "depends_on": ["28.14"]
     },
     {
       "id": "28.16",
@@ -200,9 +170,7 @@
       "icon": "sliders-horizontal",
       "acceptance": "Advisory unless documented write mechanism exists",
       "status": "planned",
-      "depends_on": [
-        "28.15"
-      ]
+      "depends_on": ["28.15"]
     },
     {
       "id": "28.17",
@@ -212,9 +180,7 @@
       "icon": "arrow-right-left",
       "acceptance": "Preserve source on failure or cancellation",
       "status": "planned",
-      "depends_on": [
-        "28.16"
-      ]
+      "depends_on": ["28.16"]
     },
     {
       "id": "28.18",
@@ -224,9 +190,7 @@
       "icon": "cloud",
       "acceptance": "No remote deletion or unintended hydration",
       "status": "planned",
-      "depends_on": [
-        "28.17"
-      ]
+      "depends_on": ["28.17"]
     },
     {
       "id": "28.19",
@@ -236,9 +200,7 @@
       "icon": "list-filter",
       "acceptance": "Safety constraints override scoring; no guaranteed uncertain savings",
       "status": "planned",
-      "depends_on": [
-        "28.18"
-      ]
+      "depends_on": ["28.18"]
     },
     {
       "id": "28.20",
@@ -248,9 +210,7 @@
       "icon": "calendar-clock",
       "acceptance": "No unattended destructive actions",
       "status": "planned",
-      "depends_on": [
-        "28.19"
-      ]
+      "depends_on": ["28.19"]
     },
     {
       "id": "28.21",
@@ -260,9 +220,7 @@
       "icon": "activity",
       "acceptance": "No automatic termination; unknown state defers cleanup",
       "status": "planned",
-      "depends_on": [
-        "28.20"
-      ]
+      "depends_on": ["28.20"]
     },
     {
       "id": "28.22",
@@ -272,9 +230,7 @@
       "icon": "gauge",
       "acceptance": "Benchmark 1\u201310 million files; no UI-thread I/O",
       "status": "planned",
-      "depends_on": [
-        "28.21"
-      ]
+      "depends_on": ["28.21"]
     },
     {
       "id": "28.23",
@@ -284,9 +240,7 @@
       "icon": "test-tube",
       "acceptance": "Mandatory tests pass and regressions resolved",
       "status": "planned",
-      "depends_on": [
-        "28.22"
-      ]
+      "depends_on": ["28.22"]
     },
     {
       "id": "28.24",
@@ -296,9 +250,7 @@
       "icon": "layout-dashboard",
       "acceptance": "Approved screenshot baselines and visual review",
       "status": "planned",
-      "depends_on": [
-        "28.23"
-      ]
+      "depends_on": ["28.23"]
     },
     {
       "id": "28.25",
@@ -308,9 +260,7 @@
       "icon": "shield-alert",
       "acceptance": "Any unauthorized destructive operation blocks release",
       "status": "planned",
-      "depends_on": [
-        "28.24"
-      ]
+      "depends_on": ["28.24"]
     },
     {
       "id": "28.26",
@@ -320,9 +270,7 @@
       "icon": "check-circle",
       "acceptance": "Verified release reports and documented limitations",
       "status": "planned",
-      "depends_on": [
-        "28.25"
-      ]
+      "depends_on": ["28.25"]
     }
   ]
 }

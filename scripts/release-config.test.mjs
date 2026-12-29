@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { requiredChecks, verifyCleanupResults } from './cleanup-audit.mjs';
-import { releaseConfig, updateManifest } from './release-config.mjs';
+import { macTransports, releaseConfig, updateManifest } from './release-config.mjs';
 import Ajv from 'ajv';
 
 const json = (path) => JSON.parse(readFileSync('apps/desktop/' + path, 'utf8'));
@@ -122,4 +122,24 @@ test('packaging needs a passing result for every mandatory cleanup check', () =>
     assert.throws(() => verifyCleanupResults(reported.join('\n')), /Unexpected/);
   }
   assert.throws(() => verifyCleanupResults([...lines, first].join('\n')), /Unexpected/);
+});
+
+test('Mac release checks require a matched pair and both unique checksums', () => {
+  const stem = 'File-Explorer-0.3.0-aarch64-apple-darwin-test';
+  const image = stem + '.dmg';
+  const zip = stem + '.zip';
+  const files = [image, zip, 'File Explorer.app'];
+  const line = (name) => 'a'.repeat(64) + '  ' + name + '\n';
+  const sums = line(image) + line(zip);
+  assert.deepEqual(macTransports(files, sums), {
+    image,
+    archive: zip,
+    version: '0.3.0',
+    architecture: 'arm64',
+  });
+  assert.throws(() => macTransports([image], sums), /matching/);
+  assert.throws(() => macTransports([image, zip.replace('aarch64', 'x86_64')], sums), /matching/);
+  assert.throws(() => macTransports(files, line(image)), /Missing/);
+  assert.throws(() => macTransports(files, sums + line(zip)), /Invalid/);
+  assert.throws(() => macTransports(files, sums + line('../elsewhere')), /Invalid/);
 });

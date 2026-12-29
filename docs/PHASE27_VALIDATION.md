@@ -6,17 +6,17 @@ present observed logical bytes as available or guaranteed reclaimable space.
 No change may weaken existing protected-path, identity, preview, confirmation,
 or Trash-only cleanup rules.
 
-| Milestone | Scope |
-| --- | --- |
-| 27.1 | Storage overview and navigation |
-| 27.2 | Drive selection and disk usage |
-| 27.3 | Large files and folders |
-| 27.4 | Duplicate files |
-| 27.5 | Old and unused files |
-| 27.6 | Developer storage and caches (read-only discovery first) |
-| 27.7 | Cleanup review and exclusions |
-| 27.8 | Performance and automation |
-| 27.9 | Final UI/UX and runtime audit |
+| Milestone | Scope                                                    |
+| --------- | -------------------------------------------------------- |
+| 27.1      | Storage overview and navigation                          |
+| 27.2      | Drive selection and disk usage                           |
+| 27.3      | Large files and folders                                  |
+| 27.4      | Duplicate files                                          |
+| 27.5      | Old and unused files                                     |
+| 27.6      | Developer storage and caches (read-only discovery first) |
+| 27.7      | Cleanup review and exclusions                            |
+| 27.8      | Performance and automation                               |
+| 27.9      | Final UI/UX and runtime audit                            |
 
 ## 27.1
 
@@ -107,7 +107,7 @@ or Trash-only cleanup rules.
   The chart continues to represent the displayed page only. Retry is explicit
   on failed observations.
 - Name substring, category, and minimum logical bytes filters now run in
-  the application layer over the retained scan catalog *before* slicing the
+  the application layer over the retained scan catalog _before_ slicing the
   128-item page. Bounded optional IPC fields are validated; old requests
   remain compatible. Filtered matches from a truncated catalog are marked
   partial; the catalog is not a complete file inventory. Rank remains
