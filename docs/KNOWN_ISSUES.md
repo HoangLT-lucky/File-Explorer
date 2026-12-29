@@ -1,5 +1,7 @@
 # Architectural risks, limitations and decision gates
 
+> [Phase 28.26](PHASE28_VALIDATION.md#2826--release-validation) Packaged Mac smoke tests intermittently stalled during frame sampling, including one ARM64 Launch Services timeout. The cause remains unresolved.
+
 > [Phase 28.22](PHASE28_VALIDATION.md) Once the 16 MiB cache fills, later directories require enumeration until the next generation. The 10 million record benchmark uses generated metadata. Real storage speeds and directory layouts vary.
 
 > [Phase 28.21](PHASE28_VALIDATION.md) Recognized build, rendering and editing tools can defer cleanup even while idle. Renamed executables and unrecognized tools can evade classification. Aggregate disk traffic can reflect unrelated work. The sample is a point-in-time check. File-specific native checks remain mandatory.

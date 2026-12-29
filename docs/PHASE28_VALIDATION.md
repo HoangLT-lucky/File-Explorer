@@ -555,3 +555,28 @@ Run `pnpm cleanup:audit` on the native host. A failed Cargo command stops the ru
 - The opt-in debug benchmark scanned 1,024 files totaling 128 MiB and returned its first page in 1.909 seconds. It prepared 17 previews in 1.831 seconds. Peak process RSS was 33,357,824 bytes.
 - The isolated macOS ARM64 release launched and completed the smoke check in 5.669 seconds. Both windows restored, search found the fixture through direct fallback and the slowest of 120 frames took 30 ms. See `artifacts/phase28/native-smoke-2825.json` and its log. No installer was created or distributed.
 - The Windows x64 and ARM64 fixture passed cross-target Clippy with warnings denied. The normal integration target pulled in Criterion's alloca dependency, which required a Windows C header unavailable on this Mac. A temporary Cargo manifest used the same storage recovery source, workspace application and platform libraries, tempfile and pure Rust BLAKE3 without the benchmark dependency. These were compile checks only. Native CI must run the junction test on Windows.
+
+## 28.26 · Release validation
+
+**Keep 0.3.0 internal.** Both ad-hoc signed Mac packages passed a launch test on the same Apple silicon Mac running macOS 27.2.1. Launch timing was inconsistent across attempts. Public distribution remains on hold.
+
+| DMG copy        | Successful smoke duration | Slowest frame | Report                                         |
+| --------------- | ------------------------: | ------------: | ---------------------------------------------- |
+| ARM64, native   |                   5.267 s |         26 ms | [ARM64](benchmarks/phase28-arm-install.json)   |
+| x86_64, Rosetta |                   8.339 s |         26 ms | [Intel](benchmarks/phase28-intel-install.json) |
+
+These durations cover the entire smoke test through shutdown. Each run restored two windows, exercised eight interactions over 120 frames, registered for volume notifications and found one search result through direct fallback. Both apps recorded the final storage checkpoint.
+
+### Package checks
+
+- Built application revision `1c56367` using Node 24.24.0, pnpm 11.25.0 and Rust 1.100.1. Ran `pnpm release:package` for `aarch64-apple-darwin` and `x86_64-apple-darwin`. Each build passed all 22 required host checks. The notices covered 595 packages with 303 license texts and no missing entries.
+- Verified the [four archive hashes](benchmarks/phase28-SHA256SUMS), disk images, signatures, CPU architectures, bundle identifiers, versions and bundled icons. For each target, `pnpm release:dmg` copied the app from a read-only mount, detached the image and compared the copy with the ZIP contents and notices before launch.
+- Several direct executable runs timed out during frame sampling. A separate run recorded a 300 ms frame against a 250 ms limit. Launch Services exercises the Finder launch path. One ARM64 attempt still timed out on this path. The table records successful retries with unchanged thresholds. Investigate the stalls before release.
+
+### Regression and platform coverage
+
+- A clean source export passed `pnpm check`, including 187 renderer tests. The working directory's formatting check also included 44 untracked planning files for phases 29–32 and failed on those files. The existing FileContextMenu Fast Refresh warning remains. Six release configuration tests passed.
+- Rust formatting, workspace Clippy with warnings denied, 288 workspace tests and documentation tests passed. Eleven opt-in cases were skipped in the workspace run. A separate ARM64 mount test detected attachment and removal and verified that a failed move to a full disposable disk image preserved the source.
+- All 286 Chromium and WebKit tests passed with snapshot updates disabled. In the 100,000-entry fixture, navigation p95 was 88.3 ms and 48 ms respectively. Scroll frame p95 was 33.3 ms and 27 ms. Each engine mounted at most 23 rows. Reviewed the compact dark confirmation and light partial-result screenshots in `artifacts/phase28/renderer-2826`. These are browser fixtures.
+- Windows x64 and ARM64 application and platform libraries passed cross-target Clippy using pure Rust BLAKE3. Native Windows execution, junction behavior, screenshots and packaging remain pending in [validation CI](../.github/workflows/validate.yml) and [package CI](../.github/workflows/packages.yml). Physical Intel hardware, removable media and filesystem qualification remain outstanding.
+- Retain the [Phase 25 distribution hold](PHASE25_VALIDATION.md). Developer ID signing, notarization, clean-machine Gatekeeper checks, production update verification and a fresh dependency advisory review remain outstanding.

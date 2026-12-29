@@ -1,6 +1,6 @@
 # File Explorer
 
-> [Phase 25 release decision](docs/PHASE25_VALIDATION.md) · **0.3.0 is an internal test candidate. Public release is on hold.** [Install and troubleshoot](docs/release/INSTALLATION.md) · [User guide](docs/release/USER_GUIDE.md) · [Shortcuts](docs/release/SHORTCUTS.md)
+> [Phase 28 Mac package checks](docs/PHASE28_VALIDATION.md#2826--release-validation) · [Phase 25 release decision](docs/PHASE25_VALIDATION.md) · **0.3.0 is an internal test candidate. Public release is on hold.** [Install and troubleshoot](docs/release/INSTALLATION.md) · [User guide](docs/release/USER_GUIDE.md) · [Shortcuts](docs/release/SHORTCUTS.md)
 
 > [Phase 24 performance audit](docs/PHASE24_VALIDATION.md) · After upgrading, refresh existing folder indexes to use the new filename search format. Direct search remains available.
 

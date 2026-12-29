@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Mac package validation compares the DMG and ZIP copies, launches the app through Launch Services and checks for a final storage checkpoint.
+
 Packaging now stops if a required cleanup safety check fails or does not run. New fixtures cover redirected folders, replaced scan roots and interrupted cleanup journals.
 
 The Windows layout now shows a lock beside protected cleanup files. Review dialogs focus Cancel and return focus when dismissed. Keyboard focus on a disk chart updates the folder name, size and matching directory highlight.

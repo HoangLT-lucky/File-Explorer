@@ -1,5 +1,7 @@
 # Testing strategy and validation workflow
 
+> [Phase 28.26](PHASE28_VALIDATION.md#2826--release-validation) Run `pnpm release:dmg "<package directory>"` separately for each Mac architecture. Record timeouts as well as successful runs.
+
 > [Phase 28.25](PHASE28_VALIDATION.md) Run `pnpm cleanup:audit` in a clean native checkout. The required tests use disposable roots. The Windows fixture requires a real directory junction. The journal fixture exits a child process without running database destructors and checks two successive reopens.
 
 > [Phase 28.24](PHASE28_VALIDATION.md) Run `pnpm exec playwright test tests/e2e/unified-workspace.spec.ts --grep "storage visuals" --update-snapshots=none`. Review any diff in the Playwright report before replacing an individual reference. The macOS host runs pixel comparisons. All hosts run geometry, contrast and keyboard assertions.

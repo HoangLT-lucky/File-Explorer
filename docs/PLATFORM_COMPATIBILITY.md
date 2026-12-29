@@ -1,5 +1,7 @@
 # Platform compatibility
 
+> [Phase 28.26](PHASE28_VALIDATION.md#2826--release-validation) ARM64 ran natively and x86_64 ran through Rosetta on Apple silicon. Windows x64 and ARM64 library checks covered compilation only.
+
 > [Phase 28.21](PHASE28_VALIDATION.md) macOS uses libproc for the effective user and IOKit for observed whole media. Windows uses Windows Terminal Services process enumeration filtered to the current session and a local PhysicalDisk performance counter. Windows adapters cross-compile for x64. Native Windows testing remains outstanding.
 
 > [Phase 28.20](PHASE28_VALIDATION.md) Desktop windows coordinate through Web Locks. When unavailable, scheduling is limited to the primary native window. Quiet hours follow local time. Scheduling requires the app to be running and timers may be delayed during sleep or suspension.

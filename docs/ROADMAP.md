@@ -1,5 +1,7 @@
 # Development roadmap and acceptance criteria
 
+> [Phase 28.26](PHASE28_VALIDATION.md#2826--release-validation) Both Mac candidates passed an internal launch check. Intermittent frame stalls and native Windows qualification remain open.
+
 > [Phase 28.25](PHASE28_VALIDATION.md) Native CI and candidate packaging enforce the cleanup safety checks. Cross-platform release validation remains a separate step.
 
 > [Phase 28.24](PHASE28_VALIDATION.md) Storage visual tests cover light and dark themes, keyboard focus, protected file indicators and display scales up to 200%. Native Windows reference images remain pending.

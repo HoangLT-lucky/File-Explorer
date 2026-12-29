@@ -48,7 +48,7 @@ try {
   )
     throw Error('Package version, identifier or architecture mismatch');
   run('file', [binary]);
-  run(process.execPath, ['scripts/smoke.mjs', binary]);
+  run(process.execPath, ['scripts/smoke.mjs', app]);
   copyFileSync(join(root, 'artifacts/native-smoke.json'), join(source, 'installed-smoke.json'));
 } finally {
   if (attached) detachImage(attached);

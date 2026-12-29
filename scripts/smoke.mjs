@@ -1,8 +1,8 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { environment, root } from './tooling.mjs';
-const binary = resolve(
+const target = resolve(
   process.argv[2] ??
     join(
       root,
@@ -10,19 +10,42 @@ const binary = resolve(
       process.platform === 'win32' ? 'explorer-desktop.exe' : 'explorer-desktop',
     ),
 );
+// Launch a packaged Mac app the same way Finder does. Executable probes
+// still spawn the binary directly, including Windows and debug builds.
+const bundle = process.platform === 'darwin' && target.endsWith('.app');
+const binary = bundle ? join(target, 'Contents/MacOS/explorer-desktop') : target;
 mkdirSync(join(root, 'artifacts'), { recursive: true });
 // Search policy excludes system temp trees. Only use the isolated, generated profile.
 const profile = mkdtempSync(join(root, 'artifacts', 'search-smoke-'));
+const overrides = {
+  EXPLORER_SMOKE_DIRECTORY: profile,
+  EXPLORER_SEARCH_PROBE: '1',
+  ...(process.argv[3] ? { EXPLORER_THUMBNAIL_SMOKE_DIRECTORY: resolve(process.argv[3]) } : {}),
+};
+const logs = ['stdout.log', 'stderr.log'].map((name) => join(profile, name));
+if (bundle) for (const log of logs) writeFileSync(log, '');
 const started = performance.now();
-const child = spawn(binary, ['--smoke-test'], {
-  env: {
-    ...environment(),
-    EXPLORER_SMOKE_DIRECTORY: profile,
-    EXPLORER_SEARCH_PROBE: '1',
-    ...(process.argv[3] ? { EXPLORER_THUMBNAIL_SMOKE_DIRECTORY: resolve(process.argv[3]) } : {}),
-  },
-  stdio: ['ignore', 'pipe', 'pipe'],
-});
+const child = bundle
+  ? spawn(
+      '/usr/bin/open',
+      [
+        '-n',
+        '-W',
+        ...Object.entries(overrides).flatMap(([key, value]) => ['--env', key + '=' + value]),
+        '--stdout',
+        logs[0],
+        '--stderr',
+        logs[1],
+        target,
+        '--args',
+        '--smoke-test',
+      ],
+      { stdio: ['ignore', 'pipe', 'pipe'] },
+    )
+  : spawn(binary, ['--smoke-test'], {
+      env: { ...environment(), ...overrides },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
 let output = '';
 child.stdout.on('data', (chunk) => {
   output += String(chunk);
@@ -39,8 +62,10 @@ child.on('error', (error) => {
   process.exitCode = 1;
 });
 child.on('close', (code) => {
-  rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
   clearTimeout(timer);
+  if (bundle) output += '\n' + logs.map((log) => readFileSync(log, 'utf8')).join('\n');
+  // A killed launcher cannot confirm that the app has stopped using this directory.
+  if (!bundle || code === 0) rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
   const events = output.split('\n').flatMap((line) => {
     try {
       return [JSON.parse(line)];
@@ -59,6 +84,9 @@ child.on('close', (code) => {
   const volumeSubscription = events.find(
     (event) => event.fields?.event === 'volume.subscription',
   )?.fields;
+  // open -W reports the launcher's exit status. Require the app's final
+  // storage checkpoint as well as the renderer and shell checks.
+  const cleanShutdown = events.some((event) => event.fields?.event === 'recovery.shutdown');
   const report = {
     searchProbe,
     volumeSubscription,
@@ -71,7 +99,9 @@ child.on('close', (code) => {
       process.platform === 'darwin'
         ? execFileSync('lipo', ['-archs', binary], { encoding: 'utf8' }).trim()
         : process.arch,
-    exitCode: code,
+    ...(bundle
+      ? { launcher: 'Launch Services', launcherExitCode: code, cleanShutdown }
+      : { exitCode: code }),
     start,
     ready,
     storageReady,
@@ -82,6 +112,7 @@ child.on('close', (code) => {
   console.log(report);
   if (
     code !== 0 ||
+    (bundle && !cleanShutdown) ||
     !ready ||
     !start ||
     !storageReady ||
