@@ -348,13 +348,28 @@ pub async fn browse_directory(
                     .map(encode)
                     .unwrap_or_else(|_| encode(root.clone()));
                 let meta = entry.metadata.as_ref().ok();
+                use explorer_application::filesystem::CloudStatus;
+                use explorer_contracts::CloudReview;
                 BrowseEntry {
+                    cloud_review: meta.filter(|m| m.cloud_reviewable()).and_then(|m| {
+                        match m.cloud_status {
+                            Some(CloudStatus::ICloudCurrent) => Some(CloudReview::Finder),
+                            Some(CloudStatus::WindowsCurrent) => Some(CloudReview::Explorer),
+                            _ => None,
+                        }
+                    }),
                     availability: Some({
                         use explorer_application::platform::Knowledge;
                         use explorer_contracts::Availability::*;
                         match meta {
+                            Some(m) if m.cloud_status == Some(CloudStatus::Error) => SyncError,
                             Some(m) if m.syncing => Syncing,
                             Some(m) if m.cloud_placeholder == Knowledge::Yes => CloudOnly,
+                            Some(m)
+                                if m.resident() && m.cloud_status == Some(CloudStatus::Pinned) =>
+                            {
+                                Pinned
+                            }
                             Some(m) if m.resident() => Local,
                             _ => Unknown,
                         }

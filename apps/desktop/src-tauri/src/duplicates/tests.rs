@@ -3,6 +3,13 @@ use explorer_application::operations::Native;
 use explorer_platform::NativePlatform;
 use std::{fs, path::Path};
 
+pub(super) fn quiet_activity() -> explorer_application::cleanup::activity::Activity {
+    explorer_application::cleanup::activity::Activity {
+        processes: Some(1),
+        disk_bytes_per_second: Some(0),
+        ..Default::default()
+    }
+}
 fn session(path: &Path) -> Session {
     let id = NativePlatform::default()
         .identity(path, &fs::symlink_metadata(path).unwrap())
@@ -21,6 +28,7 @@ fn session(path: &Path) -> Session {
     .unwrap();
     report.skipped += skipped;
     Session {
+        activity: quiet_activity,
         owner: "main".into(),
         snapshot: 1,
         id: token(),
@@ -248,4 +256,22 @@ fn protected_pairs_are_advisory_in_both_directions_and_nested_scopes() {
         assert!(p.proposal.is_none() && p.blocked_reason.is_some());
         assert_eq!(fs::read(root.join("original.txt")).unwrap(), b"same");
     }
+}
+
+#[test]
+fn comparison_remains_readable_but_unknown_activity_vetoes_trash() {
+    let dir = temp();
+    for name in ["a", "b"] {
+        fs::write(dir.path().join(name), b"same").unwrap();
+    }
+    let mut s = session(dir.path());
+    let proposal = page(&mut s, 0).proposal.unwrap();
+    s.activity = Default::default;
+    let journal = temp();
+    let ops = Operations::new(journal.path().into());
+    assert!(s.trash(&proposal, "TRASH", &ops, &|| false).is_err());
+    let blocked = page(&mut s, 0);
+    assert_eq!(blocked.pair.len(), 2);
+    assert!(blocked.blocked_reason.unwrap().contains("unknown"));
+    assert!(blocked.proposal.is_none());
 }

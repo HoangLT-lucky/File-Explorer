@@ -6,7 +6,10 @@ use explorer_application::{
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
-pub struct UsageIndex(Connection);
+pub struct UsageIndex {
+    db: Connection,
+    sealed: bool,
+}
 
 fn key(path: &NativePath) -> Vec<u8> {
     match path {
@@ -29,7 +32,7 @@ impl UsageIndex {
                 seconds INTEGER, nanos INTEGER, complete INTEGER DEFAULT 0);
             CREATE TABLE entries(parent INTEGER, name BLOB, object BLOB, logical BLOB, allocated BLOB);
             CREATE INDEX children ON entries(parent);")?;
-        Ok(Self(db))
+        Ok(Self { db, sealed: false })
     }
 
     pub fn record(
@@ -39,9 +42,33 @@ impl UsageIndex {
         entries: &[PlatformResult<Observation>],
         last: bool,
     ) -> rusqlite::Result<()> {
-        let tx = self.0.transaction()?;
+        if self.sealed {
+            return Ok(());
+        }
+        match self.write_batch(path, first, entries, last) {
+            Err(e)
+                if e.sqlite_error_code() == Some(rusqlite::ErrorCode::DiskFull)
+                    && self.db.is_autocommit() =>
+            {
+                // SQLite rolled back this transaction. Preserve committed, complete
+                // directories only. Later batches must never complete a partial listing.
+                self.sealed = true;
+                Ok(())
+            }
+            result => result,
+        }
+    }
+
+    fn write_batch(
+        &mut self,
+        path: &NativePath,
+        first: Option<&FsMetadata>,
+        entries: &[PlatformResult<Observation>],
+        last: bool,
+    ) -> rusqlite::Result<()> {
+        let tx = self.db.transaction()?;
         let path = key(path);
-        if let Some(meta) = first {
+        let parent: i64 = if let Some(meta) = first {
             let stamp = meta.modified;
             tx.execute(
                 "INSERT INTO dirs(path, object, seconds, nanos) VALUES(?,?,?,?)",
@@ -52,12 +79,11 @@ impl UsageIndex {
                     stamp.map(|t| t.nanos)
                 ],
             )?;
-        }
-        let parent: i64 = tx.query_row(
-            "SELECT id FROM dirs WHERE path=? AND complete=0",
-            [path],
-            |r| r.get(0),
-        )?;
+            tx.last_insert_rowid()
+        } else {
+            tx.prepare_cached("SELECT id FROM dirs WHERE path=? AND complete=0")?
+                .query_row([path], |r| r.get(0))?
+        };
         {
             let mut add = tx.prepare_cached("INSERT INTO entries VALUES(?,?,?,?,?)")?;
             for item in entries {
@@ -85,13 +111,13 @@ impl UsageIndex {
         cancel: &dyn Fn() -> bool,
     ) -> Option<Vec<NativePath>> {
         let stamp = meta.modified?;
-        let parent: i64 = self.0.query_row(
+        let parent: i64 = self.db.query_row(
             "SELECT id FROM dirs WHERE path=? AND object=? AND seconds=? AND nanos=? AND complete=1",
             params![key(path), identity(meta.object_id?), stamp.seconds, stamp.nanos],
             |r| r.get(0),
         ).optional().ok()??;
         let mut query = self
-            .0
+            .db
             .prepare_cached("SELECT name FROM entries WHERE parent=? ORDER BY rowid")
             .ok()?;
         let mut rows = query.query([parent]).ok()?;
@@ -141,6 +167,7 @@ mod tests {
             }),
             accessed: None,
             syncing: false,
+            cloud_status: None,
             cloud_placeholder: Knowledge::No,
             permissions: FilePermissions {
                 read_only: false,
@@ -156,6 +183,35 @@ mod tests {
             }),
             volume_id: Some(1),
         }
+    }
+    #[test]
+    fn full_index_retains_completed_listings_and_never_publishes_a_prefix() {
+        let mut index = UsageIndex::new().unwrap();
+        let dir = meta(FileKind::Directory);
+        let first = NativePath::Unix(b"/finished".to_vec());
+        let other = NativePath::Unix(b"/incomplete".to_vec());
+        let entry = Ok(Observation {
+            name: NativePath::Unix(b"file".to_vec()),
+            metadata: Ok(meta(FileKind::File)),
+        });
+        index
+            .record(&first, Some(&dir), std::slice::from_ref(&entry), true)
+            .unwrap();
+        index
+            .record(&other, Some(&dir), std::slice::from_ref(&entry), false)
+            .unwrap();
+        index.db.execute_batch("PRAGMA max_page_count=8").unwrap();
+        index
+            .record(&other, None, &vec![entry; 512], false)
+            .unwrap();
+        assert!(index.sealed);
+        index.record(&other, None, &[], true).unwrap();
+        assert!(index.names(&other, &dir, &|| false).is_none());
+        assert_eq!(index.names(&first, &dir, &|| false).unwrap().len(), 1);
+        assert!(index.names(&first, &dir, &|| true).is_none());
+        let mut replaced = dir;
+        replaced.object_id = None;
+        assert!(index.names(&first, &replaced, &|| false).is_none());
     }
     #[test]
     fn incomplete_batches_are_private_and_native_names_are_lossless() {
@@ -180,8 +236,9 @@ mod tests {
             assert_eq!(db.names(&root, &dir, &|| false), Some(vec![leaf]));
             dir.modified.as_mut().unwrap().nanos += 1;
             assert!(db.names(&root, &dir, &|| false).is_none());
-            let fields: (i64, Vec<u8>, Option<Vec<u8>>) =
-                db.0.query_row(
+            let fields: (i64, Vec<u8>, Option<Vec<u8>>) = db
+                .db
+                .query_row(
                     "SELECT length(object),logical,allocated FROM entries",
                     [],
                     |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),

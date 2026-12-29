@@ -1,0 +1,62 @@
+.migration {
+  max-width: 880px;
+  line-height: 1.55;
+}
+.migration p,
+.migration ol {
+  color: var(--text-secondary);
+  margin: 10px 0;
+}
+.migration-panel {
+  padding: 20px;
+  border-radius: 14px;
+  border: 1px solid var(--separator);
+  background: var(--content-bg);
+}
+.migration h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  margin: 0 0 12px;
+}
+.migration .ui-icon {
+  color: var(--accent);
+}
+.migration dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 18px;
+  padding: 14px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.migration dt {
+  color: var(--text-secondary);
+}
+.migration dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+}
+.migration-result {
+  border-top: 1px solid var(--separator);
+  padding-top: 16px;
+  margin-top: 18px;
+}
+.migration label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.migration-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+.migration [role='alert'] {
+  color: var(--text-primary);
+  font-weight: 600;
+}

@@ -1,6 +1,7 @@
 /* Generated from Rust. Run pnpm contracts:generate. */
 
-export type Availability = "Local" | "CloudOnly" | "Syncing" | "Unknown";
+export type Availability = "Local" | "CloudOnly" | "Pinned" | "SyncError" | "Syncing" | "Unknown";
+export type CloudReview = "Finder" | "Explorer";
 /**
  * Native code units are transported losslessly; labels must never be used as identity.
  */
@@ -31,6 +32,7 @@ export interface UsageFileView {
 export interface BrowseEntry {
   availability?: Availability | null;
   bytes?: string | null;
+  cloudReview?: CloudReview | null;
   created?: number | null;
   error?: string | null;
   id: string;

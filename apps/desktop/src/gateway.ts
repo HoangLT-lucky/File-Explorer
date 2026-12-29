@@ -22,6 +22,20 @@ export type RecoveryReport = {
   cacheRepairs: number;
   interrupted: number | null;
 };
+export async function smokeStage(
+  smokeStage:
+    | 'Frames'
+    | 'Windows'
+    | 'Storage'
+    | 'NativeItem'
+    | 'Duplicates'
+    | 'Cleanup'
+    | 'Search'
+    | 'Previews',
+) {
+  await invoke('frontend_ready', { request: request(), smokeStage });
+}
+
 export async function announceReady(thumbnailScroll?: ThumbnailScrollProbe) {
   return invoke<RecoveryReport | null>('frontend_ready', { request: request(), thumbnailScroll });
 }
@@ -216,6 +230,10 @@ export type FileResponse = {
   plan?: string;
   operation?: string;
   transferBytes?: string;
+  available?: string | null;
+  verifiedFiles?: number;
+  removal?: string | null;
+  trashed?: boolean;
   items?: { from: string | null; to: string | null; conflict: boolean }[];
   history?: string[];
   interrupted?: number;
@@ -282,6 +300,10 @@ export async function loadThumbnail(
 
 import { parsePreview, type PreviewRequest } from '@explorer/contracts';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+
+export function isPrimaryWindow() {
+  return isTauri() && getCurrentWindow().label === 'main';
+}
 
 export async function loadPreview(
   snapshot: string,
@@ -480,7 +502,7 @@ export type NativeDetails = {
   preview: boolean;
   canOpen: boolean;
 };
-export type NativeAction = 'describe' | 'icon' | 'open' | 'preview' | 'reveal';
+export type NativeAction = 'describe' | 'icon' | 'open' | 'preview' | 'reveal' | 'reviewCloud';
 export async function nativeItem<A extends NativeAction>(target: NativeTarget, action: A) {
   type Result = A extends 'describe' ? NativeDetails : A extends 'icon' ? ArrayBuffer : null;
   const value = await invoke<unknown>('native_item', {

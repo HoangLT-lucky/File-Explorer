@@ -24,7 +24,10 @@
         "processes",
         "applicationSize",
         "uninstallReview",
-        "nativeUninstall"
+        "nativeUninstall",
+        "openStorageSettings",
+        "openSnapshotTools",
+        "openBackupSettings"
       ]
     }
   }

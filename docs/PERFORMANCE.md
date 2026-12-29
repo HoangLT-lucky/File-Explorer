@@ -1,5 +1,7 @@
 # Performance requirements and measurement plan
 
+> [Phase 28.22](PHASE28_VALIDATION.md) On macOS ARM64, the release analyzer processed 10 million generated metadata records in 2.054 seconds. A separate native scan of 1.25 million temporary files took 13.116 seconds.
+
 > [Phase 25 benchmark report](release/PERFORMANCE.md) · Packaged ARM64 launch, navigation, memory and decoded media measurements, plus filesystem, storage, search and browser stress results.
 
 > [Phase 24](PHASE24_VALIDATION.md) · The report separates app launch, native folder navigation, cached pages, browser scripting, disk workloads and indexed queries. Its reference machine and raw samples apply only to this run.

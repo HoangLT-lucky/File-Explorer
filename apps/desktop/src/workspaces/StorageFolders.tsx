@@ -1,3 +1,4 @@
+import { RankingTable } from './RankingTable';
 import { useState } from 'react';
 import { Button, Icon } from '@explorer/ui';
 import type { UsageView } from '@explorer/contracts';
@@ -165,80 +166,79 @@ export function StorageFolders({
             </div>
           )}
           {matching.length > 0 ? (
-            <div className="storage-table-scroll storage-ranking-table">
-              <table className="usage-table" aria-label="Largest folders">
-                <thead>
-                  <tr>
-                    <th aria-sort={sort === 'name' ? 'ascending' : undefined}>Folder</th>
-                    <th aria-sort={sort === 'logical' ? 'descending' : undefined}>Logical size</th>
-                    <th aria-sort={sort === 'allocated' ? 'descending' : undefined}>Allocated</th>
-                    <th>Files</th>
-                    <th>Folders</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {matching.map((folder) => {
-                    const share = storageShare(Number(folder.bytes), root);
-                    return (
-                      <tr key={folder.id ?? JSON.stringify(folder.path)}>
-                        <th scope="row">
-                          <button
-                            className="storage-file-name"
-                            disabled={folder.id == null}
-                            onClick={() => select(folder)}
-                            aria-label={folder.name}
-                            title={displayPath(folder.path)}
-                          >
-                            <Icon name="folder" />
-                            <span>
-                              {folder.name}
-                              <small className="scan-path">{displayPath(folder.path)}</small>
-                            </span>
-                          </button>
-                          <small className="ranking-meta">
-                            Allocated{' '}
-                            {folder.allocated == null ? 'unknown' : formatBytes(folder.allocated)} ·{' '}
-                            {formatCount(folder.files, 'file')} ·{' '}
-                            {formatCount(folder.directories, 'folder')}
-                          </small>
-                        </th>
-                        <td className="storage-size-cell">
-                          <strong>{formatBytes(folder.bytes)}</strong>
-                          <small>{share == null ? 'Unknown share' : share.toFixed(1) + '%'}</small>
-                          <span className="usage-share-track" aria-hidden="true">
-                            <span style={{ width: `${share ?? 0}%` }} />
-                          </span>
-                        </td>
-                        <td>
-                          {folder.allocated == null ? 'Unknown' : formatBytes(folder.allocated)}
-                        </td>
-                        <td>{folder.files ?? '—'}</td>
-                        <td>{folder.directories ?? '—'}</td>
-                        <td className="storage-row-actions">
-                          <Button
-                            disabled={stale}
-                            aria-label={'Open folder ' + folder.name}
-                            title="Open in Explorer"
-                            onClick={() => reveal(folder.path)}
-                          >
-                            <Icon name="folder" />
-                          </Button>
-                          <Button
-                            disabled={folder.id == null}
-                            aria-label={'Analyze ' + folder.name}
-                            title="Explore folder size"
-                            onClick={() => select(folder)}
-                          >
-                            <Icon name="analyze" />
-                          </Button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <RankingTable
+              resetKey={JSON.stringify([data.jobId, sort, query, minimum])}
+              label="Largest folders"
+              items={matching}
+              rowKey={(folder) => folder.id ?? JSON.stringify(folder.path)}
+              header={
+                <>
+                  <th aria-sort={sort === 'name' ? 'ascending' : undefined}>Folder</th>
+                  <th aria-sort={sort === 'logical' ? 'descending' : undefined}>Logical size</th>
+                  <th aria-sort={sort === 'allocated' ? 'descending' : undefined}>Allocated</th>
+                  <th>Files</th>
+                  <th>Folders</th>
+                  <th>Actions</th>
+                </>
+              }
+            >
+              {(folder) => {
+                const share = storageShare(Number(folder.bytes), root);
+                return (
+                  <>
+                    <th scope="row">
+                      <button
+                        className="storage-file-name"
+                        disabled={folder.id == null}
+                        onClick={() => select(folder)}
+                        aria-label={folder.name}
+                        title={displayPath(folder.path)}
+                      >
+                        <Icon name="folder" />
+                        <span>
+                          {folder.name}
+                          <small className="scan-path">{displayPath(folder.path)}</small>
+                        </span>
+                      </button>
+                      <small className="ranking-meta">
+                        Allocated{' '}
+                        {folder.allocated == null ? 'unknown' : formatBytes(folder.allocated)} ·{' '}
+                        {formatCount(folder.files, 'file')} ·{' '}
+                        {formatCount(folder.directories, 'folder')}
+                      </small>
+                    </th>
+                    <td className="storage-size-cell">
+                      <strong>{formatBytes(folder.bytes)}</strong>
+                      <small>{share == null ? 'Unknown share' : share.toFixed(1) + '%'}</small>
+                      <span className="usage-share-track" aria-hidden="true">
+                        <span style={{ width: `${share ?? 0}%` }} />
+                      </span>
+                    </td>
+                    <td>{folder.allocated == null ? 'Unknown' : formatBytes(folder.allocated)}</td>
+                    <td>{folder.files ?? '—'}</td>
+                    <td>{folder.directories ?? '—'}</td>
+                    <td className="storage-row-actions">
+                      <Button
+                        disabled={stale}
+                        aria-label={'Open folder ' + folder.name}
+                        title="Open in Explorer"
+                        onClick={() => reveal(folder.path)}
+                      >
+                        <Icon name="folder" />
+                      </Button>
+                      <Button
+                        disabled={folder.id == null}
+                        aria-label={'Analyze ' + folder.name}
+                        title="Explore folder size"
+                        onClick={() => select(folder)}
+                      >
+                        <Icon name="analyze" />
+                      </Button>
+                    </td>
+                  </>
+                );
+              }}
+            </RankingTable>
           ) : (
             <div className="empty-state">
               <Icon name="folder" />

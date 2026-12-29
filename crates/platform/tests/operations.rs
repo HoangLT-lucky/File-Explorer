@@ -12,6 +12,7 @@ struct Fixture {
     root: tempfile::TempDir,
     native: NativePlatform,
     fault: &'static str,
+    unavailable_trash: Option<PathBuf>,
 }
 impl Fixture {
     fn new() -> Self {
@@ -21,6 +22,7 @@ impl Fixture {
             root,
             native: NativePlatform::default(),
             fault: "",
+            unavailable_trash: None,
         }
     }
     fn p(&self, p: &str) -> PathBuf {
@@ -76,6 +78,9 @@ impl Native for Fixture {
         parent: ObjectId,
         expected: ObjectId,
     ) -> Result<Option<PathBuf>> {
+        if self.unavailable_trash.as_deref() == Some(p) {
+            return Err(ErrorKind::Unsupported.into());
+        }
         if self.fault == "handoff" {
             self.exclusive(p, &self.p("saved"))?;
             fs::write(p, "replacement")?;
@@ -703,6 +708,47 @@ fn cleanup_failure_before_and_after_handoff_is_reported_conservatively() {
     }
 }
 #[test]
+fn unavailable_trash_at_each_handoff_preserves_the_remaining_batch() -> Result<()> {
+    let names = ["one", "two", "three"];
+    for (stop, name) in names.iter().enumerate() {
+        let mut f = Fixture::new();
+        f.fault = "batch";
+        f.unavailable_trash = Some(f.p(name));
+        let mut log = CleanupLog::default();
+        let control = Control::default();
+        let batch = reviewed_batch(&f).execute_cleanup(
+            &f,
+            &mut log,
+            "cleanup-unavailable",
+            &control,
+            &|_| Ok(()),
+        )?;
+        assert_eq!(batch.receipts.len(), stop);
+        assert!(log.events.contains(&(stop, "outcome unknown".into())));
+        for (i, name) in names.iter().enumerate() {
+            let bin = f.p(&format!("bin-{name}"));
+            if i < stop {
+                assert_eq!(batch.outcomes[i], TrashOutcome::Moved);
+                assert_eq!(fs::read(bin)?, name.as_bytes());
+                f.run(batch.receipts[i].restore(&f, &control)?)?;
+            } else {
+                assert_eq!(
+                    batch.outcomes[i],
+                    if i == stop {
+                        TrashOutcome::Uncertain
+                    } else {
+                        TrashOutcome::NotStarted
+                    }
+                );
+                assert!(!bin.exists());
+            }
+            assert_eq!(fs::read(f.p(name))?, name.as_bytes());
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn cleanup_only_accepts_trash_and_keeps_every_verified_receipt() {
     let mut f = Fixture::new();
     f.fault = "batch";
@@ -727,4 +773,69 @@ fn cleanup_only_accepts_trash_and_keeps_every_verified_receipt() {
     }
     assert_eq!(fs::read(f.p("one")).unwrap(), b"one");
     assert_eq!(fs::read(f.p("two")).unwrap(), b"two");
+}
+
+#[test]
+fn verified_migration_keeps_source_until_checked_trash_and_supports_restore() -> Result<()> {
+    let f = Fixture::new();
+    fs::write(f.p("a"), b"archive")?;
+    let c = Control::default();
+    let proof = f
+        .plan(Action::Copy, &[("a", "other/b")])?
+        .migrate(&f, &mut Log, "copy", &c, 7)?;
+    assert_eq!(fs::read(f.p("a"))?, b"archive");
+    assert_eq!(fs::read(f.p("other/b"))?, b"archive");
+    assert!(!f.p("bin").exists());
+    let receipts = proof.trash(&f, &mut Log, "original", &c, &|_| Ok(()), &|| Ok(()))?;
+    assert!(!f.p("a").exists());
+    assert_eq!(fs::read(f.p("other/b"))?, b"archive");
+    f.run(receipts[0].restore(&f, &c)?)?;
+    assert_eq!(fs::read(f.p("a"))?, b"archive");
+    Ok(())
+}
+
+#[test]
+fn failed_migration_never_dispatches_trash() -> Result<()> {
+    for fault in [
+        "full",
+        "denied",
+        "disconnect",
+        "cancel",
+        "corrupt",
+        "published",
+        "destination",
+    ] {
+        let mut f = Fixture::new();
+        f.fault = fault;
+        fs::write(f.p("a"), b"abc")?;
+        let plan = f.plan(Action::Copy, &[("a", "other/b")])?;
+        assert!(
+            plan.migrate(&f, &mut Log, "copy", &Control::default(), 3)
+                .is_err(),
+            "{fault}"
+        );
+        assert_eq!(fs::read(f.p("a"))?, b"abc");
+        assert!(!f.p("bin").exists());
+    }
+    Ok(())
+}
+
+#[test]
+fn changed_activity_preserves_both_migration_copies() -> Result<()> {
+    let f = Fixture::new();
+    fs::write(f.p("a"), b"archive")?;
+    let c = Control::default();
+    let proof = f
+        .plan(Action::Copy, &[("a", "other/b")])?
+        .migrate(&f, &mut Log, "copy", &c, 7)?;
+    assert!(
+        proof
+            .trash(&f, &mut Log, "busy", &c, &|_| Ok(()), &|| Err(
+                std::io::Error::other("busy")
+            ))
+            .is_err()
+    );
+    assert_eq!(fs::read(f.p("a"))?, b"archive");
+    assert_eq!(fs::read(f.p("other/b"))?, b"archive");
+    Ok(())
 }

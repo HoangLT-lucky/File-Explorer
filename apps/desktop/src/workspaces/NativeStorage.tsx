@@ -1,3 +1,8 @@
+import { ScheduledMaintenance } from './ScheduledMaintenance';
+import { CloudOptimization } from './CloudOptimization';
+import { Migration } from './Migration';
+import { ApplicationAdvisor } from './ApplicationAdvisor';
+import { NativeMaintenance } from '../cleanup/NativeMaintenance';
 import { Uninstaller } from '../cleanup/Uninstaller';
 import { CleanupCapacity } from '../cleanup/CleanupResults';
 import { DuplicateWorkspace } from '../duplicates/DuplicateWorkspace';
@@ -40,6 +45,7 @@ export function NativeStorage({
   volumePartial,
   refreshVolumes,
   volumes,
+  managed,
   volumeDetails,
   queue,
   onRemove,
@@ -52,6 +58,7 @@ export function NativeStorage({
 }: {
   root: BrowsePage['path'] | undefined;
   volumes: string[];
+  managed?: ShellVolumes['managed'];
   volumeDetails?: ShellVolumes['volumes'];
   volumePhase: string;
   volumePartial: boolean;
@@ -75,9 +82,16 @@ export function NativeStorage({
     'Duplicate Files',
     'Review Queue',
     'Cleanup Review',
+    'Recovery Planner',
     'Uninstaller',
+    'Native Maintenance',
+    'Scheduled Maintenance',
     'Cleanup History',
     'Storage History',
+    'Storage Growth',
+    'Application Advisor',
+    'Migration and Archive',
+    'Cloud Optimization',
   ].includes(section);
   const [data, setData] = useState<UsageView>();
   const [mode, setMode] = useState<'Sunburst' | 'Treemap'>('Sunburst');
@@ -177,19 +191,16 @@ export function NativeStorage({
   const highlighted = activeId == null ? undefined : nodes.find((n) => n.id === activeId);
   const caption = highlighted ? Array.from(highlighted.name) : [];
   const activeDirectory = highlighted?.parent === focus ? activeId : highlighted?.parent;
-  const highlight = (id: number) =>
-    mac
-      ? {
-          'data-highlighted': activeId === id || undefined,
-          onMouseEnter: () => setHovered(id),
-          onMouseLeave: () => setHovered(undefined),
-          onFocus: () => {
-            setHovered(undefined);
-            setFocused(id);
-          },
-          onBlur: () => setFocused(undefined),
-        }
-      : {};
+  const highlight = (id: number) => ({
+    'data-highlighted': activeId === id || undefined,
+    onMouseEnter: () => setHovered(id),
+    onMouseLeave: () => setHovered(undefined),
+    onFocus: () => {
+      setHovered(undefined);
+      setFocused(id);
+    },
+    onBlur: () => setFocused(undefined),
+  });
   const node = nodes.find((n) => n.id === focus) ?? nodes[0];
   const children = nodes
     .filter((n) => n.parent === focus)
@@ -340,6 +351,7 @@ export function NativeStorage({
         {analysisSection &&
           section !== 'Storage Overview' &&
           section !== 'Storage History' &&
+          section !== 'Storage Growth' &&
           section !== 'Exclusions and Protected Files' &&
           resultRoot &&
           data?.jobId && (
@@ -359,7 +371,8 @@ export function NativeStorage({
         {running && scanId && (
           <div className="storage-file-controls">
             <progress aria-label="Scan in progress" />
-            <span>{data?.observed ?? 0} entries checked</span>
+            <Icon name="gauge" />
+            <span>{BigInt(data?.observed || '0').toLocaleString()} entries checked</span>
             <Button
               onClick={() => {
                 void controlTask(scanId, 'Cancel').catch(() =>
@@ -425,8 +438,36 @@ export function NativeStorage({
             </section>
             <StorageOverviewActions open={setSection} reviewedCount={queue.length} />
           </>
+        ) : section === 'Cloud Optimization' ? (
+          <CloudOptimization
+            key={JSON.stringify(location)}
+            location={location}
+            managed={managed ?? []}
+          />
+        ) : section === 'Migration and Archive' ? (
+          <Migration key={JSON.stringify(location)} location={location} />
+        ) : section === 'Application Advisor' ? (
+          <ApplicationAdvisor />
+        ) : section === 'Scheduled Maintenance' ? (
+          <ScheduledMaintenance
+            volumes={inventoryReady ? volumeDetails : undefined}
+            refresh={refreshVolumes}
+          />
+        ) : section === 'Native Maintenance' ? (
+          <NativeMaintenance />
         ) : section === 'Uninstaller' ? (
           <Uninstaller />
+        ) : section === 'Recovery Planner' ? (
+          <section className="storage-cleanup-panel" aria-label="Recovery planner">
+            <CleanupDashboard
+              planner
+              key={JSON.stringify(location)}
+              location={location}
+              folders={queue.filter((entry) => entry.kind === 'Directory')}
+              exclusions={exclusions}
+              invalid={invalid || cleanupExclusionsInvalid(exclusions)}
+            />
+          </section>
         ) : section === 'Cleanup Review' ? (
           <section className="storage-cleanup-panel" aria-label="Cleanup review">
             <CleanupCapacity
@@ -708,8 +749,11 @@ export function NativeStorage({
           <div className="storage-detail-panel">
             <CleanupHistory />
           </div>
-        ) : section === 'Storage History' ? (
-          <StorageHistory revision={`${data?.jobId}:${data?.state}`} />
+        ) : section === 'Storage History' || section === 'Storage Growth' ? (
+          <StorageHistory
+            growth={section === 'Storage Growth'}
+            revision={`${data?.jobId}:${data?.state}`}
+          />
         ) : section === 'Review Queue' ? (
           <section className="storage-detail-panel" aria-label="Queued references">
             <header className="storage-panel-heading">

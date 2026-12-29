@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
+import { requiredChecks, verifyCleanupResults } from './cleanup-audit.mjs';
 import { releaseConfig, updateManifest } from './release-config.mjs';
 import Ajv from 'ajv';
 
@@ -107,4 +108,18 @@ test('bind update feed to the platform, artifact, version and HTTPS origin', () 
       'https://updates.invalid/windows-x86_64.json',
     ),
   );
+});
+
+test('packaging needs a passing result for every mandatory cleanup check', () => {
+  const lines = requiredChecks.map((name) => 'test ' + name + ' ... ok');
+  const first = lines[0];
+  assert.ok(first);
+  assert.doesNotThrow(() => verifyCleanupResults(lines.join('\r\n')));
+  assert.throws(() => verifyCleanupResults('running 0 tests'), /Missing/);
+  assert.throws(() => verifyCleanupResults(lines.slice(1).join('\n')), /Missing/);
+  for (const status of ['ignored', 'FAILED', 'ignored, requires local fixture']) {
+    const reported = [first.replace(/ok$/, status), ...lines.slice(1)];
+    assert.throws(() => verifyCleanupResults(reported.join('\n')), /Unexpected/);
+  }
+  assert.throws(() => verifyCleanupResults([...lines, first].join('\n')), /Unexpected/);
 });

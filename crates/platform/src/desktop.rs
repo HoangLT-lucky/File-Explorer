@@ -97,7 +97,7 @@ fn confirm(description: &str, destructive: bool) -> bool {
                 None,
                 &HSTRING::from(description),
                 if destructive {
-                    w!("Confirm permanent changes")
+                    w!("Confirm file changes")
                 } else {
                     w!("Open outside File Explorer?")
                 },

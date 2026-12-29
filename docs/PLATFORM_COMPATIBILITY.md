@@ -1,5 +1,17 @@
 # Platform compatibility
 
+> [Phase 28.21](PHASE28_VALIDATION.md) macOS uses libproc for the effective user and IOKit for observed whole media. Windows uses Windows Terminal Services process enumeration filtered to the current session and a local PhysicalDisk performance counter. Windows adapters cross-compile for x64. Native Windows testing remains outstanding.
+
+> [Phase 28.20](PHASE28_VALIDATION.md) Desktop windows coordinate through Web Locks. When unavailable, scheduling is limited to the primary native window. Quiet hours follow local time. Scheduling requires the app to be running and timers may be delayed during sleep or suspension.
+
+> [Phase 28.19](PHASE28_VALIDATION.md) Recovery Planner uses the existing native ownership, storage, access and activity checks. macOS tests covered open files and keeper changes. Windows x64 passed application and platform cross-checks. Native Windows behavior still needs testing.
+
+> [Phase 28.18](PHASE28_VALIDATION.md) Windows uses Cloud Files state and the pinned attribute. macOS reads iCloud transfer, conflict, error and upload properties. Finder remains authoritative for Keep Downloaded. Third-party providers may omit these properties. Live provider and Windows hardware verification remain outstanding.
+
+> [Phase 28.17](PHASE28_VALIDATION.md) Migration reuses the macOS and Windows transfer adapters. Verification compares file data, modification times and permissions as exposed by the filesystem. Unsupported precision or permissions can prevent verification. Recheck on Windows hardware and removable media before claiming full compatibility.
+
+> [Phase 28.14](PHASE28_VALIDATION.md) uses System Settings and Disk Utility on macOS. Windows uses Settings destinations for Storage, About and account sync. The Windows x64 platform library passed cross-checks. Live Windows handoffs await validation.
+
 > [Phase 28.10](PHASE28_VALIDATION.md) uses Finder on macOS and delegates inventory and removal to Installed apps on Windows. Windows x64 cross-checks passed. Native Windows dispatch awaits verification.
 
 > [Phase 28.3](PHASE28_VALIDATION.md) · Native macOS Trash and restore passed with a disposable fixture. Windows x64 and ARM64 libraries passed cross-target Clippy. USN availability, actual Recycle Bin behavior and fixed-drive classification still require native Windows testing.

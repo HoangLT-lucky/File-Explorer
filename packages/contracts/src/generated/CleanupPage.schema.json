@@ -3,6 +3,9 @@
   "title": "CleanupPage",
   "type": "object",
   "properties": {
+    "activity": {
+      "anyOf": [{ "$ref": "#/definitions/CleanupActivity" }, { "type": "null" }]
+    },
     "categories": {
       "type": "array",
       "items": { "$ref": "#/definitions/CleanupCategory" }
@@ -42,6 +45,23 @@
     "stopped"
   ],
   "definitions": {
+    "CleanupActivity": {
+      "type": "object",
+      "properties": {
+        "build": { "type": "boolean" },
+        "deferred": { "type": ["string", "null"] },
+        "diskBytesPerSecond": { "type": ["string", "null"] },
+        "editor": { "type": "boolean" },
+        "processes": {
+          "type": ["integer", "null"],
+          "format": "uint",
+          "minimum": 0
+        },
+        "render": { "type": "boolean" }
+      },
+      "additionalProperties": false,
+      "required": ["build", "render", "editor"]
+    },
     "CleanupCategory": {
       "type": "object",
       "properties": {
@@ -78,6 +98,12 @@
         "path": { "type": "string" },
         "picture": { "type": ["string", "null"] },
         "reason": { "type": "string" },
+        "recovery": {
+          "anyOf": [
+            { "$ref": "#/definitions/RecoveryFactors" },
+            { "type": "null" }
+          ]
+        },
         "selectable": { "type": "boolean" }
       },
       "additionalProperties": false,
@@ -104,6 +130,16 @@
       },
       "additionalProperties": false,
       "required": ["path", "outcome"]
+    },
+    "RecoveryFactors": {
+      "type": "object",
+      "properties": {
+        "impact": { "type": "string" },
+        "rebuild": { "type": "string" },
+        "verificationBytes": { "type": "string" }
+      },
+      "additionalProperties": false,
+      "required": ["rebuild", "impact", "verificationBytes"]
     }
   }
 }

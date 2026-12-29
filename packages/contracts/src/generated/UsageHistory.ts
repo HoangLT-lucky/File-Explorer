@@ -12,7 +12,17 @@ export type BrowsePath =
     };
 
 export interface UsageHistory {
+  growth?: UsageGrowth[];
   scans: UsageHistoryEntry[];
+}
+export interface UsageGrowth {
+  dailyIds: string[];
+  forecast?: UsageForecast | null;
+}
+export interface UsageForecast {
+  bytesPerDay: string;
+  days: number;
+  samples: number;
 }
 export interface UsageHistoryEntry {
   allocated?: string | null;
@@ -27,8 +37,11 @@ export interface UsageHistoryEntry {
   partial: boolean;
   policy?: string | null;
   root: BrowsePath;
+  rootIdentity?: string | null;
   startedAt: number;
   state: string;
+  volumeAvailable?: string | null;
+  volumeTotal?: string | null;
 }
 export interface UsageCategoryView {
   bytes: string;

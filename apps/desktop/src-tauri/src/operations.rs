@@ -43,21 +43,26 @@ struct Resolution {
     name: Option<String>,
     remaining: bool,
 }
+mod migration;
+use migration::{Migration, migration_space};
 struct Pending {
     token: String,
     created: std::time::Instant,
     plan: Plan,
     paste: bool,
+    migration: bool,
 }
 #[derive(Default)]
 struct Session {
     pending: Option<Pending>,
+    verified: Option<Migration>,
     undo: Vec<Receipt>,
     cleanup_undo: bool,
 }
 #[derive(Default)]
 struct Writer {
     windows: HashMap<String, Session>,
+    clipboard_owner: Option<String>,
     clipboard: Option<(Action, Vec<(PathBuf, ObjectId)>)>,
 }
 pub struct Operations {
@@ -121,6 +126,19 @@ impl Operations {
         Ok(())
     }
     fn prompt(&self, owner: &str, r: &Request) -> Result<Option<String>> {
+        if r.action == "migrationTrash" {
+            let state = self.writer.try_lock().map_err(|_| invalid())?;
+            let proof = state
+                .windows
+                .get(owner)
+                .and_then(|s| s.verified.as_ref())
+                .ok_or_else(invalid)?;
+            proof.validate(r)?;
+            let (from, to) = proof.copy.paths();
+            return Ok(Some(format!(
+                "Move the original to Trash after rechecking the copy?\nOriginal: {from:?}\nVerified copy: {to:?}"
+            )));
+        }
         if r.action != "execute" {
             return Ok(None);
         }
@@ -306,6 +324,40 @@ impl Operations {
         let n = NativePlatform::default();
         let mut journal = OperationJournal::open(&self.dir)?;
         let session = state.windows.entry(owner.clone()).or_default();
+        if r.action == "migrationKeep" {
+            if session
+                .verified
+                .as_ref()
+                .is_none_or(|v| r.plan.as_ref() != Some(&v.token))
+            {
+                return Err(invalid());
+            }
+            session.verified = None;
+            return Ok(json!({"kept":true}));
+        }
+        if r.action == "migrationTrash" {
+            let proof = session.verified.as_ref().ok_or_else(invalid)?;
+            proof.validate(&r)?;
+            let proof = session.verified.take().unwrap();
+            let (src, dst) = proof.copy.paths();
+            self.protect(src, true)?;
+            self.protect(dst, true)?;
+            migration::folders(src, dst)?;
+            session.undo = proof.copy.trash(
+                &n,
+                &mut journal,
+                &proof.token,
+                c,
+                &explorer_platform::providers::migration_removal,
+                &|| {
+                    explorer_platform::cleanup_activity::sample()
+                        .check()
+                        .map_err(Error::other)
+                },
+            )?;
+            session.cleanup_undo = false;
+            return Ok(json!({"trashed":true}));
+        }
         if r.action == "cleanupHistory" {
             let undo = if session.cleanup_undo {
                 session
@@ -358,7 +410,11 @@ impl Operations {
                 })
                 .collect::<Result<Vec<_>>>()?;
             let Pending {
-                token, plan, paste, ..
+                token,
+                plan,
+                paste,
+                migration,
+                ..
             } = session.pending.take().unwrap();
             let action = plan.action();
             for (src, dst, _) in plan.preview() {
@@ -384,6 +440,32 @@ impl Operations {
                         return Err(std::io::ErrorKind::PermissionDenied.into());
                     }
                 }
+            }
+            if migration {
+                if !decisions.is_empty() || r.confirmation.is_some() {
+                    return Err(invalid());
+                }
+                let available = migration_space(&plan)?;
+                let copy = plan.migrate(&n, &mut journal, &token, c, available)?;
+                let files = copy.files();
+                let mut removal = None;
+                if explorer_platform::cleanup_activity::sample()
+                    .check()
+                    .is_ok()
+                    && copy
+                        .check_sources(c, &explorer_platform::providers::migration_removal)
+                        .is_ok()
+                {
+                    let token = format!("original-{token}");
+                    removal = Some(token.clone());
+                    session.verified = Some(Migration {
+                        token,
+                        copy,
+                        created: std::time::Instant::now(),
+                    });
+                }
+                c.checkpoint()?;
+                return Ok(json!({"verifiedFiles":files,"removal":removal}));
             }
             let receipts = plan.execute(&n, &mut journal, &token, &decisions, confirmed, c)?;
             if paste && action == Action::Move {
@@ -469,6 +551,7 @@ impl Operations {
                     if selected.is_empty() {
                         return Err(invalid());
                     }
+                    state.clipboard_owner = Some(owner.clone());
                     state.clipboard = Some((
                         if r.action == "cut" {
                             Action::Move
@@ -479,11 +562,24 @@ impl Operations {
                     ));
                     return Ok(json!({"clipboard":true}));
                 }
-                "paste" => {
+                "paste" | "migration" => {
                     let (action, items) = state
                         .clipboard
                         .as_ref()
                         .ok_or_else(|| Error::other("Copy or cut items first"))?;
+                    if r.action == "migration" {
+                        session.verified = None;
+                        if *action != Action::Copy
+                            || items.len() != 1
+                            || state.clipboard_owner.as_ref() != Some(&owner)
+                        {
+                            return Err(invalid());
+                        }
+                        migration::folders(
+                            &items[0].0,
+                            &root.join(items[0].0.file_name().ok_or_else(invalid)?),
+                        )?;
+                    }
                     selected = items.clone();
                     *action
                 }
@@ -543,7 +639,15 @@ impl Operations {
                 })
             })
             .collect::<Vec<_>>();
+        let available = if r.action == "migration" {
+            let bytes = migration_space(&plan)?;
+            plan.validate_migration(bytes)?;
+            Some(bytes.to_string())
+        } else {
+            None
+        };
         let result = json!({
+            "available":available,
             "plan":token,"items":items,"operation":format!("{:?}",plan.action()),
             "transferBytes":plan.transfer_bytes().to_string()
         });
@@ -552,6 +656,7 @@ impl Operations {
             token,
             plan,
             paste: r.action == "paste",
+            migration: r.action == "migration",
         });
         Ok(result)
     }
@@ -579,6 +684,9 @@ impl Request {
                 | "cut"
                 | "copy"
                 | "paste"
+                | "migration"
+                | "migrationTrash"
+                | "migrationKeep"
         ) && self
             .snapshot
             .as_ref()
@@ -731,9 +839,20 @@ mod tests {
     use std::time::{Duration, Instant};
     #[test]
     fn window_scoped_cut_paste_and_single_use_undo() {
-        let dir = tempfile::tempdir().unwrap();
+        transfer_fixture(false)
+    }
+    #[test]
+    fn migration_requires_copy_then_separate_approval() {
+        transfer_fixture(true)
+    }
+
+    fn transfer_fixture(migration: bool) {
+        let dir = tempfile::Builder::new()
+            .prefix("migration-fixture")
+            .tempdir_in(std::env::current_dir().unwrap())
+            .unwrap();
         let source = dir.path().join("source");
-        let target = dir.path().join("target");
+        let target = dir.path().join("destination");
         fs::create_dir(&source).unwrap();
         fs::create_dir(&target).unwrap();
         fs::write(source.join("a"), b"unchanged").unwrap();
@@ -777,6 +896,41 @@ mod tests {
         let cut = json!({"action":"cut","snapshot":a,"indices":[0]});
         assert!(run("workspace-1", cut.clone()).is_err());
         run("main", cut).unwrap();
+        if migration {
+            let review = json!({"action":"migration","snapshot":b});
+            assert!(run("main", review.clone()).is_err());
+            run("main", json!({"action":"copy","snapshot":a,"indices":[0]})).unwrap();
+            assert!(run("workspace-1", review.clone()).is_err());
+            assert!(run("main", json!({"action":"migration","snapshot":a})).is_err());
+            let plan = run("main", review.clone()).unwrap();
+            let execute = json!({"action":"execute","plan":plan["plan"]});
+            let result = run("main", execute.clone()).unwrap();
+            assert_eq!(result["verifiedFiles"], 1);
+            assert!(run("main", execute).is_err());
+            assert_eq!(fs::read(target.join("a")).unwrap(), b"unchanged");
+            assert_eq!(fs::read(source.join("a")).unwrap(), b"unchanged");
+            assert!(
+                run(
+                    "main",
+                    json!({"action":"migrationTrash","plan":result["removal"]})
+                )
+                .is_err()
+            );
+            if result["removal"].is_string() {
+                let trash = json!({"action":"migrationTrash","plan":result["removal"],"confirmation":"TRASH","version":1,"requestId":"test"});
+                assert!(
+                    ops.prompt("main", &serde_json::from_value(trash.clone()).unwrap())
+                        .unwrap()
+                        .is_some()
+                );
+                assert!(run("workspace-1", trash.clone()).is_err());
+                fs::write(target.join("a"), b"changed").unwrap();
+                assert!(run("main", trash).is_err());
+            }
+            assert!(run("main", review).is_err());
+            assert_eq!(fs::read(source.join("a")).unwrap(), b"unchanged");
+            return;
+        }
         let plan = run("main", json!({"action":"paste","snapshot":b})).unwrap();
         assert!(source.join("a").exists());
         let commit = json!({"action":"execute","plan":plan["plan"]});

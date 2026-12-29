@@ -88,7 +88,15 @@ pub struct UninstallReview {
     pub support_folders: Vec<String>,
     pub complete: bool,
 }
+/// User-directed UI dispatch only. No path, command, or maintenance operation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MaintenanceTool {
+    Storage,
+    Snapshots,
+    Backup,
+}
 pub trait SystemInventoryProvider {
+    fn open_maintenance(&self, tool: MaintenanceTool) -> bool;
     fn uninstall_review(&self, key: &str) -> Option<UninstallReview>;
     fn native_uninstall(&self, key: Option<&str>) -> bool;
     fn applications(&self) -> ApplicationInventory;

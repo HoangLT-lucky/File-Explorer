@@ -14,6 +14,7 @@ fn meta(kind: FileKind, size: u64) -> FsMetadata {
     FsMetadata {
         accessed: None,
         syncing: false,
+        cloud_status: None,
         cloud_placeholder: Knowledge::No,
         kind,
         logical_size: (kind != FileKind::Directory).then_some(size),
@@ -702,4 +703,56 @@ fn snapshot_worker_checks_request_cancellation_without_a_receiver_poll() {
     );
     assert_eq!(engine.stats().snapshots, 0);
     assert_eq!(engine.stats().reserved_bytes, 0);
+}
+
+#[test]
+fn cloud_review_requires_current_single_link_resident_files() {
+    let mut file = meta(FileKind::File, 1024);
+    file.link_count = Some(1);
+    assert!(!file.cloud_reviewable());
+    for status in [CloudStatus::ICloudCurrent, CloudStatus::WindowsCurrent] {
+        file.cloud_status = Some(status);
+        assert!(file.cloud_reviewable());
+        for state in [Knowledge::Yes, Knowledge::Unknown] {
+            assert!(
+                !FsMetadata {
+                    cloud_placeholder: state,
+                    ..file.clone()
+                }
+                .cloud_reviewable()
+            );
+        }
+        assert!(
+            !FsMetadata {
+                syncing: true,
+                ..file.clone()
+            }
+            .cloud_reviewable()
+        );
+        assert!(
+            !FsMetadata {
+                object_id: None,
+                ..file.clone()
+            }
+            .cloud_reviewable()
+        );
+        assert!(
+            !FsMetadata {
+                link_count: Some(2),
+                ..file.clone()
+            }
+            .cloud_reviewable()
+        );
+        assert!(
+            !FsMetadata {
+                kind: FileKind::SymbolicLink,
+                ..file.clone()
+            }
+            .cloud_reviewable()
+        );
+    }
+    file.cloud_status = Some(CloudStatus::Pinned);
+    assert!(file.resident() && !file.cloud_reviewable());
+    file.cloud_status = Some(CloudStatus::Error);
+    assert!(!file.resident() && !file.cloud_reviewable());
 }

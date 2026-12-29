@@ -2,6 +2,51 @@
 //! still requires live native checks and an explicitly confirmed plan.
 use crate::{cleanup::general, duplicates::File, search::Result};
 
+/// OS-owned maintenance data. Apply the same veto during traversal and
+/// direct plan validation, including temporary copies and case variants.
+pub(crate) fn maintenance_resource(name: &str) -> bool {
+    let mut leaf = name;
+    while let Some(stem) = leaf
+        .strip_suffix(".tmp")
+        .or_else(|| leaf.strip_suffix(".temp"))
+    {
+        leaf = stem;
+    }
+    matches!(
+        leaf,
+        "windows.old"
+            | "winsxs"
+            | "softwaredistribution"
+            | "deliveryoptimization"
+            | "installer"
+            | "msocache"
+            | "windowsinstaller"
+            | "windowsupdate"
+            | "system volume information"
+            | "windowsimagebackup"
+            | "filehistory"
+            | "backups.backupdb"
+            | "time machine"
+            | "mobilebackups"
+            | "restore points"
+            | "system recovery"
+            | "recovery"
+            | "recovery hd"
+            | "winre.wim"
+            | "recoveryimage"
+            | "hiberfil.sys"
+            | "pagefile.sys"
+            | "swapfile.sys"
+            | "sleepimage"
+            | "apfs snapshots"
+            | "local snapshots"
+            | "mobileasset"
+            | "com.apple.timemachine.localsnapshots"
+            | "macos install data"
+            | "os x install data"
+    )
+}
+
 pub(crate) fn developer_resource(name: &str) -> bool {
     let mut leaf = name;
     while let Some(stem) = leaf
@@ -203,6 +248,9 @@ pub(crate) fn editing_resource(name: &str) -> bool {
 /// Backups, dependencies and editing resources have a separate purpose.
 /// Identical bytes cannot establish that these copies are interchangeable.
 fn independent_resource(name: &str) -> Result<()> {
+    if maintenance_resource(name) {
+        return Err("Protected system data. Review in native maintenance tools");
+    }
     if crate::cleanup::gaming::protected(name) {
         return Err("Protected game, meeting or messaging data");
     }
@@ -217,15 +265,8 @@ fn independent_resource(name: &str) -> Result<()> {
             part,
             "backup" | "backups" | "bak" | "bkp" | "snapshot" | "snapshots"
         )
-    }) || matches!(
-        name,
-        "filehistory"
-            | "windowsimagebackup"
-            | "recovery"
-            | "time machine"
-            | "mobilebackup"
-            | "restore points"
-    ) || name.ends_with('~')
+    }) || matches!(name, "mobilebackup")
+        || name.ends_with('~')
         || name.rsplit_once('.').is_some_and(|(_, ext)| {
             matches!(
                 ext,
@@ -363,28 +404,34 @@ pub fn target(file: &File) -> Result<()> {
 
 pub fn component(name: &str) -> Result<()> {
     let name = name.trim_end_matches([' ', '.']).to_lowercase();
-    if name.is_empty() || name.starts_with('.') || name.contains(['\\', ':']) {
-        return Err("Uncertain or hidden path");
-    }
-    independent_resource(&name)?;
-    if general::private_store(&name) || general::browser_profile(&name) {
-        return Err("Protected browser or account data");
-    }
-    if general::cache(&name) {
-        return Err("Manage cache data in its application");
-    }
-    if sensitive(&name) {
-        return Err("Protected credentials, database or incomplete download");
-    }
+    // Temporary copies inherit every veto on the original component,
+    // including database sidecars and account stores. Strip in one pass.
     let mut leaf = name.as_str();
     while let Some(stem) = leaf
         .strip_suffix(".tmp")
         .or_else(|| leaf.strip_suffix(".temp"))
     {
-        leaf = stem;
+        leaf = stem.trim_end_matches([' ', '.']);
     }
     if leaf != name {
-        independent_resource(leaf)?;
+        check_component(&name)?;
+    }
+    check_component(leaf)
+}
+
+fn check_component(leaf: &str) -> Result<()> {
+    if leaf.is_empty() || leaf.starts_with('.') || leaf.contains(['/', '\\', ':']) {
+        return Err("Uncertain or hidden path");
+    }
+    independent_resource(leaf)?;
+    if general::private_store(leaf) || general::browser_profile(leaf) {
+        return Err("Protected browser or account data");
+    }
+    if general::cache(leaf) {
+        return Err("Manage cache data in its application");
+    }
+    if sensitive(leaf) {
+        return Err("Protected credentials, database or incomplete download");
     }
     let ext = leaf.rsplit_once('.').map_or("", |(_, ext)| ext);
     match leaf {
@@ -395,7 +442,7 @@ pub fn component(name: &str) -> Result<()> {
         }
         _ => {}
     }
-    if name.starts_with("onedrive - ") {
+    if leaf.starts_with("onedrive - ") {
         return Err("Manage synchronized files in their provider");
     }
     match ext {
@@ -419,6 +466,40 @@ pub fn component(name: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn temporary_suffixes_never_turn_protected_components_into_targets() {
+        for protected in [
+            "account.sqlite-wal",
+            "changes.db-shm",
+            "Cache",
+            "Profile 2",
+            "Local Storage",
+            "Login Data",
+            "Safari",
+            "OneDrive",
+            "key.pem",
+            "project.RS",
+            "photo.nef",
+            "draft.docx",
+            "Cargo.toml",
+            "WinSxS",
+            "work~",
+            "catalog.lrcat",
+            "LOCK",
+            "mobilebackup",
+            "disk.vmdk",
+        ] {
+            for base in [protected.to_lowercase(), protected.to_uppercase()] {
+                for padding in ["", " ", ". "] {
+                    for suffix in ["", ".tmp", ".TeMp", ".tmp.TEMP", ".temp. .TMP"] {
+                        let name = format!("{base}{padding}{suffix}");
+                        assert!(component(&name).is_err(), "{name}");
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn protected_components_are_not_generic_cleanup_targets() {
         for name in [

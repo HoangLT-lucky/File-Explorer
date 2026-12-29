@@ -1,5 +1,21 @@
 # Typed IPC contracts
 
+> [Phase 28.22](PHASE28_VALIDATION.md) The usage file response keeps the existing total and page shape. Native ranking selects the requested range with catalog order breaking equal-size ties.
+
+> [Phase 28.21](PHASE28_VALIDATION.md) CleanupPage.activity on scan and list responses includes an optional process count, optional diskBytesPerSecond decimal string, build, render and editor flags, and an optional deferred message. No activity input or override is accepted from the renderer. Lists recheck activity using the same snapshot. During isolated smoke tests the main window may submit a fixed smokeStage enum to frontend_ready for diagnostics. Recording a stage does not mark the renderer ready.
+
+> [Phase 28.20](PHASE28_VALIDATION.md) Scheduled Maintenance uses shell_volumes and storage_usage with conservative mode, current exclusions and expectedRootIdentity. No new IPC or scheduling service is required.
+
+> [Phase 28.19](PHASE28_VALIDATION.md) The storage_cleanup scan mode `recovery` returns ranked rows with optional `recovery` factors. These include rebuild guidance, modification age and decimal-string `verificationBytes`. Paging and selection retain the original scan indices. The renderer cannot submit a score or override eligibility.
+
+> [Phase 28.18](PHASE28_VALIDATION.md) BrowseEntry availability adds `Pinned` and `SyncError`. Optional `cloudReview` identifies Finder or Explorer for an eligible local file. The `native_item` action `reviewCloud` accepts only the existing window snapshot, index and entry ID. A successful response acknowledges file manager dispatch. It makes no claim about space released.
+
+> [Phase 28.17](PHASE28_VALIDATION.md) The existing `file_operation` action `migration` takes a destination snapshot. The host resolves one Copy selection, returns a Copy plan and adds decimal `available` bytes. Successful `execute` returns `verifiedFiles` and nullable `removal`. Pass that token as `plan` to `migrationKeep` to discard it or `migrationTrash` with `confirmation` set to `TRASH` for separate native approval. The ten-minute removal token is window-bound and consumed before dispatch.
+
+> [Phase 28.15](PHASE28_VALIDATION.md) The existing `storage_history` response can include `growth` with ordered `dailyIds` and an optional `forecast` containing days from the last reading, bytes per day and sample count. Volume byte counts use decimal strings. Missing measurements remain unknown.
+
+> [Phase 28.14](PHASE28_VALIDATION.md) extends `system_inventory` with `openStorageSettings`, `openSnapshotTools` and `openBackupSettings`. All require an absent or null `appKey`. The response kind must match the request. A true boolean acknowledges dispatch only. No operation is queued or journaled.
+
 > [Phase 28.13](PHASE28_VALIDATION.md) uses the existing protected cleanup category and item fields. Installer file sizes remain visible. Steam shader caches, meeting folders and messaging thumbnails have unknown folder sizes. All four categories disallow selection.
 
 > [Phase 28.12](PHASE28_VALIDATION.md) uses the existing cleanup category and item schema. Protected media folder rows carry a zero placeholder for bytes and unknown allocation. The renderer displays Unmeasured and offers inspection without a content preview.

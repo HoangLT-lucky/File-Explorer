@@ -22,8 +22,10 @@ const INSTALLERS: &str = "Installers";
 const ARCHIVES: &str = "Archives";
 const VIDEOS: &str = "Videos";
 const PHOTOS: &str = "Photos";
+pub mod activity;
 pub mod gaming;
 pub mod general;
+pub mod recovery;
 pub mod rules;
 
 fn old(modified: i64, now: i64, days: u32) -> bool {
@@ -48,6 +50,7 @@ pub struct Analysis {
     pub logical: u128,
     pub groups: usize,
     order: Vec<usize>,
+    ranked: bool,
     now: i64,
 }
 pub struct Selection {
@@ -236,6 +239,7 @@ impl Analysis {
             groups,
             logical,
             order,
+            ranked: false,
             now,
         }
     }
@@ -435,5 +439,76 @@ mod tests {
         assert_eq!(a.logical, 300_000_000);
         let b = analysis(&files, None);
         assert_eq!(b.estimate(b.filtered(0)), None);
+    }
+    #[test]
+    fn recovery_vetoes_precede_ranking_and_unknowns_stay_unknown() {
+        let mut a = analysis(
+            &[
+                "keeper.txt",
+                "active.txt",
+                "a.txt",
+                "b.txt",
+                "old.tmp",
+                "zero.txt",
+                "Volumes/copy.txt",
+                "private.jpg",
+            ],
+            Some(4096),
+        );
+        a.rows[1].allocation = Some(u64::MAX);
+        a.rows[3].allocation = None;
+        a.rows[4].allocation = Some(1 << 40);
+        a.rows[5].allocation = Some(0);
+        let mut checked = 0;
+        a.rank_recovery(
+            |f, keeper| {
+                checked += 1;
+                assert_eq!(keeper.unwrap().path, "keeper.txt");
+                if f.path == "active.txt" {
+                    Err("busy")
+                } else {
+                    Ok(())
+                }
+            },
+            &|| false,
+        )
+        .unwrap();
+        assert_eq!(checked, 4);
+        assert_eq!(a.filtered(0).collect::<Vec<_>>(), [2, 3, 4]);
+        assert!(!a.rows[1].selectable && !a.rows[5].selectable && !a.rows[6].selectable);
+        assert_eq!(a.estimate(a.filtered(0)), None);
+        assert!(a.recovery_factors(1).is_none());
+        assert_eq!(
+            a.recovery_factors(2).unwrap().verification_bytes,
+            200_000_000
+        );
+    }
+    #[test]
+    fn recovery_ranks_allocation_then_rebuild_activity_and_work_within_risk() {
+        let mut a = analysis(
+            &[
+                "keeper", "newer", "smaller", "larger", "recent", "restore", "unique",
+            ],
+            Some(4096),
+        );
+        a.rows[1].modified = a.now - 86400;
+        a.report.files[2].size = 400;
+        a.rows[2].modified = a.now - 50 * 86400;
+        a.rows[3].allocation = Some(8192);
+        a.rows[4].modified = a.now - 60 * 86400;
+        a.rows[5].caution = true;
+        a.rows[6].exact = None;
+        a.rows[6].caution = true;
+        a.report.files[6].size = 1;
+        a.rank_recovery(|_, _| Ok(()), &|| false).unwrap();
+        assert_eq!(a.filtered(0).collect::<Vec<_>>(), [3, 2, 4, 1, 5, 6]);
+        assert_eq!(a.recovery_factors(6).unwrap().rebuild, "Backup required");
+        assert_eq!(a.recovery_factors(6).unwrap().verification_bytes, 1);
+    }
+    #[test]
+    fn recovery_is_cancellable_and_does_not_publish_partial_ranks() {
+        let mut a = analysis(&["keeper", "one", "two"], Some(1));
+        assert!(a.rank_recovery(|_, _| Ok(()), &|| true).is_err());
+        assert!(a.recovery_factors(1).is_none());
     }
 }

@@ -106,6 +106,18 @@ struct PerformanceProbe {
     micros: [u32; 30],
 }
 
+#[derive(Debug, serde::Deserialize)]
+enum SmokeStage {
+    Frames,
+    Windows,
+    Storage,
+    NativeItem,
+    Duplicates,
+    Cleanup,
+    Search,
+    Previews,
+}
+
 #[tauri::command]
 fn frontend_ready(
     window: WebviewWindow,
@@ -113,8 +125,16 @@ fn frontend_ready(
     request: FoundationRequest,
     thumbnail_scroll: Option<ThumbnailScrollProbe>,
     performance: Option<PerformanceProbe>,
+    smoke_stage: Option<SmokeStage>,
 ) -> Result<Option<RecoveryReport>, ApiError> {
     validate_request(window.label(), request.version, &request.request_id).map_err(api_error)?;
+    if let Some(stage) = smoke_stage {
+        if !state.smoke || window.label() != "main" {
+            return Err(api_error(AppError::Forbidden));
+        }
+        tracing::info!(event = "smoke.stage", ?stage, "Starting smoke check");
+        return Ok(None);
+    }
     if let Some(sample) = performance {
         if !state.smoke || window.label() != "main" || state.profile != "perf-audit" {
             return Err(api_error(AppError::Forbidden));

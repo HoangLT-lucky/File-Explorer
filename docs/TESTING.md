@@ -1,5 +1,29 @@
 # Testing strategy and validation workflow
 
+> [Phase 28.25](PHASE28_VALIDATION.md) Run `pnpm cleanup:audit` in a clean native checkout. The required tests use disposable roots. The Windows fixture requires a real directory junction. The journal fixture exits a child process without running database destructors and checks two successive reopens.
+
+> [Phase 28.24](PHASE28_VALIDATION.md) Run `pnpm exec playwright test tests/e2e/unified-workspace.spec.ts --grep "storage visuals" --update-snapshots=none`. Review any diff in the Playwright report before replacing an individual reference. The macOS host runs pixel comparisons. All hosts run geometry, contrast and keyboard assertions.
+
+> [Phase 28.23](PHASE28_VALIDATION.md) Run the workspace tests with isolated fixtures, then the cleanup browser scenarios. The suite varies temporary suffixes, changes permissions, retries stale proposals and simulates unavailable Trash at every position in a three-file batch.
+
+> [Phase 28.22](PHASE28_VALIDATION.md) Exercise full-cache reuse, partial listings and equal-size page boundaries. Scroll through row 128, reveal its file and check compact filenames and actions in Chromium and WebKit.
+
+> [Phase 28.21](PHASE28_VALIDATION.md) Verify incomplete and busy samples, high traffic at the exact threshold, executable name variants, stale confirmations and activity starting during verification. Confirm that inspection remains available, the plan button stays disabled when activity is unknown, and a recheck never triggers cleanup.
+
+> [Phase 28.20](PHASE28_VALIDATION.md) Test disabled defaults, idle and busy deferral, both sides of midnight, lock contention, stale volume identity, invalid exclusions and disable during inventory. Verify one scan per interval, one in-app notification for a low reading and no file operations.
+
+> [Phase 28.19](PHASE28_VALIDATION.md) Exercise vetoes before ranking, unknown allocation, cancellation, protected paths, open files and a changed keeper. Check that paging preserves unique indices and filtering does not authorize Trash. Run the ignored desktop recovery_benchmark separately with disposable files.
+
+> [Phase 28.18](PHASE28_VALIDATION.md) Test local, online-only, pinned, syncing, failed and missing metadata. Check absolute indices after filtering and paging, stale selections, managed roots and refresh. Instrument download, preview, thumbnail and file operation calls. Use synthetic entries and verify ordinary local files cannot request cloud review.
+
+> [Phase 28.17](PHASE28_VALIDATION.md) Use disposable trees to test cancellation during staging and after publication, rejected links, full drives, conflicts, changed contents with restored timestamps, separate approval and restoration. The operations integration fixture simulates a second volume and its own Trash.
+
+> [Phase 28.16](PHASE28_VALIDATION.md) Exercise all three advisor profiles with saved, default and invalid settings. Verify opening Storage leaves missing scan preferences absent. Paste only synthetic Local History lines and verify rejection of unrelated keys and removal of prior values.
+
+> [Phase 28.15](PHASE28_VALIDATION.md) Exercise replaced folders, incomplete observations, changes in coverage, UTC boundaries, exact byte deltas and missing categories. Verify a steady decline supports a conditional estimate and sparse, stale or erratic measurements suppress it.
+
+> [Phase 28.14](PHASE28_VALIDATION.md) uses temporary protected-folder fixtures and keyboard-driven macOS and Windows browser simulations. Check that each tool opens only on request, failed requests offer a retry and recovery guidance contains no action. Do not perform maintenance on the test host.
+
 > [Phase 28.13](PHASE28_VALIDATION.md) checks cross-library ID collisions, empty and linked game manifests, opaque meeting and messaging folders, installer protection, mixed result counts and disabled selection with disposable fixtures.
 
 > [Phase 28.12](PHASE28_VALIDATION.md) uses generated media trees to verify parent-dependent cache names, excluded paths, links, catalog and preset protection, direct plan refusal and offline preview guidance. No real editor catalog is required.

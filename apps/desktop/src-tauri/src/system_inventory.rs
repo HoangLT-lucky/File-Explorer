@@ -1,4 +1,8 @@
-use explorer_application::{AppError, system_inventory::SystemInventoryProvider, validate_request};
+use explorer_application::{
+    AppError,
+    system_inventory::{MaintenanceTool, SystemInventoryProvider},
+    validate_request,
+};
 use explorer_contracts::{
     ApiError, ApplicationInventory, ApplicationSize, InstalledApplication, InventoryAction,
     ProcessInventory, ProcessSample, ResourceSample, SystemInventoryRequest, SystemInventoryView,
@@ -6,13 +10,7 @@ use explorer_contracts::{
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::WebviewWindow;
 
-#[tauri::command]
-pub async fn system_inventory(
-    window: WebviewWindow,
-    request: SystemInventoryRequest,
-) -> Result<SystemInventoryView, ApiError> {
-    validate_request(window.label(), request.version, &request.request_id)
-        .map_err(super::api_error)?;
+fn validate_inventory_action(request: &SystemInventoryRequest) -> Result<(), ApiError> {
     match (&request.action, &request.app_key) {
         #[cfg(target_os = "windows")]
         (InventoryAction::NativeUninstall, None) => {}
@@ -24,11 +22,27 @@ pub async fn system_inventory(
         ) if !key.is_empty() && key.len() <= 8192 && key.bytes().all(|c| c.is_ascii_hexdigit()) => {
         }
         (
-            InventoryAction::Applications | InventoryAction::Resources | InventoryAction::Processes,
+            InventoryAction::OpenStorageSettings
+            | InventoryAction::OpenSnapshotTools
+            | InventoryAction::OpenBackupSettings
+            | InventoryAction::Applications
+            | InventoryAction::Resources
+            | InventoryAction::Processes,
             None,
         ) => {}
         _ => return Err(super::api_error(AppError::InvalidRequest)),
     }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn system_inventory(
+    window: WebviewWindow,
+    request: SystemInventoryRequest,
+) -> Result<SystemInventoryView, ApiError> {
+    validate_request(window.label(), request.version, &request.request_id)
+        .map_err(super::api_error)?;
+    validate_inventory_action(&request)?;
     static BUSY: AtomicBool = AtomicBool::new(false);
     if BUSY.swap(true, Ordering::AcqRel) {
         return Err(super::api_error(AppError::Busy));
@@ -46,6 +60,15 @@ pub async fn system_inventory(
             let _guard = Guard;
             let provider = explorer_platform::NativePlatform::default();
             Ok(match request.action {
+                InventoryAction::OpenStorageSettings => SystemInventoryView::OpenStorageSettings(
+                    provider.open_maintenance(MaintenanceTool::Storage),
+                ),
+                InventoryAction::OpenSnapshotTools => SystemInventoryView::OpenSnapshotTools(
+                    provider.open_maintenance(MaintenanceTool::Snapshots),
+                ),
+                InventoryAction::OpenBackupSettings => SystemInventoryView::OpenBackupSettings(
+                    provider.open_maintenance(MaintenanceTool::Backup),
+                ),
                 InventoryAction::Applications => {
                     let inventory = provider.applications();
                     SystemInventoryView::Applications(ApplicationInventory {
@@ -168,4 +191,37 @@ pub async fn system_inventory(
         },
     )
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn maintenance_accepts_only_fixed_actions_without_targets() {
+        for action in [
+            InventoryAction::OpenStorageSettings,
+            InventoryAction::OpenSnapshotTools,
+            InventoryAction::OpenBackupSettings,
+        ] {
+            let mut request = SystemInventoryRequest {
+                version: 1,
+                request_id: "fixture".into(),
+                action,
+                app_key: None,
+            };
+            assert!(validate_inventory_action(&request).is_ok());
+            for key in ["", "abcd", "/System", "ms-settings:recovery"] {
+                request.app_key = Some(key.into());
+                assert!(validate_inventory_action(&request).is_err());
+            }
+        }
+        for action in [
+            "deleteSnapshot",
+            "openRecovery",
+            "disableHibernation",
+            "runCommand",
+        ] {
+            assert!(serde_json::from_value::<SystemInventoryRequest>(serde_json::json!({"version":1,"requestId":"test","action":action,"appKey":null})).is_err());
+        }
+    }
 }

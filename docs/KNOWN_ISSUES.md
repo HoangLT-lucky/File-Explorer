@@ -1,5 +1,12 @@
 # Architectural risks, limitations and decision gates
 
+> [Phase 28.22](PHASE28_VALIDATION.md) Once the 16 MiB cache fills, later directories require enumeration until the next generation. The 10 million record benchmark uses generated metadata. Real storage speeds and directory layouts vary.
+
+> [Phase 28.21](PHASE28_VALIDATION.md) Recognized build, rendering and editing tools can defer cleanup even while idle. Renamed executables and unrecognized tools can evade classification. Aggregate disk traffic can reflect unrelated work. The sample is a point-in-time check. File-specific native checks remain mandatory.
+
+> [Phase 28.20](PHASE28_VALIDATION.md) Scheduled Maintenance checks capacity when a scan is due. It does not wake the computer or post system notifications. Idle mode measures input in the scheduling window. A changed mount identity requires reselection. Quiet hours defer new work and leave running scans alone.
+
+> [Phase 28.19](PHASE28_VALIDATION.md) Recovery Planner checks each candidate before showing the first page. Large scans may take time. Profile native eligibility checks separately from duplicate reads before optimizing. Keep the live checks at preview and execution.
 
 > Phase 26.8.2: native Gallery and Photography raster/embedded RAW thumbnails work on the generated fixture. The short MP4 falls back to artwork; the sandboxed video regression aborts in the local command runner. Browser launch and native scroll stress are also blocked there. See [Phase 26](PHASE26_VALIDATION.md) for evidence and open gates.
 > [Phase 26](PHASE26_VALIDATION.md) · Window material controls are renderer-level, not runtime native OS effect switching. The full visual matrix, keyboard and screen-reader qualification, native Windows, performance measurements and command-line smoke remain open. The shell checkpoint passed native fixture navigation and resizing, but isolated image-helper tests failed under the command sandbox; full Rust acceptance is open.

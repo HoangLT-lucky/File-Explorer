@@ -21,6 +21,7 @@ struct Plan {
     files: Vec<Selection>,
 }
 pub(super) struct Review {
+    activity: ActivityProbe,
     owner: String,
     snapshot: u64,
     scan: String,
@@ -194,6 +195,25 @@ fn analyze(
     if cancel() {
         return Err("Cancelled.");
     }
+    if matches!(mode, CleanupMode::Recovery) {
+        stage("Checking eligibility and ranking recovery options");
+        let mut checked = 0usize;
+        analysis.rank_recovery(
+            |file, keeper| {
+                checked += 1;
+                if last.elapsed() >= Duration::from_millis(200) {
+                    stage(&format!("Checking recovery options · {checked} files"));
+                    last = Instant::now();
+                }
+                folder.scope.check_removal(file)?;
+                if let Some(keeper) = keeper {
+                    folder.check(keeper)?;
+                }
+                Ok(())
+            },
+            cancel,
+        )?;
+    }
     Ok(analysis)
 }
 impl Review {
@@ -217,6 +237,13 @@ impl Review {
             keeper: a.keeper(i).map(|file| file.path.clone()),
             picture: None,
             excerpt: None,
+            recovery: a
+                .recovery_factors(i)
+                .map(|f| explorer_contracts::RecoveryFactors {
+                    rebuild: f.rebuild.into(),
+                    impact: f.impact.into(),
+                    verification_bytes: f.verification_bytes.to_string(),
+                }),
         }
     }
     fn list(&self, category: &str, days: u32, offset: usize) -> ScanResult<CleanupPage> {
@@ -293,7 +320,16 @@ impl Review {
             })
             .collect();
         let estimate = a.estimate(matches.into_iter().filter(|&i| !a.rows[i].caution));
+        let activity = (self.activity)();
         Ok(CleanupPage {
+            activity: Some(explorer_contracts::CleanupActivity {
+                processes: activity.processes,
+                disk_bytes_per_second: activity.disk_bytes_per_second.map(|n| n.to_string()),
+                build: activity.build,
+                render: activity.render,
+                editor: activity.editor,
+                deferred: activity.check().err().map(str::to_owned),
+            }),
             scan: self.scan.clone(),
             files: a.report.files.len(),
             logical: a.logical.to_string(),
@@ -341,6 +377,7 @@ impl Review {
         if indices.len() > explorer_application::cleanup::MAX_PLAN {
             return Err(STALE);
         }
+        (self.activity)().check()?;
         for &i in indices {
             if cancel() {
                 return Err(STALE);
@@ -396,6 +433,7 @@ impl Review {
         {
             return Err(STALE);
         }
+        (self.activity)().check()?;
         // Reject stale batches before the first move, then recheck each stream
         // again inside the journaled operation immediately before native Trash.
         for selection in &plan.files {
@@ -419,6 +457,7 @@ impl Review {
             .cleanup_batch(&self.owner, &self.folder.scope, &files, &|i| {
                 self.analysis
                     .verify(&self.folder, &plan.files[i], cancel)
+                    .and_then(|_| check_before_trash(self.activity, cancel))
                     .map_err(std::io::Error::other)
             })
             .map_err(|_| "Could not start cleanup. Check the journal and scan again.")?;
@@ -516,6 +555,7 @@ pub async fn storage_cleanup(
                 )?;
                 return slot
                     .insert(Review {
+                        activity: explorer_platform::cleanup_activity::sample,
                         owner: ctx.owner,
                         snapshot: ctx.snapshot,
                         scan: token(),

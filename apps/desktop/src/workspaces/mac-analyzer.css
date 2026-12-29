@@ -117,17 +117,6 @@
   font-size: 11px;
   color: var(--text-secondary);
 }
-.app-shell[data-palette] .usage-directory-row[data-highlighted] {
-  background: var(--state-selected);
-}
-.app-shell[data-palette] .usage-directory-row:focus-visible {
-  outline-offset: -2px;
-}
-.app-shell[data-palette] .usage-chart :is(path[data-highlighted], g[data-highlighted] rect) {
-  stroke: var(--text-primary);
-  stroke-width: 2;
-  vector-effect: non-scaling-stroke;
-}
 .app-shell[data-palette] .disk-analysis .usage-treemap text {
   font-size: 15px;
   font-weight: 600;

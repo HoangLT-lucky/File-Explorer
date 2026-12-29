@@ -2,6 +2,10 @@
 
 Use the [pinned environment](../DEVELOPMENT.md) and a clean, reviewed source tree with frozen dependencies. Run `pnpm check`, `pnpm rust:fmt`, `pnpm rust:lint`, `pnpm rust:test`, `pnpm test:e2e --workers=2` and `pnpm release:check`. Review advisories, notices, platform evidence and [open findings](../PHASE25_VALIDATION.md) before considering distribution.
 
+## Cleanup safety checks
+
+Both signed and unsigned candidates run `pnpm cleanup:audit` through the same [audit module](../../scripts/cleanup-audit.mjs) before staging. Cargo must succeed and each required test must report one pass. Missing, ignored, repeated and failed results stop packaging. The checks exercise the current host. Use native validation on each release platform before distribution. See the [Phase 28 report](../PHASE28_VALIDATION.md) for scope and limitations.
+
 ## Internal test builds
 
 Run on the matching OS. Install each Rust target with rustup first. Build one target at a time. The script checks version agreement, builds with Cargo.lock, bundles the native application, adds notices, and emits SHA256SUMS for transport files in a unique directory under `artifacts/phase25/packages`. Separate directories prevent mixing old packages with new evidence. The scripts do not publish.

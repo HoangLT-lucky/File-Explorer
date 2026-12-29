@@ -152,6 +152,7 @@ pub(crate) fn download(
     if expected.kind != FileKind::File
         || expected.cloud_placeholder != Knowledge::Yes
         || expected.syncing
+        || expected.cloud_status == Some(CloudStatus::Error)
     {
         return Err(PlatformError::new(
             PlatformErrorKind::Unsupported,
@@ -177,6 +178,7 @@ pub(crate) fn download(
         || current.logical_size != expected.logical_size
         || current.cloud_placeholder != Knowledge::Yes
         || current.syncing
+        || current.cloud_status == Some(CloudStatus::Error)
     {
         return Err(changed());
     }
@@ -189,4 +191,39 @@ pub(crate) fn download(
         return Err(PlatformError::new(PlatformErrorKind::Syncing, "download"));
     }
     Ok(())
+}
+
+/// Migration never targets managed sync roots or an unidentified drive.
+pub fn migration_folder(path: &Path, destination: bool) -> io::Result<u64> {
+    let native = NativePlatform::default();
+    let key = from_path(path);
+    let info = info(&native, &key).map_err(io::Error::other)?;
+    let caps = info.capabilities;
+    if !caps.offline_access
+        || !caps.list
+        || !caps.read
+        || os::location(&key, path).1.is_some()
+        || (destination
+            && (!caps.write
+                || native
+                    .filesystem_capabilities(&key)
+                    .map_err(io::Error::other)?
+                    .read_only
+                    != Knowledge::No))
+    {
+        return Err(io::ErrorKind::PermissionDenied.into());
+    }
+    info.available.ok_or(io::ErrorKind::Unsupported.into())
+}
+
+pub fn migration_removal(path: &Path) -> io::Result<()> {
+    let name = path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .ok_or(io::ErrorKind::InvalidInput)?;
+    if explorer_application::search::Policy::protected(name) {
+        return Err(io::ErrorKind::PermissionDenied.into());
+    }
+    explorer_application::cleanup_safety::component(name).map_err(io::Error::other)?;
+    crate::cleanup_safety::check(path).map_err(io::Error::other)
 }

@@ -24,6 +24,18 @@ export type SystemInventoryView =
   | {
       data: boolean;
       kind: "nativeUninstall";
+    }
+  | {
+      data: boolean;
+      kind: "openStorageSettings";
+    }
+  | {
+      data: boolean;
+      kind: "openSnapshotTools";
+    }
+  | {
+      data: boolean;
+      kind: "openBackupSettings";
     };
 export type MemoryPressure = "normal" | "warning" | "critical";
 export type ThermalState = "nominal" | "fair" | "serious" | "critical";

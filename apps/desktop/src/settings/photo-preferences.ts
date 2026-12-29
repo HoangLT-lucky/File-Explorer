@@ -1,3 +1,4 @@
+import { photoSize } from '../settings/advisor-preferences';
 import { useStoredState } from '../hooks/useStoredState';
 
 export function usePhotoPreferences() {
@@ -6,10 +7,6 @@ export function usePhotoPreferences() {
     true,
     (v): v is boolean => typeof v === 'boolean',
   );
-  const [size, resize] = useStoredState(
-    'explorer.photos.size',
-    190,
-    (v): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 130 && v <= 320,
-  );
+  const [size, resize] = useStoredState(photoSize.key, photoSize.fallback, photoSize.valid);
   return { paired, pair, size, resize };
 }

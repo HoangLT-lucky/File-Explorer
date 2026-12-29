@@ -3,6 +3,11 @@
   "title": "UsageHistory",
   "type": "object",
   "properties": {
+    "growth": {
+      "type": "array",
+      "default": [],
+      "items": { "$ref": "#/definitions/UsageGrowth" }
+    },
     "scans": {
       "type": "array",
       "items": { "$ref": "#/definitions/UsageHistoryEntry" }
@@ -58,6 +63,30 @@
       "additionalProperties": false,
       "required": ["name", "bytes", "files"]
     },
+    "UsageForecast": {
+      "type": "object",
+      "properties": {
+        "bytesPerDay": { "type": "string" },
+        "days": { "type": "integer", "format": "uint64", "minimum": 0 },
+        "samples": { "type": "integer", "format": "uint", "minimum": 0 }
+      },
+      "additionalProperties": false,
+      "required": ["days", "bytesPerDay", "samples"]
+    },
+    "UsageGrowth": {
+      "type": "object",
+      "properties": {
+        "dailyIds": { "type": "array", "items": { "type": "string" } },
+        "forecast": {
+          "anyOf": [
+            { "$ref": "#/definitions/UsageForecast" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": ["dailyIds"]
+    },
     "UsageHistoryEntry": {
       "type": "object",
       "properties": {
@@ -77,8 +106,11 @@
         "partial": { "type": "boolean" },
         "policy": { "type": ["string", "null"] },
         "root": { "$ref": "#/definitions/BrowsePath" },
+        "rootIdentity": { "type": ["string", "null"] },
         "startedAt": { "type": "integer", "format": "int64" },
-        "state": { "type": "string" }
+        "state": { "type": "string" },
+        "volumeAvailable": { "type": ["string", "null"] },
+        "volumeTotal": { "type": ["string", "null"] }
       },
       "additionalProperties": false,
       "required": [

@@ -24,6 +24,7 @@ enum Action {
     Describe,
     Icon,
     Reveal,
+    ReviewCloud,
     Open,
     Preview,
 }
@@ -83,6 +84,10 @@ fn selected(
     let path = from_path(&source.root.join(leaf));
     let now = backend.inspect(&path).map_err(failure)?;
     if !now.resident()
+        || (r.action == Action::ReviewCloud
+            && (!old.cloud_reviewable()
+                || !now.cloud_reviewable()
+                || old.cloud_status != now.cloud_status))
         || old.kind != now.kind
         || old.object_id != now.object_id
         || old.modified != now.modified
@@ -219,7 +224,7 @@ fn dispatch(
             let png = on_ui(window, move || desktop::icon_png(&path))?.map_err(failure)?;
             return Ok(Response::new(png));
         }
-        Action::Reveal => platform.reveal_file(&path).map_err(failure)?,
+        Action::Reveal | Action::ReviewCloud => platform.reveal_file(&path).map_err(failure)?,
         Action::Preview if can_preview() => {
             check()?;
             on_ui(window, move || desktop::preview(&path))?.map_err(failure)?;
@@ -354,6 +359,9 @@ mod tests {
         };
         let allowed = |r: &Request, owner: &str| selected(r, owner, &cache, &engine).is_ok();
         assert!(allowed(&r, "main"));
+        r.action = Action::ReviewCloud;
+        assert!(!allowed(&r, "main"));
+        r.action = Action::Open;
         assert!(!allowed(&r, "workspace-other"));
         r.entry_id.push('0');
         assert!(!allowed(&r, "main"));

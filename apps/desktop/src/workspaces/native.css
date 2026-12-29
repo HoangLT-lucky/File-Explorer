@@ -1585,6 +1585,17 @@
 .usage-directory-row:hover {
   background: var(--state-hover);
 }
+.usage-directory-row[data-highlighted] {
+  background: var(--state-selected);
+}
+.usage-directory-row:focus-visible {
+  outline-offset: -2px;
+}
+.usage-chart :is(path[data-highlighted], g[data-highlighted] rect) {
+  stroke: var(--text-primary);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
 .usage-directory-row .usage-directory-label {
   display: grid;
   min-width: 0;

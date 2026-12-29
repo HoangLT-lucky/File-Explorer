@@ -1,3 +1,4 @@
+import { readableButton, storageVisualTests } from './storage-visuals';
 import { test, expect, type Page } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 
@@ -14,6 +15,14 @@ test.beforeEach(async ({ page }, testInfo) => {
   const photography = testInfo.title.includes('photography workspace');
   const withImages = photography || /thumbnail scroll|image workspace/.test(testInfo.title);
   const fixture = {
+    visual: testInfo.title.includes('storage visuals'),
+    optimize: testInfo.title.includes('cloud optimization'),
+    staleCloud: testInfo.title.includes('stale cloud optimization'),
+    migration: testInfo.title.includes('verified migration'),
+    stopCopy: testInfo.title.includes('cancel copy'),
+    noSpace: testInfo.title.includes('insufficient capacity'),
+    growth: testInfo.title.includes('storage growth'),
+    sparse: testInfo.title.includes('sparse history'),
     staleApp: testInfo.title.includes('stale uninstaller'),
     uninstall: testInfo.title.includes('uninstaller'),
     settings: testInfo.title.includes('Windows uninstaller'),
@@ -22,17 +31,28 @@ test.beforeEach(async ({ page }, testInfo) => {
     archive: testInfo.title.includes('archive browser'),
     cloud: testInfo.title.includes('cloud consent'),
     share: testInfo.title.includes('writable share'),
-    windows: testInfo.title.includes('Windows actions'),
+    windows:
+      testInfo.title.includes('Windows storage visuals') ||
+      testInfo.title.includes('Windows cloud optimization') ||
+      testInfo.title.includes('Windows actions') ||
+      testInfo.title.includes('Windows native maintenance'),
+    maintenance: testInfo.title.includes('native maintenance'),
     artwork: testInfo.title.includes('folder artwork'),
     deep: testInfo.title.includes('long breadcrumb'),
     movies: testInfo.title.includes('gallery movie'),
+    activity: testInfo.title.includes('cleanup activity'),
+    planner: testInfo.title.includes('recovery planner'),
+    emptyPlanner: testInfo.title.includes('empty recovery planner'),
     gamingCleanup: testInfo.title.includes('gaming and communication cleanup'),
     mediaCleanup: testInfo.title.includes('photography and video cleanup'),
     developerCleanup: testInfo.title.includes('developer cleanup'),
     browserCleanup: testInfo.title.includes('browser cleanup keeps'),
     dependencyPair: testInfo.title.includes('duplicate dependency'),
+    lostTrashResponse: testInfo.title.includes('cleanup with lost Trash response'),
+    unavailableTrash: testInfo.title.includes('cleanup with unavailable Trash'),
     partialCleanup: testInfo.title.includes('partial cleanup outcome'),
     oldFiles: testInfo.title.includes('shared cleanup warning'),
+    scheduled: testInfo.title.includes('scheduled maintenance'),
     volumeOverview: testInfo.title.includes('volume capacity and filesystem'),
   };
   await page.addInitScript((input) => {
@@ -77,8 +97,10 @@ test.beforeEach(async ({ page }, testInfo) => {
       input.windows
         ? { Windows: Array.from(value, (c) => c.charCodeAt(0)) }
         : { Unix: Array.from(new TextEncoder().encode(value)) };
-    if (input.artwork) {
+    if (input.artwork || input.maintenance || input.optimize || input.visual) {
       Object.defineProperty(navigator, 'platform', { value: input.windows ? 'Win32' : 'MacIntel' });
+    }
+    if (input.artwork) {
       const names = [
         'Edits',
         'Originals',
@@ -113,6 +135,7 @@ test.beforeEach(async ({ page }, testInfo) => {
     let disconnected = input.cloud;
     let cutPending = false;
     const calls: string[] = [];
+    let cancelTransfer: (() => void) | undefined;
     Object.assign(window, { storageCalls: calls });
     let scanned = false;
     let scans = 0;
@@ -122,6 +145,26 @@ test.beforeEach(async ({ page }, testInfo) => {
       unregisterCallback: () => {},
       invoke: async (command: string, args: { request?: Record<string, unknown> } = {}) => {
         const request = args.request ?? {};
+        if (
+          input.optimize &&
+          ['download_item', 'file_operation', 'thumbnail_request', 'preview_request'].includes(
+            command,
+          ) &&
+          document.querySelector('.cloud-optimization')
+        )
+          calls.push(command);
+        if (input.optimize && command === 'native_item' && request.action === 'reviewCloud') {
+          calls.push('reviewCloud-' + String(request.index));
+          if (
+            request.snapshot !== '1' ||
+            request.entryId !== '1:' + String(request.index) ||
+            ![4, 256].includes(Number(request.index)) ||
+            'path' in request ||
+            input.staleCloud
+          )
+            throw Error('Changed');
+          return null;
+        }
         if (
           input.cloud &&
           request.index === 0 &&
@@ -161,6 +204,17 @@ test.beforeEach(async ({ page }, testInfo) => {
         if (command === 'task_manager_status')
           return { version: 1, latestSequence: '0', resyncRequired: false, jobs: [], events: [] };
         if (command === 'system_inventory') {
+          if (
+            input.maintenance &&
+            ['openStorageSettings', 'openSnapshotTools', 'openBackupSettings'].includes(
+              String(request.action),
+            )
+          ) {
+            if (request.appKey !== null) throw Error('Unexpected target');
+            const first = !document.body.dataset.maintenance;
+            document.body.dataset.maintenance = String(request.action);
+            return { kind: request.action, data: !(input.windows && first) };
+          }
           if (input.uninstall) {
             if (request.action === 'nativeUninstall') {
               document.body.dataset.handoff = JSON.stringify(request.appKey);
@@ -264,7 +318,10 @@ test.beforeEach(async ({ page }, testInfo) => {
         if (command === 'shell_volumes')
           return {
             labels: input.volumeOverview ? ['Test volume', 'Media drive', 'VM'] : ['Test volume'],
-            managed: input.cloud ? [{ label: 'OneDrive', path: { Unix: [47, 65] } }] : [],
+            managed:
+              input.cloud || input.optimize
+                ? [{ label: 'OneDrive', path: { Unix: [47, 65] } }]
+                : [],
             volumes: [
               {
                 label: 'Test volume',
@@ -273,8 +330,8 @@ test.beforeEach(async ({ page }, testInfo) => {
                 kind: 'Internal',
                 filesystem: 'APFS',
                 total: '1000000000',
-                used: '400000000',
-                available: '600000000',
+                used: input.scheduled ? '970000000' : '400000000',
+                available: input.scheduled ? '30000000' : '600000000',
                 capacityError: false,
               },
               ...(input.volumeOverview
@@ -371,6 +428,42 @@ test.beforeEach(async ({ page }, testInfo) => {
           if (request.action === 'icon') throw Error('No icon');
           calls.push(String(request.action));
           return null;
+        }
+        if (command === 'file_operation' && input.migration) {
+          calls.push('operation-' + String(request.action));
+          if (request.action === 'migration' && request.snapshot) {
+            if (input.noSpace) throw { message: 'Free space on the destination.' };
+            return {
+              plan: 'copy-token',
+              operation: 'Copy',
+              items: [{ from: '/Projects/Film', to: '/fixture/Film', conflict: false }],
+              transferBytes: '3200000000',
+              available: '90000000000',
+            };
+          }
+          if (request.action === 'execute' && request.plan === 'copy-token') {
+            if (input.stopCopy) {
+              await new Promise<void>((resolve) => {
+                cancelTransfer = resolve;
+              });
+              throw { message: 'Operation cancelled.' };
+            }
+            return { verifiedFiles: 24, removal: 'remove-token' };
+          }
+          if (request.action === 'status') return { bytes: 1000, total: 3200000000 };
+          if (request.action === 'cancel') {
+            cancelTransfer?.();
+            return {};
+          }
+          if (
+            request.action === 'migrationTrash' &&
+            request.plan === 'remove-token' &&
+            request.confirmation === 'TRASH'
+          )
+            return { trashed: true };
+          if (request.action === 'migrationKeep' && request.plan === 'remove-token')
+            return { kept: true };
+          throw Error('Unexpected operation');
         }
         if (command === 'file_operation') {
           if (
@@ -576,9 +669,13 @@ test.beforeEach(async ({ page }, testInfo) => {
                   : path,
             parent: input.artwork ? nativePath(album.slice(0, -6)) : { Unix: [47] },
             provider:
-              input.cloud || input.share
+              input.cloud || input.share || input.optimize
                 ? {
-                    label: input.share ? 'Network share' : 'OneDrive',
+                    label: input.share
+                      ? 'Network share'
+                      : input.optimize && !input.windows
+                        ? 'iCloud Drive'
+                        : 'OneDrive',
                     available: '8000000',
                     read: true,
                     write: input.share,
@@ -600,22 +697,70 @@ test.beforeEach(async ({ page }, testInfo) => {
                     path: nativePath(album + (input.windows ? '\\' : '/') + e.name),
                     bytes: e.kind === 'Directory' ? null : e.bytes,
                   }
-                : input.cloud
+                : input.optimize
                   ? {
                       ...e,
                       availability:
-                        e.id === '1:0' && !hydrated
-                          ? 'CloudOnly'
-                          : e.id === '1:1'
-                            ? 'Syncing'
-                            : 'Local',
+                        ['CloudOnly', 'Pinned', 'Syncing', 'SyncError', 'Local', 'Unknown'][
+                          Number(e.id.slice(2))
+                        ] ?? 'Local',
+                      cloudReview: ['1:4', '1:256'].includes(e.id)
+                        ? input.windows
+                          ? 'Explorer'
+                          : 'Finder'
+                        : null,
                     }
-                  : e,
+                  : input.cloud
+                    ? {
+                        ...e,
+                        availability:
+                          e.id === '1:0' && !hydrated
+                            ? 'CloudOnly'
+                            : e.id === '1:1'
+                              ? 'Syncing'
+                              : 'Local',
+                      }
+                    : e,
             ),
             offset,
             total: filtered.length,
             partial: false,
             errors: '0',
+          };
+        }
+        if (command === 'storage_history' && input.growth) {
+          const entries = (input.sparse ? [15] : [1, 4, 8, 12, 15]).map((d) => {
+            const at = Date.UTC(2026, 0, 20 + d) / 1000;
+            const gb = (n: number) => String(n * 1e9);
+            return {
+              root: path,
+              id: String(d),
+              label: '/fixture',
+              startedAt: at - 1,
+              finishedAt: at,
+              state: 'Completed',
+              partial: false,
+              excluded: '0',
+              files: '20',
+              bytes: gb(100 + d),
+              volumeTotal: gb(1000),
+              volumeAvailable: gb(500 - d * 10),
+              categories: [
+                { name: 'Video', bytes: gb(20 + d * 2), files: '10' },
+                { name: 'Documents', bytes: gb(80 - d), files: '10' },
+              ],
+            };
+          });
+          return {
+            scans: entries,
+            growth: [
+              {
+                dailyIds: entries.map((e) => e.id),
+                forecast: input.sparse
+                  ? null
+                  : { days: 35, bytesPerDay: '10000000000', samples: 5 },
+              },
+            ],
           };
         }
         if (command === 'storage_history')
@@ -688,8 +833,31 @@ test.beforeEach(async ({ page }, testInfo) => {
               action.proposal !== 'reviewed'
             )
               throw new Error('Unconfirmed');
-            if (!input.partialCleanup) document.body.dataset.cleaned = '1';
+            if (input.unavailableTrash || input.lostTrashResponse) {
+              document.body.dataset.trashAttempts = String(
+                Number(document.body.dataset.trashAttempts ?? 0) + 1,
+              );
+              if (input.lostTrashResponse) throw new Error('Connection lost');
+            } else if (!input.partialCleanup) document.body.dataset.cleaned = '1';
           }
+          const activity =
+            input.activity && action.type === 'scan'
+              ? {
+                  processes: 87,
+                  build: true,
+                  render: true,
+                  editor: false,
+                  diskBytesPerSecond: '85000000',
+                  deferred: 'Build tools detected. Wait for the build to finish and scan again.',
+                }
+              : {
+                  processes: 85,
+                  build: false,
+                  render: false,
+                  editor: false,
+                  diskBytesPerSecond: '42000',
+                  deferred: null,
+                };
           const categories = [
             {
               name: 'User-selected folders',
@@ -717,6 +885,52 @@ test.beforeEach(async ({ page }, testInfo) => {
             keeper: index === 1 ? 'original.txt' : null,
             excerpt: 'draft contents',
           }));
+          if (input.planner && (action.type === 'scan' || action.type === 'list')) {
+            if (
+              action.type === 'scan' &&
+              (action as { mode?: { type: string } }).mode?.type !== 'recovery'
+            )
+              throw new Error('Wrong planner mode');
+            const verified = (action as { view?: { risk: string } }).view?.risk === 'verified';
+            const rows = input.emptyPlanner
+              ? []
+              : [
+                  {
+                    ...items[1]!,
+                    bytes: '600000000',
+                    allocated: '500000000',
+                    reason: 'Matches the retained original',
+                    recovery: {
+                      rebuild: 'Copy retained',
+                      impact: 'Unchanged for 30+ days',
+                      verificationBytes: '1200000000',
+                    },
+                  },
+                  {
+                    ...items[0]!,
+                    allocated: null,
+                    recovery: {
+                      rebuild: 'Backup required',
+                      impact: 'Activity unknown',
+                      verificationBytes: '5000',
+                    },
+                  },
+                ].filter((i) => !verified || !i.caution);
+            return {
+              scan: 'review',
+              activity,
+              files: 3,
+              count: rows.length,
+              logical: '1200005000',
+              estimate: input.emptyPlanner ? null : '500000000',
+              skipped: 1,
+              groups: 1,
+              categories,
+              items: rows,
+              moved: 0,
+              stopped: false,
+            };
+          }
           if (input.gamingCleanup) {
             const matches = [
               {
@@ -758,6 +972,7 @@ test.beforeEach(async ({ page }, testInfo) => {
               .filter((row) => action.type !== 'list' || row.categories[0] === action.category);
             return {
               scan: 'review',
+              activity,
               files: 1,
               count: rows.length,
               logical: '5000',
@@ -777,6 +992,7 @@ test.beforeEach(async ({ page }, testInfo) => {
             const name = 'Lightroom previews';
             return {
               scan: 'review',
+              activity,
               files: 0,
               count: 1,
               logical: '0',
@@ -820,6 +1036,7 @@ test.beforeEach(async ({ page }, testInfo) => {
             const name = 'Cargo outputs';
             return {
               scan: 'review',
+              activity,
               files: 0,
               count: 1,
               logical: '0',
@@ -871,6 +1088,7 @@ test.beforeEach(async ({ page }, testInfo) => {
             };
             return {
               scan: 'review',
+              activity,
               files: 1,
               count: 1,
               logical: '5000',
@@ -886,7 +1104,7 @@ test.beforeEach(async ({ page }, testInfo) => {
               stopped: false,
             };
           }
-          if (input.partialCleanup && action.type === 'trash') {
+          if ((input.partialCleanup || input.unavailableTrash) && action.type === 'trash') {
             return {
               scan: '',
               files: 0,
@@ -896,14 +1114,16 @@ test.beforeEach(async ({ page }, testInfo) => {
               categories: [],
               count: 0,
               items: [],
-              moved: 1,
+              moved: input.unavailableTrash ? 0 : 1,
               stopped: true,
               execution: {
-                journalIncomplete: true,
-                results: [
-                  { path: 'work.tmp', outcome: 'moved' },
-                  { path: 'Archive/copy.txt', outcome: 'uncertain' },
-                ],
+                journalIncomplete: input.partialCleanup,
+                results: input.unavailableTrash
+                  ? [{ path: 'work.tmp', outcome: 'uncertain' }]
+                  : [
+                      { path: 'work.tmp', outcome: 'moved' },
+                      { path: 'Archive/copy.txt', outcome: 'uncertain' },
+                    ],
               },
             };
           }
@@ -917,6 +1137,7 @@ test.beforeEach(async ({ page }, testInfo) => {
             }));
             return {
               scan: 'review',
+              activity,
               files: 16,
               skipped: 0,
               logical: '80000',
@@ -937,6 +1158,7 @@ test.beforeEach(async ({ page }, testInfo) => {
           }
           return {
             scan: 'review',
+            activity,
             files: 3,
             skipped: 1,
             logical: '15000',
@@ -1034,6 +1256,13 @@ test.beforeEach(async ({ page }, testInfo) => {
           if (request.root) {
             scanned = true;
             scans++;
+            if (input.scheduled) {
+              document.body.dataset.scheduledScan = JSON.stringify([
+                scans,
+                request.expectedRootIdentity,
+                request.conservative,
+              ]);
+            }
             document.body.dataset.scanExclusions = JSON.stringify(request.exclusions);
           }
           return {
@@ -1159,9 +1388,25 @@ test('storage file pages, inactivity thresholds, evidence, categories and saved 
   await page.getByRole('button', { name: 'Analyze current folder' }).click();
   await expect(page.getByRole('region', { name: 'File category distribution' })).toBeVisible();
   await openStorageSection(page, 'Large Files');
-  await expect(
-    page.getByRole('table', { name: 'Largest files' }).getByRole('rowheader'),
-  ).toHaveCount(128);
+  const table = page.getByRole('table', { name: 'Largest files' });
+  const rows = table.getByRole('rowheader');
+  await expect(table).toHaveAttribute('aria-rowcount', '129');
+  await expect(rows.first()).toContainText('Document 299.txt');
+  expect(await rows.count()).toBeLessThan(40);
+  const viewport = page.locator('.storage-ranking-table');
+  await viewport.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  const last = table.locator('tr[aria-rowindex="129"]');
+  await expect(last).toContainText('Document 172.txt');
+  await last.getByRole('button', { name: 'Reveal in Explorer' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-revealed', '1:172');
+  expect(await rows.count()).toBeLessThan(40);
+  await page.screenshot({
+    path: test.info().outputPath('virtual-files.png'),
+    scale: 'css',
+    animations: 'disabled',
+  });
   await page.getByRole('button', { name: 'Next files' }).click();
   await expect(page.getByText('129–256 of 300')).toBeVisible();
   await page.getByRole('searchbox', { name: 'Search large files' }).fill('Document 299');
@@ -1170,9 +1415,9 @@ test('storage file pages, inactivity thresholds, evidence, categories and saved 
   ).toHaveCount(1);
   await expect(page.getByText('1–1 of 1')).toBeVisible();
   await page.getByRole('button', { name: 'Clear filters' }).click();
-  await expect(
-    page.getByRole('table', { name: 'Largest files' }).getByRole('rowheader'),
-  ).toHaveCount(128);
+  await expect(table).toHaveAttribute('aria-rowcount', '129');
+  await expect(rows.first()).toContainText('Document 299.txt');
+  expect(await rows.count()).toBeLessThan(40);
   await openStorageSection(page, 'Unused Files');
   await expect(
     page.getByRole('list', { name: 'Observed files' }).getByRole('listitem'),
@@ -1802,6 +2047,116 @@ test('cleanup scan modes validate the custom size and preserve the folder', asyn
   await expect(page.locator('body')).not.toHaveAttribute('data-cleaned', '1');
 });
 
+test('scheduled maintenance stays opt-in and requests only a conservative scan', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1240, height: 810 });
+  await page.getByRole('button', { name: 'Storage', exact: true }).click();
+  await openStorageSection(page, 'Scheduled Maintenance');
+  const panel = page.getByRole('region', { name: 'Scan schedule' });
+  const enable = panel.getByRole('button', { name: 'Enable schedule' });
+  await expect(enable).toBeDisabled();
+  await panel.getByLabel('Internal volume').selectOption({ index: 1 });
+  await panel.getByLabel('Repeat').selectOption('1');
+  await panel.getByLabel('Resource use').selectOption('background');
+  await expect(enable).toBeEnabled();
+  await page.screenshot({
+    path: test.info().outputPath('schedule.png'),
+    scale: 'css',
+    animations: 'disabled',
+  });
+  await panel.getByLabel('Quiet hours').uncheck();
+  const body = page.locator('body');
+  await expect(body).not.toHaveAttribute('data-scheduled-scan', /.+/);
+  await enable.click();
+  await expect(body).toHaveAttribute('data-scheduled-scan', '[1,"1:20",true]');
+  await expect(page.getByText(/Low space on Test volume/)).toBeVisible();
+  await expect(panel.getByRole('status')).toContainText('Scan requested');
+  await page.setViewportSize({ width: 900, height: 600 });
+  await page.screenshot({
+    path: test.info().outputPath('schedule-small.png'),
+    scale: 'css',
+    animations: 'disabled',
+  });
+  await openStorageSection(page, 'Recovery Planner');
+  await openStorageSection(page, 'Scheduled Maintenance');
+  await panel.getByRole('button', { name: 'Turn off' }).click();
+  await expect(panel).toContainText('Schedule off');
+  await expect(body).not.toHaveAttribute('data-cleaned', '1');
+  await expect(body).toHaveAttribute('data-scheduled-scan', '[1,"1:20",true]');
+});
+
+test('cleanup activity defers a recovery planner proposal until rechecked', async ({ page }) => {
+  await page.setViewportSize({ width: 1240, height: 810 });
+  await page.getByRole('button', { name: 'Storage', exact: true }).click();
+  await openStorageSection(page, 'Recovery Planner');
+  const panel = page.getByRole('region', { name: 'Recovery planner' });
+  await panel.getByRole('button', { name: 'Scan and rank' }).click();
+  const activity = panel.getByRole('region', { name: 'Cleanup activity' });
+  await expect(activity).toContainText('Cleanup deferred');
+  await expect(activity).toContainText('Rendering');
+  await panel.getByLabel('Select work.tmp').check();
+  const plan = panel.getByRole('button', { name: 'Preview cleanup plan' });
+  await expect(plan).toBeDisabled();
+  await page.screenshot({
+    path: test.info().outputPath('activity.png'),
+    animations: 'disabled',
+    scale: 'css',
+  });
+  await page.setViewportSize({ width: 900, height: 600 });
+  await page.screenshot({
+    path: test.info().outputPath('activity-small.png'),
+    animations: 'disabled',
+    scale: 'css',
+  });
+  await activity.getByRole('button', { name: 'Recheck activity' }).click();
+  await expect(activity).toContainText('Activity checked');
+  await expect(plan).toBeEnabled();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('body')).not.toHaveAttribute('data-cleaned', '1');
+});
+
+test('recovery planner ranks candidates and requires explicit caution review', async ({ page }) => {
+  await page.setViewportSize({ width: 1240, height: 810 });
+  await page.getByRole('button', { name: 'Storage', exact: true }).click();
+  await openStorageSection(page, 'Recovery Planner');
+  const panel = page.getByRole('region', { name: 'Recovery planner' });
+  await panel.getByRole('button', { name: 'Scan and rank' }).click();
+  const caution = panel.getByLabel('Select work.tmp');
+  await expect(caution).not.toBeChecked();
+  await expect(panel.getByLabel('Select Archive/copy.txt')).not.toBeChecked();
+  await expect(panel.getByLabel('Select original.txt')).toHaveCount(0);
+  await expect(panel.getByRole('article').first()).toContainText('Copy retained');
+  await expect(panel.getByRole('article').last()).toContainText('Unknown');
+  const plan = panel.getByRole('button', { name: 'Preview cleanup plan' });
+  await expect(plan).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('planner.png'), scale: 'css' });
+  const filter = panel.getByLabel('Verified copies only');
+  await filter.check();
+  await expect(caution).toHaveCount(0);
+  await filter.uncheck();
+  await caution.check();
+  await page.setViewportSize({ width: 900, height: 600 });
+  await plan.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath('planner-small.png'), scale: 'css' });
+  await plan.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('button', { name: 'Move to Trash' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('body')).not.toHaveAttribute('data-cleaned', '1');
+});
+
+test('empty recovery planner preserves unknown savings', async ({ page }) => {
+  await page.getByRole('button', { name: 'Storage', exact: true }).click();
+  await openStorageSection(page, 'Recovery Planner');
+  await page.getByRole('button', { name: 'Scan and rank' }).click();
+  const results = page.getByRole('region', { name: 'Ranked recovery options' });
+  await expect(results).toContainText('No eligible files');
+  await expect(results).toContainText('Unknown');
+  await expect(results.getByRole('article')).toHaveCount(0);
+});
+
 test('cleanup dashboard inspects without selecting and keeps selections across filtered views', async ({
   page,
 }) => {
@@ -1858,6 +2213,51 @@ test('browser cleanup keeps cache guidance separate from privacy and forbids sel
   await page.screenshot({ path: test.info().outputPath('browser-cleanup.png'), scale: 'css' });
   expect(await area.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
+
+for (const failure of ['unavailable Trash', 'lost Trash response']) {
+  test(`cleanup with ${failure} discards approval and requires a fresh scan`, async ({ page }) => {
+    await page.getByRole('button', { name: 'Storage', exact: true }).click();
+    await openStorageSection(page, 'Cleanup Review');
+    const area = page.getByRole('region', { name: 'Storage recommendations' });
+    const scan = area.getByRole('button', { name: 'Scan for cleanup' });
+    const choose = area.getByLabel('Select work.tmp');
+    const preview = area.getByRole('button', { name: 'Preview cleanup plan' });
+    const dialog = page.getByRole('dialog');
+    const approve = dialog.getByRole('checkbox');
+    const trash = dialog.getByRole('button', { name: 'Move to Trash' });
+    await scan.click();
+    await choose.check();
+    await preview.click();
+    await approve.check();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await preview.click();
+    await expect(approve).not.toBeChecked();
+    await expect(trash).toBeDisabled();
+    await approve.check();
+    await trash.click();
+    await expect(dialog).toHaveCount(0);
+    await expect(area).toContainText('Check Cleanup History and Trash before retrying.');
+    await expect(preview).toHaveCount(0);
+    await expect(choose).toHaveCount(0);
+    await expect(page.locator('body')).not.toHaveAttribute('data-cleaned');
+    if (failure === 'unavailable Trash') {
+      await expect(area).toContainText('0 of 1');
+      await expect(area.getByRole('region', { name: 'Cleanup results' })).toContainText(
+        'work.tmp · Outcome unknown',
+      );
+      await page.screenshot({
+        path: test.info().outputPath('trash-unavailable.png'),
+        scale: 'css',
+      });
+    } else {
+      await expect(area).toContainText('desktop connection is unavailable');
+    }
+    await scan.click();
+    await expect(choose).not.toBeChecked();
+    await expect(preview).toHaveCount(0);
+    await expect(page.locator('body')).toHaveAttribute('data-trash-attempts', '1');
+  });
+}
 
 test('partial cleanup outcome identifies uncertain files and prevents replay', async ({ page }) => {
   await page.getByRole('button', { name: 'Storage', exact: true }).click();
@@ -3129,20 +3529,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       if (name === 'Duplicates') {
         const scan = page.getByRole('button', { name: 'Scan folder', exact: true });
         await expect(scan).toBeEnabled();
-        const contrast = await scan.evaluate((el) => {
-          const style = getComputedStyle(el);
-          function luminance(rgb: string) {
-            const [r, g, b] = rgb
-              .match(/\d+/g)!
-              .map((n) => Number(n) / 255)
-              .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-            return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
-          }
-          const fg = luminance(style.color);
-          const bg = luminance(style.backgroundColor);
-          return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
-        });
-        expect(contrast).toBeGreaterThanOrEqual(4.5);
+        await readableButton(scan);
       }
       for (const role of roles) {
         const unnamed = await page
@@ -3748,6 +4135,8 @@ test('macOS storage rankings keep actions and file evidence reachable in narrow 
   await expect(table.getByRole('button', { name: 'Add to review' }).first()).toBeInViewport({
     ratio: 1,
   });
+  // Spacer rows must not create extra columns when metadata is hidden.
+  await expect.poll(() => file.evaluate((el) => el.clientHeight)).toBeLessThan(60);
   await capture('files-compact');
   await file.press('Enter');
   await expect(evidence).toBeFocused();
@@ -3976,3 +4365,272 @@ test('gaming and communication cleanup keeps recordings, thumbnails and installe
   await page.keyboard.press('Escape');
   expect(await area.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
+
+for (const os of ['macOS', 'Windows']) {
+  test(
+    os + ' native maintenance opens only explicit OS tools and keeps recovery advisory',
+    async ({ page }) => {
+      const mac = os === 'macOS';
+      await page.setViewportSize(mac ? { width: 1240, height: 810 } : { width: 900, height: 600 });
+      await page.getByRole('button', { name: 'Storage', exact: true }).click();
+      await openStorageSection(page, 'Native Maintenance');
+      const tools = page.getByRole('region', { name: 'Native maintenance tools' });
+      await expect(tools.getByRole('button')).toHaveCount(3);
+      await expect(
+        tools.getByRole('region', { name: 'Guidance only' }).getByRole('button'),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole('button', { name: /Analyze current folder|Scan for cleanup/ }),
+      ).toHaveCount(0);
+      await expect(page.locator('body')).not.toHaveAttribute('data-maintenance');
+      await expect(
+        tools.getByText(mac ? /Show APFS Snapshots/ : /prevent rolling back/),
+      ).toBeVisible();
+      await page.screenshot({
+        path: test.info().outputPath(os + '-maintenance.png'),
+        scale: 'css',
+      });
+      for (const [heading, action] of [
+        [mac ? 'Updates and storage' : 'Windows Update cleanup', 'openStorageSettings'],
+        [mac ? 'APFS snapshots' : 'Restore points', 'openSnapshotTools'],
+        [mac ? 'Time Machine backups' : 'Windows Backup', 'openBackupSettings'],
+      ] as const) {
+        const row = tools.getByRole('region', { name: heading, exact: true });
+        const button = row.getByRole('button');
+        await button.focus();
+        await button.press('Enter');
+        await expect(page.locator('body')).toHaveAttribute('data-maintenance', action);
+        if (!mac && action === 'openStorageSettings') {
+          await expect(row.getByRole('alert')).toContainText('Could not open');
+          await button.click();
+        }
+        await expect(row.getByRole('status')).toContainText('Request sent');
+        await expect(tools.getByRole('alert')).toHaveCount(0);
+      }
+      expect(await tools.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await expect(page.locator('body')).not.toHaveAttribute('data-cleaned');
+    },
+  );
+}
+
+test('storage growth compares only observed UTC periods', async ({ page }) => {
+  await page.setViewportSize({ width: 1240, height: 810 });
+  await page.getByRole('button', { name: 'Storage', exact: true }).click();
+  await openStorageSection(page, 'Storage Growth');
+  const panel = page.getByRole('region', { name: 'Storage growth' });
+  const rows = panel.locator('tbody tr');
+  await expect(rows).toHaveCount(5);
+  await expect(panel.getByText('About 35 days to full')).toBeVisible();
+  await expect(panel.getByText('+6 GB', { exact: true })).toBeVisible();
+  await expect(panel.getByText('−3 GB', { exact: true })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('growth.png'), scale: 'css' });
+  await panel.getByRole('button', { name: 'Weekly' }).click();
+  await expect(rows).toHaveCount(3);
+  await page.setViewportSize({ width: 900, height: 600 });
+  await panel.getByRole('button', { name: 'Monthly' }).click();
+  await expect(rows).toHaveCount(2);
+  await expect(panel.getByText('+14 GB', { exact: true })).toBeVisible();
+  await expect(panel.getByText('2026-01-28 to 2026-02-04')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('monthly.png'), scale: 'css' });
+});
+test('storage growth suppresses predictions for sparse history', async ({ page }) => {
+  await page.getByRole('button', { name: 'Storage', exact: true }).click();
+  await openStorageSection(page, 'Storage Growth');
+  await expect(page.getByText(/No reliable estimate/)).toBeVisible();
+  await expect(page.getByText(/Scan this folder in another period/)).toBeVisible();
+  await expect(page.getByText(/days to full/)).toHaveCount(0);
+});
+
+test('application advisor compares profiles without writing preferences', async ({ page }) => {
+  await page.setViewportSize({ width: 1240, height: 810 });
+  await page.evaluate(() => {
+    localStorage.setItem('storage:conservative', 'true');
+    localStorage.setItem('explorer.search.exclusions', JSON.stringify('private-example,builds'));
+    localStorage.setItem('explorer.photos.size', '240');
+    localStorage.removeItem('storage:excluded');
+  });
+  await page.getByRole('button', { name: 'Storage', exact: true }).click();
+  await openStorageSection(page, 'Application Advisor');
+  const panel = page.getByRole('region', { name: 'Application recommendations' });
+  await expect(panel.getByRole('button', { name: 'Balanced' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(panel).toContainText('Saved · 240 px tiles');
+  await expect(panel).toContainText('Saved · 2 excluded names');
+  await expect(panel).not.toContainText('private-example');
+  await expect(panel).toContainText('Conservative scan on');
+  await page.screenshot({ path: test.info().outputPath('advisor.png'), scale: 'css' });
+  await panel.getByRole('button', { name: 'Performance-first' }).press('Enter');
+  await expect(panel).toContainText('Keep conservative scanning on');
+  await panel.getByRole('button', { name: 'Storage-saving' }).click();
+  await expect(panel).toContainText('Use direct search');
+  expect(
+    await page.evaluate(() =>
+      [
+        'storage:conservative',
+        'explorer.photos.size',
+        'explorer.search.exclusions',
+        'storage:excluded',
+      ].map((k) => localStorage.getItem(k)),
+    ),
+  ).toEqual(['true', '240', '"private-example,builds"', null]);
+  await page.evaluate(() => localStorage.setItem('explorer.photos.size', 'invalid'));
+  await panel.getByRole('button', { name: 'Refresh settings' }).click();
+  await expect(panel).toContainText('Setting unavailable');
+  expect(await page.evaluate(() => localStorage.getItem('explorer.photos.size'))).toBe('invalid');
+});
+
+test('application advisor forgets pasted settings and refuses unsupported data', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 600 });
+  await page.getByRole('button', { name: 'Storage', exact: true }).click();
+  await openStorageSection(page, 'Application Advisor');
+  const panel = page.getByRole('region', { name: 'Application recommendations' });
+  await panel.getByText('Visual Studio Code · Local History').click();
+  const input = panel.getByRole('textbox');
+  const paste = (value: string) =>
+    input.evaluate((el, text) => {
+      const data = new DataTransfer();
+      data.setData('text/plain', text);
+      el.dispatchEvent(
+        new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data }),
+      );
+    }, value);
+  await paste('"workbench.localHistory.maxFileEntries": 42,');
+  await expect(panel).toContainText('Entries per file · 42');
+  await expect(input).toHaveValue('');
+  await panel.getByRole('button', { name: 'Storage-saving' }).click();
+  await expect(panel).toContainText('fewer older versions');
+  await panel.getByRole('button', { name: 'Forget selection' }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath('advisor-code.png'), scale: 'css' });
+  await panel.getByRole('button', { name: 'Forget selection' }).click();
+  await expect(panel).not.toContainText('Entries per file');
+  await paste('"workbench.localHistory.enabled": true, "token":"private-example"');
+  await expect(panel.getByRole('alert')).toBeVisible();
+  await expect(panel).not.toContainText('private-example');
+  await expect(input).toHaveValue('');
+});
+
+async function migrationReview(page: Page) {
+  await page.getByRole('button', { name: 'Storage', exact: true }).click();
+  await openStorageSection(page, 'Migration and Archive');
+  const panel = page.getByRole('region', { name: 'Verified migration' });
+  await panel.getByRole('button', { name: 'Review destination' }).click();
+  return panel;
+}
+function migrationCalls(page: Page) {
+  return page.evaluate(() =>
+    (window as unknown as { storageCalls: string[] }).storageCalls.filter(
+      (v) => v.startsWith('operation-') && v !== 'operation-status',
+    ),
+  );
+}
+test('verified migration requires separate approval after copying', async ({ page }) => {
+  await page.setViewportSize({ width: 1240, height: 810 });
+  const panel = await migrationReview(page);
+  await expect(panel).toContainText('/Projects/Film');
+  await expect(panel).toContainText('90 GB available');
+  await expect(panel.getByRole('checkbox')).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('migration-review.png'), scale: 'css' });
+  await panel.getByRole('button', { name: 'Copy and verify' }).click();
+  await expect(panel).toContainText('Copy verified · 24 files');
+  const trash = panel.getByRole('button', { name: 'Move original to Trash' });
+  await expect(trash).toBeDisabled();
+  expect(await migrationCalls(page)).toEqual(['operation-migration', 'operation-execute']);
+  await page.setViewportSize({ width: 900, height: 600 });
+  await page.screenshot({ path: test.info().outputPath('migration.png'), scale: 'css' });
+  await panel.getByRole('checkbox').check();
+  await trash.click();
+  await expect(panel).toContainText('Original moved to Trash');
+  expect(await migrationCalls(page)).toEqual([
+    'operation-migration',
+    'operation-execute',
+    'operation-migrationTrash',
+  ]);
+});
+test('verified migration archive keeps the original', async ({ page }) => {
+  const panel = await migrationReview(page);
+  await panel.getByRole('button', { name: 'Copy and verify' }).click();
+  await panel.getByRole('button', { name: 'Keep original' }).press('Enter');
+  await expect(panel).toContainText('Original kept');
+  await expect(panel.getByRole('checkbox')).toHaveCount(0);
+  expect(await migrationCalls(page)).toEqual([
+    'operation-migration',
+    'operation-execute',
+    'operation-migrationKeep',
+  ]);
+});
+test('verified migration cancel copy never offers removal', async ({ page }) => {
+  const panel = await migrationReview(page);
+  await panel.getByRole('button', { name: 'Copy and verify' }).click();
+  await panel.getByRole('button', { name: 'Cancel copy' }).click();
+  await expect(panel.getByRole('alert')).toContainText('Operation cancelled');
+  await expect(panel.getByRole('checkbox')).toHaveCount(0);
+  expect(await migrationCalls(page)).toEqual([
+    'operation-migration',
+    'operation-execute',
+    'operation-cancel',
+  ]);
+});
+test('verified migration insufficient capacity blocks copying', async ({ page }) => {
+  const panel = await migrationReview(page);
+  await expect(panel.getByRole('alert')).toContainText('Free space');
+  await expect(panel.getByRole('button', { name: 'Copy and verify' })).toHaveCount(0);
+  expect(await migrationCalls(page)).toEqual(['operation-migration']);
+});
+
+for (const os of ['macOS', 'Windows']) {
+  test(
+    os + ' cloud optimization shows metadata and hands off only selected current files',
+    async ({ page }) => {
+      const windows = os === 'Windows';
+      await page.setViewportSize(
+        windows ? { width: 900, height: 600 } : { width: 1240, height: 810 },
+      );
+      await page.getByRole('button', { name: 'Storage', exact: true }).click();
+      await openStorageSection(page, 'Cloud Optimization');
+      const panel = page.getByRole('region', { name: 'Cloud file status' });
+      const calls = () =>
+        page.evaluate(() => (window as unknown as { storageCalls: string[] }).storageCalls);
+      await expect(panel.getByRole('table')).toBeVisible();
+      for (const status of ['Online only', 'Pinned', 'Syncing', 'Error', 'Unknown'])
+        await expect(panel.getByRole('cell', { name: status, exact: true })).toHaveCount(1);
+      await expect(panel.getByRole('button', { name: /^Review / })).toHaveCount(1);
+      await expect(panel).toContainText(windows ? 'Free up space' : 'Remove Download');
+      expect(await calls()).toEqual([]);
+      await page.screenshot({ path: test.info().outputPath('cloud.png'), scale: 'css' });
+      await panel.getByRole('button', { name: /^Pinned/ }).click();
+      await expect(panel.locator('tbody tr')).toHaveCount(1);
+      await expect(panel.getByRole('button', { name: /^Review / })).toHaveCount(0);
+      await panel.getByRole('button', { name: 'Show all files' }).click();
+      await panel.getByRole('button', { name: /^Local/ }).click();
+      await panel.getByRole('button', { name: /^Review Document 004/ }).press('Enter');
+      await expect(panel).toContainText('Review requested');
+      expect(await calls()).toEqual(['reviewCloud-4']);
+      await panel.getByRole('button', { name: 'Next', exact: true }).click();
+      await panel.getByRole('button', { name: /^Review Document 256/ }).click();
+      await expect(panel).toContainText('Review requested');
+      await panel.getByRole('button', { name: 'Refresh status' }).click();
+      await expect(panel).toContainText('Entries 1–256');
+      await panel.getByRole('combobox').selectOption({ index: 1 });
+      await expect(panel.getByRole('table')).toBeVisible();
+      expect(await calls()).toEqual(['reviewCloud-4', 'reviewCloud-256']);
+    },
+  );
+}
+
+test('stale cloud optimization handoff requires a refresh', async ({ page }) => {
+  await page.getByRole('button', { name: 'Storage', exact: true }).click();
+  await openStorageSection(page, 'Cloud Optimization');
+  const panel = page.getByRole('region', { name: 'Cloud file status' });
+  const review = panel.getByRole('button', { name: /^Review Document 004/ });
+  await review.click();
+  await expect(panel.getByRole('alert')).toContainText('Refresh');
+  await expect(review).toBeDisabled();
+  await panel.getByRole('button', { name: 'Refresh status' }).click();
+  await expect(review).toBeEnabled();
+});
+
+storageVisualTests(openStorageSection);

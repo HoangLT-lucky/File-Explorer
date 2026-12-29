@@ -81,3 +81,69 @@ fn download_rejects_stale_placeholder_and_path_substitution() {
     entry.name = from_path(Path::new("../outside"));
     assert!(native.download(&root, parent, &entry).is_err());
 }
+
+// Both trees are disposable. Revalidation must stop before the native Trash API.
+#[test]
+fn cleanup_rejects_redirected_ancestors_and_replaced_roots() {
+    use explorer_application::search::Policy;
+    use explorer_platform::search::Scope;
+
+    let fixture = tempfile::Builder::new()
+        .prefix("cleanup-boundary")
+        .tempdir_in(std::env::current_dir().unwrap())
+        .unwrap();
+    let root = fixture.path().join("review");
+    let outside = fixture.path().join("outside");
+    let original = fixture.path().join("original");
+    let offline = fixture.path().join("offline");
+    let relative = "items/work.tmp";
+    fs::create_dir_all(root.join("items")).unwrap();
+    fs::create_dir(&outside).unwrap();
+    fs::write(root.join(relative), b"reviewed").unwrap();
+    fs::write(outside.join("work.tmp"), b"external").unwrap();
+    fs::File::options()
+        .write(true)
+        .open(root.join(relative))
+        .unwrap()
+        .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_600_000_000))
+        .unwrap();
+
+    let id = NativePlatform::default()
+        .inspect(&from_path(&root))
+        .unwrap()
+        .object_id
+        .unwrap();
+    let scope = Scope::for_cleanup(&root, id, Policy::new(vec![], false).unwrap()).unwrap();
+    let reviewed = scope.resolve(relative).unwrap().snapshot().unwrap();
+    scope.check_removal(&reviewed).unwrap();
+
+    fs::rename(root.join("items"), &original).unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&outside, root.join("items")).unwrap();
+    #[cfg(windows)]
+    {
+        // A directory junction needs no symbolic-link privilege. Use fixed names only.
+        let output = std::process::Command::new("cmd.exe")
+            .current_dir(&root)
+            .args(["/d", "/c", "mklink", "/J", "items", r"..\outside"])
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "Junction creation failed: {output:?}"
+        );
+    }
+    assert_eq!(fs::read(root.join(relative)).unwrap(), b"external");
+    assert!(scope.resolve(relative).is_err());
+    assert!(scope.check_removal(&reviewed).is_err());
+
+    fs::rename(&root, &offline).unwrap();
+    assert!(scope.check().is_err());
+    fs::create_dir_all(root.join("items")).unwrap();
+    fs::write(root.join(relative), b"new root").unwrap();
+    assert!(scope.check().is_err());
+    assert!(scope.check_removal(&reviewed).is_err());
+    assert_eq!(fs::read(original.join("work.tmp")).unwrap(), b"reviewed");
+    assert_eq!(fs::read(outside.join("work.tmp")).unwrap(), b"external");
+    assert_eq!(fs::read(root.join(relative)).unwrap(), b"new root");
+}

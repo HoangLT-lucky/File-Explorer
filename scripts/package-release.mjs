@@ -13,6 +13,7 @@ import {
 import { join } from 'node:path';
 import { root, run } from './tooling.mjs';
 import { releaseConfig, updateManifest } from './release-config.mjs';
+import { auditCleanup } from './cleanup-audit.mjs';
 import { notices } from './release-notices.mjs';
 
 const [target, ...flags] = process.argv.slice(2);
@@ -48,6 +49,7 @@ if (
   )
 )
   throw Error('Version mismatch');
+auditCleanup();
 const base = join(root, 'artifacts', 'phase25', 'packages');
 mkdirSync(base, { recursive: true });
 const stage = mkdtempSync(join(base, target + '-'));

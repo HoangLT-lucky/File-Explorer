@@ -1,3 +1,4 @@
+import { useMaintenance } from './hooks/useMaintenance';
 import { deferred } from './deferred';
 import { folderOptions } from './shell/folder-marks';
 import type { Profile } from './shell/LocalProfile';
@@ -68,6 +69,7 @@ export function App() {
   const syncing = useRef(false);
   const [controller] = useState(() => new ShellController());
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot);
+  useMaintenance(controller, state.phase === 'ready');
   const w = state.workspace;
   const active = controller.active;
   const location = w.tabs[w.activeTab] ?? 'Home';
@@ -797,6 +799,7 @@ export function App() {
                     location={source.history[source.cursor]!}
                     root={source.history[source.cursor]!.path ?? undefined}
                     volumes={state.volumes?.labels ?? []}
+                    managed={state.volumes?.managed}
                     volumeDetails={state.volumes?.volumes}
                     volumePhase={state.volumePhase}
                     volumePartial={

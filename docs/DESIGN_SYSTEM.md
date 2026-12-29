@@ -1,5 +1,7 @@
 # Phase 07 — Desktop design system
 
+> [Phase 28.24](PHASE28_VALIDATION.md) Opening a cleanup review puts focus on Cancel. Escape restores focus to the initiating button. A lock accompanies the protected file label and a disabled checkbox. Focusing a disk segment updates the central caption and highlights the corresponding directory.
+
 The [reference analysis and theme comparison](design/desktop/README.md) covers the 0.3.0 material and earlier iterations. The [flat desktop proposal](design/desktop-proposal/README.md) informed the shared Explorer and Gallery shell. These captures show the implemented React interface at 1200 × 780 with synthetic entries in WebKit and Chromium. Windows paths and platform behavior are simulated. Native window controls belong to the operating system.
 
 | Layout        | Grid                                                 | List                                          |

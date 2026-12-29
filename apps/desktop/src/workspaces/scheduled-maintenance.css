@@ -1,0 +1,103 @@
+.schedule {
+  max-width: 780px;
+  container-type: inline-size;
+  line-height: 1.45;
+}
+.schedule header,
+.schedule footer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  justify-content: space-between;
+}
+.schedule header {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  padding: 16px;
+  border-radius: 14px;
+}
+.schedule header .ui-icon {
+  color: var(--accent);
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+.schedule header div {
+  flex: 1;
+}
+.schedule h2 {
+  margin: 0;
+  font-size: 15px;
+}
+.schedule p {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin: 5px 0;
+}
+.schedule p[role='alert'] {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.schedule fieldset {
+  margin: 16px 0;
+  min-width: 0;
+  border-radius: 14px;
+  border: 1px solid var(--separator);
+  padding: 8px 18px 14px;
+}
+.schedule legend {
+  font-weight: 600;
+  padding: 0 6px;
+}
+.schedule label,
+.schedule-times {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 9px 0;
+  flex-wrap: wrap;
+}
+.schedule fieldset > label + label,
+.schedule fieldset > p + label {
+  border-top: 1px solid var(--separator);
+}
+.schedule-times {
+  justify-content: flex-end;
+  padding: 0;
+}
+.schedule-times label {
+  padding: 0;
+}
+.schedule select,
+.schedule input[type='time'] {
+  color: var(--text-primary);
+  font: inherit;
+  background: var(--content-bg);
+  border: 1px solid var(--separator);
+  border-radius: 7px;
+  min-height: 30px;
+  padding: 4px 9px;
+  max-width: 100%;
+}
+.schedule select {
+  width: 240px;
+}
+.schedule input[type='checkbox'] {
+  accent-color: var(--accent);
+}
+.schedule button {
+  flex: none;
+}
+.schedule button.primary:enabled {
+  background: var(--accent);
+  color: white;
+}
+@container (width < 470px) {
+  .schedule header,
+  .schedule footer {
+    flex-wrap: wrap;
+  }
+  .schedule select {
+    width: 100%;
+  }
+}

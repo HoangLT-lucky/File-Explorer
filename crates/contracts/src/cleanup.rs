@@ -19,6 +19,7 @@ pub enum CleanupMode {
         minimum_mib: u32,
     },
     Safe,
+    Recovery,
 }
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "camelCase", deny_unknown_fields)]
@@ -56,6 +57,7 @@ pub enum CleanupAction {
 #[derive(Debug, Default, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CleanupPage {
+    pub activity: Option<CleanupActivity>,
     pub scan: String,
     pub files: usize,
     pub skipped: u64,
@@ -69,6 +71,16 @@ pub struct CleanupPage {
     pub moved: usize,
     pub stopped: bool,
     pub execution: Option<CleanupExecution>,
+}
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CleanupActivity {
+    pub processes: Option<usize>,
+    pub disk_bytes_per_second: Option<String>,
+    pub build: bool,
+    pub render: bool,
+    pub editor: bool,
+    pub deferred: Option<String>,
 }
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -92,6 +104,16 @@ pub struct CleanupItem {
     pub keeper: Option<String>,
     pub picture: Option<String>,
     pub excerpt: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recovery: Option<RecoveryFactors>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RecoveryFactors {
+    pub rebuild: String,
+    pub impact: String,
+    pub verification_bytes: String,
 }
 
 #[derive(Debug, Default, Deserialize, Serialize, JsonSchema)]

@@ -75,6 +75,7 @@ pub(crate) fn base_metadata(path: &Path, m: &Metadata) -> FsMetadata {
         modified: timestamp(m.modified()),
         accessed: timestamp(m.accessed()),
         syncing: false,
+        cloud_status: None,
         cloud_placeholder: cloud_placeholder(m),
         permissions: FilePermissions {
             read_only: m.permissions().readonly(),

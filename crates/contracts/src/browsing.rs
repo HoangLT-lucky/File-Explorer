@@ -41,11 +41,20 @@ pub struct BrowseEntry {
     pub permissions: Option<String>,
     pub error: Option<String>,
     pub availability: Option<Availability>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cloud_review: Option<CloudReview>,
+}
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+pub enum CloudReview {
+    Finder,
+    Explorer,
 }
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 pub enum Availability {
     Local,
     CloudOnly,
+    Pinned,
+    SyncError,
     Syncing,
     Unknown,
 }
@@ -225,6 +234,9 @@ pub struct UsageFilesPage {
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct UsageHistoryEntry {
+    pub root_identity: Option<String>,
+    pub volume_total: Option<String>,
+    pub volume_available: Option<String>,
     pub allocated: Option<String>,
     pub directories: Option<String>,
     pub policy: Option<String>,
@@ -243,7 +255,22 @@ pub struct UsageHistoryEntry {
 }
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UsageForecast {
+    pub days: u64,
+    pub bytes_per_day: String,
+    pub samples: usize,
+}
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UsageGrowth {
+    pub daily_ids: Vec<String>,
+    pub forecast: Option<UsageForecast>,
+}
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct UsageHistory {
+    #[serde(default)]
+    pub growth: Vec<UsageGrowth>,
     pub scans: Vec<UsageHistoryEntry>,
 }
 

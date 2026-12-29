@@ -48,6 +48,9 @@ export type CleanupMode =
     }
   | {
       type: "safe";
+    }
+  | {
+      type: "recovery";
     };
 export type CleanupRisk = "all" | "verified" | "caution" | "protected";
 export type CleanupSort = "largest" | "smallest" | "name" | "oldest" | "newest";

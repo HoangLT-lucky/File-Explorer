@@ -111,7 +111,7 @@ fn volume_root(path: &NativePath) -> PlatformResult<Vec<u16>> {
 fn handle(path: &NativePath, follow: FollowLinks, access: u32) -> PlatformResult<OwnedHandle> {
     let p = wide(path)?;
     let flags = if follow == FollowLinks::No {
-        FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT
+        FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_OPEN_NO_RECALL
     } else {
         FILE_FLAG_BACKUP_SEMANTICS
     };
@@ -734,6 +734,15 @@ pub(super) fn filesystem_metadata(
                             }
                             info.syncing = info.cloud_placeholder == Knowledge::No
                                 && !state.contains(CF_PLACEHOLDER_STATE_IN_SYNC);
+                            use explorer_application::filesystem::CloudStatus;
+                            if tag.FileAttributes & FILE_ATTRIBUTE_PINNED.0 != 0 {
+                                info.cloud_status = Some(CloudStatus::Pinned);
+                            } else if state.contains(CF_PLACEHOLDER_STATE_PLACEHOLDER)
+                                && state.contains(CF_PLACEHOLDER_STATE_IN_SYNC)
+                                && info.resident()
+                            {
+                                info.cloud_status = Some(CloudStatus::WindowsCurrent);
+                            }
                         }
                     }
                 }
@@ -840,6 +849,22 @@ pub(super) fn current_user_sid() -> Option<String> {
 
 /// OS-managed inventory and uninstall. Never execute registry uninstall strings.
 pub(crate) fn installed_apps() -> bool {
+    open_settings(w!("ms-settings:appsfeatures"))
+}
+
+pub(crate) fn open_maintenance(
+    tool: explorer_application::system_inventory::MaintenanceTool,
+) -> bool {
+    use explorer_application::system_inventory::MaintenanceTool;
+    open_settings(match tool {
+        MaintenanceTool::Storage => w!("ms-settings:storagesense"),
+        MaintenanceTool::Snapshots => w!("ms-settings:about"),
+        MaintenanceTool::Backup => w!("ms-settings:sync"),
+    })
+}
+
+// Only this module supplies static, documented Settings URIs.
+fn open_settings(destination: PCWSTR) -> bool {
     let Ok(_com) = ComApartment::enter() else {
         return false;
     };
@@ -847,7 +872,7 @@ pub(crate) fn installed_apps() -> bool {
         cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
         fMask: SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC,
         lpVerb: w!("open"),
-        lpFile: w!("ms-settings:appsfeatures"),
+        lpFile: destination,
         nShow: SW_SHOWNORMAL.0,
         ..Default::default()
     };

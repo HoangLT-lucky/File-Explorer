@@ -1,0 +1,84 @@
+.advisor {
+  container-type: inline-size;
+  max-width: 1000px;
+  line-height: 1.5;
+}
+.advisor p {
+  margin: 4px 0;
+  color: var(--text-secondary);
+}
+.advisor [role='group'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 16px 0 22px;
+}
+.advisor [aria-pressed] {
+  border-radius: 8px;
+  padding: 7px 14px;
+}
+.advisor [aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.advisor header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.advisor :is(h2, h3) {
+  font-size: 14px;
+  margin: 0;
+}
+.advisor-list,
+.advisor-code {
+  border-radius: 14px;
+  border: 1px solid var(--separator);
+  background: var(--content-bg);
+}
+.advisor-list section {
+  display: grid;
+  grid-template-columns: 28px minmax(175px, 27%) 1fr;
+  gap: 12px;
+  padding: 18px;
+}
+.advisor-list section + section {
+  border-top: 1px solid var(--separator);
+}
+.advisor-list section > .ui-icon {
+  color: var(--accent);
+  width: 20px;
+  height: 20px;
+}
+.advisor-list p {
+  font-size: 12px;
+}
+.advisor-code {
+  padding: 16px 18px;
+  margin: 16px 0;
+  overflow-wrap: anywhere;
+}
+.advisor-code summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.advisor-code p {
+  margin: 12px 0;
+}
+.advisor-code input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px;
+}
+@container (max-width:620px) {
+  .advisor-list section {
+    grid-template-columns: 24px 1fr;
+    gap: 6px;
+  }
+  .advisor-list section div:last-child {
+    grid-column: 2;
+  }
+}

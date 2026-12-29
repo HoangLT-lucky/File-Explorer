@@ -58,8 +58,9 @@ pub struct UsageResult {
 }
 /// Conservative exclusions; no claim of never-opened or reclaimable storage is made.
 pub fn excluded_component(name: &str) -> bool {
+    let lower = ascii_lower(name);
     matches!(
-        name.to_ascii_lowercase().as_str(),
+        lower.as_ref(),
         "system"
             | "usr"
             | "bin"
@@ -88,7 +89,7 @@ pub fn excluded_component(name: &str) -> bool {
             | ".trashes"
             | ".spotlight-v100"
             | "vendor"
-    ) || name.to_ascii_lowercase().ends_with(".app")
+    ) || lower.ends_with(".app")
 }
 pub fn join(root: &NativePath, name: &NativePath) -> Option<NativePath> {
     match (root, name) {
@@ -141,14 +142,15 @@ fn exclude(result: &mut UsageResult, reason: &str, bytes: u64) {
     *result.exclusion_reasons.entry(reason.into()).or_default() += 1;
     result.observed_excluded_bytes = result.observed_excluded_bytes.saturating_add(bytes);
 }
+fn ascii_lower(s: &str) -> std::borrow::Cow<'_, str> {
+    if s.bytes().any(|b| b.is_ascii_uppercase()) {
+        s.to_ascii_lowercase().into()
+    } else {
+        s.into()
+    }
+}
 pub fn category(name: &str) -> &'static str {
-    match name
-        .rsplit('.')
-        .next()
-        .unwrap_or("")
-        .to_ascii_lowercase()
-        .as_str()
-    {
+    match ascii_lower(name.rsplit('.').next().unwrap_or("")).as_ref() {
         "jpg" | "jpeg" | "png" | "gif" | "webp" | "heic" | "tif" | "tiff" => "Images",
         "arw" | "cr2" | "cr3" | "nef" | "dng" | "orf" | "raf" | "rw2" => "RAW photographs",
         "mp4" | "mov" | "mkv" | "avi" | "m4v" => "Video",
@@ -191,6 +193,17 @@ impl UsageResult {
         now: i64,
         criteria: UsageFileCriteria<'_>,
     ) -> Vec<usize> {
+        self.file_page(filter, days, now, criteria, 0..usize::MAX).0
+    }
+    /// Selection uses the same total order as a full sort, including equal sizes.
+    pub fn file_page(
+        &self,
+        filter: UsageFilter,
+        days: u32,
+        now: i64,
+        criteria: UsageFileCriteria<'_>,
+        range: std::ops::Range<usize>,
+    ) -> (Vec<usize>, usize) {
         let query = criteria.query.map(str::to_lowercase);
         let mut indices: Vec<_> = self
             .catalog
@@ -223,16 +236,37 @@ impl UsageResult {
             })
             .map(|(index, _)| index)
             .collect();
-        indices.sort_unstable_by(|a, b| {
+        let total = indices.len();
+        if range.is_empty() || range.start >= total {
+            return (Vec::new(), total);
+        }
+        let compare = |a: &usize, b: &usize| {
             self.catalog[*b]
                 .metadata
                 .logical_size
                 .cmp(&self.catalog[*a].metadata.logical_size)
                 .then_with(|| a.cmp(b))
-        });
-        indices
+        };
+        // Equal-size catalogs are common. Preserve their existing serial order
+        // without partitioning and sorting an already ordered page.
+        if indices.is_sorted_by(|a, b| compare(a, b).is_le()) {
+            indices.truncate(range.end);
+            indices.drain(..range.start);
+            return (indices, total);
+        }
+        if range.end < total {
+            indices.select_nth_unstable_by(range.end, compare);
+            indices.truncate(range.end);
+        }
+        if range.start > 0 {
+            indices.select_nth_unstable_by(range.start, compare);
+            indices.drain(..range.start);
+        }
+        indices.sort_unstable_by(compare);
+        (indices, total)
     }
 }
+pub mod growth;
 mod scan;
 pub use scan::{UsageOptions, UsageScan};
 #[cfg(test)]
@@ -308,6 +342,7 @@ mod scan_tests {
             }),
             accessed: None,
             syncing: false,
+            cloud_status: None,
             cloud_placeholder: Knowledge::No,
             permissions: FilePermissions {
                 read_only: false,
@@ -448,6 +483,31 @@ mod scan_tests {
             vec![0]
         );
         assert_eq!(evidence(&result.catalog[0]).intentional_use, None);
+    }
+    #[test]
+    fn rank_windows_match_full_sort_with_ties_and_filters() {
+        let entries = (0..1025)
+            .map(|i| {
+                let mut file = meta(FileKind::File);
+                file.logical_size = Some(i * 13 % 29);
+                Observation {
+                    name: path(&format!("item-{i}.jpg")),
+                    metadata: Ok(file),
+                }
+            })
+            .collect();
+        let r = run("/Users/person/Downloads", entries);
+        let criteria = || UsageFileCriteria {
+            min_bytes: Some(3),
+            ..Default::default()
+        };
+        let all = r.file_indices_matching(UsageFilter::Large, 90, 0, criteria());
+        for start in (0..1200).step_by(128) {
+            let (page, count) =
+                r.file_page(UsageFilter::Large, 90, 0, criteria(), start..start + 128);
+            assert_eq!(count, all.len());
+            assert_eq!(page, all[start.min(count)..(start + 128).min(count)]);
+        }
     }
     #[test]
     fn catalog_filters_apply_before_pagination_and_preserve_size_rank() {

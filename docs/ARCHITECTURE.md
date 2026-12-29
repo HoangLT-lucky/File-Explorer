@@ -1,5 +1,23 @@
 # System architecture
 
+> [Phase 28.22](PHASE28_VALIDATION.md) Disk usage reads batches of 256 entries with up to four readers. The SQLite observer retains completed listings at capacity. The renderer measures visible ranking rows and keeps a small buffer above and below them.
+
+> [Phase 28.21](PHASE28_VALIDATION.md) Native adapters collect a bounded process inventory and two disk readings on a worker. Application policy reduces them to workload flags and an optional reason to defer cleanup. Cleanup and exact duplicate review repeat the checks before Trash. Migration checks before offering and dispatching original removal.
+
+> [Phase 28.20](PHASE28_VALIDATION.md) A shell-level timer checks one local opt-in schedule every minute while the desktop is ready. The renderer serializes admission across windows, refreshes volume identity, checks exclusions and delegates to the existing background disk usage job. Results use Storage History.
+
+> [Phase 28.19](PHASE28_VALIDATION.md) Recovery Planner runs a deep cleanup scan, checks each candidate with the native removal policy and sorts eligible indices once before paging. The renderer displays the ranking and reuses Cleanup Review for preview and confirmation.
+
+> [Phase 28.18](PHASE28_VALIDATION.md) Cloud Optimization uses paged directory snapshots and provider metadata. The filesystem domain separates residency, pinning and sync failures from eligibility for native review. The renderer filters one page at a time. The existing shell boundary rechecks the selected entry before revealing it.
+
+> [Phase 28.17](PHASE28_VALIDATION.md) Storage → Migration uses the existing file-operation writer, Explorer selection and destination snapshot. The application stages one uncompressed copy, verifies the published tree and retains an in-memory verification record. A separate operation can move the reviewed original to Trash.
+
+> [Phase 28.16](PHASE28_VALIDATION.md) Application Advisor reads three saved preferences in the renderer. Search and Photography share their validators with the advisor. Profile selection and parsed Local History values exist only in component state. There is no new native command or storage schema.
+
+> [Phase 28.15](PHASE28_VALIDATION.md) Storage Growth groups saved scans by native path and verifies the folder identity, policy and exclusion count. Rust selects daily observations and forecasts from measured volume space. The renderer groups those observations into weeks or months and compares category totals.
+
+> [Phase 28.14](PHASE28_VALIDATION.md) adds Storage → Maintenance. The system inventory port accepts three maintenance destinations. Native adapters open fixed operating system tools on a bounded worker. The maintenance panel has no connection to the cleanup executor.
+
 > [Phase 28.13](PHASE28_VALIDATION.md) matches Steam shader directory IDs against manifest names from the same authorized library scan. Protected folders share the existing directory review UI. Installer filenames are classified separately as file metadata.
 
 > [Phase 28.12](PHASE28_VALIDATION.md) extends the shared protected folder review with media hints. Rust matches folder names and, for generic caches, checks the parent. The same rules govern root admission and traversal. The renderer groups results by editor.

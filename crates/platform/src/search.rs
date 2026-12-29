@@ -172,18 +172,14 @@ fn cleanup_allowed(path: &Path, meta: &FsMetadata) -> bool {
                 | "efi"
                 | "bootcamp"
                 | "perflogs"
-                | "windows.old"
-                | "msocache"
                 | "program files (arm)"
                 | "documents and settings"
                 | "system32"
                 | "syswow64"
-                | "winsxs"
                 | "drivers"
                 | "volumes"
                 | "containers"
                 | "group containers"
-                | "backups.backupdb"
         )
         && ![
             ".bundle",

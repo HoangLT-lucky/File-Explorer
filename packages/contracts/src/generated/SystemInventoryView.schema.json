@@ -49,6 +49,30 @@
         "kind": { "type": "string", "const": "nativeUninstall" }
       },
       "required": ["kind", "data"]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "data": { "type": "boolean" },
+        "kind": { "type": "string", "const": "openStorageSettings" }
+      },
+      "required": ["kind", "data"]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "data": { "type": "boolean" },
+        "kind": { "type": "string", "const": "openSnapshotTools" }
+      },
+      "required": ["kind", "data"]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "data": { "type": "boolean" },
+        "kind": { "type": "string", "const": "openBackupSettings" }
+      },
+      "required": ["kind", "data"]
     }
   ],
   "definitions": {

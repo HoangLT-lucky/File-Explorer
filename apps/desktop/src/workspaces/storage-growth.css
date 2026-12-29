@@ -1,0 +1,77 @@
+.storage-growth {
+  display: grid;
+  gap: 14px;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.storage-growth [role='group'] {
+  display: flex;
+  gap: 4px;
+}
+.storage-growth button {
+  padding: 5px 14px;
+  border-radius: 7px;
+  color: var(--text-secondary);
+}
+.storage-growth button:hover {
+  background: var(--mac-subtle);
+}
+.storage-growth button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.growth-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 12px;
+}
+.growth-summary section {
+  padding: 14px;
+  background: var(--mac-group-bg, var(--content-bg));
+  border: 1px solid var(--mac-group-edge, var(--separator));
+  border-radius: 12px;
+}
+.growth-summary h3 {
+  font-size: 13px;
+  margin: 0 0 8px;
+}
+.growth-summary strong {
+  font-size: 20px;
+}
+.growth-summary p {
+  margin: 5px 0;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.growth-change {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 7px;
+}
+.storage-growth table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+}
+.storage-growth :is(td, th) {
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--separator);
+}
+.storage-growth :is(td, th):first-child {
+  text-align: left;
+}
+.storage-growth td:nth-child(2) {
+  width: 44%;
+}
+.storage-growth td div {
+  display: grid;
+  grid-template-columns: 1fr 76px;
+  align-items: center;
+}
+.storage-growth td span {
+  height: 7px;
+  border-radius: 6px;
+  background: var(--accent);
+}

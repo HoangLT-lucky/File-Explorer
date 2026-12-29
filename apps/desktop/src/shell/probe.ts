@@ -1,6 +1,7 @@
 import * as gateway from '../gateway';
 import type { ShellController } from './controller';
 export async function probeShell(controller: ShellController) {
+  await gateway.smokeStage('Frames');
   await gateway.simulateJob();
   const status = await gateway.taskStatus();
   const activeJobs = status.jobs.filter(
@@ -26,6 +27,7 @@ export async function probeShell(controller: ShellController) {
     }
     requestAnimationFrame(frame);
   });
+  await gateway.smokeStage('Windows');
   await controller.newWindow();
   for (let attempt = 0; attempt < 30 && !controller.state.windowTargets.length; attempt++) {
     controller.discoverWindows();
@@ -53,6 +55,7 @@ export async function probeShell(controller: ShellController) {
       restored.sessionData === workspace.sessionData,
   });
   // The native smoke fixture and its history database are both disposable.
+  await gateway.smokeStage('Storage');
   let scan = await gateway.storageUsage(path);
   for (let attempt = 0; attempt < 100 && scan.state !== 'Succeeded'; attempt++) {
     await new Promise((resolve) => setTimeout(resolve, 30));
@@ -67,6 +70,7 @@ export async function probeShell(controller: ShellController) {
     !history.scans.some((s) => s.bytes === scan.nodes[0]?.bytes && s.files === scan.files)
   )
     throw new Error('Storage results unavailable');
+  await gateway.smokeStage('NativeItem');
   const fixture = await gateway.browseDirectory({
     location: 'Thumbnail fixture',
     path,
@@ -94,6 +98,7 @@ export async function probeShell(controller: ShellController) {
     }
     if (search) {
       const signal = new AbortController().signal;
+      await gateway.smokeStage('Duplicates');
       const duplicates = await gateway.duplicateFiles(
         fixture.snapshot,
         {
@@ -110,7 +115,10 @@ export async function probeShell(controller: ShellController) {
       );
       if (
         duplicates.exact !== 1 ||
-        !duplicates.proposal ||
+        (!duplicates.proposal &&
+          !/^(Build tools|Rendering or encoding tools|An editing app|Heavy disk activity|Process or disk activity)/.test(
+            duplicates.blockedReason ?? '',
+          )) ||
         duplicates.pair[0]?.path !== 'fixture.txt'
       )
         throw new Error('Duplicate scan failed');
@@ -125,6 +133,7 @@ export async function probeShell(controller: ShellController) {
         comparison.pair.some((item) => item.excerpt !== 'Safe <script>test</script>')
       )
         throw new Error('Duplicate comparison failed');
+      await gateway.smokeStage('Cleanup');
       const cleanup = await gateway.storageCleanup(
         fixture.snapshot,
         { type: 'scan', exclusions: [] },
@@ -133,14 +142,19 @@ export async function probeShell(controller: ShellController) {
       );
       const copy = cleanup.items.find((item) => item.keeper && item.selectable);
       if (cleanup.groups !== 1 || !copy) throw new Error('Cleanup recommendations unavailable');
+      if (!cleanup.activity) throw new Error('Missing cleanup activity');
+      const deferred = !!cleanup.activity.deferred;
       const plan = await gateway.storageCleanup(
         fixture.snapshot,
-        { type: 'plan', scan: cleanup.scan, indices: [copy.index] },
+        deferred
+          ? { type: 'preview', scan: cleanup.scan, index: copy.index }
+          : { type: 'plan', scan: cleanup.scan, indices: [copy.index] },
         signal,
         () => {},
       );
-      if (!plan.proposal || plan.items[0]?.excerpt !== 'Safe <script>test</script>')
+      if (!!plan.proposal === deferred || plan.items[0]?.excerpt !== 'Safe <script>test</script>')
         throw new Error('Cleanup preview failed');
+      await gateway.smokeStage('Search');
       const request = {
         snapshot: fixture.snapshot,
         query: 'content:safe ext:txt',
@@ -175,6 +189,7 @@ export async function probeShell(controller: ShellController) {
       if (metadata.hits[0]?.relative !== 'fixture.bmp') throw new Error('Search metadata failed');
       await probeArchive(fixture, signal);
     }
+    await gateway.smokeStage('Previews');
     const url = await gateway.loadThumbnail(
       fixture.snapshot,
       0,

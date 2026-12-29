@@ -331,6 +331,12 @@ fn whole_media(entry: &IoObject) -> Option<(u64, String)> {
     None
 }
 pub(super) fn disk_snapshot() -> Option<DiskSnapshot> {
+    collect_disks(false)
+}
+
+// System Monitor can display a subset. Cleanup requires every observed
+// whole medium to have a valid identity and both counters.
+fn collect_disks(strict: bool) -> Option<DiskSnapshot> {
     // SAFETY: terminated fixed class name, owned matching dictionary.
     let matching = unsafe { IOServiceMatching(c"IOBlockStorageDriver".as_ptr()) };
     if matching.is_null() {
@@ -354,28 +360,45 @@ pub(super) fn disk_snapshot() -> Option<DiskSnapshot> {
         let Some((media_id, name)) = whole_media(&driver) else {
             continue;
         };
-        let Some(id) = entry_id(&driver) else {
-            continue;
+        let values = || {
+            let id = entry_id(&driver)?;
+            let stats = property(&driver, c"Statistics")?;
+            // SAFETY: live property, validate the dictionary before reading it.
+            if unsafe { CFGetTypeID(stats.0) != CFDictionaryGetTypeID() } {
+                return None;
+            }
+            let read = u64::try_from(integer(stats.0, c"Bytes (Read)")?).ok()?;
+            let write = u64::try_from(integer(stats.0, c"Bytes (Write)")?).ok()?;
+            Some((id, read, write))
         };
-        let Some(stats) = property(&driver, c"Statistics") else {
-            continue;
-        };
-        // SAFETY: live property; validate dictionary type before lookup.
-        if unsafe { CFGetTypeID(stats.0) != CFDictionaryGetTypeID() } {
-            continue;
-        }
-        let Some(read) = integer(stats.0, c"Bytes (Read)").and_then(|v| u64::try_from(v).ok())
-        else {
-            continue;
-        };
-        let Some(write) = integer(stats.0, c"Bytes (Write)").and_then(|v| u64::try_from(v).ok())
-        else {
+        let Some((id, read, write)) = values() else {
+            if strict {
+                return None;
+            }
             continue;
         };
         counters.insert((id, media_id, name), (read, write));
     }
     None
 }
+pub(crate) fn cleanup_disk_rate(interval: std::time::Duration) -> Option<u64> {
+    let before = collect_disks(true)?;
+    std::thread::sleep(interval);
+    let after = collect_disks(true)?;
+    if !before.counters.keys().eq(after.counters.keys()) {
+        return None;
+    }
+    let devices = disk_rates(before, after)?;
+    if devices.is_empty() {
+        return None;
+    }
+    devices.into_iter().try_fold(0u64, |total, d| {
+        total
+            .checked_add(d.read_bytes_per_second?)?
+            .checked_add(d.write_bytes_per_second?)
+    })
+}
+
 pub(super) fn disk_rates(a: DiskSnapshot, b: DiskSnapshot) -> Option<Vec<DiskDeviceRate>> {
     let elapsed = b.at.checked_duration_since(a.at)?.as_secs_f64();
     if !(0.05..=5.0).contains(&elapsed) {

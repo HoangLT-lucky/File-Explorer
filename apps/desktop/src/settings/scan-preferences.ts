@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 export function parseScanExclusions(text: string) {
   const exclusions = text
@@ -26,27 +26,35 @@ export function cleanupExclusionsInvalid(exclusions: string[]) {
 
 // Preserve the two existing raw localStorage keys, including invalid drafts.
 export function useScanPreferences() {
-  const [conservative, setConservative] = useState(() => {
+  const [conservative, updateMode] = useState(() => {
     try {
       return localStorage.getItem('storage:conservative') === 'true';
     } catch {
       return false;
     }
   });
-  const [excluded, setExcluded] = useState(() => {
+  const [excluded, updateNames] = useState(() => {
     try {
       return localStorage.getItem('storage:excluded') ?? '';
     } catch {
       return '';
     }
   });
-  useEffect(() => {
+  // Opening Storage must not write defaults or replace unreadable preferences.
+  function persist(key: string, value: string) {
     try {
-      localStorage.setItem('storage:conservative', String(conservative));
-      localStorage.setItem('storage:excluded', excluded);
+      localStorage.setItem(key, value);
     } catch {
       /* Session-only fallback. */
     }
-  }, [conservative, excluded]);
+  }
+  function setConservative(value: boolean) {
+    updateMode(value);
+    persist('storage:conservative', String(value));
+  }
+  function setExcluded(value: string) {
+    updateNames(value);
+    persist('storage:excluded', value);
+  }
   return { conservative, setConservative, excluded, setExcluded, ...parseScanExclusions(excluded) };
 }

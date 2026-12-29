@@ -1,3 +1,4 @@
+import { RecoveryResults } from './RecoveryResults';
 import { folderTitle, gameInstaller, gamingFolders } from './folder-review';
 import { mediaFolders } from './media';
 import {
@@ -15,13 +16,14 @@ import type { Location } from '../features/explorer-model';
 import { displayPath, formatBytes } from '../features/file-format';
 import type { NativeEntry } from '../workspaces/NativeDirectory';
 import { browseDirectory, fileOperation, releaseDirectory, storageCleanup } from '../gateway';
-import { materialPlatform } from '../shell/material';
 import './cleanup.css';
 import './mac-cleanup.css';
 
 type Action = Exclude<CleanupRequest['action'], { type: 'pause' }>;
 type Mode = NonNullable<Extract<Action, { type: 'scan' }>['mode']>['type'];
 const guidance = {
+  recovery:
+    'Checks contents for exact copies and tests eligibility for Trash. Protected files and files in use are excluded.',
   quick:
     'Inventory only. Checks names, sizes and dates without reading file contents. Selection is disabled.',
   deep: 'Checks file contents for exact duplicates and shows all categories.',
@@ -81,8 +83,7 @@ function ReviewDialog({
   const caution = page.items.some((i) => i.caution);
   useEffect(() => {
     ref.current?.showModal();
-    if (materialPlatform(navigator.platform) === 'mac')
-      dismiss.current?.focus({ preventScroll: true });
+    dismiss.current?.focus({ preventScroll: true });
   }, []);
   return (
     <dialog ref={ref} aria-labelledby="cleanup-title" onCancel={close}>
@@ -259,17 +260,19 @@ export function CleanupHistory() {
 }
 
 export function CleanupDashboard({
+  planner = false,
   location,
   folders,
   exclusions,
   invalid,
 }: {
+  planner?: boolean;
   location: Location;
   folders: NativeEntry[];
   exclusions: string[];
   invalid: boolean;
 }) {
-  const [mode, setMode] = useState<Mode>('deep');
+  const [mode, setMode] = useState<Mode>(planner ? 'recovery' : 'deep');
   const [minimum, setMinimum] = useState('100');
   const size = Number(minimum);
   const invalidSize = mode === 'custom' && (!Number.isInteger(size) || size < 1 || size > 1048576);
@@ -295,10 +298,8 @@ export function CleanupDashboard({
   const opener = useRef<HTMLButtonElement | null>(null);
   function closeReview() {
     setDialog(undefined);
-    if (materialPlatform(navigator.platform) === 'mac') {
-      const button = opener.current;
-      requestAnimationFrame(() => button?.focus({ preventScroll: true }));
-    }
+    const button = opener.current;
+    requestAnimationFrame(() => button?.focus({ preventScroll: true }));
   }
   const [busy, setBusy] = useState<Action['type']>();
   const [status, setStatus] = useState('');
@@ -470,6 +471,52 @@ export function CleanupDashboard({
     page.items.every((item) => item.caution && item.reason === firstItem.reason)
       ? firstItem.reason
       : undefined;
+  const activity = page?.activity;
+  const deferred =
+    activity?.deferred ||
+    (!activity?.processes || activity.diskBytesPerSecond == null
+      ? 'Process or disk activity is unknown. Check again before cleanup.'
+      : undefined);
+  const reviewActions = page && (
+    <>
+      {' '}
+      {page.count > 32 && (
+        <div className="cleanup-actions">
+          <button disabled={!filter.offset} onClick={() => list({ offset: filter.offset - 32 })}>
+            Previous page
+          </button>
+          {filter.offset + 1}–{filter.offset + page.items.length} of {page.count}
+          <button
+            disabled={filter.offset + page.items.length >= page.count}
+            onClick={() => list({ offset: filter.offset + 32 })}
+          >
+            Next page
+          </button>
+        </div>
+      )}
+      <footer className="cleanup-footer">
+        {' '}
+        {indices.length > 0 && (
+          <div className="cleanup-actions cleanup-selection">
+            <strong>{indices.length}/32 selected across filters</strong>
+            <button onClick={() => setIndices([])}>Clear selection</button>
+            <button
+              className="primary"
+              disabled={!!deferred}
+              title={deferred}
+              aria-haspopup="dialog"
+              onClick={(event) => {
+                opener.current = event.currentTarget;
+                void run({ type: 'plan', scan: page.scan, indices });
+              }}
+            >
+              Preview cleanup plan
+            </button>
+          </div>
+        )}
+      </footer>
+    </>
+  );
   const invalidRules = invalid || exclusions.some((s) => new TextEncoder().encode(s).length > 128);
   return (
     <section className="cleanup" aria-label="Storage recommendations">
@@ -493,23 +540,25 @@ export function CleanupDashboard({
             ))}
           </select>
         </label>
-        <label className="scan-mode">
-          <Icon name="search" />
-          <select
-            aria-label="Scan mode"
-            disabled={!!busy}
-            value={mode}
-            onChange={(e) => {
-              reset();
-              setMode(e.target.value as Mode);
-            }}
-          >
-            <option value="quick">Quick</option>
-            <option value="deep">Deep</option>
-            <option value="custom">Custom</option>
-            <option value="safe">Safe</option>
-          </select>
-        </label>
+        {!planner && (
+          <label className="scan-mode">
+            <Icon name="search" />
+            <select
+              aria-label="Scan mode"
+              disabled={!!busy}
+              value={mode}
+              onChange={(e) => {
+                reset();
+                setMode(e.target.value as Mode);
+              }}
+            >
+              <option value="quick">Quick</option>
+              <option value="deep">Deep</option>
+              <option value="custom">Custom</option>
+              <option value="safe">Safe</option>
+            </select>
+          </label>
+        )}
         {mode === 'custom' && (
           <label className="scan-limit">
             Minimum{' '}
@@ -540,7 +589,13 @@ export function CleanupDashboard({
               })
             }
           >
-            {page ? 'Rescan for cleanup' : 'Scan for cleanup'}
+            {planner
+              ? page
+                ? 'Refresh ranking'
+                : 'Scan and rank'
+              : page
+                ? 'Rescan for cleanup'
+                : 'Scan for cleanup'}
           </button>
         ) : (
           busy !== 'trash' && (
@@ -566,7 +621,7 @@ export function CleanupDashboard({
           )
         )}
       </div>
-      <small>{guidance[mode]}</small>
+      {(!page || deferred || mode === 'quick') && <small>{guidance[mode]}</small>}
       {invalidSize && <p role="alert">Enter a whole number from 1 to 1,048,576 MiB.</p>}
       {invalidRules && (
         <p role="alert">Use up to 64 excluded names of 128 bytes each without path separators.</p>
@@ -620,7 +675,59 @@ export function CleanupDashboard({
       {!execution && !page && !busy && (
         <p>Protected locations are skipped. Nothing moves without your confirmation.</p>
       )}
-      {page && (
+      {page && mode !== 'quick' && (
+        <section
+          className="cleanup-activity"
+          aria-label="Cleanup activity"
+          data-deferred={!!deferred}
+        >
+          <Icon name="activity" />
+          <div role="status">
+            <strong>{deferred ? 'Cleanup deferred' : 'Activity checked'}</strong>
+            {activity?.processes != null && (
+              <span> · {activity.processes.toLocaleString()} processes</span>
+            )}
+            {activity?.diskBytesPerSecond != null && (
+              <span> · {formatBytes(activity.diskBytesPerSecond)}/s disk traffic</span>
+            )}
+            {activity?.build && <span> · Build</span>}
+            {activity?.render && <span> · Rendering</span>}
+            {activity?.editor && <span> · Editing</span>}
+            {deferred ? <small>{deferred}</small> : <span> · Checked again before Trash</span>}
+          </div>
+          <button disabled={!!busy} onClick={() => list({ offset: filter.offset })}>
+            Recheck activity
+          </button>
+        </section>
+      )}
+      {page && planner && (
+        <fieldset disabled={!!busy}>
+          <RecoveryResults
+            page={page}
+            offset={filter.offset}
+            indices={indices}
+            verified={filter.view.risk === 'verified'}
+            changeRisk={(verified) =>
+              list({ view: { ...defaultView, risk: verified ? 'verified' : 'all' } })
+            }
+            toggle={(i) =>
+              setIndices((old) =>
+                old.includes(i) ? old.filter((index) => index !== i) : [...old, i],
+              )
+            }
+            inspect={(item, button) => {
+              opener.current = button;
+              setInspect(item);
+            }}
+            preview={(item, button) => {
+              opener.current = button;
+              void run({ type: 'preview', scan: page.scan, index: item.index });
+            }}
+          />
+          {reviewActions}
+        </fieldset>
+      )}
+      {page && !planner && (
         <>
           <div className="cleanup-overview">
             <span>
@@ -803,42 +910,7 @@ export function CleanupDashboard({
               })}
               {!page.items.length && <p>No items match these filters.</p>}
             </div>
-            {page.count > 32 && (
-              <div className="cleanup-actions">
-                <button
-                  disabled={!filter.offset}
-                  onClick={() => list({ offset: filter.offset - 32 })}
-                >
-                  Previous page
-                </button>
-                {filter.offset + 1}–{filter.offset + page.items.length} of {page.count}
-                <button
-                  disabled={filter.offset + page.items.length >= page.count}
-                  onClick={() => list({ offset: filter.offset + 32 })}
-                >
-                  Next page
-                </button>
-              </div>
-            )}
-            <footer className="cleanup-footer">
-              {' '}
-              {indices.length > 0 && (
-                <div className="cleanup-actions cleanup-selection">
-                  <strong>{indices.length}/32 selected across filters</strong>
-                  <button onClick={() => setIndices([])}>Clear selection</button>
-                  <button
-                    className="primary"
-                    aria-haspopup="dialog"
-                    onClick={(event) => {
-                      opener.current = event.currentTarget;
-                      void run({ type: 'plan', scan: page.scan, indices });
-                    }}
-                  >
-                    Preview cleanup plan
-                  </button>
-                </div>
-              )}
-            </footer>
+            {reviewActions}
           </fieldset>
         </>
       )}

@@ -1,5 +1,27 @@
 # Security and privacy architecture
 
+> [Phase 28.25](PHASE28_VALIDATION.md) Packaging requires explicit passes for the cleanup safety checks. The checks cover packaged rules, scope and identity changes, interrupted journals, approval, duplicate keepers and recovery. Any unauthorized destructive action blocks release.
+
+> [Phase 28.23](PHASE28_VALIDATION.md) Cleanup validates the full component and the underlying name after repeated temporary extensions and trailing Windows padding are stripped. Database sidecars, profile stores, backups and source files retain their protections.
+
+> [Phase 28.22](PHASE28_VALIDATION.md) Cached names remain hints. A full cache preserves committed listings only. Incomplete, stale or mismatched listings require fresh enumeration. Mutation checks still use live metadata.
+
+> [Phase 28.21](PHASE28_VALIDATION.md) An activity reading can veto cleanup. It cannot grant permission. Unknown process or disk state, recognized workloads and high traffic defer removal. The cleanup probe uses read-only local data. No command arguments, process names or PIDs cross the cleanup IPC boundary. No process is suspended or terminated.
+
+> [Phase 28.20](PHASE28_VALIDATION.md) Scheduled Maintenance can request volume inventory and conservative disk analysis only. The saved mount key must match an identified internal volume in fresh inventory. A mismatched identity, invalid exclusions or an unsaved admission prevents scan submission. There is no automatic file operation.
+
+> [Phase 28.19](PHASE28_VALIDATION.md) Recovery ranking grants no removal privileges. Policy and native checks exclude blocked candidates before sorting. Preview and execution repeat identity and content checks. No item starts selected.
+
+> [Phase 28.18](PHASE28_VALIDATION.md) Cloud review accepts only a window-owned directory entry. Both the snapshot and a fresh lookup must identify a current, resident regular file with a single link. A changed parent, changed file, sync problem or reported pin prevents handoff. This workspace never requests a download, thumbnail, content preview, deletion or automatic eviction.
+
+> [Phase 28.17](PHASE28_VALIDATION.md) A migration uses one same-window Copy selection and refuses Cut, replacement, symlinks and managed source or destination folders. Removal requires a fresh verification record, native consent, ownership and activity checks, and a recoverable Trash provider. No permanent fallback is allowed.
+
+> [Phase 28.16](PHASE28_VALIDATION.md) Application Advisor reads only the scan mode, photo tile size and search exclusion preference. It keeps only a count of excluded names. Explicit paste accepts three VS Code Local History scalars. The advisor never opens settings files, polls the clipboard, logs input, writes changes or estimates recovered bytes.
+
+> [Phase 28.15](PHASE28_VALIDATION.md) Growth uses local summaries. Native code checks folder identity before and after reading volume capacity. Missing or changed identities prevent comparisons. Growth starts no scans and grants no cleanup permissions.
+
+> [Phase 28.14](PHASE28_VALIDATION.md) permits explicit dispatch to fixed OS tools. Maintenance takes no paths, command strings or app keys. Recovery and hibernation are guidance only. The scanner and direct cleanup policy block recognized maintenance stores and system files.
+
 > [Phase 28.13](PHASE28_VALIDATION.md) restricts recognized messaging folders to thumbnail hints and Steam libraries to manifest metadata and shader folder IDs. Recognized saves, Workshop data, mods, conversations and local attachments stay outside cleanup. No launcher executes or service connection occurs.
 
 > [Phase 28.12](PHASE28_VALIDATION.md) treats editor previews as potential working data. Recognized folders do not authorize traversal, preview, or Trash. Catalogs, presets, sidecars and projects have separate vetoes at the cleanup boundary.

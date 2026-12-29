@@ -264,7 +264,19 @@ export function NavigationSidebar({
                         >
                           <Icon name={storageViewIcons[name]} />
                           <span>
-                            {name === 'Exclusions and Protected Files' ? 'Exclusions' : name}
+                            {name === 'Exclusions and Protected Files'
+                              ? 'Exclusions'
+                              : name === 'Scheduled Maintenance'
+                                ? 'Schedule'
+                                : name === 'Native Maintenance'
+                                  ? 'Maintenance'
+                                  : name === 'Application Advisor'
+                                    ? 'App Advisor'
+                                    : name === 'Migration and Archive'
+                                      ? 'Migration'
+                                      : name === 'Cloud Optimization'
+                                        ? 'Cloud'
+                                        : name}
                           </span>
                         </button>
                       ))}

@@ -208,7 +208,10 @@ impl UsageScan {
             Err(e) => return r.issue(index, Some(&entry.name), e.kind),
         };
         let bytes = meta.logical_size.unwrap_or_default();
-        let name = display_name(&entry.name);
+        let name = match &entry.name {
+            NativePath::Unix(bytes) => String::from_utf8_lossy(bytes),
+            NativePath::Windows(_) => std::borrow::Cow::Owned(display_name(&entry.name)),
+        };
         let reason = if r.options.excludes(&name) {
             Some("Excluded names or protected content")
         } else if !meta.resident() {
@@ -248,8 +251,12 @@ impl UsageScan {
             }
             self.tree_cost += cost;
             let child = r.nodes.len();
-            r.nodes
-                .push(UsageNode::new(name, path, Some(index), meta.object_id));
+            r.nodes.push(UsageNode::new(
+                name.into_owned(),
+                path,
+                Some(index),
+                meta.object_id,
+            ));
             r.nodes[index].children.push(child);
             self.queue.push_back(child);
             let mut ancestor = Some(index);
@@ -312,10 +319,11 @@ impl UsageScan {
             },
             _ => "Unknown or future",
         };
-        for totals in [
-            r.categories.entry(category(&name).into()).or_default(),
-            r.ages.entry(age.into()).or_default(),
-        ] {
+        for (map, key) in [(&mut r.categories, category(&name)), (&mut r.ages, age)] {
+            let Some(totals) = map.get_mut(key) else {
+                map.insert(key.to_owned(), (bytes, 1));
+                continue;
+            };
             totals.0 = totals.0.saturating_add(bytes);
             totals.1 += 1;
         }

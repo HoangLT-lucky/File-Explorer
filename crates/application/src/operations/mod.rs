@@ -1,5 +1,7 @@
 //! Blocking, single-writer file transactions. Plans and undo receipts stay in the host.
 mod control;
+mod migration;
+pub use migration::VerifiedCopy;
 mod transfer;
 use crate::filesystem::ObjectId;
 pub use control::*;
@@ -221,6 +223,7 @@ fn unique(path: &Path, reserved: &HashSet<PathBuf>) -> Result<PathBuf> {
     }
     Err(invalid("No available name"))
 }
+#[derive(Clone)]
 struct Item {
     source: Option<PathBuf>,
     tree: Tree,

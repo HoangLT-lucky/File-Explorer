@@ -1,5 +1,29 @@
 # Development roadmap and acceptance criteria
 
+> [Phase 28.25](PHASE28_VALIDATION.md) Native CI and candidate packaging enforce the cleanup safety checks. Cross-platform release validation remains a separate step.
+
+> [Phase 28.24](PHASE28_VALIDATION.md) Storage visual tests cover light and dark themes, keyboard focus, protected file indicators and display scales up to 200%. Native Windows reference images remain pending.
+
+> [Phase 28.23](PHASE28_VALIDATION.md) Functional tests now cover protected temporary copies, stale approvals and interrupted Trash batches. Visual qualification follows in 28.24.
+
+> [Phase 28.22](PHASE28_VALIDATION.md) Large Files and Largest Folders render visible rows. Scale checks cover generated metadata through 10 million files and native directory scans through 1.25 million files.
+
+> [Phase 28.21](PHASE28_VALIDATION.md) Cleanup Review and Recovery Planner show activity and allow a fresh check without a folder rescan. Exact duplicate removal and migration original removal also respect the native activity veto. Phase 28.22 covers performance.
+
+> [Phase 28.20](PHASE28_VALIDATION.md) Storage → Schedule enables recurring analysis, local quiet hours, in-app low-space alerts and idle or job-based deferral. Phase 28.21 adds process and activity checks.
+
+> [Phase 28.19](PHASE28_VALIDATION.md) Storage → Recovery Planner prioritizes verified copies and explains estimated allocation, rebuild needs, verification work and recent changes. Scheduled maintenance follows in 28.20.
+
+> [Phase 28.18](PHASE28_VALIDATION.md) Storage → Cloud shows file status for the current folder or a discovered provider root. Local space management stays with Finder or Windows Explorer.
+
+> [Phase 28.17](PHASE28_VALIDATION.md) Migration and Archive copies one local file or folder into the current directory, checks contents and supported metadata, and offers separately approved Trash where available.
+
+> [Phase 28.16](PHASE28_VALIDATION.md) Application Advisor compares performance-first, balanced and storage-saving recommendations for File Explorer and selected VS Code Local History settings.
+
+> [Phase 28.15](PHASE28_VALIDATION.md) Storage Growth compares observed days, weeks and months, highlights category changes and estimates time to full when volume readings support a trend.
+
+> [Phase 28.14](PHASE28_VALIDATION.md) adds native maintenance handoffs for updates, snapshots and backups, with guidance for recovery and hibernation.
+
 > [Phase 28.13](PHASE28_VALIDATION.md) adds Gaming and communication in Cleanup Review. Results cover Steam shader cache layouts, launcher installer names, meeting folders and messaging thumbnail folders.
 
 > [Phase 28.12](PHASE28_VALIDATION.md) adds Photography and video in Cleanup Review. Eight editor families have protected folder hints and instructions for review in the editor.

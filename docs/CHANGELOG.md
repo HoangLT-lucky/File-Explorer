@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+Packaging now stops if a required cleanup safety check fails or does not run. New fixtures cover redirected folders, replaced scan roots and interrupted cleanup journals.
+
+The Windows layout now shows a lock beside protected cleanup files. Review dialogs focus Cancel and return focus when dismissed. Keyboard focus on a disk chart updates the folder name, size and matching directory highlight.
+
+Cleanup now protects temporary copies of database sidecars and browser profiles, including files with repeated .tmp or .temp extensions.
+
+Large Files and Largest Folders now render rows as you scroll. Disk analysis can reuse completed directory listings even after the scan cache fills.
+
+Cleanup Review and Recovery Planner now explain when a build, render, editing app, heavy disk traffic or missing activity data delays cleanup. Use Recheck activity to refresh the reading without rescanning the folder. File Explorer never closes an app for you.
+
+Storage → Schedule can run read-only disk analysis every 24 hours or seven days while File Explorer is open. Choose an internal volume, quiet hours, a low-space alert threshold and when background work may start. Scheduling is off by default.
+
+Storage → Recovery Planner puts verified copies first and explains what each file would take to check or replace. Savings are estimates. Select files yourself and preview the plan before confirming Trash.
+
+Storage → Cloud filters file status by page, including reported pins and sync errors. Eligible local files can be reviewed in Finder or Windows Explorer. The provider handles any change to offline availability.
+
+Storage → Migration creates a verified, uncompressed copy of one file or folder. Keep the original for an archive or separately approve moving it to Trash when eligible.
+
+Storage → App Advisor compares three read-only profiles for disk analysis, search, photography and selected VS Code Local History values. Opening Storage leaves saved scan preferences unchanged.
+
+Storage → Storage Growth shows daily, weekly and monthly scan snapshots, changes by category and a conditional estimate of when the volume may fill.
+
+Storage → Maintenance opens system tools for reviewing updates, snapshots and backups. Recovery and hibernation remain guidance only. Cleanup skips recognized update stores, backup locations and sleep files.
+
 Cleanup Review now identifies Steam shader caches with matching manifest names, likely game launcher installers, meeting recording folders and chat thumbnails. It warns when content may exist only on this device and keeps these results out of Trash plans.
 
 Cleanup Review now highlights possible photo and video previews and caches. It warns about offline editing and keeps these folders out of cleanup plans and savings estimates.

@@ -19,6 +19,14 @@ pub struct ObjectId {
     pub volume: u64,
     pub file: u128,
 }
+/// Provider evidence independent of ordinary file residency. Absence is unknown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CloudStatus {
+    Pinned,
+    Error,
+    ICloudCurrent,
+    WindowsCurrent,
+}
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FsMetadata {
     pub kind: FileKind,
@@ -35,6 +43,7 @@ pub struct FsMetadata {
     pub accessed: Option<Timestamp>,
     /// Cloud-only content must not be hydrated by background analysis.
     pub syncing: bool,
+    pub cloud_status: Option<CloudStatus>,
     pub cloud_placeholder: Knowledge,
     pub permissions: FilePermissions,
     pub hidden: bool,
@@ -46,7 +55,20 @@ pub struct FsMetadata {
 
 impl FsMetadata {
     pub fn resident(&self) -> bool {
-        self.cloud_placeholder == Knowledge::No && !self.syncing
+        self.cloud_placeholder == Knowledge::No
+            && !self.syncing
+            && self.cloud_status != Some(CloudStatus::Error)
+    }
+
+    pub fn cloud_reviewable(&self) -> bool {
+        self.kind == FileKind::File
+            && self.resident()
+            && self.link_count == Some(1)
+            && self.object_id.is_some()
+            && matches!(
+                self.cloud_status,
+                Some(CloudStatus::ICloudCurrent | CloudStatus::WindowsCurrent)
+            )
     }
 }
 

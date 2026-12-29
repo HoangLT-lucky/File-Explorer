@@ -487,18 +487,58 @@ pub(super) fn filesystem_metadata(
             if let Ok(url) = file_url(path) {
                 // SAFETY: metadata-only Foundation resource keys.
                 unsafe {
-                    info.syncing = property(&url, NSURLUbiquitousItemIsDownloadingKey)
-                        == Knowledge::Yes
-                        || property(&url, NSURLUbiquitousItemIsUploadingKey) == Knowledge::Yes;
-                    let key = NSURLUbiquitousItemDownloadingStatusKey;
-                    if url
-                        .resourceValuesForKeys_error(&NSArray::from_slice(&[key]))
-                        .ok()
-                        .and_then(|d| d.objectForKey(key))
-                        .and_then(|v| v.downcast::<NSString>().ok())
-                        .is_some_and(|v| &*v == NSURLUbiquitousItemDownloadingStatusNotDownloaded)
+                    use explorer_application::filesystem::CloudStatus;
+                    let keys = NSArray::from_slice(&[
+                        NSURLUbiquitousItemIsDownloadingKey,
+                        NSURLUbiquitousItemIsUploadingKey,
+                        NSURLUbiquitousItemDownloadingStatusKey,
+                        NSURLUbiquitousItemIsUploadedKey,
+                        NSURLUbiquitousItemHasUnresolvedConflictsKey,
+                        NSURLIsUbiquitousItemKey,
+                        NSURLUbiquitousItemDownloadingErrorKey,
+                        NSURLUbiquitousItemUploadingErrorKey,
+                    ]);
+                    let Ok(values) = url.resourceValuesForKeys_error(&keys) else {
+                        return;
+                    };
+                    let flag = |key: &NSString| {
+                        values
+                            .objectForKey(key)
+                            .and_then(|v| v.downcast_ref::<NSNumber>().map(|n| n.boolValue()))
+                    };
+                    let downloading = flag(NSURLUbiquitousItemIsDownloadingKey);
+                    let uploading = flag(NSURLUbiquitousItemIsUploadingKey);
+                    info.syncing = downloading == Some(true) || uploading == Some(true);
+                    let status = values
+                        .objectForKey(NSURLUbiquitousItemDownloadingStatusKey)
+                        .and_then(|v| v.downcast::<NSString>().ok());
+                    if status.as_deref() == Some(NSURLUbiquitousItemDownloadingStatusNotDownloaded)
                     {
                         info.cloud_placeholder = Knowledge::Yes;
+                    }
+                    let conflict = flag(NSURLUbiquitousItemHasUnresolvedConflictsKey);
+                    if conflict == Some(true)
+                        || [
+                            NSURLUbiquitousItemDownloadingErrorKey,
+                            NSURLUbiquitousItemUploadingErrorKey,
+                        ]
+                        .iter()
+                        .any(|k| {
+                            values
+                                .objectForKey(k)
+                                .is_some_and(|v| v.downcast_ref::<NSError>().is_some())
+                        })
+                    {
+                        info.cloud_status = Some(CloudStatus::Error);
+                    } else if uploading == Some(false)
+                        && downloading == Some(false)
+                        && conflict == Some(false)
+                        && flag(NSURLIsUbiquitousItemKey) == Some(true)
+                        && flag(NSURLUbiquitousItemIsUploadedKey) == Some(true)
+                        && status.as_deref() == Some(NSURLUbiquitousItemDownloadingStatusCurrent)
+                        && info.resident()
+                    {
+                        info.cloud_status = Some(CloudStatus::ICloudCurrent);
                     }
                 }
             }

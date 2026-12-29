@@ -1,3 +1,4 @@
+import { searchExclusions } from '../settings/advisor-preferences';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Button, Icon, SearchField } from '@explorer/ui';
 import {
@@ -128,9 +129,9 @@ export function SearchWorkspace({
   const [history, setHistory] = useStoredState('explorer.search.history', [], validList);
   const [saved, setSaved] = useStoredState('explorer.search.saved', [], validList);
   const [exclusions, setExclusions] = useStoredState(
-    'explorer.search.exclusions',
-    '',
-    (x): x is string => typeof x === 'string' && x.length <= 4096,
+    searchExclusions.key,
+    searchExclusions.fallback,
+    searchExclusions.valid,
   );
   const [content, setContent] = useState(false);
   const [dirty, setDirty] = useState(false);

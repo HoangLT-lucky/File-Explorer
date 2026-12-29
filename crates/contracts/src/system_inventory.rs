@@ -17,6 +17,9 @@ pub enum InventoryAction {
     ApplicationSize,
     UninstallReview,
     NativeUninstall,
+    OpenStorageSettings,
+    OpenSnapshotTools,
+    OpenBackupSettings,
 }
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -104,6 +107,9 @@ pub enum SystemInventoryView {
     ApplicationSize(ApplicationSize),
     UninstallReview(UninstallReview),
     NativeUninstall(bool),
+    OpenStorageSettings(bool),
+    OpenSnapshotTools(bool),
+    OpenBackupSettings(bool),
 }
 
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]

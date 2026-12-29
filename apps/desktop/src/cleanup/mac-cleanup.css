@@ -1,9 +1,6 @@
 .cleanup-detail {
   display: contents;
 }
-.cleanup .cleanup-glyph {
-  display: none;
-}
 .app-shell[data-palette] .cleanup :is(.cleanup-overview, .cleanup-list, ol) {
   background: var(--mac-group-bg);
   border: 1px solid var(--mac-group-edge);
@@ -109,10 +106,6 @@
   border-bottom: 1px solid var(--mac-line);
   font-weight: 600;
 }
-.app-shell[data-palette] .cleanup dialog .cleanup-glyph {
-  display: block;
-  color: var(--accent);
-}
 .app-shell[data-palette] .cleanup dialog .cleanup-detail {
   display: block;
   overflow: auto;
@@ -179,14 +172,6 @@
 }
 
 .app-shell[data-palette] .cleanup .cleanup-row[data-protected] .reviewable {
-  color: var(--text-secondary);
-}
-.app-shell[data-palette] .cleanup-name .cleanup-glyph {
-  display: inline-block;
-  vertical-align: -2px;
-  width: 14px;
-  height: 14px;
-  margin-right: 5px;
   color: var(--text-secondary);
 }
 .app-shell[data-palette] .cleanup-detail:focus-visible {

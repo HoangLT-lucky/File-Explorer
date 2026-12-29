@@ -1,3 +1,4 @@
+import { RankingTable } from './RankingTable';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Icon, type IconName } from '@explorer/ui';
 import type { BrowsePage, UsageFilesPage } from '@explorer/contracts';
@@ -381,64 +382,61 @@ export function StorageFiles({
           >
             <div className="storage-ranked-results">
               {mode === 'large' ? (
-                <div key={queryKey} className="storage-file-list storage-ranking-table">
-                  <table className="usage-table" aria-label="Largest files">
-                    <thead>
-                      <tr>
-                        <th>File</th>
-                        <th aria-sort="descending">Logical size</th>
-                        <th>Allocated</th>
-                        <th>File type</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {items.map((item) => (
-                        <tr
-                          key={item.entry.id}
-                          data-selected={selected?.entry.id === item.entry.id}
+                <RankingTable
+                  key={queryKey}
+                  label="Largest files"
+                  items={items}
+                  rowKey={(item) => item.entry.id}
+                  selected={(item) => selected?.entry.id === item.entry.id}
+                  header={
+                    <>
+                      <th>File</th>
+                      <th aria-sort="descending">Logical size</th>
+                      <th>Allocated</th>
+                      <th>File type</th>
+                      <th>Actions</th>
+                    </>
+                  }
+                >
+                  {(item) => (
+                    <>
+                      <th scope="row">
+                        <button
+                          className="storage-file-name"
+                          aria-pressed={selected?.entry.id === item.entry.id}
+                          onClick={(event) => select(item, event.currentTarget)}
                         >
-                          <th scope="row">
-                            <button
-                              className="storage-file-name"
-                              aria-pressed={selected?.entry.id === item.entry.id}
-                              onClick={(event) => select(item, event.currentTarget)}
-                            >
-                              <Icon name={typeIcons[item.category] ?? 'document'} />
-                              <span>
-                                {item.entry.name}
-                                <small className="scan-path" title={displayPath(item.parentPath)}>
-                                  {displayPath(item.parentPath)}
-                                </small>
-                              </span>
-                            </button>
-                            {mac && (
-                              <small className="ranking-meta">
-                                {item.category} · Allocated{' '}
-                                {item.allocated == null ? 'unknown' : formatBytes(item.allocated)}
-                              </small>
-                            )}
-                          </th>
-                          <td className="storage-size-cell">
-                            <strong>{formatBytes(item.entry.bytes)}</strong>
-                            <span className="usage-share-track" aria-hidden="true">
-                              <span
-                                style={{
-                                  width: `${storageShare(Number(item.entry.bytes ?? 0), largestBytes) ?? 0}%`,
-                                }}
-                              />
-                            </span>
-                          </td>
-                          <td>
-                            {item.allocated == null ? 'Unknown' : formatBytes(item.allocated)}
-                          </td>
-                          <td className="storage-file-category">{item.category}</td>
-                          <td className="storage-row-actions">{actions(item)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                          <Icon name={typeIcons[item.category] ?? 'document'} />
+                          <span>
+                            {item.entry.name}
+                            <small className="scan-path" title={displayPath(item.parentPath)}>
+                              {displayPath(item.parentPath)}
+                            </small>
+                          </span>
+                        </button>
+                        {mac && (
+                          <small className="ranking-meta">
+                            {item.category} · Allocated{' '}
+                            {item.allocated == null ? 'unknown' : formatBytes(item.allocated)}
+                          </small>
+                        )}
+                      </th>
+                      <td className="storage-size-cell">
+                        <strong>{formatBytes(item.entry.bytes)}</strong>
+                        <span className="usage-share-track" aria-hidden="true">
+                          <span
+                            style={{
+                              width: `${storageShare(Number(item.entry.bytes ?? 0), largestBytes) ?? 0}%`,
+                            }}
+                          />
+                        </span>
+                      </td>
+                      <td>{item.allocated == null ? 'Unknown' : formatBytes(item.allocated)}</td>
+                      <td className="storage-file-category">{item.category}</td>
+                      <td className="storage-row-actions">{actions(item)}</td>
+                    </>
+                  )}
+                </RankingTable>
               ) : (
                 <div className="storage-file-list" role="list" aria-label="Observed files">
                   {items.map((item) => (

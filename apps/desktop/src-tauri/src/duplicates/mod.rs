@@ -36,7 +36,16 @@ struct Proposal {
     left: usize,
     right: usize,
 }
+type ActivityProbe = fn() -> explorer_application::cleanup::activity::Activity;
+fn check_before_trash(probe: ActivityProbe, cancel: &dyn Fn() -> bool) -> ScanResult<()> {
+    probe().check()?;
+    if cancel() {
+        return Err("Cancelled.");
+    }
+    Ok(())
+}
 struct Session {
+    activity: ActivityProbe,
     owner: String,
     snapshot: u64,
     id: String,
@@ -156,6 +165,7 @@ impl Session {
         if g.kind == Kind::Exact {
             if let Err(reason) = explorer_application::cleanup_safety::keeper(&report.files[a])
                 .and_then(|_| self.folder.scope.check_removal(&report.files[b]))
+                .and_then(|_| (self.activity)().check())
             {
                 page.blocked_reason = Some(reason.into());
                 return Ok(page);
@@ -190,10 +200,11 @@ impl Session {
         let (_, b) = self.report.pair(p.group, p.left, p.right)?;
         let file = &self.report.files[b];
         self.folder.check(file)?;
+        (self.activity)().check()?;
         ops.trash_verified(&self.owner, &self.folder.scope, file, "dup", &|| {
             self.report
                 .revalidate(&self.folder, p.group, p.left, p.right, cancel)
-                .map(|_| ())
+                .and_then(|_| check_before_trash(self.activity, cancel))
                 .map_err(std::io::Error::other)
         })
         .map_err(
@@ -354,6 +365,7 @@ pub async fn duplicates(
                     report.skipped += skipped;
                     folder_source.scope.check()?;
                     let session = slot.insert(Session {
+                        activity: explorer_platform::cleanup_activity::sample,
                         owner,
                         snapshot,
                         id: token(),

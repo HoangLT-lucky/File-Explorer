@@ -35,7 +35,14 @@
   "definitions": {
     "Availability": {
       "type": "string",
-      "enum": ["Local", "CloudOnly", "Syncing", "Unknown"]
+      "enum": [
+        "Local",
+        "CloudOnly",
+        "Pinned",
+        "SyncError",
+        "Syncing",
+        "Unknown"
+      ]
     },
     "BrowseEntry": {
       "type": "object",
@@ -47,6 +54,9 @@
           ]
         },
         "bytes": { "type": ["string", "null"] },
+        "cloudReview": {
+          "anyOf": [{ "$ref": "#/definitions/CloudReview" }, { "type": "null" }]
+        },
         "created": { "type": ["integer", "null"], "format": "int64" },
         "error": { "type": ["string", "null"] },
         "id": { "type": "string" },
@@ -97,6 +107,7 @@
         }
       ]
     },
+    "CloudReview": { "type": "string", "enum": ["Finder", "Explorer"] },
     "StorageProvider": {
       "type": "object",
       "properties": {

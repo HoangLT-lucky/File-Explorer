@@ -48,7 +48,7 @@ bool explorer_quick_look(const char *path) {
 bool explorer_confirm_open(const char *description, bool destructive) {
     if (![NSThread isMainThread]) return false;
     NSAlert *alert = [NSAlert new];
-    alert.messageText = destructive ? @"Confirm permanent changes" : @"Open outside File Explorer?";
+    alert.messageText = destructive ? @"Confirm file changes" : @"Open outside File Explorer?";
     alert.informativeText = [NSString stringWithUTF8String:description];
     [alert addButtonWithTitle:@"Cancel"];
     [alert addButtonWithTitle:(destructive ? @"Continue" : @"Open")];

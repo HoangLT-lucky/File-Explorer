@@ -40,6 +40,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm env:check
       - run: pnpm build
+      - run: pnpm cleanup:audit
       - run: pnpm check
       - run: pnpm release:check
       - run: cargo test --locked -p explorer-desktop --bin explorer-desktop --features signed-updates updates
@@ -122,6 +123,7 @@ jobs:
       - run: rustup target add aarch64-pc-windows-msvc --toolchain 1.100.1
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - run: pnpm cleanup:audit
       - run: pnpm check
       - run: pnpm release:check
       - run: pnpm rust:fmt

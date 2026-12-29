@@ -3,7 +3,7 @@ use explorer_application::{
     disk_usage::{self, Collection, Record, RecordStore, UsageResult, UsageScan},
     filesystem::{FilesystemProvider, ObjectId},
     jobs::{JobError, JobId, JobKind, JobManager, JobSpec, Priority, Step},
-    platform::ShellProvider,
+    platform::{ShellProvider, VolumeProvider},
     validate_request,
 };
 use explorer_contracts::*;
@@ -120,7 +120,12 @@ pub async fn storage_usage(
                             let value = saved_result.lock().map_err(|_| JobError::Permanent)?;
                             let complete = !value.partial;
                             let root = &value.nodes[0];
-                            let history = UsageHistoryEntry {
+                            let identity = root.identity;
+                            let path = root.path.clone();
+                            let mut history = UsageHistoryEntry {
+                                root_identity: None,
+                                volume_total: None,
+                                volume_available: None,
                                 allocated: allocation(root),
                                 directories: Some(root.directories.to_string()),
                                 policy: Some(
@@ -142,17 +147,20 @@ pub async fn storage_usage(
                                 partial: value.partial,
                                 state: "Completed".into(),
                             };
+                            drop(value);
+                            if complete && let Some(id) = identity {
+                                capture_capacity(&mut history, &path, id);
+                            }
                             let json =
                                 serde_json::to_string(&history).map_err(|_| JobError::Permanent)?;
                             let record = Record {
                                 key: history_id.clone(),
                                 payload_version: 1,
                                 json,
-                                path: Some(root.path.clone()),
+                                path: Some(path),
                                 revision: 0,
                                 updated_at: 0,
                             };
-                            drop(value);
                             store
                                 .submit(move |s| s.database.record_scan_history(record))
                                 .map_err(|_| JobError::Permanent)?
@@ -355,7 +363,7 @@ pub async fn storage_files(
             "downloads" => disk_usage::UsageFilter::Downloads,
             _ => disk_usage::UsageFilter::Large,
         };
-        let indices = result.file_indices_matching(
+        let (indices, total) = result.file_page(
             filter,
             request.days,
             now,
@@ -364,12 +372,10 @@ pub async fn storage_files(
                 category: request.category.as_deref(),
                 min_bytes,
             },
+            request.offset..request.offset + 128,
         );
-        let total = indices.len();
         let items = indices
             .into_iter()
-            .skip(request.offset)
-            .take(128)
             .filter_map(|index| {
                 let file = &result.catalog[index];
                 let parent = &result.nodes[file.parent];
@@ -384,6 +390,7 @@ pub async fn storage_files(
                         .map(|n| n.to_string()),
                     entry: BrowseEntry {
                         availability: None,
+                        cloud_review: None,
                         id: format!("{}:{}", request.job_id, file.serial),
                         name: name.clone(),
                         path: super::browsing::encode(path),
@@ -425,6 +432,103 @@ pub async fn storage_files(
     .await
     .map_err(|_| internal())?
 }
+// Run on the scan worker after releasing the result lock. Recheck identity
+// around the volume query so a replaced mount cannot supply capacity.
+fn capture_capacity(
+    history: &mut UsageHistoryEntry,
+    path: &explorer_application::platform::NativePath,
+    id: ObjectId,
+) {
+    let provider = explorer_platform::NativePlatform::default();
+    let current = || {
+        provider.inspect(path).is_ok_and(|m| {
+            m.resident()
+                && m.object_id == Some(id)
+                && m.kind == explorer_application::filesystem::FileKind::Directory
+        })
+    };
+    if !current() {
+        return;
+    }
+    let space = provider.volume_space(path).ok();
+    if !current() {
+        return;
+    }
+    history.root_identity = Some(root_identity(id));
+    if let Some(space) = space
+        && space.total > 0
+        && space.available <= space.total
+    {
+        history.volume_total = Some(space.total.to_string());
+        history.volume_available = Some(space.available.to_string());
+    }
+}
+
+fn growth_series(scans: &[UsageHistoryEntry], now: i64) -> Vec<UsageGrowth> {
+    use disk_usage::growth::{Reading, forecast};
+    use std::collections::{BTreeMap, HashMap};
+    let mut roots = HashMap::new();
+    for scan in scans {
+        roots
+            .entry(super::browsing::decode(scan.root.clone()))
+            .or_insert_with(Vec::new)
+            .push(scan);
+    }
+    let mut results = Vec::new();
+    for mut group in roots.into_values() {
+        group.sort_by_key(|s| (s.started_at, s.finished_at));
+        let Some(latest) = group.last() else { continue };
+        if latest
+            .root_identity
+            .as_deref()
+            .and_then(parse_root_identity)
+            .is_none()
+            || latest.policy.as_deref().is_none_or(str::is_empty)
+        {
+            continue;
+        }
+        let mut days = BTreeMap::new();
+        for s in group.iter().rev() {
+            let Some(at) = s.finished_at else { break };
+            if s.partial
+                || s.state != "Completed"
+                || s.started_at <= 0
+                || at < s.started_at
+                || at > now
+                || s.root_identity != latest.root_identity
+                || s.policy != latest.policy
+                || s.excluded != latest.excluded
+                || s.bytes.parse::<u64>().is_err()
+            {
+                break;
+            }
+            days.entry(at / 86_400).or_insert(*s);
+        }
+        if days.is_empty() {
+            continue;
+        }
+        let readings: Vec<_> = days
+            .values()
+            .map(|s| {
+                Some(Reading {
+                    at: s.finished_at?,
+                    total: s.volume_total.as_ref()?.parse().ok()?,
+                    available: s.volume_available.as_ref()?.parse().ok()?,
+                })
+            })
+            .collect();
+        results.push(UsageGrowth {
+            daily_ids: days.values().map(|s| s.id.clone()).collect(),
+            forecast: forecast(&readings, now).map(|f| UsageForecast {
+                days: f.days,
+                bytes_per_day: f.bytes_per_day.to_string(),
+                samples: f.samples,
+            }),
+        });
+    }
+    results
+}
+
 #[tauri::command]
 pub async fn storage_history(
     window: WebviewWindow,
@@ -445,7 +549,8 @@ pub async fn storage_history(
         .into_iter()
         .map(|r| serde_json::from_str(&r.json).map_err(|_| internal()))
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(UsageHistory { scans })
+    let growth = growth_series(&scans, disk_usage::now());
+    Ok(UsageHistory { scans, growth })
 }
 
 /// Never accept a renderer-provided reveal path. A rolling catalog slot can be reused.
@@ -545,6 +650,67 @@ mod tests {
         assert_eq!(focused.nodes[2].id, 1);
         assert!(focused.partial);
         assert!(focused.nodes[0].allocated.is_none() && focused.estimated_reclaimable.is_none());
+    }
+    fn sample(day: i64) -> UsageHistoryEntry {
+        serde_json::from_value(serde_json::json!({
+         "id":day.to_string(),"root":{"Unix":[47]},"rootIdentity":"1:2","label":"folder",
+         "startedAt":day*86400,"finishedAt":day*86400+1,"bytes":"12","files":"2",
+         "excluded":"0","partial":false,"state":"Completed","policy":"full",
+         "volumeTotal":"1000000","volumeAvailable":(500000-day*10000).to_string()
+        }))
+        .unwrap()
+    }
+    #[test]
+    fn daily_closings_are_real_comparable_scans() {
+        let mut rows: Vec<_> = [15, 1, 12, 8, 4].into_iter().map(sample).collect();
+        let mut later = sample(4);
+        later.id = "later".into();
+        later.finished_at = Some(4 * 86400 + 20);
+        rows.push(later);
+        let now = 16 * 86400;
+        let series = growth_series(&rows, now);
+        assert_eq!(series[0].daily_ids, ["1", "later", "8", "12", "15"]);
+        assert_eq!(series[0].forecast.as_ref().unwrap().days, 35);
+        rows[3].root_identity = Some("2:2".into());
+        assert_eq!(growth_series(&rows, now)[0].daily_ids, ["12", "15"]);
+        rows[3] = sample(8);
+        rows[3].policy = Some("different".into());
+        assert_eq!(growth_series(&rows, now)[0].daily_ids, ["12", "15"]);
+        rows[3] = sample(8);
+        rows[3].excluded = "1".into();
+        assert_eq!(growth_series(&rows, now)[0].daily_ids, ["12", "15"]);
+        rows[0].partial = true;
+        assert!(growth_series(&rows, now).is_empty());
+        rows[0] = sample(15);
+        rows[0].volume_available = None;
+        assert!(growth_series(&rows, now)[0].forecast.is_none());
+    }
+    #[test]
+    fn capacity_requires_the_current_root() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = explorer_platform::from_path(dir.path());
+        let id = explorer_platform::NativePlatform::default()
+            .inspect(&path)
+            .unwrap()
+            .object_id
+            .unwrap();
+        let mut entry = sample(1);
+        entry.root_identity = None;
+        entry.volume_total = None;
+        entry.volume_available = None;
+        capture_capacity(
+            &mut entry,
+            &path,
+            ObjectId {
+                file: id.file ^ 1,
+                ..id
+            },
+        );
+        assert!(entry.root_identity.is_none() && entry.volume_available.is_none());
+        capture_capacity(&mut entry, &path, id);
+        assert_eq!(entry.root_identity, Some(root_identity(id)));
+        assert!(entry.volume_total.unwrap().parse::<u64>().unwrap() > 0);
+        assert!(entry.volume_available.is_some());
     }
     #[test]
     fn old_summary_still_loads_with_unknown_allocation() {

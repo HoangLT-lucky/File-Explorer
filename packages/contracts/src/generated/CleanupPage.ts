@@ -3,6 +3,7 @@
 export type CleanupOutcome = "moved" | "blocked" | "uncertain" | "notStarted";
 
 export interface CleanupPage {
+  activity?: CleanupActivity | null;
   categories: CleanupCategory[];
   count: number;
   estimate?: string | null;
@@ -16,6 +17,14 @@ export interface CleanupPage {
   scan: string;
   skipped: number;
   stopped: boolean;
+}
+export interface CleanupActivity {
+  build: boolean;
+  deferred?: string | null;
+  diskBytesPerSecond?: string | null;
+  editor: boolean;
+  processes?: number | null;
+  render: boolean;
 }
 export interface CleanupCategory {
   advice: string;
@@ -42,5 +51,11 @@ export interface CleanupItem {
   path: string;
   picture?: string | null;
   reason: string;
+  recovery?: RecoveryFactors | null;
   selectable: boolean;
+}
+export interface RecoveryFactors {
+  impact: string;
+  rebuild: string;
+  verificationBytes: string;
 }

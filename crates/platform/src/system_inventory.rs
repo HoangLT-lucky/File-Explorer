@@ -1,11 +1,34 @@
 //! Bounded host inventory and native UI dispatch. No user-supplied path or process action.
 use crate::NativePlatform;
 use explorer_application::system_inventory::{
-    ApplicationInventory, ApplicationSize, ProcessInventory, ResourceSample,
+    ApplicationInventory, ApplicationSize, MaintenanceTool, ProcessInventory, ResourceSample,
     SystemInventoryProvider, UninstallReview,
 };
 
+#[cfg(target_os = "macos")]
+fn maintenance_app(tool: MaintenanceTool) -> &'static std::path::Path {
+    std::path::Path::new(match tool {
+        MaintenanceTool::Storage | MaintenanceTool::Backup => {
+            "/System/Applications/System Settings.app"
+        }
+        MaintenanceTool::Snapshots => "/System/Applications/Utilities/Disk Utility.app",
+    })
+}
+
 impl SystemInventoryProvider for NativePlatform {
+    fn open_maintenance(&self, tool: MaintenanceTool) -> bool {
+        #[cfg(target_os = "macos")]
+        {
+            use explorer_application::platform::ShellProvider;
+            let app = maintenance_app(tool);
+            std::fs::symlink_metadata(app).is_ok_and(|meta| meta.is_dir())
+                && self.open_file(&crate::from_path(app)).is_ok()
+        }
+        #[cfg(target_os = "windows")]
+        {
+            crate::windows::open_maintenance(tool)
+        }
+    }
     fn applications(&self) -> ApplicationInventory {
         native::applications()
     }
@@ -56,7 +79,7 @@ mod process_inventory;
 
 #[cfg(target_os = "macos")]
 #[path = "hardware_monitor.rs"]
-mod hardware_monitor;
+pub(crate) mod hardware_monitor;
 
 #[cfg(target_os = "macos")]
 mod native {
@@ -696,5 +719,27 @@ mod native {
             }
         }
         sample
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn maintenance_apps_are_fixed_system_bundles() {
+    for tool in [
+        MaintenanceTool::Storage,
+        MaintenanceTool::Backup,
+        MaintenanceTool::Snapshots,
+    ] {
+        let app = maintenance_app(tool);
+        assert!(app.starts_with("/System/Applications"));
+        assert!(std::fs::symlink_metadata(app).unwrap().is_dir());
+        assert_eq!(
+            app.file_name().unwrap(),
+            if tool == MaintenanceTool::Snapshots {
+                "Disk Utility.app"
+            } else {
+                "System Settings.app"
+            }
+        );
     }
 }

@@ -1,5 +1,8 @@
 import type { CSSProperties } from 'react';
 const paths = {
+  gauge: 'M3 18a10 10 0 1 1 18 0H3ZM12 14l5-6M7 12H5m7-5V5',
+  calendarClock: 'M9 21H4V5h16v5M8 3v4m8-4v4M4 10h10m8 7a5 5 0 1 1-10 0 5 5 0 1 1 10 0Zm-5-3v3l2 1',
+  trendingUp: 'M3 18l7-7 4 4 7-9M15 6h6v6',
   gamepad:
     'M8 6h8c3 0 4 2 5 6l1 5c.5 3-2 4-4 2l-3-3H9l-3 3c-2 2-4.5 1-4-2l1-5c1-4 2-6 5-6ZM6 11h4M8 9v4M15 12h.1M18 10h.1',
   code2: 'm7 6-5 6 5 6M17 6l5 6-5 6M14 4l-4 16',

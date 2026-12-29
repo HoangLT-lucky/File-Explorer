@@ -12,6 +12,7 @@ vi.mock('../gateway', () => ({
 }));
 const page: CleanupPage = {
   scan: 'session',
+  activity: { processes: 10, build: false, render: false, editor: false, diskBytesPerSecond: '0' },
   files: 1,
   count: 1,
   groups: 0,
@@ -122,4 +123,19 @@ it('reports progressive matches and cancels a paused custom scan', async () => {
   fireEvent.click(screen.getByText('Cancel scan'));
   expect(await screen.findByRole('alert')).toHaveTextContent('Cancelled');
   expect(screen.queryByText('draft.log')).toBeNull();
+});
+it('keeps inspection available but prevents planning with missing activity data', async () => {
+  vi.mocked(storageCleanup)
+    .mockResolvedValueOnce({ ...page, activity: null })
+    .mockResolvedValueOnce(page);
+  dashboard();
+  fireEvent.click(screen.getByText('Scan for cleanup'));
+  expect(await screen.findByText('Cleanup deferred')).toBeVisible();
+  fireEvent.click(screen.getByLabelText('Select draft.log'));
+  expect(screen.getByText('Preview cleanup plan')).toBeDisabled();
+  expect(screen.getByLabelText('Inspect draft.log')).toBeEnabled();
+  fireEvent.click(screen.getByText('Recheck activity'));
+  expect(await screen.findByText('Activity checked')).toBeVisible();
+  expect(screen.getByText('Preview cleanup plan')).toBeEnabled();
+  expect(storageCleanup).toHaveBeenCalledTimes(2);
 });

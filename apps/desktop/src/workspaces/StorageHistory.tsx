@@ -4,8 +4,16 @@ import type { UsageHistory } from '@explorer/contracts';
 import { Button, Icon } from '@explorer/ui';
 import { storageHistory } from '../gateway';
 import { materialPlatform } from '../shell/material';
+import { StorageGrowth } from './StorageGrowth';
+import { displayPath } from '../features/file-format';
 import './mac-history.css';
-export function StorageHistory({ revision }: { revision: string }) {
+export function StorageHistory({
+  revision,
+  growth = false,
+}: {
+  revision: string;
+  growth?: boolean;
+}) {
   const mac = materialPlatform(navigator.platform) === 'mac';
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -32,26 +40,33 @@ export function StorageHistory({ revision }: { revision: string }) {
   }, [revision, refresh]);
   const roots = [
     ...new Map(
-      (history?.scans ?? []).map((scan) => [JSON.stringify(scan.root), scan.label]),
+      (history?.scans ?? []).map((scan) => [
+        JSON.stringify(scan.root),
+        growth ? displayPath(scan.root) : scan.label,
+      ]),
     ).entries(),
   ];
   const current = roots.some(([key]) => key === root) ? root : roots[0]?.[0];
   const scans = (history?.scans ?? [])
     .filter((scan) => JSON.stringify(scan.root) === current)
-    .sort((a, b) => a.startedAt - b.startedAt);
+    .sort((a, b) => a.startedAt - b.startedAt || (a.finishedAt ?? 0) - (b.finishedAt ?? 0));
 
   return (
-    <section className="storage-detail-panel scan-history" aria-label="Saved storage history">
+    <section
+      className="storage-detail-panel scan-history"
+      aria-label={growth ? 'Storage growth' : 'Saved storage history'}
+    >
       <header className="storage-panel-heading">
-        <h2>Saved scans</h2>
+        <h2>{growth ? 'Growth snapshots' : 'Saved scans'}</h2>
         <Button disabled={loading} onClick={() => setRefresh((n) => n + 1)}>
           {mac && <Icon name="refresh" />}
           Refresh history
         </Button>
       </header>
       <p>
-        Up to 100 completed scans are saved on this device. Compare the same folder and scan
-        coverage. Partial scans and exclusions can change totals.
+        {growth
+          ? 'Each period shows its last comparable scan in UTC. Weeks start on Monday. Only periods with scans appear, from up to 100 saved scans on this device.'
+          : 'Up to 100 completed scans are saved on this device. Compare the same folder and scan coverage. Partial scans and exclusions can change totals.'}
       </p>
       {loading && (
         <p className="history-loading" role="status">
@@ -75,8 +90,16 @@ export function StorageHistory({ revision }: { revision: string }) {
           </select>
         </label>
       )}
-      {scans.length > 0 ? (
-        <ScanComparison key={current} scans={scans} />
+      {!loading && !error && scans.length > 0 ? (
+        growth ? (
+          <StorageGrowth
+            key={current}
+            scans={scans}
+            series={history?.growth?.find((s) => s.dailyIds.at(-1) === scans.at(-1)?.id)}
+          />
+        ) : (
+          <ScanComparison key={current} scans={scans} />
+        )
       ) : (
         !error &&
         !loading && (

@@ -43,7 +43,8 @@ pub fn retention(file: &File, now: i64) -> Result<(), &'static str> {
 // Exclude named private stores before descending, including when chosen as root.
 pub fn private_store(name: &str) -> bool {
     let lower = name.trim_end_matches([' ', '.']).to_ascii_lowercase();
-    super::gaming::private_store(&lower)
+    crate::cleanup_safety::maintenance_resource(&lower)
+        || super::gaming::private_store(&lower)
         || matches!(
             lower.as_str(),
             "cookies"

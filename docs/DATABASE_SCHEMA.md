@@ -1,5 +1,9 @@
 # Database and cache architecture — Phase 05
 
+> [Phase 28.17](PHASE28_VALIDATION.md) Migration uses the existing operation journal. The checking published copy phase remains incomplete until verification finishes. Removal is a separate journal transaction. Checksums and removal tokens stay in memory and are never restored on restart.
+
+> [Phase 28.15](PHASE28_VALIDATION.md) StorageScanHistory keeps the latest 100 summaries across all folders. New JSON summaries can include `rootIdentity`, `volumeTotal` and `volumeAvailable`. Legacy summaries remain readable. Growth is derived on demand without a schema migration.
+
 > [Phase 28.7](PHASE28_VALIDATION.md) reuses the events schema. Cleanup History groups by operation and item, including older single-item cleanup records. The latest 100 entries include cleanup and recovery attempts. A recorded handoff without a terminal result requires checking both locations.
 
 > [Phase 28.1](PHASE28_VALIDATION.md) adds a separate in-memory SQLite index. The dirs table keys complete listings by native path, volume/file identity and modification timestamp. Entries retain native child names, identities and nullable logical and allocated sizes. Each directory entry remains distinct, including hard links. IDs and sizes use fixed-width big-endian blobs. Windows path units use little-endian UTF-16. The profile, operation journal and search schemas are unchanged.
