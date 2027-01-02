@@ -16,7 +16,7 @@ undocumented_unsafe_blocks = "deny"
 zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2", "aes-crypto"] }
 tar = { version = "=0.4.46", default-features = false }
 sevenz-rust2 = { version = "=0.28.0", default-features = false, features = ["compress", "aes256", "deflate"] }
-tempfile = "=3.24.0"
+tempfile = "=3.27.0"
 png = "=0.18.1"
 explorer-application.workspace = true
 unicode-normalization = "=0.1.26"
