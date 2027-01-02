@@ -1,0 +1,215 @@
+{
+  "schema_version": 1,
+  "project": "Rust File Explorer",
+  "status": "research_only",
+  "tasks": [
+    {
+      "id": "UI-01",
+      "title": "Research",
+      "description": "Verify all references, licenses, dependencies and accessibility; capture evidence and distinguish inspiration from reusable code.",
+      "status": "planned",
+      "depends_on": [],
+      "acceptance": [
+        "Document implementation and evidence",
+        "Pass relevant automated tests",
+        "Review light/dark and keyboard behavior"
+      ]
+    },
+    {
+      "id": "UI-02",
+      "title": "Current UI audit",
+      "description": "Inventory existing Rust UI stack, tokens, screenshots, components and known defects; do not assume a web frontend.",
+      "status": "planned",
+      "depends_on": [
+        "UI-01"
+      ],
+      "acceptance": [
+        "Document implementation and evidence",
+        "Pass relevant automated tests",
+        "Review light/dark and keyboard behavior"
+      ]
+    },
+    {
+      "id": "UI-03",
+      "title": "Foundations",
+      "description": "Define semantic tokens, typography, spacing, contrast, density and platform overrides.",
+      "status": "planned",
+      "depends_on": [
+        "UI-02"
+      ],
+      "acceptance": [
+        "Document implementation and evidence",
+        "Pass relevant automated tests",
+        "Review light/dark and keyboard behavior"
+      ]
+    },
+    {
+      "id": "UI-04",
+      "title": "Components",
+      "description": "Implement shared buttons, inputs, menus, tabs, tooltips, tables, empty states and dialogs.",
+      "status": "planned",
+      "depends_on": [
+        "UI-03"
+      ],
+      "acceptance": [
+        "Document implementation and evidence",
+        "Pass relevant automated tests",
+        "Review light/dark and keyboard behavior"
+      ]
+    },
+    {
+      "id": "UI-05",
+      "title": "Shell",
+      "description": "Unify sidebar, breadcrumb, toolbar, split panes and pinned versus auto-hide toolbar behavior.",
+      "status": "planned",
+      "depends_on": [
+        "UI-04"
+      ],
+      "acceptance": [
+        "Document implementation and evidence",
+        "Pass relevant automated tests",
+        "Review light/dark and keyboard behavior"
+      ]
+    },
+    {
+      "id": "UI-06",
+      "title": "Explorer and Gallery",
+      "description": "Virtualize lists and thumbnails; provide RAW preview, EXIF, ratings, color labels and comparison; preserve original files.",
+      "status": "planned",
+      "depends_on": [
+        "UI-05"
+      ],
+      "acceptance": [
+        "Document implementation and evidence",
+        "Pass relevant automated tests",
+        "Review light/dark and keyboard behavior"
+      ]
+    },
+    {
+      "id": "UI-07",
+      "title": "Storage and charts",
+      "description": "Unify drive selector, treemap, large files, CPU/RAM charts, legends and accessible tooltips.",
+      "status": "planned",
+      "depends_on": [
+        "UI-06"
+      ],
+      "acceptance": [
+        "Document implementation and evidence",
+        "Pass relevant automated tests",
+        "Review light/dark and keyboard behavior"
+      ]
+    },
+    {
+      "id": "UI-08",
+      "title": "Smart Cleanup",
+      "description": "Preview candidates, explain reasons, show estimated reclaimable bytes and exclusions; require confirmation and revalidate targets.",
+      "status": "planned",
+      "depends_on": [
+        "UI-07"
+      ],
+      "acceptance": [
+        "Document implementation and evidence",
+        "Pass relevant automated tests",
+        "Review light/dark and keyboard behavior"
+      ]
+    },
+    {
+      "id": "UI-09",
+      "title": "Process Monitor",
+      "description": "Show process identity and resource usage; prefer graceful quit; confirm force quit, warn about unsaved data and block protected processes.",
+      "status": "planned",
+      "depends_on": [
+        "UI-08"
+      ],
+      "acceptance": [
+        "Document implementation and evidence",
+        "Pass relevant automated tests",
+        "Review light/dark and keyboard behavior"
+      ]
+    },
+    {
+      "id": "UI-10",
+      "title": "Settings",
+      "description": "Group preferences, permissions, exclusions and shortcuts; validate and persist changes.",
+      "status": "planned",
+      "depends_on": [
+        "UI-09"
+      ],
+      "acceptance": [
+        "Document implementation and evidence",
+        "Pass relevant automated tests",
+        "Review light/dark and keyboard behavior"
+      ]
+    },
+    {
+      "id": "UI-11",
+      "title": "Dialogs and menus",
+      "description": "Standardize focus, dismissal, destructive actions, context menus and progress.",
+      "status": "planned",
+      "depends_on": [
+        "UI-10"
+      ],
+      "acceptance": [
+        "Document implementation and evidence",
+        "Pass relevant automated tests",
+        "Review light/dark and keyboard behavior"
+      ]
+    },
+    {
+      "id": "UI-12",
+      "title": "Motion",
+      "description": "Use restrained transitions; support reduced motion and cancellation.",
+      "status": "planned",
+      "depends_on": [
+        "UI-11"
+      ],
+      "acceptance": [
+        "Document implementation and evidence",
+        "Pass relevant automated tests",
+        "Review light/dark and keyboard behavior"
+      ]
+    },
+    {
+      "id": "UI-13",
+      "title": "Accessibility and safety",
+      "description": "Keyboard navigation, screen reader labels, contrast and backend enforcement of protection.",
+      "status": "planned",
+      "depends_on": [
+        "UI-12"
+      ],
+      "acceptance": [
+        "Document implementation and evidence",
+        "Pass relevant automated tests",
+        "Review light/dark and keyboard behavior"
+      ]
+    },
+    {
+      "id": "UI-14",
+      "title": "Automated testing",
+      "description": "Run component, integration, screenshot and real-app workflows in light/dark modes and multiple scales.",
+      "status": "planned",
+      "depends_on": [
+        "UI-13"
+      ],
+      "acceptance": [
+        "Document implementation and evidence",
+        "Pass relevant automated tests",
+        "Review light/dark and keyboard behavior"
+      ]
+    },
+    {
+      "id": "UI-15",
+      "title": "Final audit",
+      "description": "Review regressions, performance, platform consistency and release readiness.",
+      "status": "planned",
+      "depends_on": [
+        "UI-14"
+      ],
+      "acceptance": [
+        "Document implementation and evidence",
+        "Pass relevant automated tests",
+        "Review light/dark and keyboard behavior"
+      ]
+    }
+  ]
+}

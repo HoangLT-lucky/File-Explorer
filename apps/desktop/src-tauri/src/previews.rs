@@ -4,7 +4,7 @@ pub mod sidecar;
 use crate::{
     api_error,
     browsing::BrowseState,
-    thumbnails::{resolve, version},
+    thumbnails::{reserve_volume, resolve, version},
 };
 use explorer_application::{
     AppError,
@@ -94,7 +94,11 @@ struct Target {
     index: usize,
 }
 impl Target {
-    fn open(&self, app: &tauri::AppHandle) -> PreviewResult<(File, String)> {
+    fn open(
+        &self,
+        app: &tauri::AppHandle,
+        job: Option<&JobContext>,
+    ) -> PreviewResult<(File, String)> {
         let source = resolve(
             &app.state::<Arc<BrowseState>>(),
             &app.state::<Arc<FilesystemEngine>>(),
@@ -103,6 +107,9 @@ impl Target {
             self.index,
         )
         .ok_or(Failure::Changed)?;
+        if let Some(context) = job {
+            context.describe_source(&source.entry.name);
+        }
         let meta = source.entry.metadata.map_err(|_| Failure::Unavailable)?;
         if meta.kind != FileKind::File || !meta.resident() {
             return Err(Failure::Unavailable);
@@ -129,7 +136,7 @@ impl Target {
         Ok((file, extension))
     }
     fn current(&self, app: &tauri::AppHandle, observed: &[u8]) -> PreviewResult<File> {
-        let (file, _) = self.open(app)?;
+        let (file, _) = self.open(app, None)?;
         if version(&file).as_deref() != Some(observed) {
             return Err(Failure::Changed);
         }
@@ -140,9 +147,10 @@ impl Target {
         app: &tauri::AppHandle,
         page: u32,
         image: Option<&explorer_contracts::ImageRequest>,
-        cancelled: &dyn Fn() -> bool,
+        job: &JobContext,
     ) -> PreviewResult<(PreviewView, Option<Resource>)> {
-        let (mut file, extension) = self.open(app)?;
+        let cancelled = &|| job.cancellation.is_cancelled();
+        let (mut file, extension) = self.open(app, Some(job))?;
         let observed = version(&file).ok_or(Failure::Unavailable)?;
         let provider = preview::detect(&extension)?;
         let caps = provider.capabilities();
@@ -262,6 +270,7 @@ pub async fn preview_request(
     let app = window.app_handle().clone();
     let (send, receive) = mpsc::sync_channel(1);
     let mut spec = JobSpec::new(JobKind::Preview);
+    spec.discardable = true;
     spec.priority = if request
         .image
         .as_ref()
@@ -294,9 +303,15 @@ pub async fn preview_request(
         }
         let id = jobs
             .submit(spec, move |context: &JobContext| {
-                let result = target.generate(&app, request.page, request.image.as_ref(), &|| {
-                    context.cancellation.is_cancelled()
-                });
+                if !reserve_volume(
+                    context,
+                    &app.state::<Arc<BrowseState>>(),
+                    &target.owner,
+                    target.snapshot,
+                )? {
+                    return Ok(Step::Yield);
+                }
+                let result = target.generate(&app, request.page, request.image.as_ref(), context);
                 let _ = send.send(if context.cancellation.is_cancelled() {
                     Err(Failure::Cancelled)
                 } else {

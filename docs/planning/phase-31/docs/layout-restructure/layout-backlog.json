@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "status": "proposed",
+  "tasks": [
+    {
+      "id": "LAYOUT-01",
+      "title": "Audit current shell and storage",
+      "description": "Capture actual UI/screens, enumerate duplicate header/title/toolbars and all storage features; reconcile with existing roadmap and identify OS/toolkit window decoration capability.",
+      "depends_on": [],
+      "status": "planned"
+    },
+    {
+      "id": "LAYOUT-02",
+      "title": "Window chrome",
+      "description": "Remove redundant custom header; preserve native controls, draggable area, resize/fullscreen/system-menu, access and fallback.",
+      "depends_on": [
+        "LAYOUT-01"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "LAYOUT-03",
+      "title": "Shared storage navigation",
+      "description": "Introduce task tabs, one volume/scope selector, compact scan status and Activity link; retain state/keyboard navigation.",
+      "depends_on": [
+        "LAYOUT-02"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "LAYOUT-04",
+      "title": "Overview simplification",
+      "description": "Single capacity summary/distribution, remove duplicate data visuals from default page; optional details only when requested.",
+      "depends_on": [
+        "LAYOUT-03"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "LAYOUT-05",
+      "title": "Disk Usage layout",
+      "description": "Treemap-first or accessible table mode, breadcrumbs, legend and optional inspector; no repeated summary dashboard.",
+      "depends_on": [
+        "LAYOUT-04"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "LAYOUT-06",
+      "title": "File Analysis and Cleanup",
+      "description": "Single analysis mode/table, distinct cleanup review and safeguards, consolidate job details into Activity.",
+      "depends_on": [
+        "LAYOUT-05"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "LAYOUT-07",
+      "title": "Layout tests",
+      "description": "Actual-app screenshots and workflows across OS/theme/scale, feature inventory, navigation, scan/data safety, visual and performance gates.",
+      "depends_on": [
+        "LAYOUT-06"
+      ],
+      "status": "planned"
+    }
+  ]
+}

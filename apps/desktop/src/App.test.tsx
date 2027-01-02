@@ -1,10 +1,11 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { App } from './App';
 import * as gateway from './gateway';
 import { defaultWorkspace, ShellController } from './shell/controller';
 import { tab } from './shell/session';
 vi.mock('./gateway', () => ({
+  systemInventory: vi.fn().mockResolvedValue({ kind: 'activityRetention', data: 500 }),
   releaseDirectory: vi.fn().mockResolvedValue(undefined),
   storageHistory: vi.fn().mockResolvedValue({ scans: [] }),
   storageFiles: vi
@@ -36,12 +37,26 @@ vi.mock('./gateway', () => ({
   }),
   simulateJob: vi.fn().mockResolvedValue(undefined),
   controlTask: vi.fn().mockResolvedValue(undefined),
-  quitShell: vi.fn().mockResolvedValue(undefined),
+  quitShell: vi.fn().mockResolvedValue({ kind: 'checkpoint', attempt: '1' }),
+  closeWindow: vi.fn(),
+  quitIdle: vi.fn(),
+  dismissQuit: vi.fn().mockResolvedValue(undefined),
+  quitReady: vi.fn().mockResolvedValue(undefined),
 }));
 beforeEach(() => {
   vi.mocked(gateway.restoreShell).mockResolvedValue(defaultWorkspace());
 });
 describe('desktop shell', () => {
+  it('routes the native System Activity menu command to the selected tab', async () => {
+    render(<App />);
+    await screen.findByText('Desktop connected', { exact: false });
+    const command = vi.mocked(gateway.shellEvents).mock.calls.at(-1)![0];
+    act(() => command('system-activity'));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Overview' })).toHaveFocus());
+    fireEvent.click(screen.getByRole('tab', { name: 'Applications' }));
+    act(() => command('system-activity'));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Applications' })).toHaveFocus());
+  });
   it('shows native volume results and partial availability with retry', async () => {
     render(<App />);
     await screen.findByText('Desktop connected', { exact: false });
@@ -189,6 +204,7 @@ it('persists material preference separately from reduced transparency', async ()
   render(<App />);
   await screen.findByText('Desktop connected', { exact: false });
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  await waitFor(() => expect(screen.getByLabelText('History retention')).toHaveValue('500'));
   expect(screen.getByLabelText('Window style')).toHaveValue('frosted');
   expect(screen.getByLabelText('Reduce transparency')).toBeChecked();
   localStorage.removeItem('explorer.material.v1');
@@ -522,4 +538,93 @@ it('opens a sidebar drive from Storage with the original native path', async () 
   } finally {
     loader.mockResolvedValue({ labels: ['Local disk'], complete: false, unavailableCount: 1 });
   }
+});
+
+describe('shutdown protection', () => {
+  it('discards a late idle reply after Continue working', async () => {
+    const c = new ShellController();
+    await c.start();
+    vi.mocked(gateway.quitShell).mockResolvedValueOnce({ kind: 'review', token: '41' });
+    await c.shutdown();
+    c.waitForTasks();
+    let resolveIdle!: (idle: boolean) => void;
+    vi.mocked(gateway.quitIdle).mockReturnValueOnce(
+      new Promise<boolean>((resolve) => {
+        resolveIdle = resolve;
+      }),
+    );
+    const wait = c.checkWait();
+    const count = vi.mocked(gateway.quitShell).mock.calls.length;
+    c.continueWorking();
+    resolveIdle(true);
+    await wait;
+    expect(c.state.phase).toBe('ready');
+    expect(c.state.quitReview).toBeNull();
+    expect(gateway.dismissQuit).toHaveBeenCalledWith('41');
+    expect(gateway.quitShell).toHaveBeenCalledTimes(count);
+    c.dispose();
+  });
+
+  it('waits on a secondary close and keeps it open when the host is unavailable', async () => {
+    const c = new ShellController();
+    await c.start();
+    vi.mocked(gateway.closeWindow).mockResolvedValueOnce({ kind: 'windowBusy' });
+    await c.closeWindow();
+    const count = vi.mocked(gateway.quitShell).mock.calls.length;
+    await c.cancelAndQuit();
+    c.waitForTasks();
+    vi.mocked(gateway.quitIdle).mockRejectedValueOnce(new Error('private'));
+    await c.checkWait();
+    expect(c.state.phase).toBe('ready');
+    expect(c.state.quitReview).toBeNull();
+    expect(gateway.quitShell).toHaveBeenCalledTimes(count);
+    expect(c.state.notices.at(-1)?.message).toContain('stay open');
+    c.dispose();
+  });
+
+  it('routes last-window cancellation through a single checkpoint and ignores stale aborts', async () => {
+    const c = new ShellController();
+    await c.start();
+    vi.mocked(gateway.closeWindow).mockResolvedValueOnce({ kind: 'review', token: '49' });
+    vi.mocked(gateway.quitShell).mockResolvedValueOnce({ kind: 'checkpoint', attempt: '50' });
+    await c.closeWindow();
+    await c.cancelAndQuit();
+    expect(gateway.quitShell).toHaveBeenLastCalledWith('49');
+    expect(gateway.quitReady).toHaveBeenLastCalledWith('50', true);
+    const count = vi.mocked(gateway.quitReady).mock.calls.length;
+    await c.checkpointQuit('50');
+    c.quitAborted('48');
+    expect(c.state.phase).toBe('closing');
+    expect(gateway.quitReady).toHaveBeenCalledTimes(count);
+    c.quitAborted('50');
+    expect(c.state.phase).toBe('ready');
+    c.dispose();
+  });
+
+  it('reports a failed checkpoint without a successful acknowledgement', async () => {
+    const c = new ShellController();
+    await c.start();
+    vi.mocked(gateway.saveShell).mockRejectedValueOnce(new Error('private'));
+    await c.checkpointQuit('56');
+    expect(gateway.quitReady).toHaveBeenLastCalledWith('56', false);
+    expect(c.state.phase).toBe('ready');
+    expect(c.state.notices.at(-1)?.message).not.toContain('private');
+    c.dispose();
+  });
+
+  it('shows the journal count on restart without replaying operations', async () => {
+    const c = new ShellController();
+    vi.mocked(gateway.announceReady).mockResolvedValueOnce({
+      unclean: true,
+      interrupted: 2,
+      restoredBackup: false,
+      cacheRepairs: 0,
+    });
+    await c.start();
+    expect(c.state.notices.map((n) => n.message)).toEqual([
+      expect.stringContaining('closed unexpectedly'),
+      expect.stringContaining('2 unfinished file operations'),
+    ]);
+    c.dispose();
+  });
 });

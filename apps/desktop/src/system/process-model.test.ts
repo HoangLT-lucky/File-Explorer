@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { selectProcess, updateProcess, type Process } from './process-model';
 const process: Process = {
   pid: 8,
+  monitorOnlyReason: 'identityUnknown',
   instanceId: '8:1:0',
   name: 'Worker',
   cpuPercent: 135,
@@ -38,7 +39,7 @@ it('permanently stops following reused PIDs or unidentified instances', () => {
   expect(replaced.last.cpuPercent).toBe(135);
   expect(updateProcess(replaced, 3, inventory([process]))).toBe(replaced);
   const unknown = updateProcess(
-    selectProcess({ pid: 8, name: 'Worker' }, 1),
+    selectProcess({ pid: 8, monitorOnlyReason: 'identityUnknown', name: 'Worker' }, 1),
     2,
     inventory([process]),
   )!;

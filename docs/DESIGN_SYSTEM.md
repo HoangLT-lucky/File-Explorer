@@ -1,5 +1,61 @@
 # Phase 07 — Desktop design system
 
+> [Phase 29 · SA-34](PHASE29_VALIDATION.md#sa-34--safety-testing) Hiding the window withdraws the Force Quit action. If a review offer arrives later, show the expired notice and require a new normal quit request. Keep the original target in the message.
+
+> [Phase 29 · SA-33](PHASE29_VALIDATION.md#sa-33--functional-testing) The desktop walkthrough checks selected tabs and labelled panels, visible unavailable states and focus return to the selected process and application rows. The browser suite checks keyboard navigation and narrow layouts.
+
+> [Phase 29 · SA-32](PHASE29_VALIDATION.md#sa-32--performance-optimization) The process table keeps its accessible row numbers, roving tab stop, sticky header and column settings as the viewport changes. Reused rows receive fresh handlers and sample data on updates.
+
+> [Phase 29 · SA-31](PHASE29_VALIDATION.md#sa-31--empty-loading-and-error-states) Activity notices use text and an icon on an elevated surface. Loading, empty and unsupported results use a status region. Request failures use an alert. Recovery controls retain their existing workspace labels.
+
+> [Phase 29 · SA-30](PHASE29_VALIDATION.md#sa-30--keyboard-shortcuts-and-accessibility) Keyboard activation focuses the inspector with a visible outline. Escape returns to the row or filter. The process description includes identity and safety. Only sampling state changes appear in the live region, keeping timestamp updates quiet.
+
+> [Phase 29 · SA-29](PHASE29_VALIDATION.md#sa-29--system-activity-settings) Activity settings use the existing search, selectors, checkboxes and confirmation dialog. A lock and the text **Always on** distinguish mandatory safety checks. The compact macOS category strip uses narrower padding and retains horizontal scrolling when needed.
+
+> [Phase 29 · SA-28](PHASE29_VALIDATION.md#sa-28--history-and-audit-log) History uses the journal icon, a searchable list and action and result selectors. The four-column event layout folds into two columns in narrow windows. Text identifies each result and confirmation state without relying on color.
+
+> [Phase 29 · SA-27](PHASE29_VALIDATION.md#sa-27--rule-based-recommendations) Overview shows a Recommendations card only while sustained evidence is available. Each row has a metric icon, a suggested review, a text explanation and a keyboard-accessible link to the reading. Compact layouts wrap the text.
+
+> [Phase 29 · SA-26](PHASE29_VALIDATION.md#sa-26--diagnostics-center) Diagnostics uses the existing System Activity tabs, search, metric cards and disclosure controls. At narrow widths the six tabs use icons with accessible names and tooltips. The process list and inspector stack in a narrow content area.
+
+> [Phase 29 · SA-25](PHASE29_VALIDATION.md#sa-25--startup-and-background-items) Startup Items joins the System Activity tabs and uses existing search, buttons and table styles. The view states its read-only scope and routes management to system settings.
+
+> [Phase 29 · SA-24](PHASE29_VALIDATION.md#sa-24--photographer-specific-monitoring) Photo and video activity uses the existing camera glyph and text labels. The write rate and the inferred task occupy separate lines in the inspector. An accent border supplements the written warning. The process safety filter uses the existing select control.
+
+> [Phase 29 · SA-23](PHASE29_VALIDATION.md#sa-23--shutdown-protection) The modal shutdown dialog focuses **Continue working** and keeps Escape available during review and waiting. Only an app-wide review shows the cancellation action. While windows save and workers drain, the dialog explains the pending exit.
+
+> [Phase 29 · SA-20](PHASE29_VALIDATION.md#sa-20--task-manager-interface) Task Activity uses task glyphs, status badges, search, segmented filters and buttons. Each row has a stable ID. Counts remain legible without color. At narrow widths controls flow below the status. The footer panel uses the same rows.
+
+> [Phase 29 · SA-19](PHASE29_VALIDATION.md#sa-19--advanced-process-actions) The eligible process menu shows **Restart…** between **Quit…** and **Force Quit**. The separate dialog defaults to Cancel. The result identifies the original process and distinguishes a failed quit, a blocked reopen and an uncertain new instance.
+
+> [Phase 29 · SA-18](PHASE29_VALIDATION.md#sa-18--protected-system-processes) **Protected processes** groups critical, security and system rows in the existing safety filter. The Files and Safety tabs use a lock, a heading and an explicit explanation. Menu commands keep their individual accessible disabled reasons.
+
+> [Phase 29 · SA-17](PHASE29_VALIDATION.md#sa-17--restricted-force-quit) The row menu and toolbar show **Force Quit…** for the matching target only during an available review. The native alert names the target, explains write uncertainty and defaults to Cancel. An unchecked acknowledgement disables the destructive button. A persistent status reports the outcome.
+
+> [Phase 29 · SA-16](PHASE29_VALIDATION.md#sa-16--graceful-termination) The **Quit…** item opens a separate native review. The prompt defaults to Cancel, identifies the app and PID and discloses unknown unsaved work and writes. A persistent status in the process toolbar distinguishes cancellation, rejection, a pending app and verified exit.
+
+> [Phase 29 · SA-15](PHASE29_VALIDATION.md#sa-15--context-menus-and-toolbar) The process menu names its target and separates read-only actions from locked commands. Each unavailable command has a visible explanation linked with `aria-describedby`. Arrow keys reach locked items so keyboard users can read those explanations.
+
+> [Phase 29 · SA-14](PHASE29_VALIDATION.md#sa-14--process-inspector) Process details uses the shared segmented control. Overview describes the sampled instance, Resources contains the charts, Files requires an explicit check and Safety explains the monitor-only restriction. The sample timestamp and tracking state remain above the control. A narrow layout places the inspector above the table. File names wrap independently of descriptor numbers and size labels.
+
+> [Phase 29 · SA-13](PHASE29_VALIDATION.md#sa-13--advanced-process-monitor) Process rows are 38 logical pixels high. The header and process names stay visible during scrolling. The current sort uses a chevron, underline and `aria-sort`. Each mounted row exposes its position in the full filtered table. The process name stays enabled in the column layout and doubles as the inspection button. Use arrows, Page Up, Page Down, Home and End to move between names, then Enter to inspect.
+
+> [Phase 29 · SA-12](PHASE29_VALIDATION.md#sa-12--applications-monitor) In Applications, the disclosure beside a matched app opens its process table. Selecting the app separately opens its inspector. Enter and Space operate the disclosure. Counts beside the totals indicate how many matched processes supplied each reading. The sample label describes system-wide coverage.
+
+> [Phase 29 · SA-11](PHASE29_VALIDATION.md#sa-11--network-gpu-and-energy) Network units apply to current values, chart axis, accessible summary and the selected reading. Cards show a text reason when a sensor is unavailable and omit its chart. The power history disclosure presents the newest sample first, with a separate label for gaps. Thermal pressure levels remain categorical.
+
+> [Phase 29 · SA-10](PHASE29_VALIDATION.md#sa-10--disk-activity-monitor) Disk activity and Disk details share one selected source. The details button opens the resource disclosure and focuses the panel. A physical device shows read and write rates and a history chart. A mounted volume shows capacity with a labeled progress bar. A disconnected selection remains visible until the user selects another source or the same identity returns.
+
+> [Phase 29 · SA-09](PHASE29_VALIDATION.md#sa-09--memory-monitor) Physical RAM uses one selector and one trend chart. Memory details moves focus to a panel with text pressure labels, a separate swap chart and time-stamped readings. Memory counters use independent bars. The app shortcut focuses the resident RAM ranking and explains shared pages.
+
+> [Phase 29 · SA-08](PHASE29_VALIDATION.md#sa-08--cpu-monitor) CPU details uses the existing resource disclosure and moves keyboard focus to its CPU panel. User and system history share a 0–100% scale. A selector changes the logical CPU chart and outlines the matching tile. A missing counter shows Unavailable with no progress bar. The three panels wrap to two columns and then one as space narrows.
+
+> [Phase 29 · SA-07](PHASE29_VALIDATION.md#sa-07--system-overview) Overview places Observations and Top applications above the charts. The cards stack when the monitor is 760 logical pixels wide or narrower. Each observation uses text and an icon. Keyboard activation focuses its destination. Ranked application rows expose their expanded state and use the existing compact process table.
+
+> [Phase 29 · SA-04](PHASE29_VALIDATION.md) The [activity view registry](../apps/desktop/src/shell/activity-views.ts) assigns one glyph per view for the expanded sidebar and tabs. Tab labels remain visible when icons hide below 560 px of tab space. Application artwork fits 32 px rows and 48 px details. All icons are decorative and keep their accompanying text.
+
+> [Phase 29 · SA-03](PHASE29_VALIDATION.md) System Activity keeps translucent chrome around opaque lists, process tables, inspectors and charts. Tabs use primary text over glass. Search hints use secondary text at full opacity. An inset edge marks selected rows, with a system highlight border in forced colors. Status badges name each task state. Keep text contrast at or above 4.5:1 and data marks at or above 3:1.
+
 > [Phase 28.24](PHASE28_VALIDATION.md) Opening a cleanup review puts focus on Cancel. Escape restores focus to the initiating button. A lock accompanies the protected file label and a disabled checkbox. Focusing a disk segment updates the central caption and highlights the corresponding directory.
 
 The [reference analysis and theme comparison](design/desktop/README.md) covers the 0.3.0 material and earlier iterations. The [flat desktop proposal](design/desktop-proposal/README.md) informed the shared Explorer and Gallery shell. These captures show the implemented React interface at 1200 × 780 with synthetic entries in WebKit and Chromium. Windows paths and platform behavior are simulated. Native window controls belong to the operating system.

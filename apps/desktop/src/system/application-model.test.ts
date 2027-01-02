@@ -14,6 +14,7 @@ const sample: ProcessInventory = {
   processes: [
     {
       pid: 1,
+      monitorOnlyReason: 'critical',
       name: 'A',
       appKey: 'a',
       cpuPercent: 80,
@@ -22,14 +23,28 @@ const sample: ProcessInventory = {
     },
     {
       pid: 2,
+      monitorOnlyReason: 'identityUnknown',
       name: 'A helper',
       appKey: 'a',
       cpuPercent: 50,
       residentBytes: '2000',
       readBytesPerSecond: '100',
     },
-    { pid: 3, name: 'B', appKey: 'b', cpuPercent: 3, residentBytes: '500' },
-    { pid: 4, name: 'A', cpuPercent: 999, residentBytes: '9999' },
+    {
+      pid: 3,
+      monitorOnlyReason: 'identityUnknown',
+      name: 'B',
+      appKey: 'b',
+      cpuPercent: 3,
+      residentBytes: '500',
+    },
+    {
+      pid: 4,
+      monitorOnlyReason: 'identityUnknown',
+      name: 'A',
+      cpuPercent: 999,
+      residentBytes: '9999',
+    },
   ],
 };
 it('groups exact app keys and does not infer a match by name', () => {
@@ -66,4 +81,35 @@ it('bounds history, separates app selection, and treats missing app as unavailab
   state = recordActivity(state, 101, { ...sample, processes: [] });
   expect(state.history.cpuPercent.at(-1)?.value).toBeNull();
   expect(state.groups.has('b')).toBe(false);
+});
+
+it('recomputes coverage independently when a helper exits or a counter is missing', () => {
+  const processes = sample.processes.map((process) => ({
+    ...process,
+    writeBytesPerSecond: process.pid === 2 ? '0' : null,
+    readBytesPerSecond: process.pid === 2 ? '-1' : '0',
+  }));
+  let state = recordActivity(selectApp(emptyActivity(), 'a'), 1, { ...sample, processes });
+  expect(state.groups.get('a')?.metrics.writeBytesPerSecond).toEqual({ known: 1, total: 0 });
+  expect(state.history.writeBytesPerSecond.at(-1)?.value).toBeNull();
+  expect(state.history.readBytesPerSecond.at(-1)?.value).toBeNull();
+  state = recordActivity(state, 2, { ...sample, processes: processes.filter((p) => p.pid !== 2) });
+  expect(state.groups.get('a')?.count).toBe(1);
+  expect(state.history.readBytesPerSecond.at(-1)?.value).toBe(0);
+  expect(state.groups.get('a')?.metrics.writeBytesPerSecond).toEqual({ known: 0, total: null });
+  expect(state.history.cpuPercent.map((point) => point.value)).toEqual([130, 80]);
+  state = recordActivity(state, 3, { ...sample, supported: false });
+  expect(state.groups.size).toBe(0);
+  expect(state.history.cpuPercent.at(-1)?.value).toBeNull();
+});
+
+it('leaves a gap after overflow even when a later member reports zero', () => {
+  const processes = sample.processes.slice(0, 3).map((p, i) => ({
+    ...p,
+    appKey: 'a',
+    cpuPercent: i === 2 ? 0 : Number.MAX_VALUE,
+  }));
+  const state = recordActivity(selectApp(emptyActivity(), 'a'), 1, { ...sample, processes });
+  expect(state.groups.get('a')?.metrics.cpuPercent.total).toBeNull();
+  expect(state.history.cpuPercent.at(-1)?.value).toBeNull();
 });

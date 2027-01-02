@@ -1,0 +1,47 @@
+{
+  "navigation": {
+    "activity": "activity",
+    "overview": "layout-dashboard",
+    "applications": "app-window",
+    "processes": "list-tree",
+    "cpu": "cpu",
+    "memory": "memory-stick",
+    "disk": "hard-drive",
+    "network": "network",
+    "gpu": "monitor",
+    "energy": "battery-charging",
+    "tasks": "list-checks",
+    "startup": "power",
+    "diagnostics": "stethoscope",
+    "protection": "shield-check",
+    "history": "history",
+    "settings": "settings"
+  },
+  "actions": {
+    "quit": "log-out",
+    "force_quit": "octagon-x",
+    "restart": "rotate-cw",
+    "pause": "pause",
+    "resume": "play",
+    "cancel": "square",
+    "reveal": "folder-open",
+    "inspect": "info",
+    "copy": "copy",
+    "export": "download",
+    "refresh": "refresh-cw",
+    "filter": "list-filter",
+    "search": "search",
+    "more": "ellipsis",
+    "protected": "lock"
+  },
+  "status": {
+    "allowed": "shield-check",
+    "restricted": "shield-alert",
+    "blocked": "shield-x",
+    "unknown": "shield-question",
+    "completed": "check-circle",
+    "running": "loader-circle",
+    "warning": "triangle-alert",
+    "failed": "circle-x"
+  }
+}

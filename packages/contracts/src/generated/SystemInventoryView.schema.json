@@ -5,6 +5,64 @@
     {
       "type": "object",
       "properties": {
+        "data": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "kind": { "type": "string", "const": "activityRetention" }
+      },
+      "required": ["kind", "data"]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "kind": { "type": "string", "const": "setActivityRetention" }
+      },
+      "required": ["kind", "data"]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "data": { "$ref": "#/definitions/ActivityHistory" },
+        "kind": { "type": "string", "const": "activityHistory" }
+      },
+      "required": ["kind", "data"]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "data": { "$ref": "#/definitions/DiagnosticSnapshot" },
+        "kind": { "type": "string", "const": "diagnostics" }
+      },
+      "required": ["kind", "data"]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "data": { "$ref": "#/definitions/StartupInventory" },
+        "kind": { "type": "string", "const": "startup" }
+      },
+      "required": ["kind", "data"]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "data": { "type": "boolean" },
+        "kind": { "type": "string", "const": "openStartupSettings" }
+      },
+      "required": ["kind", "data"]
+    },
+    {
+      "type": "object",
+      "properties": {
         "data": { "$ref": "#/definitions/ApplicationInventory" },
         "kind": { "type": "string", "const": "applications" }
       },
@@ -29,6 +87,38 @@
     {
       "type": "object",
       "properties": {
+        "data": { "$ref": "#/definitions/ProcessFiles" },
+        "kind": { "type": "string", "const": "processFiles" }
+      },
+      "required": ["kind", "data"]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "data": { "$ref": "#/definitions/GracefulQuitResult" },
+        "kind": { "type": "string", "const": "requestGracefulQuit" }
+      },
+      "required": ["kind", "data"]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "data": { "$ref": "#/definitions/RestartResult" },
+        "kind": { "type": "string", "const": "requestRestart" }
+      },
+      "required": ["kind", "data"]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "data": { "$ref": "#/definitions/ForceQuitResult" },
+        "kind": { "type": "string", "const": "reviewForceQuit" }
+      },
+      "required": ["kind", "data"]
+    },
+    {
+      "type": "object",
+      "properties": {
         "data": { "$ref": "#/definitions/ApplicationSize" },
         "kind": { "type": "string", "const": "applicationSize" }
       },
@@ -39,6 +129,14 @@
       "properties": {
         "data": { "$ref": "#/definitions/UninstallReview" },
         "kind": { "type": "string", "const": "uninstallReview" }
+      },
+      "required": ["kind", "data"]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "data": { "type": "boolean" },
+        "kind": { "type": "string", "const": "revealApplication" }
       },
       "required": ["kind", "data"]
     },
@@ -76,6 +174,24 @@
     }
   ],
   "definitions": {
+    "ActivityHistory": {
+      "type": "object",
+      "properties": {
+        "events": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/AuditEvent" }
+        },
+        "limit": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "missedWrites": { "type": "boolean" }
+      },
+      "additionalProperties": false,
+      "required": ["limit", "events", "missedWrites"]
+    },
     "ApplicationInventory": {
       "type": "object",
       "properties": {
@@ -99,9 +215,140 @@
       "additionalProperties": false,
       "required": ["logicalBytes", "files", "complete"]
     },
+    "AuditAction": {
+      "type": "string",
+      "enum": [
+        "pause",
+        "resume",
+        "cancel",
+        "forget",
+        "quit",
+        "forceQuit",
+        "restart",
+        "diagnostics",
+        "inspectFiles",
+        "startupSettings"
+      ]
+    },
+    "AuditConfirmation": {
+      "type": "string",
+      "enum": [
+        "notRequired",
+        "notReached",
+        "confirmed",
+        "notConfirmed",
+        "unavailable"
+      ]
+    },
+    "AuditError": {
+      "type": "string",
+      "enum": [
+        "invalidRequest",
+        "forbidden",
+        "busy",
+        "cancelled",
+        "internal",
+        "policy",
+        "changed",
+        "expired",
+        "refused",
+        "stillRunning",
+        "activity",
+        "exitUnverified",
+        "reopenBlocked",
+        "reopenFailed",
+        "launchUnverified",
+        "unsupported",
+        "unavailable"
+      ]
+    },
+    "AuditEvent": {
+      "description": "Only categorical data and bounded numeric references may leave the history store.",
+      "type": "object",
+      "properties": {
+        "action": { "$ref": "#/definitions/AuditAction" },
+        "confirmation": { "$ref": "#/definitions/AuditConfirmation" },
+        "durationMs": { "type": "integer", "format": "uint32", "minimum": 0 },
+        "error": {
+          "anyOf": [{ "$ref": "#/definitions/AuditError" }, { "type": "null" }]
+        },
+        "policy": { "$ref": "#/definitions/AuditPolicy" },
+        "reference": {
+          "type": ["integer", "null"],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "result": { "$ref": "#/definitions/AuditResult" },
+        "target": { "$ref": "#/definitions/AuditTarget" },
+        "timestampMs": { "type": "integer", "format": "uint64", "minimum": 0 }
+      },
+      "additionalProperties": false,
+      "required": [
+        "timestampMs",
+        "target",
+        "action",
+        "policy",
+        "confirmation",
+        "result",
+        "durationMs"
+      ]
+    },
+    "AuditPolicy": {
+      "type": "string",
+      "enum": [
+        "taskState",
+        "verifiedApplication",
+        "failedQuitAndIdle",
+        "verifiedRelaunch",
+        "readOnly",
+        "nativeSettings"
+      ]
+    },
+    "AuditResult": {
+      "type": "string",
+      "enum": [
+        "accepted",
+        "exited",
+        "restarted",
+        "captured",
+        "partial",
+        "opened",
+        "cancelled",
+        "blocked",
+        "failed",
+        "unverified",
+        "unsupported"
+      ]
+    },
+    "AuditTarget": {
+      "type": "string",
+      "enum": ["task", "application", "process", "system"]
+    },
+    "CreativeProfile": {
+      "type": "string",
+      "enum": [
+        "lightroom",
+        "photoshop",
+        "luminar",
+        "captureOne",
+        "premiere",
+        "resolve"
+      ]
+    },
+    "DiagnosticSnapshot": {
+      "type": "object",
+      "properties": {
+        "host": { "$ref": "#/definitions/ResourceSample" },
+        "inventory": { "$ref": "#/definitions/ProcessInventory" }
+      },
+      "additionalProperties": false,
+      "required": ["host", "inventory"]
+    },
     "DiskDeviceRate": {
       "type": "object",
       "properties": {
+        "aggregate": { "type": "boolean", "default": false },
+        "capacityBytes": { "type": ["string", "null"] },
         "id": { "type": "string" },
         "name": { "type": "string" },
         "readBytesPerSecond": { "type": ["string", "null"] },
@@ -109,6 +356,60 @@
       },
       "additionalProperties": false,
       "required": ["id", "name"]
+    },
+    "ForceQuitResult": {
+      "type": "string",
+      "enum": [
+        "blocked",
+        "cancelled",
+        "expired",
+        "changed",
+        "activity",
+        "refused",
+        "exited",
+        "stillRunning",
+        "unverified",
+        "unsupported"
+      ]
+    },
+    "GpuIssue": {
+      "type": "string",
+      "enum": [
+        "unsupported",
+        "noAccelerator",
+        "multipleAccelerators",
+        "counterUnavailable"
+      ]
+    },
+    "GracefulQuitResult": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "blocked",
+            "cancelled",
+            "expired",
+            "changed",
+            "refused",
+            "exited",
+            "stillRunning",
+            "unverified",
+            "unsupported"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reviewAvailable": {
+              "type": "object",
+              "properties": { "forceKey": { "type": "string" } },
+              "required": ["forceKey"]
+            }
+          },
+          "additionalProperties": false,
+          "required": ["reviewAvailable"]
+        }
+      ]
     },
     "InstalledApplication": {
       "type": "object",
@@ -125,6 +426,75 @@
       "type": "string",
       "enum": ["normal", "warning", "critical"]
     },
+    "MonitorOnlyReason": {
+      "type": "string",
+      "enum": [
+        "system",
+        "critical",
+        "securityService",
+        "fileExplorer",
+        "otherUser",
+        "ownerUnknown",
+        "identityUnknown",
+        "protectionUnknown",
+        "controlsDisabled"
+      ]
+    },
+    "ProcessFile": {
+      "type": "object",
+      "properties": {
+        "descriptor": { "type": "integer", "format": "uint32", "minimum": 0 },
+        "logicalBytes": { "type": ["string", "null"] },
+        "name": { "type": "string" }
+      },
+      "additionalProperties": false,
+      "required": ["descriptor", "name"]
+    },
+    "ProcessFiles": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "complete": { "type": "boolean" },
+            "files": {
+              "type": "array",
+              "items": { "$ref": "#/definitions/ProcessFile" }
+            },
+            "status": { "type": "string", "const": "ready" }
+          },
+          "additionalProperties": false,
+          "required": ["status", "complete", "files"]
+        },
+        {
+          "type": "object",
+          "properties": { "status": { "type": "string", "const": "denied" } },
+          "additionalProperties": false,
+          "required": ["status"]
+        },
+        {
+          "type": "object",
+          "properties": { "status": { "type": "string", "const": "stale" } },
+          "additionalProperties": false,
+          "required": ["status"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": { "type": "string", "const": "unavailable" }
+          },
+          "additionalProperties": false,
+          "required": ["status"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": { "type": "string", "const": "unsupported" }
+          },
+          "additionalProperties": false,
+          "required": ["status"]
+        }
+      ]
+    },
     "ProcessInventory": {
       "type": "object",
       "properties": {
@@ -139,24 +509,66 @@
       "additionalProperties": false,
       "required": ["supported", "complete", "unavailable", "processes"]
     },
+    "ProcessOwner": {
+      "type": "string",
+      "enum": ["currentUser", "otherUser", "privileged"]
+    },
     "ProcessSample": {
       "type": "object",
       "properties": {
         "appKey": { "type": ["string", "null"] },
         "appName": { "type": ["string", "null"] },
         "cpuPercent": { "type": ["number", "null"], "format": "double" },
+        "cpuTimeMs": { "type": ["string", "null"] },
+        "creativeProfile": {
+          "description": "Local inference from a matched bundle. Never authority for process actions.",
+          "anyOf": [
+            { "$ref": "#/definitions/CreativeProfile" },
+            { "type": "null" }
+          ]
+        },
+        "fileKey": { "type": ["string", "null"] },
         "instanceId": {
           "description": "Local, opaque instance identity; never follow a reused PID.",
           "type": ["string", "null"]
         },
+        "monitorOnlyReason": { "$ref": "#/definitions/MonitorOnlyReason" },
         "name": { "type": "string" },
+        "owner": {
+          "anyOf": [
+            { "$ref": "#/definitions/ProcessOwner" },
+            { "type": "null" }
+          ]
+        },
+        "parentPid": {
+          "type": ["integer", "null"],
+          "format": "uint32",
+          "minimum": 0
+        },
         "pid": { "type": "integer", "format": "uint32", "minimum": 0 },
+        "quitKey": { "type": ["string", "null"] },
         "readBytesPerSecond": { "type": ["string", "null"] },
         "residentBytes": { "type": ["string", "null"] },
+        "startedUnixMs": { "type": ["string", "null"] },
+        "status": {
+          "anyOf": [
+            { "$ref": "#/definitions/ProcessStatus" },
+            { "type": "null" }
+          ]
+        },
+        "threadCount": {
+          "type": ["integer", "null"],
+          "format": "uint32",
+          "minimum": 0
+        },
         "writeBytesPerSecond": { "type": ["string", "null"] }
       },
       "additionalProperties": false,
-      "required": ["pid", "name"]
+      "required": ["monitorOnlyReason", "pid", "name"]
+    },
+    "ProcessStatus": {
+      "type": "string",
+      "enum": ["starting", "runnable", "sleeping", "stopped", "zombie"]
     },
     "ResourceSample": {
       "type": "object",
@@ -168,15 +580,25 @@
           "type": ["array", "null"],
           "items": { "type": ["number", "null"], "format": "double" }
         },
-        "cpuPercent": { "type": ["number", "null"], "format": "double" },
+        "cpuPercent": {
+          "description": "Busy time as a percentage of all host CPU time.",
+          "type": ["number", "null"],
+          "format": "double"
+        },
+        "cpuSystemPercent": { "type": ["number", "null"], "format": "double" },
+        "cpuUserPercent": { "type": ["number", "null"], "format": "double" },
         "diskDevices": {
           "type": ["array", "null"],
           "items": { "$ref": "#/definitions/DiskDeviceRate" }
+        },
+        "gpuIssue": {
+          "anyOf": [{ "$ref": "#/definitions/GpuIssue" }, { "type": "null" }]
         },
         "gpuPercent": { "type": ["number", "null"], "format": "double" },
         "memoryActive": { "type": ["string", "null"] },
         "memoryAvailable": { "type": ["string", "null"] },
         "memoryCompressed": { "type": ["string", "null"] },
+        "memoryFileBacked": { "type": ["string", "null"] },
         "memoryFree": { "type": ["string", "null"] },
         "memoryInactive": { "type": ["string", "null"] },
         "memoryPressure": {
@@ -185,6 +607,8 @@
             { "type": "null" }
           ]
         },
+        "memoryPurgeable": { "type": ["string", "null"] },
+        "memorySystemCache": { "type": ["string", "null"] },
         "memoryTotal": { "type": ["string", "null"] },
         "memoryWired": { "type": ["string", "null"] },
         "networkInterfaceCount": {
@@ -195,6 +619,7 @@
         "networkReceiveBytesPerSecond": { "type": ["string", "null"] },
         "networkSendBytesPerSecond": { "type": ["string", "null"] },
         "onAcPower": { "type": ["boolean", "null"] },
+        "powerSaver": { "type": ["boolean", "null"] },
         "swapTotal": { "type": ["string", "null"] },
         "swapUsed": { "type": ["string", "null"] },
         "thermalState": {
@@ -202,9 +627,49 @@
             { "$ref": "#/definitions/ThermalState" },
             { "type": "null" }
           ]
-        }
+        },
+        "thermalSupported": { "type": ["boolean", "null"] }
       },
       "additionalProperties": false
+    },
+    "RestartResult": {
+      "type": "string",
+      "enum": [
+        "blocked",
+        "cancelled",
+        "changed",
+        "expired",
+        "refused",
+        "stillRunning",
+        "exitUnverified",
+        "reopenBlocked",
+        "reopenFailed",
+        "launchUnverified",
+        "restarted",
+        "unsupported"
+      ]
+    },
+    "StartupEntry": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "scope": { "type": "string" }
+      },
+      "additionalProperties": false,
+      "required": ["name", "scope"]
+    },
+    "StartupInventory": {
+      "type": "object",
+      "properties": {
+        "complete": { "type": "boolean" },
+        "entries": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/StartupEntry" }
+        },
+        "supported": { "type": "boolean" }
+      },
+      "additionalProperties": false,
+      "required": ["supported", "complete", "entries"]
     },
     "ThermalState": {
       "type": "string",

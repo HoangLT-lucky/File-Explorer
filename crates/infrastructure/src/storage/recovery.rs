@@ -132,7 +132,8 @@ impl Profile {
                 let version: i64 = source
                     .query_row("PRAGMA user_version", [], |r| r.get(0))
                     .map_err(sql_error)?;
-                if version != SCHEMA_VERSION {
+                // Restore a pre-upgrade snapshot through Database::open on the new copy.
+                if !(2..=SCHEMA_VERSION).contains(&version) {
                     return Err(StorageError::Incompatible);
                 }
                 let copy = snapshot(

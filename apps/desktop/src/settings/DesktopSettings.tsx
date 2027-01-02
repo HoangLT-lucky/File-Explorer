@@ -1,3 +1,4 @@
+import { ActivitySettings } from './ActivitySettings';
 import { ScanExclusionsEditor } from './ScanExclusionsEditor';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
@@ -39,6 +40,7 @@ type SectionId =
   | 'photography'
   | 'workspace'
   | 'storage'
+  | 'activity'
   | 'shortcuts'
   | 'privacy'
   | 'developer';
@@ -51,6 +53,7 @@ const macLabels: Record<SectionId, string> = {
   photography: 'Photos',
   workspace: 'Layouts',
   storage: 'Storage',
+  activity: 'Activity',
   shortcuts: 'Shortcuts',
   privacy: 'Privacy',
   developer: 'Developer',
@@ -98,11 +101,18 @@ const categories: Category[] = [
       'disk analysis conservative scan exclusions skip system folders caches generated dependencies protection cleanup',
   },
   {
+    id: 'activity',
+    label: 'System Activity',
+    icon: 'gauge',
+    keywords:
+      'refresh sampling interval background monitor history retention notifications tasks processes protection safety confirmation force quit',
+  },
+  {
     id: 'shortcuts',
     label: 'Keyboard shortcuts',
     icon: 'menu',
     keywords:
-      'keyboard command control key shortcuts tab search focus address back forward quit refresh',
+      'keyboard command control key shortcuts tab search focus address back forward quit refresh activity',
   },
   {
     id: 'privacy',
@@ -574,6 +584,11 @@ export function DesktopSettings({
             <p>Cleanup protection stays enabled regardless of these choices.</p>
           </Section>
         )}
+        {selected('activity') && (
+          <Section heading={heading} id="activity" title="System Activity">
+            <ActivitySettings />
+          </Section>
+        )}
         {selected('shortcuts') && (
           <Section
             heading={heading}
@@ -581,6 +596,11 @@ export function DesktopSettings({
             title="Keyboard shortcuts"
             description="Application commands use the native platform modifier."
           >
+            <p>
+              In System Activity, use Left and Right to switch tabs. Search focuses the current
+              filter and Refresh runs the available refresh or sample action. Enter opens details
+              and Escape closes them.
+            </p>
             <dl className="settings-shortcuts">
               {commands
                 .filter((c) => c.shortcut)

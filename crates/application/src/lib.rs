@@ -1,4 +1,5 @@
 //! Application policy and admission primitives; no Tauri or infrastructure imports.
+pub mod process_safety;
 pub mod scheduler;
 use explorer_domain::ResourceLimits;
 use std::fmt;

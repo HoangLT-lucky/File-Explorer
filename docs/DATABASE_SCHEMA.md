@@ -1,5 +1,11 @@
 # Database and cache architecture — Phase 05
 
+> [Phase 29 · SA-29](PHASE29_VALIDATION.md#sa-29--system-activity-settings) Profile version 3 is unchanged. The `activity.retention.v1` key in `user_preferences` stores a count of 100, 250 or 500. Missing or malformed values use 500. The worker compares the expected value under an immediate transaction before updating the preference and pruning. Future appends use the saved limit.
+
+> [Phase 29 · SA-28](PHASE29_VALIDATION.md#sa-28--history-and-audit-log) Profile version 3 adds the strict `activity_history` table with an integer primary key and JSON payload of at most 512 bytes. Each insert and pruning to the last 500 IDs share an immediate transaction. The original migration checksums are unchanged. An upgrade saves a pre-migration copy. Recovery accepts a version 2 or 3 snapshot and migrates the restored copy before publishing it. Earlier builds reject version 3.
+
+> [Phase 29 · SA-22](PHASE29_VALIDATION.md#sa-22--file-operation-integrity) The [operation status query](../crates/infrastructure/src/journal/status.sql) groups existing events by operation and item. It keeps the last substantive phase when a later error is recorded. The journal adds a quarantined event after moving the source aside and distinguishes uncertain Trash outcomes. Operation IDs cannot start a second batch. No tables, migration or stored checksums were added.
+
 > [Phase 28.17](PHASE28_VALIDATION.md) Migration uses the existing operation journal. The checking published copy phase remains incomplete until verification finishes. Removal is a separate journal transaction. Checksums and removal tokens stay in memory and are never restored on restart.
 
 > [Phase 28.15](PHASE28_VALIDATION.md) StorageScanHistory keeps the latest 100 summaries across all folders. New JSON summaries can include `rootIdentity`, `volumeTotal` and `volumeAvailable`. Legacy summaries remain readable. Growth is derived on demand without a schema migration.

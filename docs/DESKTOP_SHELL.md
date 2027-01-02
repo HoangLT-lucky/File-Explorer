@@ -1,5 +1,13 @@
 # Desktop application shell
 
+## Phase 29 · System Activity
+
+Choose **System Activity** in the left sidebar or the pulse icon on the collapsed rail. The first visit opens Overview. Subsequent visits return to the last selected tab. Use Left and Right to switch tabs, Home to reach Overview and End to reach Task Activity. The expanded sidebar also offers direct links. **System Monitor** opens Overview and **Activity** opens Task Activity.
+
+Folder tabs, split panes and their histories stay in the Explorer session. System Activity replaces the location strip while open. The shell filters unavailable folder commands in its menu, native events and keyboard shortcuts. The sidebar, maximize and layout controls remain available.
+
+The device preference `explorer.system-activity.v1` accepts only the four workspace names. If storage fails the choice lasts for the current window. Startup still opens Explorer. Returning from another workspace starts a fresh monitor. Going directly between Overview and Processes preserves the sampling interval, pause state, process filter and selection. See [Phase 29 validation](PHASE29_VALIDATION.md).
+
 Phase 06 implements a native-decorated Tauri window with a tab strip, navigation toolbar,
 address field, global workspace search, navigation sidebar, main content, preview/properties
 panel, status bar and background-task drawer. The preview has an explicit unselected state;

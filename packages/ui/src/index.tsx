@@ -1,4 +1,4 @@
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
 export { Icon } from './Icon';
 export type { IconName } from './Icon';
 export { Checkbox, Radio, Switch, Slider, Select } from './controls';
@@ -137,6 +137,62 @@ export function Sidebar({
     </aside>
   );
 }
+export function TabList({
+  id,
+  label,
+  items,
+  value,
+  onChange,
+  panelId,
+}: {
+  id: string;
+  label: string;
+  items: readonly { id: string; label: string; icon?: IconName }[];
+  value: string;
+  onChange: (id: string) => void;
+  panelId?: string;
+}) {
+  return (
+    <div
+      className="ui-tabs"
+      role="tablist"
+      aria-label={label}
+      onKeyDown={(e) => {
+        if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        const index = items.findIndex((item) => item.id === value);
+        let next: number;
+        if (e.key === 'ArrowRight') next = (index + 1) % items.length;
+        else if (e.key === 'ArrowLeft') next = (index + items.length - 1) % items.length;
+        else if (e.key === 'Home') next = 0;
+        else if (e.key === 'End') next = items.length - 1;
+        else return;
+        e.preventDefault();
+        const item = items[next];
+        if (item) {
+          onChange(item.id);
+          document.getElementById(`${id}-tab-${item.id}`)?.focus();
+        }
+      }}
+    >
+      {items.map((item) => (
+        <button
+          key={item.id}
+          id={`${id}-tab-${item.id}`}
+          title={item.icon ? item.label : undefined}
+          role="tab"
+          aria-selected={value === item.id}
+          aria-controls={panelId ?? `${id}-panel-${item.id}`}
+          tabIndex={value === item.id ? 0 : -1}
+          onClick={() => onChange(item.id)}
+        >
+          {item.icon && <Icon name={item.icon} />}
+          {item.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function Tabs({
   label,
   items,
@@ -151,40 +207,7 @@ export function Tabs({
   const id = useId();
   return (
     <>
-      <div
-        className="ui-tabs"
-        role="tablist"
-        aria-label={label}
-        onKeyDown={(e) => {
-          const index = items.findIndex((item) => item.id === value);
-          let next: number;
-          if (e.key === 'ArrowRight') next = (index + 1) % items.length;
-          else if (e.key === 'ArrowLeft') next = (index + items.length - 1) % items.length;
-          else if (e.key === 'Home') next = 0;
-          else if (e.key === 'End') next = items.length - 1;
-          else return;
-          e.preventDefault();
-          const item = items[next];
-          if (item) {
-            onChange(item.id);
-            document.getElementById(`${id}-tab-${item.id}`)?.focus();
-          }
-        }}
-      >
-        {items.map((item) => (
-          <button
-            key={item.id}
-            id={`${id}-tab-${item.id}`}
-            role="tab"
-            aria-selected={value === item.id}
-            aria-controls={`${id}-panel-${item.id}`}
-            tabIndex={value === item.id ? 0 : -1}
-            onClick={() => onChange(item.id)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
+      <TabList id={id} label={label} items={items} value={value} onChange={onChange} />
       {items.map((item) => (
         <div
           key={item.id}

@@ -146,6 +146,11 @@ pub async fn download_item(
             }
         }
         let _permit = Permit;
+        // A provider may outlive the IPC timeout. Keep its lease until return.
+        let _lease = cache
+            .2
+            .enter()
+            .ok_or_else(|| api_error(AppError::Cancelled))?;
         authorize(&request, &owner, &cache, &engine)
     })
     .await;

@@ -133,8 +133,7 @@
   flex-wrap: wrap;
   margin-bottom: 22px;
 }
-.review-list > div,
-.activity-row {
+.review-list > div {
   display: flex;
   gap: 12px;
   align-items: center;
@@ -239,11 +238,30 @@
   display: block;
 }
 .activity-workspace {
-  padding: 24px;
+  padding: clamp(var(--space-3), 2vw, var(--space-6));
   overflow: auto;
+}
+.activity-list {
+  padding: 0;
+  margin: 0;
+  background: var(--elevated-bg);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-lg);
+  font-variant-numeric: tabular-nums;
+}
+.activity-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+}
+.activity-row:not(:last-child) {
+  border-bottom: 1px solid var(--separator);
 }
 .activity-row strong {
   flex: 1;
+  overflow-wrap: anywhere;
 }
 @media (max-width: 1100px) {
   .app-shell .app-wordmark {

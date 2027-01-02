@@ -156,3 +156,18 @@ it('connects the name form to its footer review button before creating a folder'
     names: ['Example'],
   });
 });
+
+it('opens interrupted results for inspection without replaying a file operation', async () => {
+  vi.mocked(fileOperation)
+    .mockReset()
+    .mockResolvedValue({
+      history: ['Review · Check the original folder and Trash or Recycle Bin.'],
+      interrupted: 1,
+    });
+  const dialog = openOperations();
+  expect(await screen.findByRole('alert')).toHaveTextContent('One journal item needs review.');
+  expect(dialog.querySelector('details.operation-journal')).toHaveAttribute('open');
+  expect(screen.getByText(/Review · Check/)).toBeVisible();
+  expect(fileOperation).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(fileOperation).mock.calls[0]?.[0]).toBe('history');
+});

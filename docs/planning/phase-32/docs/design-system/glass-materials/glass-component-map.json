@@ -1,0 +1,3592 @@
+{
+  "schema_version": 1,
+  "status": "proposed",
+  "mapping": [
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-001",
+      "component": "Primary button",
+      "surface_role": "accent_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Primary, selection or active control, semantic solid/tinted accent, no blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-002",
+      "component": "Secondary button",
+      "surface_role": "quiet_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Ghost control or inline text on inherited surface; focus and hover semantic tint",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-003",
+      "component": "Tertiary / ghost button",
+      "surface_role": "quiet_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Ghost control or inline text on inherited surface; focus and hover semantic tint",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-004",
+      "component": "Destructive button",
+      "surface_role": "solid_critical",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Opaque high-contrast warning, error, destructive action or confirmation content",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-005",
+      "component": "Icon button",
+      "surface_role": "quiet_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Ghost control or inline text on inherited surface; focus and hover semantic tint",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-006",
+      "component": "Split button",
+      "surface_role": "quiet_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Ghost control or inline text on inherited surface; focus and hover semantic tint",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-007",
+      "component": "Toggle button",
+      "surface_role": "accent_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Primary, selection or active control, semantic solid/tinted accent, no blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-008",
+      "component": "Button group",
+      "surface_role": "quiet_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Ghost control or inline text on inherited surface; focus and hover semantic tint",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-009",
+      "component": "Text link",
+      "surface_role": "quiet_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Ghost control or inline text on inherited surface; focus and hover semantic tint",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-010",
+      "component": "Text field",
+      "surface_role": "inset_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Control surface with translucent or solid tint inherited from parent, no independent real blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-011",
+      "component": "Search field",
+      "surface_role": "inset_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Control surface with translucent or solid tint inherited from parent, no independent real blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-012",
+      "component": "Multiline textbox",
+      "surface_role": "inset_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Control surface with translucent or solid tint inherited from parent, no independent real blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-013",
+      "component": "Numeric input",
+      "surface_role": "inset_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Control surface with translucent or solid tint inherited from parent, no independent real blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-014",
+      "component": "Unit input",
+      "surface_role": "inset_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Control surface with translucent or solid tint inherited from parent, no independent real blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-015",
+      "component": "Password/secret input",
+      "surface_role": "inset_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Control surface with translucent or solid tint inherited from parent, no independent real blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-016",
+      "component": "Path input",
+      "surface_role": "inset_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Control surface with translucent or solid tint inherited from parent, no independent real blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-017",
+      "component": "Inline rename",
+      "surface_role": "inset_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Control surface with translucent or solid tint inherited from parent, no independent real blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-018",
+      "component": "Tag input",
+      "surface_role": "inset_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Control surface with translucent or solid tint inherited from parent, no independent real blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-019",
+      "component": "Tokenized search",
+      "surface_role": "inset_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Control surface with translucent or solid tint inherited from parent, no independent real blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-020",
+      "component": "Shortcut capture field",
+      "surface_role": "inset_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Control surface with translucent or solid tint inherited from parent, no independent real blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-021",
+      "component": "Input with action",
+      "surface_role": "inset_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Control surface with translucent or solid tint inherited from parent, no independent real blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-022",
+      "component": "Form label",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-023",
+      "component": "Helper text",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-024",
+      "component": "Validation message",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-025",
+      "component": "Field group",
+      "surface_role": "inset_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Control surface with translucent or solid tint inherited from parent, no independent real blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-026",
+      "component": "Form section",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-027",
+      "component": "Form footer",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-028",
+      "component": "Checkbox",
+      "surface_role": "accent_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Primary, selection or active control, semantic solid/tinted accent, no blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-029",
+      "component": "Checkbox group",
+      "surface_role": "accent_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Primary, selection or active control, semantic solid/tinted accent, no blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-030",
+      "component": "Radio button",
+      "surface_role": "accent_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Primary, selection or active control, semantic solid/tinted accent, no blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-031",
+      "component": "Radio group",
+      "surface_role": "accent_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Primary, selection or active control, semantic solid/tinted accent, no blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-032",
+      "component": "Switch",
+      "surface_role": "accent_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Primary, selection or active control, semantic solid/tinted accent, no blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-033",
+      "component": "Segmented control",
+      "surface_role": "accent_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Primary, selection or active control, semantic solid/tinted accent, no blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-034",
+      "component": "Single slider",
+      "surface_role": "inset_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Control surface with translucent or solid tint inherited from parent, no independent real blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-035",
+      "component": "Range slider",
+      "surface_role": "inset_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Control surface with translucent or solid tint inherited from parent, no independent real blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-036",
+      "component": "Stepper",
+      "surface_role": "inset_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Control surface with translucent or solid tint inherited from parent, no independent real blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-037",
+      "component": "Rating",
+      "surface_role": "accent_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Primary, selection or active control, semantic solid/tinted accent, no blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-038",
+      "component": "Color label selector",
+      "surface_role": "accent_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Primary, selection or active control, semantic solid/tinted accent, no blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-039",
+      "component": "Select dropdown",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required",
+      "trigger_role": "inset_control",
+      "popup_role": "floating_glass"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-040",
+      "component": "Multi-select dropdown",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required",
+      "trigger_role": "inset_control",
+      "popup_role": "floating_glass"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-041",
+      "component": "Searchable combobox",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required",
+      "trigger_role": "inset_control",
+      "popup_role": "floating_glass"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-042",
+      "component": "Autocomplete",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required",
+      "trigger_role": "inset_control",
+      "popup_role": "floating_glass"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-043",
+      "component": "Drive / volume picker",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required",
+      "trigger_role": "inset_control",
+      "popup_role": "floating_glass"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-044",
+      "component": "Folder picker",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required",
+      "trigger_role": "inset_control",
+      "popup_role": "floating_glass"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-045",
+      "component": "Menu button dropdown",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required",
+      "trigger_role": "inset_control",
+      "popup_role": "floating_glass"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-046",
+      "component": "Filter dropdown",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required",
+      "trigger_role": "inset_control",
+      "popup_role": "floating_glass"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-047",
+      "component": "Sort dropdown",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required",
+      "trigger_role": "inset_control",
+      "popup_role": "floating_glass"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-048",
+      "component": "Overflow dropdown",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required",
+      "trigger_role": "inset_control",
+      "popup_role": "floating_glass"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-049",
+      "component": "Date picker",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required",
+      "trigger_role": "inset_control",
+      "popup_role": "floating_glass"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-050",
+      "component": "Date range picker",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required",
+      "trigger_role": "inset_control",
+      "popup_role": "floating_glass"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-051",
+      "component": "Time picker",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required",
+      "trigger_role": "inset_control",
+      "popup_role": "floating_glass"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-052",
+      "component": "Color picker",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required",
+      "trigger_role": "inset_control",
+      "popup_role": "floating_glass"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-053",
+      "component": "File chooser",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-054",
+      "component": "Command palette",
+      "surface_role": "dialog_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Dialog outer frame only; opaque/near-opaque critical or text-heavy content",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required",
+      "content_role": "solid_data"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-055",
+      "component": "Breadcrumb",
+      "surface_role": "quiet_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Ghost control or inline text on inherited surface; focus and hover semantic tint",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-056",
+      "component": "Tab bar",
+      "surface_role": "quiet_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Ghost control or inline text on inherited surface; focus and hover semantic tint",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-057",
+      "component": "Sidebar item",
+      "surface_role": "quiet_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Ghost control or inline text on inherited surface; focus and hover semantic tint",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-058",
+      "component": "Sidebar group",
+      "surface_role": "quiet_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Ghost control or inline text on inherited surface; focus and hover semantic tint",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-059",
+      "component": "Toolbar / toolbar group",
+      "surface_role": "chrome_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Floating or fixed navigation/window chrome; one shared material layer",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-060",
+      "component": "Pagination",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-061",
+      "component": "Back/forward control",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-062",
+      "component": "Disclosure / accordion",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-063",
+      "component": "Resizable split panel",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-064",
+      "component": "Panel / inspector",
+      "surface_role": "sidebar_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Large navigation or inspector area with stable readability",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-065",
+      "component": "Card / surface",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-066",
+      "component": "Divider / separator",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-067",
+      "component": "Scroll area",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-068",
+      "component": "Tooltip",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-069",
+      "component": "Popover",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-070",
+      "component": "Context menu",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-071",
+      "component": "Submenu",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-072",
+      "component": "Modal dialog",
+      "surface_role": "dialog_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Dialog outer frame only; opaque/near-opaque critical or text-heavy content",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required",
+      "content_role": "solid_data"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-073",
+      "component": "Confirmation dialog",
+      "surface_role": "solid_critical",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Opaque high-contrast warning, error, destructive action or confirmation content",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-074",
+      "component": "Error dialog",
+      "surface_role": "solid_critical",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Opaque high-contrast warning, error, destructive action or confirmation content",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-075",
+      "component": "File conflict dialog",
+      "surface_role": "solid_critical",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Opaque high-contrast warning, error, destructive action or confirmation content",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-076",
+      "component": "Permissions dialog",
+      "surface_role": "solid_critical",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Opaque high-contrast warning, error, destructive action or confirmation content",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-077",
+      "component": "Toast",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-078",
+      "component": "Notification stack",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-079",
+      "component": "Inline banner",
+      "surface_role": "solid_critical",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Opaque high-contrast warning, error, destructive action or confirmation content",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-080",
+      "component": "Status badge",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-081",
+      "component": "Progress bar",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-082",
+      "component": "Spinner",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-083",
+      "component": "Skeleton",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-084",
+      "component": "Empty state",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-085",
+      "component": "Error state",
+      "surface_role": "solid_critical",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Opaque high-contrast warning, error, destructive action or confirmation content",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-086",
+      "component": "Loading overlay",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-087",
+      "component": "Data table",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-088",
+      "component": "Table header",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-089",
+      "component": "List row",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-090",
+      "component": "Tree row",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-091",
+      "component": "Grid item",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-092",
+      "component": "Thumbnail",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-093",
+      "component": "Avatar / app icon",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-094",
+      "component": "Metric card",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-095",
+      "component": "Chart legend",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-096",
+      "component": "Chart tooltip",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-097",
+      "component": "Capacity meter",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-098",
+      "component": "Keyboard shortcut hint",
+      "surface_role": "quiet_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Ghost control or inline text on inherited surface; focus and hover semantic tint",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-099",
+      "component": "File drop zone",
+      "surface_role": "inset_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Control surface with translucent or solid tint inherited from parent, no independent real blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-100",
+      "component": "Drag preview",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-101",
+      "component": "Inline file operation",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "foundation",
+      "source_id": "FND-EL-102",
+      "component": "Selection action bar",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-001",
+      "component": "App window",
+      "surface_role": "chrome_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Floating or fixed navigation/window chrome; one shared material layer",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-002",
+      "component": "Sidebar",
+      "surface_role": "sidebar_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Large navigation or inspector area with stable readability",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-003",
+      "component": "Sidebar group",
+      "surface_role": "quiet_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Ghost control or inline text on inherited surface; focus and hover semantic tint",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-004",
+      "component": "Toolbar",
+      "surface_role": "chrome_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Floating or fixed navigation/window chrome; one shared material layer",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-005",
+      "component": "Breadcrumb",
+      "surface_role": "quiet_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Ghost control or inline text on inherited surface; focus and hover semantic tint",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-006",
+      "component": "Tabs",
+      "surface_role": "quiet_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Ghost control or inline text on inherited surface; focus and hover semantic tint",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-007",
+      "component": "Split pane",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-008",
+      "component": "Inspector",
+      "surface_role": "sidebar_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Large navigation or inspector area with stable readability",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-009",
+      "component": "Status bar",
+      "surface_role": "chrome_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Floating or fixed navigation/window chrome; one shared material layer",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-010",
+      "component": "Button",
+      "surface_role": "quiet_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Ghost control or inline text on inherited surface; focus and hover semantic tint",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-011",
+      "component": "Icon button",
+      "surface_role": "quiet_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Ghost control or inline text on inherited surface; focus and hover semantic tint",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-012",
+      "component": "Toggle button",
+      "surface_role": "accent_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Primary, selection or active control, semantic solid/tinted accent, no blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-013",
+      "component": "Switch",
+      "surface_role": "accent_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Primary, selection or active control, semantic solid/tinted accent, no blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-014",
+      "component": "Checkbox",
+      "surface_role": "accent_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Primary, selection or active control, semantic solid/tinted accent, no blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-015",
+      "component": "Radio",
+      "surface_role": "accent_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Primary, selection or active control, semantic solid/tinted accent, no blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-016",
+      "component": "Input",
+      "surface_role": "inset_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Control surface with translucent or solid tint inherited from parent, no independent real blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-017",
+      "component": "Text area",
+      "surface_role": "inset_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Control surface with translucent or solid tint inherited from parent, no independent real blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-018",
+      "component": "Select / combobox",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required",
+      "trigger_role": "inset_control",
+      "popup_role": "floating_glass"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-019",
+      "component": "Slider",
+      "surface_role": "inset_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Control surface with translucent or solid tint inherited from parent, no independent real blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-020",
+      "component": "Stepper",
+      "surface_role": "inset_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Control surface with translucent or solid tint inherited from parent, no independent real blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-021",
+      "component": "Segmented control",
+      "surface_role": "accent_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Primary, selection or active control, semantic solid/tinted accent, no blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-022",
+      "component": "Date picker",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required",
+      "trigger_role": "inset_control",
+      "popup_role": "floating_glass"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-023",
+      "component": "Color picker",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required",
+      "trigger_role": "inset_control",
+      "popup_role": "floating_glass"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-024",
+      "component": "Filter chips",
+      "surface_role": "inset_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Control surface with translucent or solid tint inherited from parent, no independent real blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-025",
+      "component": "Sort control",
+      "surface_role": "quiet_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Ghost control or inline text on inherited surface; focus and hover semantic tint",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-026",
+      "component": "Scroll area",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-027",
+      "component": "Tooltip",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-028",
+      "component": "Context menu",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-029",
+      "component": "Dropdown menu",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required",
+      "trigger_role": "inset_control",
+      "popup_role": "floating_glass"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-030",
+      "component": "Submenu",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-031",
+      "component": "Popover",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-032",
+      "component": "Command palette",
+      "surface_role": "dialog_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Dialog outer frame only; opaque/near-opaque critical or text-heavy content",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required",
+      "content_role": "solid_data"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-033",
+      "component": "Dialog",
+      "surface_role": "dialog_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Dialog outer frame only; opaque/near-opaque critical or text-heavy content",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required",
+      "content_role": "solid_data"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-034",
+      "component": "Confirmation dialog",
+      "surface_role": "solid_critical",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Opaque high-contrast warning, error, destructive action or confirmation content",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-035",
+      "component": "Error dialog",
+      "surface_role": "solid_critical",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Opaque high-contrast warning, error, destructive action or confirmation content",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-036",
+      "component": "Toast",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-037",
+      "component": "Notification stack",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-038",
+      "component": "Progress bar",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-039",
+      "component": "Spinner",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-040",
+      "component": "Skeleton",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-041",
+      "component": "Empty state",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-042",
+      "component": "Inline validation",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-043",
+      "component": "File list",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-044",
+      "component": "Folder navigation",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-045",
+      "component": "Tree view",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-046",
+      "component": "Grid view",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-047",
+      "component": "File preview",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-048",
+      "component": "Drag and drop",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-049",
+      "component": "Rename",
+      "surface_role": "inset_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Control surface with translucent or solid tint inherited from parent, no independent real blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-050",
+      "component": "Multiselect",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-051",
+      "component": "Copy/move queue",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-052",
+      "component": "Delete/trash",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-053",
+      "component": "Search results",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-054",
+      "component": "Thumbnail gallery",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-055",
+      "component": "Photo zoom",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-056",
+      "component": "Photo compare",
+      "surface_role": "accent_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Primary, selection or active control, semantic solid/tinted accent, no blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-057",
+      "component": "Rating",
+      "surface_role": "accent_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Primary, selection or active control, semantic solid/tinted accent, no blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-058",
+      "component": "Color label",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-059",
+      "component": "EXIF inspector",
+      "surface_role": "sidebar_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Large navigation or inspector area with stable readability",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-060",
+      "component": "Storage summary",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-061",
+      "component": "Treemap",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-062",
+      "component": "Drive selector",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required",
+      "trigger_role": "inset_control",
+      "popup_role": "floating_glass"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-063",
+      "component": "Disk scan",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-064",
+      "component": "Large files / folders",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-065",
+      "component": "Cleanup preview",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-066",
+      "component": "Cleanup confirmation",
+      "surface_role": "solid_critical",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Opaque high-contrast warning, error, destructive action or confirmation content",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-067",
+      "component": "CPU/RAM/disk/network charts",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-068",
+      "component": "Process list",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-069",
+      "component": "Process details",
+      "surface_role": "sidebar_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Large navigation or inspector area with stable readability",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-070",
+      "component": "Quit / force quit",
+      "surface_role": "solid_critical",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Opaque high-contrast warning, error, destructive action or confirmation content",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-071",
+      "component": "Settings navigation",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-072",
+      "component": "Permissions",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-073",
+      "component": "Shortcut editor",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-074",
+      "component": "Appearance preview",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-075",
+      "component": "Archive extraction",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "system",
+      "source_id": "INT-076",
+      "component": "Background jobs",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-01",
+      "component": "Volume selector",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required",
+      "trigger_role": "inset_control",
+      "popup_role": "floating_glass"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-02",
+      "component": "Volume card",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-03",
+      "component": "Capacity bar",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-04",
+      "component": "Category breakdown",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-05",
+      "component": "Donut chart",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-06",
+      "component": "Capacity warning",
+      "surface_role": "solid_critical",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Opaque high-contrast warning, error, destructive action or confirmation content",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-07",
+      "component": "Storage history",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-08",
+      "component": "Filesystem details",
+      "surface_role": "sidebar_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Large navigation or inspector area with stable readability",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-09",
+      "component": "Drive disconnection",
+      "surface_role": "solid_critical",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Opaque high-contrast warning, error, destructive action or confirmation content",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-10",
+      "component": "Scan scope picker",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required",
+      "trigger_role": "inset_control",
+      "popup_role": "floating_glass"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-11",
+      "component": "Scan progress",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-12",
+      "component": "Scan pause/resume/cancel",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-13",
+      "component": "Scan results status",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-14",
+      "component": "Scan activity log",
+      "surface_role": "sidebar_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Large navigation or inspector area with stable readability",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-15",
+      "component": "Treemap",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-16",
+      "component": "Treemap selection",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-17",
+      "component": "Treemap drill-down",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-18",
+      "component": "Treemap zoom/pan",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-19",
+      "component": "Treemap legend",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-20",
+      "component": "Treemap tooltip",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-21",
+      "component": "Directory tree",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-22",
+      "component": "Sunburst optional",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-23",
+      "component": "Large file table",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-24",
+      "component": "Largest folder table",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-25",
+      "component": "Duplicate groups",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-26",
+      "component": "Unused file view",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-27",
+      "component": "File type filter",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-28",
+      "component": "File inspector",
+      "surface_role": "sidebar_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Large navigation or inspector area with stable readability",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-29",
+      "component": "Protected item indicator",
+      "surface_role": "solid_critical",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Opaque high-contrast warning, error, destructive action or confirmation content",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-30",
+      "component": "Cleanup recommendation",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-31",
+      "component": "Cleanup selection",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-32",
+      "component": "Reclaimable summary",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-33",
+      "component": "Cleanup confirmation",
+      "surface_role": "solid_critical",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Opaque high-contrast warning, error, destructive action or confirmation content",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-34",
+      "component": "Cleanup execution",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-35",
+      "component": "Cleanup receipt",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-36",
+      "component": "Exclusions editor",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-37",
+      "component": "Restore/trash view",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-38",
+      "component": "Storage empty/error",
+      "surface_role": "solid_critical",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Opaque high-contrast warning, error, destructive action or confirmation content",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-39",
+      "component": "Storage toolbar",
+      "surface_role": "chrome_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Floating or fixed navigation/window chrome; one shared material layer",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "storage",
+      "source_id": "STO-EL-40",
+      "component": "Storage settings",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-01",
+      "component": "System status",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-02",
+      "component": "CPU summary",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-03",
+      "component": "CPU per-core grid",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-04",
+      "component": "CPU history",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-05",
+      "component": "CPU top consumers",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-06",
+      "component": "Memory summary",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-07",
+      "component": "Memory pressure",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-08",
+      "component": "Memory breakdown",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-09",
+      "component": "Swap usage",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-10",
+      "component": "Memory history",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-11",
+      "component": "GPU summary",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-12",
+      "component": "GPU per-engine view",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-13",
+      "component": "GPU history",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-14",
+      "component": "Disk throughput",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-15",
+      "component": "Disk activity",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-16",
+      "component": "Disk selector",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required",
+      "trigger_role": "inset_control",
+      "popup_role": "floating_glass"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-17",
+      "component": "Network summary",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-18",
+      "component": "Network interface picker",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required",
+      "trigger_role": "inset_control",
+      "popup_role": "floating_glass"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-19",
+      "component": "Network history",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-20",
+      "component": "Energy / battery",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-21",
+      "component": "Thermal / fan",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-22",
+      "component": "Uptime and refresh",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-23",
+      "component": "Time range selector",
+      "surface_role": "accent_control",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Primary, selection or active control, semantic solid/tinted accent, no blur",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-24",
+      "component": "Chart hover / keyboard cursor",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-25",
+      "component": "Chart legend",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-26",
+      "component": "Chart pause / resume",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-27",
+      "component": "Metric unavailable",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-28",
+      "component": "Process list",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-29",
+      "component": "Process filters",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-30",
+      "component": "Process groups",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-31",
+      "component": "Process tree",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-32",
+      "component": "Process selection",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-33",
+      "component": "Process inspector",
+      "surface_role": "sidebar_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Large navigation or inspector area with stable readability",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-34",
+      "component": "Process timeline",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-35",
+      "component": "Process context menu",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-36",
+      "component": "Protected indicator",
+      "surface_role": "solid_critical",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Opaque high-contrast warning, error, destructive action or confirmation content",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-37",
+      "component": "Graceful quit",
+      "surface_role": "solid_critical",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Opaque high-contrast warning, error, destructive action or confirmation content",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-38",
+      "component": "Force quit",
+      "surface_role": "solid_critical",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Opaque high-contrast warning, error, destructive action or confirmation content",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-39",
+      "component": "Action result",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-40",
+      "component": "Application list",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-41",
+      "component": "Application details",
+      "surface_role": "sidebar_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Large navigation or inspector area with stable readability",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-42",
+      "component": "Application resource history",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-43",
+      "component": "App status / background activity",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-44",
+      "component": "Activity overview",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-45",
+      "component": "Operation queue",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-46",
+      "component": "Operation progress",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-47",
+      "component": "Operation details",
+      "surface_role": "sidebar_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Large navigation or inspector area with stable readability",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-48",
+      "component": "Operation actions",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-49",
+      "component": "Operation history",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-50",
+      "component": "Activity event stream",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-51",
+      "component": "Log filters / export",
+      "surface_role": "solid_data",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-52",
+      "component": "Notification center",
+      "surface_role": "floating_glass",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "Elevated anchored menu, popup, tooltip or transient panel",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-53",
+      "component": "Monitor settings",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    },
+    {
+      "source": "monitor",
+      "source_id": "MON-EL-54",
+      "component": "Monitor permissions",
+      "surface_role": "inherit",
+      "material_modes": [
+        "native",
+        "soft",
+        "solid"
+      ],
+      "rule": "No independent material, use readable parent surface and semantic text/icons",
+      "contrast": "check in light/dark and against dynamic backdrop; opaque fallback required"
+    }
+  ]
+}

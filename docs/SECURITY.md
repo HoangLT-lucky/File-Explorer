@@ -1,5 +1,61 @@
 # Security and privacy architecture
 
+> [Phase 29 · SA-34](PHASE29_VALIDATION.md#sa-34--safety-testing) macOS rechecks cancellation and the original 15-second approval deadline after AppKit property reads, immediately before dispatch. Missing or changed final activity counters block force quit. A process can still change after observation. See the validation record for the limits of the transport tests.
+
+> [Phase 29 · SA-33](PHASE29_VALIDATION.md#sa-33--functional-testing) The walkthrough requires `--smoke-test` and `EXPLORER_ACTIVITY_PROBE=1`. It previews reports in an isolated WebView and saves only stage and readiness markers, platform, timing and outcome. Permission failures and settings handoffs use browser fixtures.
+
+> [Phase 29 · SA-32](PHASE29_VALIDATION.md#sa-32--performance-optimization) The performance probe opens Overview only for the isolated performance run. It reports aggregate resource measurements without saving process names or keys. Row reuse depends on the current sample and handlers. Native process checks remain mandatory.
+
+> [Phase 29 · SA-31](PHASE29_VALIDATION.md#sa-31--empty-loading-and-error-states) Activity read errors use fixed text selected by code. Raw exception messages, file paths and process keys stay out of alerts. A failed process refresh removes old action targets. Task controls remain disabled during a failed poll.
+
+> [Phase 29 · SA-30](PHASE29_VALIDATION.md#sa-30--keyboard-shortcuts-and-accessibility) The refresh shortcut targets only a marked, enabled refresh or sample button. It cannot initiate a diagnostics capture, change a task or request process control. Open dialogs and action menus take precedence over workspace commands.
+
+> [Phase 29 · SA-29](PHASE29_VALIDATION.md#sa-29--system-activity-settings) Preferences cannot change process eligibility, authorization or confirmation. The renderer asks before reducing history. Native validation checks the expected limit, allowed counts and absence of targets. A compromised renderer could still request an allowed limit change. The log has no tamper-resistance guarantee. Optional task notices omit source and destination names.
+
+> [Phase 29 · SA-28](PHASE29_VALIDATION.md#sa-28--history-and-audit-log) Only numeric values and fixed categories enter the audit log. Anonymous references use a session-specific hash truncated to 32 bits. They can collide and cannot authorize actions. Clipboard export is explicit. Local profile files and backups can retain history, and anyone with write access to the profile can alter it.
+
+> [Phase 29 · SA-27](PHASE29_VALIDATION.md#sa-27--rule-based-recommendations) Recommendation rows can only select a reported mount or focus an existing monitor detail. They cannot trigger process control, cleanup, file operations or external handoffs. Labels are display text. Mount comparisons use native path units and observed root identity.
+
+> [Phase 29 · SA-26](PHASE29_VALIDATION.md#sa-26--diagnostics-center) The clipboard export is constructed from a fixed list of numeric readings, decimal byte counters, counts and a completeness flag. It excludes process names, identifiers, credentials, file metadata, errors and lookup keys. The preview and clipboard use the same string. Clearing a snapshot cannot retract a clipboard copy.
+
+> [Phase 29 · SA-25](PHASE29_VALIDATION.md#sa-25--startup-and-background-items) The startup reader accepts no renderer path, rejects symlinked locations and entries, skips control characters and reads no definition contents. It has a 512-entry limit, a 1,024-directory-entry limit per location and a shared 500 ms enumeration budget. A blocked filesystem call can outlive that budget and retains its inventory permit. Management uses fixed native settings targets.
+
+> [Phase 29 · SA-24](PHASE29_VALIDATION.md#sa-24--photographer-specific-monitoring) The host suppresses action keys for matched photo and video processes before publishing native candidates and when preparing monitor samples. Bundle labels cannot establish trust. The existing signed-app allowlist and force-quit write checks remain in effect. The profile does not inspect files or collect paths. Editor names can defer cleanup and cannot grant cleanup consent.
+
+> [Phase 29 · SA-23](PHASE29_VALIDATION.md#sa-23--shutdown-protection) Only the requesting window can consume its current cancellation review. The host accepts a single acknowledgement per window for the active checkpoint. Failed, missing or stale acknowledgements cannot authorize cancellation. These identifiers correlate events within an app session. No external process control or new capability is involved.
+
+> [Phase 29 · SA-22](PHASE29_VALIDATION.md#sa-22--file-operation-integrity) An exclusive rename can restore only the identified sibling under its expected parent and into a vacant name. The host checks primary data independently of timestamps. Transfer digests stay in memory. The operation journal contains private paths and remains local. Its history grants no file authority. Further changes require a new plan and the existing confirmations.
+
+> [Phase 29 · SA-21](PHASE29_VALIDATION.md#sa-21--task-lifecycle-and-scheduling) The renderer cannot assign a volume, claim a permit or choose an eviction candidate. A volume key grants no access. Decoders recheck snapshot ownership and file identity. Managed scans recheck the root after yielding. Discarding a terminal row removes session metadata only. The scheduler preserves dependencies of pending and incoming jobs.
+
+> [Phase 29 · SA-20](PHASE29_VALIDATION.md#sa-20--task-manager-interface) The scheduler accepts controls by job ID. Display labels never resolve a file. The host sends bounded leaf names without parent directories, scheduler keys or decoder inputs. Local workspace windows share the job inventory. Cancellation is cooperative and cannot reverse completed changes.
+
+> [Phase 29 · SA-19](PHASE29_VALIDATION.md#sa-19--advanced-process-actions) Restart has its own 15-second authorization. The host checks the installed bundle and main executable against the live signed app, requires a kernel exit event and repeats installation checks before reopening once. No command line, documents or custom environment are replayed. Another process could replace files or open the app between checks and dispatch. Reverification cannot undo a launch.
+
+> [Phase 29 · SA-18](PHASE29_VALIDATION.md#sa-18--protected-system-processes) A verified signature cannot override protection. System roles, privileged credentials, unstable kernel state or an unavailable executable block both quit paths. The Mac host rechecks the current instance and protection immediately before dispatch. File lookups repeat the checks after enumeration and discard results if eligibility changes.
+
+> [Phase 29 · SA-17](PHASE29_VALIDATION.md#sa-17--restricted-force-quit) The host consumes the window-bound force review lookup before prompting. The lookup expires after 30 seconds. The separate 15-second confirmation binds a single action and instance. The host repeats signature, ownership, PID, start time, UUID and activity checks. Unknown or active writes block force quit. The native call and the last check are separate operations. Undetected pending work and a residual race remain possible.
+
+> [Phase 29 · SA-16](PHASE29_VALIDATION.md#sa-16--graceful-termination) The review key grants no authority to quit. The host limits candidates to fixed main executables, checks the current inventoried bundle, signed identifier, Developer ID chain and team, regular GUI role, PID, start time, ownership and image UUID. Native consent expires in 15 seconds. A single-use authorization requires a fresh validation before normal quit. A residual race remains between the last check and AppKit dispatch. The normal quit route never escalates.
+
+> [Phase 29 · SA-15](PHASE29_VALIDATION.md#sa-15--context-menus-and-toolbar) The host resolves Reveal application against its latest fixed-root inventory. It rechecks directory identity without following links, residency and application bundle status before requesting Finder selection. The renderer cannot supply a path, PID or shell command. Reveal cannot dispatch a quit or restart.
+
+> [Phase 29 · SA-14](PHASE29_VALIDATION.md#sa-14--process-inspector) Only the host issues a random file lookup key. The latest sample must still associate it with a current-user instance. The host checks PID, start time, owner and image UUID before and after inspecting descriptors. Keys expire after 60 seconds without a matching sample. The renderer can request file metadata only by key. The host drops full paths and filters unsafe names. File names can still be sensitive, so they remain in the active view and are excluded from diagnostics. This key provides no process control.
+
+> [Phase 29 · SA-13](PHASE29_VALIDATION.md#sa-13--advanced-process-monitor) The monitor discloses the owner category only. A parent PID is a snapshot observation and may be reused. Neither that value nor the displayed start time establishes target identity or grants authority. The host still supplies the monitor-only reason. Filtering, sorting and hiding columns never change backend protections.
+
+> [Phase 29 · SA-12](PHASE29_VALIDATION.md#sa-12--applications-monitor) Application grouping describes executable location. It grants no authority over a process and provides no assurance about the publisher. The adapter rejects parent traversal and path prefix lookalikes. The renderer receives the existing matched keys and names. Expanding a row performs no native request.
+
+> [Phase 29 · SA-11](PHASE29_VALIDATION.md#sa-11--network-gpu-and-energy) Network sampling reads local interface counters only. Native interface keys are discarded after each sampling interval. Names, addresses, identifiers, peers and packet content are absent from the resource response. The monitor keeps at most 60 readings per series in memory and adds no commands or permissions.
+
+> [Phase 29 · SA-06](PHASE29_VALIDATION.md#sa-06--central-safety-engine) The [process policy](../crates/application/src/process_safety.rs) blocks unknown or protected targets. A matching name, icon, application key, PID or zero write rate cannot establish eligibility. A review binds one identity, action and unsaved-work disclosure for 15 seconds. Revalidation consumes the authorization on every outcome. Only test fixtures can supply evidence of an unanswered graceful quit. The shipping application has no process-control command or executor.
+
+> [Phase 29](PHASE29_VALIDATION.md) Activity navigation stores one validated workspace name. No process, filter, metric or command permission is saved. The inventory endpoint rejects process action names and targeted read requests. Task cancellation remains limited to internal job IDs.
+
+> [SA-05](PHASE29_VALIDATION.md) Monitor queries can only request installed applications, resources, processes or the size of a selected application. The adapter resolves application identity even after key syntax passes validation. Only the separate maintenance interface can hand off to native settings or reveal a reviewed bundle. The host rejects unexpected targets before acquiring a worker slot.
+
+> [SA-04](PHASE29_VALIDATION.md#sa-04--icon-system) The read-only `application_icon` capability accepts an inventory key only from a local app window. The macOS adapter resolves a previously discovered path and checks bundle identity, link traversal and residency before and after AppKit draws. A path-based OS call still has a race window. Treat icons as decoration. Neither a cache hit nor a bundle match grants any other permission. Keep identity keys and images out of logs and saved preferences.
+
 > [Phase 28.25](PHASE28_VALIDATION.md) Packaging requires explicit passes for the cleanup safety checks. The checks cover packaged rules, scope and identity changes, interrupted journals, approval, duplicate keepers and recovery. Any unauthorized destructive action blocks release.
 
 > [Phase 28.23](PHASE28_VALIDATION.md) Cleanup validates the full component and the underlying name after repeated temporary extensions and trailing Windows padding are stripped. Database sidecars, profile stores, backups and source files retain their protections.

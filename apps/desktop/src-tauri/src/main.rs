@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod activity_history;
 mod archives;
 mod browsing;
 mod duplicates;
@@ -10,6 +11,7 @@ mod previews;
 mod providers;
 mod search;
 mod shell;
+mod shutdown;
 mod system_inventory;
 mod thumbnails;
 #[cfg(feature = "signed-updates")]
@@ -108,12 +110,26 @@ struct PerformanceProbe {
 
 #[derive(Debug, serde::Deserialize)]
 enum SmokeStage {
+    ActivityOverview,
+    ActivityProcesses,
+    ActivityApplications,
+    ActivityStartup,
+    ActivityDiagnostics,
+    ActivityHistory,
+    ActivityTasks,
+    ActivityComplete,
     Frames,
+    PauseFixture,
+    ShutdownReview,
+    ResumeFixture,
     Windows,
     Storage,
     NativeItem,
     Duplicates,
     Cleanup,
+    CleanupPlan,
+    CleanupDeferred,
+    CleanupPreview,
     Search,
     Previews,
 }
@@ -131,6 +147,9 @@ fn frontend_ready(
     if let Some(stage) = smoke_stage {
         if !state.smoke || window.label() != "main" {
             return Err(api_error(AppError::Forbidden));
+        }
+        if matches!(stage, SmokeStage::Frames | SmokeStage::ActivityOverview) {
+            let _ = window.set_focus();
         }
         tracing::info!(event = "smoke.stage", ?stage, "Starting smoke check");
         return Ok(None);
@@ -165,6 +184,14 @@ fn frontend_ready(
         );
     }
     if window.label() != "main" {
+        // Restored windows can cover the webview driving requestAnimationFrame.
+        // Keep the measured surface in front only in the disposable smoke app.
+        if state.smoke
+            && state.profile == "smoke"
+            && let Some(main) = window.app_handle().get_webview_window("main")
+        {
+            let _ = main.set_focus();
+        }
         tracing::info!(event = "window.ready", "Secondary renderer ready");
         return Ok(None);
     }
@@ -173,15 +200,25 @@ fn frontend_ready(
             event = "frontend.ready",
             "React renderer and IPC handshake ready"
         );
-        if state.smoke
-            && std::env::var_os("EXPLORER_SMOKE_HOLD").is_none()
-            && state.storage_ready.load(Ordering::Acquire)
-        {
-            window.app_handle().exit(0);
-        }
+        finish_smoke(window.app_handle(), &state);
     }
     Ok(state.recovery.get().copied())
 }
+fn finish_smoke(app: &tauri::AppHandle, state: &RuntimeState) {
+    if !state.smoke
+        || std::env::var_os("EXPLORER_SMOKE_HOLD").is_some()
+        || !state.ready.load(Ordering::Acquire)
+        || !state.storage_ready.load(Ordering::Acquire)
+    {
+        return;
+    }
+    if state.profile == "smoke" && std::env::var_os("EXPLORER_SHUTDOWN_PROBE").is_some() {
+        let _ = app.emit_to("main", "shell-command", "quit");
+    } else {
+        app.exit(0);
+    }
+}
+
 fn local_page(url: &tauri::Url) -> bool {
     let bundled = matches!(
         (url.scheme(), url.host_str(), url.port()),
@@ -218,7 +255,8 @@ fn run() -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
     let shutdown_jobs = jobs.clone();
     let join_jobs = jobs.clone();
     let mut context = tauri::generate_context!();
-    if smoke && std::env::var_os("EXPLORER_PERF").is_some() {
+    let activity_probe = smoke && std::env::var("EXPLORER_ACTIVITY_PROBE").as_deref() == Ok("1");
+    if activity_probe || (smoke && std::env::var_os("EXPLORER_PERF").is_some()) {
         // Keep benchmark history and preferences out of the user's WebView.
         for window in &mut context.config_mut().app.windows {
             window.incognito = true;
@@ -244,7 +282,7 @@ fn run() -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
         })
         .manage(std::sync::Arc::new(previews::Previews::default()))
         .manage(std::sync::Arc::new(duplicates::Service::default()))
-        .manage(shell::QuitBarrier::default())
+        .manage(shutdown::QuitBarrier::default())
         .manage(jobs)
         .manage(usage::UsageState::default())
         .manage(std::sync::Arc::new(thumbnails::ThumbnailJobs::default()))
@@ -257,10 +295,13 @@ fn run() -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
         .manage(RuntimeState {
             quitting: AtomicBool::new(false),
             service: FoundationService::new(limits),
-            profile: if smoke {
+            profile: if activity_probe {
+                "activity-smoke".into()
+            } else if smoke {
                 match std::env::var("EXPLORER_PERF").as_deref() {
                     Ok("launch") => "perf-launch",
                     Ok("audit") => "perf-audit",
+                    Ok("activity") => "perf-activity",
                     _ => "smoke",
                 }.into()
             } else {
@@ -299,13 +340,14 @@ fn run() -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
             providers::download_item,
             shell::shell_volumes,
             system_inventory::system_inventory,
+            system_inventory::application_icon,
             shell::shell_probe,
             shell::shell_restore,
             shell::shell_save,
             shell::shell_open_window,
             shell::shell_close_window,
-            shell::shell_quit,
-            shell::shell_quit_ready,
+            shutdown::shell_quit,
+            shutdown::shell_quit_ready,
             jobs::simulate_job,
             foundation_status,
             frontend_ready,
@@ -316,6 +358,7 @@ fn run() -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
             if matches!(event, tauri::WindowEvent::Destroyed)
                 && let Some(ops) = window.try_state::<std::sync::Arc<operations::Operations>>()
             {
+                window.state::<shutdown::QuitBarrier>().destroyed(window.label());
                 ops.close(window.label());
                 window.state::<std::sync::Arc<browsing::BrowseState>>().cancel_owner(Some(window.label()));
                 window.state::<std::sync::Arc<previews::Previews>>().close(
@@ -424,12 +467,7 @@ fn run() -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
                     tracing::info!(event = "storage.ready", "Local database and caches ready");
                     let state = storage_handle.state::<RuntimeState>();
                     state.storage_ready.store(true, Ordering::Release);
-                    if state.smoke
-                        && std::env::var_os("EXPLORER_SMOKE_HOLD").is_none()
-                        && state.ready.load(Ordering::Acquire)
-                    {
-                        storage_handle.exit(0);
-                    }
+                    finish_smoke(&storage_handle, &state);
                 }
             });
             monitoring::start(app, storage.handle()?)?;
@@ -463,7 +501,15 @@ fn run() -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
             let state = handle.state::<RuntimeState>();
             if !state.smoke && code.unwrap_or(0) == 0 && !state.quitting.load(Ordering::Acquire) {
                 api.prevent_exit();
-                let _ = handle.emit("shell-command", "quit");
+                let windows = handle.webview_windows();
+                if let Some(window) = windows
+                    .values()
+                    .find(|w| w.is_focused().unwrap_or(false))
+                    .or_else(|| windows.get("main"))
+                    .or_else(|| windows.values().next())
+                {
+                    let _ = handle.emit_to(window.label(), "shell-command", "quit");
+                }
             }
         }
         if matches!(event, tauri::RunEvent::Exit) {

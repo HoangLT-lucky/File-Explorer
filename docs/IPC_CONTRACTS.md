@@ -1,5 +1,67 @@
 # Typed IPC contracts
 
+> [Phase 29 · SA-34](PHASE29_VALIDATION.md#sa-34--safety-testing) Process review accepts one quit key for normal quit or restart. Force review also requires one force key. Tests cover every combination of the five optional lookup and retention fields and reject bulk requests. The wire format is unchanged.
+
+> [Phase 29 · SA-33](PHASE29_VALIDATION.md#sa-33--functional-testing) The existing `frontend_ready` smoke callback accepts eight additional stage names, from `ActivityOverview` to `ActivityComplete`. Only the main smoke window can report stages. A separate ready call ends the walkthrough. Inventory requests and persisted data are unchanged.
+
+> [Phase 29 · SA-32](PHASE29_VALIDATION.md#sa-32--performance-optimization) The disposable macOS performance runner selects the perf-activity profile through the existing smoke path. It uses regular inventory calls and the existing readiness event. No new IPC method or payload field is needed.
+
+> [Phase 29 · SA-31](PHASE29_VALIDATION.md#sa-31--empty-loading-and-error-states) Existing ApiError codes and the supported, complete and unavailable fields drive the activity states. Only an explicit denial is treated as denied access. Process file checks retain the native denied result. No new request or schema is required.
+
+> [Phase 29 · SA-30](PHASE29_VALIDATION.md#sa-30--keyboard-shortcuts-and-accessibility) The existing shell-command event carries the fixed system-activity menu ID to the focused window. Navigation and focus changes stay in the renderer. Search and refresh reuse existing controls and request types.
+
+> [Phase 29 · SA-29](PHASE29_VALIDATION.md#sa-29--system-activity-settings) The existing `system_inventory` boundary adds `activityRetention` for reads and `setActivityRetention` for changes. Only the latter accepts `retention` with numeric `expected` and `limit`, each 100, 250 or 500. Neither accepts a target. History replies include `limit` and the renderer rejects excess events.
+
+> [Phase 29 · SA-28](PHASE29_VALIDATION.md#sa-28--history-and-audit-log) The targetless `activityHistory` action on `system_inventory` returns up to 500 typed events and a session-level `missedWrites` flag. Each event carries a UTC timestamp in milliseconds, a target category, optional numeric reference, action, policy, confirmation, result, elapsed milliseconds and optional error category. Clients cannot submit events.
+
+> [Phase 29 · SA-27](PHASE29_VALIDATION.md#sa-27--rule-based-recommendations) Recommendations consume existing resource and volume replies. Review links change focus or the selected disk in Overview. No new action, command or capability is required.
+
+> [Phase 29 · SA-26](PHASE29_VALIDATION.md#sa-26--diagnostics-center) The version-1 `system_inventory` action `diagnostics` takes no target or path. The reply pairs `host` and `inventory`. Core and disk arrays, application keys and quit keys are omitted or null. Eligible file keys work only through the existing `processFiles` action. No capability was added.
+
+> [Phase 29 · SA-25](PHASE29_VALIDATION.md#sa-25--startup-and-background-items) The version-1 inventory actions add `startup` and `openStartupSettings`, both without target parameters. Startup returns `supported`, `complete` and entries containing `name` and `scope`. Completeness describes the inspected directories only. The settings response reports whether native dispatch succeeded.
+
+> [Phase 29 · SA-24](PHASE29_VALIDATION.md#sa-24--photographer-specific-monitoring) A process sample may include the output-only field `creativeProfile` with one of `lightroom`, `photoshop`, `luminar`, `captureOne`, `premiere` or `resolve`. Absence means no profile was assigned. The existing read and write rates remain nullable decimal strings. Requests cannot supply a profile or write evidence. No new command or permission was added.
+
+> [Phase 29 · SA-23](PHASE29_VALIDATION.md#sa-23--shutdown-protection) The existing commands keep the version-1 foundation request. A normal `shell_quit` or last `shell_close_window` returns `{kind:"review",token}` or `{kind:"checkpoint",attempt}`. A secondary close returns `windowBusy` or `closing` as its kind. Optional top-level `shell_quit` arguments are `checkOnly: true` for busy or idle, `dismissToken` to release a review and `cancelToken` to request cancellation after saving. The host broadcasts `checkpoint-quit:<attempt>` and, on failure, `quit-aborted:<attempt>`. Each `shell_quit_ready` includes the decimal string `attempt` and boolean `saved` alongside the request.
+
+> [Phase 29 · SA-22](PHASE29_VALIDATION.md#sa-22--file-operation-integrity) The existing file operation history response keeps its string list and interrupted count. The count includes uncertain handoffs and stopped operations that reached a mutation boundary. Both startup and history use the same classification. The UI never sends journal paths back for execution.
+
+> [Phase 29 · SA-21](PHASE29_VALIDATION.md#sa-21--task-lifecycle-and-scheduling) The version-1 task feed reuses removal events when an eligible terminal record leaves a full history. A removal precedes the incoming job. The scheduler keeps volume identities and retention policy on the host. Repeating a pending cancellation, pause or resume leaves the event cursor unchanged unless another transition occurs.
+
+> [Phase 29 · SA-20](PHASE29_VALIDATION.md#sa-20--task-manager-interface) Version-1 `JobView` adds optional `sourceName` and `destinationName` display labels. The renderer checks event order, decimal counters and page limits before replacing rows. Control requests still accept a decimal job ID and an action with the standard envelope. The debug and smoke simulation returns its own decimal job ID.
+
+> [Phase 29 · SA-19](PHASE29_VALIDATION.md#sa-19--advanced-process-actions) The version-1 `requestRestart` action accepts only the existing `quitKey` with the request envelope. The host rejects launch parameters, approval fields and mixed lookups. The [result enum](../crates/contracts/src/system_inventory.rs) distinguishes outcomes before quit, after exit and after the single reopen request. Restart never returns a force review key.
+
+> [Phase 29 · SA-18](PHASE29_VALIDATION.md#sa-18--protected-system-processes) Process snapshots keep the existing reason enum. The host suppresses conflicting file and quit keys before serialization. The grouped safety filter stays local. No signature record, entitlement, kernel flags or new authorization fields cross IPC.
+
+> [Phase 29 · SA-17](PHASE29_VALIDATION.md#sa-17--restricted-force-quit) The version-1 `requestGracefulQuit` response can also carry `{reviewAvailable: {forceKey}}`. The separate `reviewForceQuit` action requires both the original 48-hex-character `quitKey` and the new 64-hex-character `forceKey`. Only the originating window can use the lookup. The host consumes it before native confirmation. Outcomes include blocked, expired, changed, activity, cancelled, refused, unverified, still running, exited and unsupported.
+
+> [Phase 29 · SA-16](PHASE29_VALIDATION.md#sa-16--graceful-termination) A process sample may include a 48-hex-character `quitKey`. The version-1 `system_inventory` action `requestGracefulQuit` accepts that key alone, with the usual request metadata. It asks the host to review a single application. The result is one of `blocked`, `changed`, `expired`, `cancelled`, `refused`, `exited`, `stillRunning`, `unverified` or `unsupported`. A transport failure leaves the final state unknown.
+
+> [Phase 29 · SA-15](PHASE29_VALIDATION.md#sa-15--context-menus-and-toolbar) The version-1 `system_inventory` action `revealApplication` takes one `appKey` and returns a boolean dispatch acknowledgment. The host rejects a missing or stale key, a `fileKey` or any extra field. Copy PID uses the web clipboard. Sample now reuses the resources and processes requests.
+
+> [Phase 29 · SA-14](PHASE29_VALIDATION.md#sa-14--process-inspector) The version-1 `system_inventory` response for `processes` adds an optional `fileKey`. The new `processFiles` action requires that 32-character hexadecimal key and rejects an app key, PID, path or descriptor. Other actions reject a non-null file key. A `ready` result contains `complete` and up to 64 entries with `descriptor`, base `name` and nullable decimal `logicalBytes`. The remaining result states are `denied`, `stale`, `unavailable` and `unsupported`. No new Tauri command or capability was introduced.
+
+> [Phase 29 · SA-13](PHASE29_VALIDATION.md#sa-13--advanced-process-monitor) Each `processes` row may include nullable `status` (starting, runnable, sleeping, stopped or zombie), `owner` (currentUser, otherUser or privileged), `parentPid` and `threadCount` (unsigned integers), `cpuTimeMs` (cumulative user and system CPU milliseconds) and `startedUnixMs` (milliseconds since the Unix epoch). Both millisecond values use decimal strings. The existing opaque `instanceId` remains separate. No new request action or capability was added.
+
+> [Phase 29 · SA-12](PHASE29_VALIDATION.md#sa-12--applications-monitor) Applications and Overview share the existing `processes` response. The optional `appKey` links one process to at most one discovered bundle. An absent key excludes that process from application totals. Coverage counts are computed locally for each field. No version or permission changed.
+
+> [Phase 29 · SA-11](PHASE29_VALIDATION.md#sa-11--network-gpu-and-energy) Resources adds optional `gpuIssue` with `unsupported`, `noAccelerator`, `multipleAccelerators` or `counterUnavailable`, plus optional booleans `powerSaver` and `thermalSupported`. An issue suppresses GPU percentage. An explicitly unsupported thermal sensor suppresses thermal state. Zero interfaces is an empty snapshot. A positive count with no rates means the sampler lacks a comparable pair. Rates remain decimal bytes per second.
+
+> [Phase 29 · SA-10](PHASE29_VALIDATION.md#sa-10--disk-activity-monitor) Each disk observation can include `capacityBytes` as an optional unsigned decimal byte count and `aggregate` as a boolean defaulting to false. The host suppresses aggregate capacity, zero capacity and entire groups with invalid or duplicate device IDs. A zero read or write rate is valid. Logical volumes use the existing `ShellVolumes` response. No new request or permission was added.
+
+> [Phase 29 · SA-09](PHASE29_VALIDATION.md#sa-09--memory-monitor) The read-only resource response adds optional decimal byte strings `memoryFileBacked`, `memoryPurgeable` and `memorySystemCache`. Zero is a reading. Missing means unavailable. Each counter must fit within known physical memory. Overlap is allowed, so there is no sum check. The request and permissions are unchanged.
+
+> [Phase 29 · SA-08](PHASE29_VALIDATION.md#sa-08--cpu-monitor) The resource response can also include `cpuUserPercent` and `cpuSystemPercent`. Both use the host time base of `cpuPercent`, which represents the busy share. The service drops both parts if either is absent, out of range or their sum differs from the total by at least 0.000001 percentage points. A valid total remains usable. The `corePercent` array has 1–256 logical positions when present. Null elements preserve missing positions. Raw per-process percentages retain the one-core unit.
+
+> [Phase 29 · SA-07](PHASE29_VALIDATION.md#sa-07--system-overview) Overview uses the existing resource and process responses. The host omits physical counters above a known capacity, zero physical capacity and swap usage above the reported swap capacity. Individual memory counters may overlap. Battery charge and charging status require confirmed battery presence. AC power remains independent.
+
+> [Phase 29 · SA-06](PHASE29_VALIDATION.md#sa-06--central-safety-engine) Each process row now requires a `monitorOnlyReason` enum. The host and renderer ship together. Older process rows without a reason fail validation. The version-1 request remains unchanged and rejects additional fields including PID lists, policy claims and authorization. The host keeps numeric owner IDs and executable UUIDs private. The reason only explains the observed sample.
+
+> [Phase 29 · SA-05](PHASE29_VALIDATION.md) A system inventory request takes the single shared inventory slot or returns `Busy` immediately. Icon reads have two separate slots. An eight-second inventory timeout or three-second icon timeout ends the caller’s wait. A native call in progress keeps its slot until it returns. Truncated lists have `complete: false`. Unsupported inventories contain no rows. Host percentages outside 0–100 become unavailable, while per-process CPU may exceed 100%.
+
+> [Phase 29 · SA-04](PHASE29_VALIDATION.md) `application_icon` takes a version-1 `request` with `requestId` and `appKey` only. The app key must have an even length of 66–8192 hexadecimal characters and match the host inventory. The binary response is a PNG up to 512 KiB. The host admits two icon workers across local windows with a three-second response deadline. Busy, invalid, unavailable and expired requests leave the fallback glyph in place. Windows currently has no inventory-backed target.
+
 > [Phase 28.22](PHASE28_VALIDATION.md) The usage file response keeps the existing total and page shape. Native ranking selects the requested range with catalog order breaking equal-size ties.
 
 > [Phase 28.21](PHASE28_VALIDATION.md) CleanupPage.activity on scan and list responses includes an optional process count, optional diskBytesPerSecond decimal string, build, render and editor flags, and an optional deferred message. No activity input or override is accepted from the renderer. Lists recheck activity using the same snapshot. During isolated smoke tests the main window may submit a fixed smokeStage enum to frontend_ready for diagnostics. Recording a stage does not mark the renderer ready.
@@ -66,7 +128,7 @@
 
 > Phase 07.3: `BrowseRequest`/`BrowsePage` provide lossless native paths, a retained snapshot ID, bounded 256-entry pages, sorting and filtering. `UsageRequest`/`UsageView` start or inspect one bounded background storage scan; null root reads the retained result without rescanning. All types are generated from Rust with response validators. See [bounds and accounting](PHASE073_VALIDATION.md).
 
-Phase 06 adds `shell_restore(FoundationRequest) → ShellState`, `shell_save(SaveShellRequest) → void`, `shell_quit(FoundationRequest) → void`, `shell_volumes(FoundationRequest) → ShellVolumes`, `simulate_job(FoundationRequest) → void`, and smoke-only `shell_probe(ShellProbeRequest) → void`. Types and runtime validators are generated from Rust. `shell-command` carries a registered command ID; unknown IDs are ignored. Existing task status/control contracts back the task drawer.
+Phase 06 adds `shell_restore(FoundationRequest) → ShellState`, `shell_save(SaveShellRequest) → void`, `shell_quit` (updated in SA-23), `shell_volumes(FoundationRequest) → ShellVolumes`, `simulate_job(FoundationRequest) → decimal job ID`, and smoke-only `shell_probe(ShellProbeRequest) → void`. Types and runtime validators are generated from Rust. `shell-command` carries a registered command ID; unknown IDs are ignored. Existing task status/control contracts back the task drawer.
 
 > Phase 05 adds no renderer IPC or binary-buffer transport. Database and cache calls stay behind the native storage worker. Existing IPC schemas remain unchanged.
 
@@ -115,7 +177,7 @@ No generic `execute_shell`, unrestricted `read_file`, raw SQL or renderer-select
 
 ## Phase 09 — Tabs, windows and workspaces
 
-ShellState adds optional sessionData. shell_open_window takes SaveShellRequest. shell_close_window and shell_quit_ready take FoundationRequest. Quit waits for each window to acknowledge its checkpoint. See [validation and limits](PHASE09_VALIDATION.md).
+ShellState adds optional sessionData. shell_open_window takes SaveShellRequest. shell_close_window and shell_quit_ready use FoundationRequest with the SA-23 reply and acknowledgement fields described above. Quit waits for each window to acknowledge its checkpoint. See [validation and limits](PHASE09_VALIDATION.md).
 
 ### Observed mount identity (Phase 26.6)
 

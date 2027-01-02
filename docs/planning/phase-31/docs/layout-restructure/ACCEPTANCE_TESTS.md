@@ -1,0 +1,8 @@
+# Acceptance gates
+- Inventory all old storage component IDs against storage-navigation-map.json (40 retained). Verify all previously implemented operations reachable by task navigation; optional proposed components not forced into default UI. No feature loss.
+- Audit header on actual supported macOS/Windows: close/minimize/maximize/restore, resize, drag blank chrome, correct hit testing for controls, system menu/shortcuts, fullscreen, focus, screen reader and active/inactive window. Native fallback if unsafe. No duplicate custom header/title row.
+- Default Overview: one capacity summary/distribution, no duplicate visualization or long unrelated analysis/cleanup tables. Disk Usage maximizes chart space; inspector collapsed by default. File Analysis shows one mode at a time. Cleanup separated and explicit.
+- Confirm drive/scope consistency across tabs, stale scan cancellation, disconnection, permissions, partial scan, accurate units, unknowns and metric basis. Activity reports real state.
+- Verify light/dark, native/soft/solid, reduced motion/transparency, DPI, long labels, small/large windows and focus. No clipping, overlapping window controls, scroll trap or inaccessible overflow actions.
+- Verify protected files/processes stay blocked in backend, cleanup needs explicit selection/confirmation and revalidation, test only synthetic fixtures. No automatic destructive actions, fake progress or false recoverability.
+- Compare before/after real app screenshots and time-to-task; conduct visual sign-off and measure virtualized scrolling, resize and chart performance. No actual implementation/tests performed here.

@@ -562,3 +562,127 @@ fn missing_or_corrupt_backup_never_resets_user_state() {
         assert!(!dir.join("state.current").exists());
     }
 }
+
+#[test]
+fn abrupt_exit_keeps_saved_windows_and_unresolved_journal_across_clean_restarts() {
+    use explorer_application::operations::Journal;
+    use explorer_infrastructure::journal::OperationJournal;
+    use std::{fs, path::Path, process::Command};
+
+    const CHILD: &str = "EXPLORER_TEST_CHECKPOINT_CHILD";
+    const SESSION: &str = r#"{"main":{"tabs":["A"]},"workspace-2":{"tabs":["B"]}}"#;
+    let start = |root: &Path| {
+        StorageWorker::start(root.join("profile"), root.join("cache"), Default::default()).unwrap()
+    };
+    if std::env::var_os(CHILD).is_some() {
+        let root = std::env::current_dir().unwrap();
+        let worker = start(&root);
+        worker
+            .submit(|s| s.database.write_session_bundle(SESSION.into()))
+            .unwrap()
+            .recv()
+            .unwrap()
+            .unwrap();
+        let mut journal = OperationJournal::open(&root.join("profile")).unwrap();
+        let source = root.join("source");
+        let stage = root.join(".explorer-test-partial");
+        journal
+            .record(
+                "copy",
+                0,
+                "planned Copy",
+                &[&source, &root.join("destination")],
+            )
+            .unwrap();
+        journal
+            .record("copy", 0, "staging", &[&source, &stage])
+            .unwrap();
+        fs::write(stage, b"partial").unwrap();
+        // Skip worker shutdown and all journal destructors in the child.
+        std::process::exit(73);
+    }
+
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    fs::write(root.join("source"), b"original").unwrap();
+    let child = Command::new(std::env::current_exe().unwrap())
+        .current_dir(root)
+        .env(CHILD, "1")
+        .args([
+            "--exact",
+            "abrupt_exit_keeps_saved_windows_and_unresolved_journal_across_clean_restarts",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(child.status.code(), Some(73), "{child:?}");
+    for unclean in [true, false, false] {
+        let worker = start(root);
+        let (report, session) = worker
+            .submit(|s| Ok((s.recovery, s.database.read_session_bundle()?)))
+            .unwrap()
+            .recv()
+            .unwrap()
+            .unwrap();
+        assert_eq!(report.unclean, unclean);
+        assert_eq!(report.interrupted, Some(1));
+        assert_eq!(session.as_deref(), Some(SESSION));
+        worker.shutdown().unwrap();
+        assert_eq!(fs::read(root.join("source")).unwrap(), b"original");
+        assert_eq!(
+            fs::read(root.join(".explorer-test-partial")).unwrap(),
+            b"partial"
+        );
+        assert!(!root.join("destination").exists());
+    }
+}
+
+#[test]
+fn history_restores_a_v2_snapshot_and_drains_writes_before_shutdown() {
+    let temp = tempfile::tempdir().unwrap();
+    let data = temp.path().join("profile");
+    std::fs::create_dir(&data).unwrap();
+    let backup = data.join("last-good.sqlite3");
+    let db = Database::open(&backup).unwrap();
+    db.write_session_bundle(r#"{"main":{"tabs":["Before upgrade"]}}"#.into())
+        .unwrap();
+    drop(db);
+    rusqlite::Connection::open(&backup).unwrap()
+        .execute_batch("DROP TABLE activity_history; DELETE FROM schema_migrations WHERE version=3; PRAGMA user_version=2;").unwrap();
+    let primary = data.join("state.sqlite3");
+    std::fs::write(&primary, b"broken").unwrap();
+    let start = || {
+        StorageWorker::start(data.clone(), temp.path().join("cache"), Default::default()).unwrap()
+    };
+    let worker = start();
+    let restored = worker
+        .submit(|state| {
+            assert!(state.recovery.restored_backup);
+            assert!(
+                state
+                    .database
+                    .read_session_bundle()?
+                    .unwrap()
+                    .contains("Before upgrade")
+            );
+            assert!(state.database.activity_history()?.is_empty());
+            Ok(())
+        })
+        .unwrap();
+    restored.recv().unwrap().unwrap();
+    drop(
+        worker
+            .submit(|state| state.database.record_activity("{}"))
+            .unwrap(),
+    );
+    worker.shutdown().unwrap();
+    let worker = start();
+    let events = worker
+        .submit(|state| state.database.activity_history())
+        .unwrap()
+        .recv()
+        .unwrap()
+        .unwrap();
+    assert_eq!(events, ["{}"]);
+    assert_eq!(std::fs::read(primary).unwrap(), b"broken");
+    worker.shutdown().unwrap();
+}

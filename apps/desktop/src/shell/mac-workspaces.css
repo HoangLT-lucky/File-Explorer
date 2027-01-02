@@ -60,6 +60,7 @@
     .storage-observations-panel,
     .storage-cleanup-panel,
     .storage-detail-panel,
+    .activity-list,
     .system-list,
     .system-inspector,
     .system-card,
@@ -91,10 +92,14 @@
   font-variant-numeric: tabular-nums;
 }
 .app-shell[data-palette]
-  :is(.search-hits li, .system-app-row:not([aria-pressed='true']), .process-table tbody tr):hover {
+  :is(
+    .search-hits li,
+    .system-app-row:not([aria-pressed='true']),
+    .process-table tbody tr:not([data-selected='true'])
+  ):hover {
   background-color: var(--state-hover);
 }
-.app-shell[data-palette] :is(.system-app-row, .storage-mount-choice)[aria-pressed='true'] {
+.app-shell[data-palette] .storage-mount-choice[aria-pressed='true'] {
   background: var(--state-selected);
   box-shadow: inset 3px 0 var(--accent);
 }
@@ -287,9 +292,7 @@
   }
 }
 .app-shell[data-palette] .activity-row {
-  flex-wrap: wrap;
-  padding: 12px var(--mac-gutter);
-  gap: 8px;
+  padding-inline: var(--mac-gutter);
 }
 .app-shell[data-palette] .activity-row .ui-status-badge {
   --status-info: var(--accent);

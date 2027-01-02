@@ -29,6 +29,7 @@ fn main() {
                 "download_item",
                 "shell_volumes",
                 "system_inventory",
+                "application_icon",
                 "shell_probe",
                 "shell_restore",
                 "shell_save",

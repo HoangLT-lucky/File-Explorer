@@ -27,6 +27,34 @@ async function gridWith(prefix: string) {
   }
   throw Error('Missing fixture');
 }
+// Exercise the normal Overview on a disposable native profile. Require two
+// distinct process readings before the external sampler starts its warm-up.
+export async function measureActivity(controller: ShellController) {
+  await gridWith('entry-');
+  controller.commands.execute('system-activity');
+  let first: string | undefined;
+  for (let i = 0; i < 140; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const monitor = document.querySelector(
+      '#content[aria-labelledby="activity-tab-overview"] .monitor-workspace',
+    );
+    const stamp = monitor?.querySelector('.system-process-heading small')?.textContent;
+    if (
+      !document.hidden &&
+      stamp &&
+      monitor?.querySelector('.process-monitor tbody tr[data-index]') &&
+      monitor.querySelector('.monitor-status[data-state="live"]')
+    ) {
+      first ??= stamp;
+      if (stamp !== first) {
+        await gateway.announceReady();
+        return;
+      }
+    }
+  }
+  throw Error('Missing live activity samples');
+}
+
 export async function measureDesktop(root: string, audit: boolean, controller: ShellController) {
   await gridWith('entry-');
   const address = document.querySelector<HTMLInputElement>(

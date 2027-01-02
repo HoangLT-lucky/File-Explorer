@@ -1,0 +1,401 @@
+{
+  "schema_version": 1,
+  "project": "File Explorer",
+  "module": "System Activity & Safe Task Manager",
+  "phases": [
+    {
+      "id": "SA-01",
+      "title": "Existing application audit",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Inventory architecture, components, safety, settings and tests; no duplicate services"
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "SA-02",
+      "title": "Navigation architecture",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Integrate sidebar, persistent tabs, toolbar behavior"
+      ],
+      "depends_on": [
+        "SA-01"
+      ]
+    },
+    {
+      "id": "SA-03",
+      "title": "Visual design tokens",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Reuse tokens; validate contrast and glass materials"
+      ],
+      "depends_on": [
+        "SA-02"
+      ]
+    },
+    {
+      "id": "SA-04",
+      "title": "Icon system",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Consistent semantic icons and native app icons"
+      ],
+      "depends_on": [
+        "SA-03"
+      ]
+    },
+    {
+      "id": "SA-05",
+      "title": "Rust architecture",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Typed models, platform adapters, bounded services"
+      ],
+      "depends_on": [
+        "SA-04"
+      ]
+    },
+    {
+      "id": "SA-06",
+      "title": "Central Safety Engine",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Backend policy tests pass before destructive commands enabled"
+      ],
+      "depends_on": [
+        "SA-05"
+      ]
+    },
+    {
+      "id": "SA-07",
+      "title": "System Overview",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Supported metrics and actionable observations"
+      ],
+      "depends_on": [
+        "SA-06"
+      ]
+    },
+    {
+      "id": "SA-08",
+      "title": "CPU Monitor",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Per-core and normalized metrics, history and units"
+      ],
+      "depends_on": [
+        "SA-07"
+      ]
+    },
+    {
+      "id": "SA-09",
+      "title": "Memory Monitor",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Pressure, swap and memory categories without misleading totals"
+      ],
+      "depends_on": [
+        "SA-08"
+      ]
+    },
+    {
+      "id": "SA-10",
+      "title": "Disk Activity Monitor",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Shared disk selector, throughput, APFS accounting"
+      ],
+      "depends_on": [
+        "SA-09"
+      ]
+    },
+    {
+      "id": "SA-11",
+      "title": "Network GPU Energy",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Capability detection and unavailable states"
+      ],
+      "depends_on": [
+        "SA-10"
+      ]
+    },
+    {
+      "id": "SA-12",
+      "title": "Applications Monitor",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Group helpers and document aggregation semantics"
+      ],
+      "depends_on": [
+        "SA-11"
+      ]
+    },
+    {
+      "id": "SA-13",
+      "title": "Advanced Process Monitor",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Virtualized table, sorting, filtering and columns"
+      ],
+      "depends_on": [
+        "SA-12"
+      ]
+    },
+    {
+      "id": "SA-14",
+      "title": "Process Inspector",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Identity, resources, files and safety details"
+      ],
+      "depends_on": [
+        "SA-13"
+      ]
+    },
+    {
+      "id": "SA-15",
+      "title": "Context menus and toolbar",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Consistent actions, disabled reasons and keyboard access"
+      ],
+      "depends_on": [
+        "SA-14"
+      ]
+    },
+    {
+      "id": "SA-16",
+      "title": "Graceful termination",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Native quit, wait and verify; no auto escalation"
+      ],
+      "depends_on": [
+        "SA-15"
+      ]
+    },
+    {
+      "id": "SA-17",
+      "title": "Restricted force quit",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Explicit confirmation, revalidation and single-use authorization"
+      ],
+      "depends_on": [
+        "SA-16"
+      ]
+    },
+    {
+      "id": "SA-18",
+      "title": "Protected system processes",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Mandatory protection using multiple identity signals"
+      ],
+      "depends_on": [
+        "SA-17"
+      ]
+    },
+    {
+      "id": "SA-19",
+      "title": "Advanced process actions",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Controlled restart; defer suspend/tree kill until proven safe"
+      ],
+      "depends_on": [
+        "SA-18"
+      ]
+    },
+    {
+      "id": "SA-20",
+      "title": "Task Manager interface",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Progress and supported controls for internal jobs"
+      ],
+      "depends_on": [
+        "SA-19"
+      ]
+    },
+    {
+      "id": "SA-21",
+      "title": "Task lifecycle and scheduling",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Cooperative cancellation and bounded concurrency"
+      ],
+      "depends_on": [
+        "SA-20"
+      ]
+    },
+    {
+      "id": "SA-22",
+      "title": "File operation integrity",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Journal, verify, preserve originals and recover"
+      ],
+      "depends_on": [
+        "SA-21"
+      ]
+    },
+    {
+      "id": "SA-23",
+      "title": "Shutdown protection",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Wait or safely cancel; recover interrupted tasks"
+      ],
+      "depends_on": [
+        "SA-22"
+      ]
+    },
+    {
+      "id": "SA-24",
+      "title": "Photographer-specific monitoring",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Label inferred activity and protect critical writes"
+      ],
+      "depends_on": [
+        "SA-23"
+      ]
+    },
+    {
+      "id": "SA-25",
+      "title": "Startup and Background Items",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Read-only initially; supported OS management only"
+      ],
+      "depends_on": [
+        "SA-24"
+      ]
+    },
+    {
+      "id": "SA-26",
+      "title": "Diagnostics Center",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "On-demand read-only inspection and redacted export"
+      ],
+      "depends_on": [
+        "SA-25"
+      ]
+    },
+    {
+      "id": "SA-27",
+      "title": "Rule-based recommendations",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Sustained evidence, no destructive automation"
+      ],
+      "depends_on": [
+        "SA-26"
+      ]
+    },
+    {
+      "id": "SA-28",
+      "title": "History and Audit Log",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Local searchable structured events and retention"
+      ],
+      "depends_on": [
+        "SA-27"
+      ]
+    },
+    {
+      "id": "SA-29",
+      "title": "Settings design",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Persist preferences; mandatory safety locked"
+      ],
+      "depends_on": [
+        "SA-28"
+      ]
+    },
+    {
+      "id": "SA-30",
+      "title": "Keyboard shortcuts and accessibility",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Audit conflicts, VoiceOver and focus"
+      ],
+      "depends_on": [
+        "SA-29"
+      ]
+    },
+    {
+      "id": "SA-31",
+      "title": "Empty loading and error states",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Explicit unavailable and permission states"
+      ],
+      "depends_on": [
+        "SA-30"
+      ]
+    },
+    {
+      "id": "SA-32",
+      "title": "Performance optimization",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Benchmark CPU, memory and rendering"
+      ],
+      "depends_on": [
+        "SA-31"
+      ]
+    },
+    {
+      "id": "SA-33",
+      "title": "Functional testing",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "All views, controls, permissions and regressions"
+      ],
+      "depends_on": [
+        "SA-32"
+      ]
+    },
+    {
+      "id": "SA-34",
+      "title": "Safety testing",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Disposable targets, race conditions, recovery and bypass tests"
+      ],
+      "depends_on": [
+        "SA-33"
+      ]
+    },
+    {
+      "id": "SA-35",
+      "title": "UI UX testing",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Screenshots, icons, charts, dialogs, menus, contrast"
+      ],
+      "depends_on": [
+        "SA-34"
+      ]
+    },
+    {
+      "id": "SA-36",
+      "title": "Real-device testing and final audit",
+      "status": "proposed",
+      "acceptance_criteria": [
+        "Build, launch, inspect, fix, retest and report"
+      ],
+      "depends_on": [
+        "SA-35"
+      ]
+    }
+  ]
+}

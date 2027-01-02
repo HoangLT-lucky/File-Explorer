@@ -1,21 +1,57 @@
 //! Bounded host inventory and native UI dispatch. No user-supplied path or process action.
 use crate::NativePlatform;
+#[path = "cpu_monitor.rs"]
+mod cpu_monitor;
+#[path = "network_monitor.rs"]
+mod network_monitor;
 use explorer_application::system_inventory::{
-    ApplicationInventory, ApplicationSize, MaintenanceTool, ProcessInventory, ResourceSample,
-    SystemInventoryProvider, UninstallReview,
+    ApplicationInventory, ApplicationKey, ApplicationSize, MaintenanceProvider, MaintenanceTool,
+    MonitorProvider, ProcessInventory, ResourceSample, UninstallReview,
 };
+
+fn page_bytes(pages: u64, page_size: u64) -> Option<u64> {
+    if page_size == 0 {
+        return None;
+    }
+    pages.checked_mul(page_size)
+}
+
+#[test]
+fn page_counters_use_native_page_size_and_reject_overflow() {
+    assert_eq!(page_bytes(0, 4096), Some(0));
+    assert_eq!(page_bytes(3, 16384), Some(49152));
+    assert_eq!(page_bytes(1, 0), None);
+    assert_eq!(page_bytes(u64::MAX, 4096), None);
+}
 
 #[cfg(target_os = "macos")]
 fn maintenance_app(tool: MaintenanceTool) -> &'static std::path::Path {
     std::path::Path::new(match tool {
-        MaintenanceTool::Storage | MaintenanceTool::Backup => {
+        MaintenanceTool::Storage | MaintenanceTool::Backup | MaintenanceTool::Startup => {
             "/System/Applications/System Settings.app"
         }
         MaintenanceTool::Snapshots => "/System/Applications/Utilities/Disk Utility.app",
     })
 }
 
-impl SystemInventoryProvider for NativePlatform {
+/// Only return an inventoried, currently resident application. Never decode
+/// a client key as a path or send an arbitrary executable to a shell provider.
+pub fn application_bundle_target(
+    key: &ApplicationKey,
+) -> Option<explorer_application::platform::NativePath> {
+    #[cfg(target_os = "macos")]
+    {
+        native::bundle_target(key.as_str())
+    }
+    #[cfg(target_os = "windows")]
+    {
+        // No verified application inventory on this adapter yet.
+        let _ = key;
+        None
+    }
+}
+
+impl MaintenanceProvider for NativePlatform {
     fn open_maintenance(&self, tool: MaintenanceTool) -> bool {
         #[cfg(target_os = "macos")]
         {
@@ -29,16 +65,10 @@ impl SystemInventoryProvider for NativePlatform {
             crate::windows::open_maintenance(tool)
         }
     }
-    fn applications(&self) -> ApplicationInventory {
-        native::applications()
-    }
-    fn application_size(&self, key: &str) -> Option<ApplicationSize> {
-        native::application_size(key)
-    }
-    fn uninstall_review(&self, key: &str) -> Option<UninstallReview> {
+    fn uninstall_review(&self, key: &ApplicationKey) -> Option<UninstallReview> {
         #[cfg(target_os = "macos")]
         {
-            native::review(key)
+            native::review(key.as_str())
         }
         #[cfg(target_os = "windows")]
         {
@@ -46,17 +76,26 @@ impl SystemInventoryProvider for NativePlatform {
             None
         }
     }
-    fn native_uninstall(&self, key: Option<&str>) -> bool {
+    fn native_uninstall(&self, key: Option<&ApplicationKey>) -> bool {
         #[cfg(target_os = "macos")]
         {
             use explorer_application::platform::ShellProvider;
-            key.and_then(|id| native::target(&native::roots(), id))
+            key.and_then(|id| native::target(&native::roots(), id.as_str()))
                 .is_some_and(|path| self.reveal_file(&crate::from_path(&path)).is_ok())
         }
         #[cfg(target_os = "windows")]
         {
             key.is_none() && crate::windows::installed_apps()
         }
+    }
+}
+
+impl MonitorProvider for NativePlatform {
+    fn applications(&self) -> ApplicationInventory {
+        native::applications()
+    }
+    fn application_size(&self, key: &ApplicationKey) -> Option<ApplicationSize> {
+        native::application_size(key.as_str())
     }
     fn processes(&self) -> ProcessInventory {
         #[cfg(target_os = "macos")]
@@ -68,6 +107,13 @@ impl SystemInventoryProvider for NativePlatform {
             ProcessInventory::default()
         }
     }
+    #[cfg(target_os = "macos")]
+    fn process_files(
+        &self,
+        key: &explorer_application::system_inventory::ProcessFileKey,
+    ) -> explorer_application::system_inventory::ProcessFiles {
+        process_inventory::files::inspect(key)
+    }
     fn resources(&self) -> ResourceSample {
         native::resources()
     }
@@ -76,6 +122,8 @@ impl SystemInventoryProvider for NativePlatform {
 #[cfg(target_os = "macos")]
 #[path = "process_inventory.rs"]
 mod process_inventory;
+#[cfg(target_os = "macos")]
+pub use process_inventory::graceful::{request_graceful_quit, request_restart, review_force_quit};
 
 #[cfg(target_os = "macos")]
 #[path = "hardware_monitor.rs"]
@@ -84,14 +132,15 @@ pub(crate) mod hardware_monitor;
 #[cfg(target_os = "macos")]
 mod native {
     use super::*;
-    use explorer_application::system_inventory::InstalledApplication;
+    use explorer_application::system_inventory::{
+        ApplicationScope, InstalledApplication, MAX_APPLICATIONS, MAX_CORES, MAX_KEY_BYTES,
+    };
     use std::{
         fs,
         os::unix::{ffi::OsStrExt, fs::MetadataExt},
         path::{Path, PathBuf},
         time::{Duration, Instant},
     };
-    const CAP: usize = 512;
     const ENTRY_CAP: usize = 8192;
     fn key(path: &Path) -> Option<String> {
         let m = fs::symlink_metadata(path).ok()?;
@@ -116,21 +165,24 @@ mod native {
             },
         )
     }
-    pub(super) fn roots() -> Vec<(PathBuf, &'static str)> {
+    pub(super) fn roots() -> Vec<(PathBuf, ApplicationScope)> {
         use explorer_application::platform::{DirectoryProvider, UserDirectory};
         let mut roots = vec![
-            (PathBuf::from("/Applications"), "Local"),
-            (PathBuf::from("/System/Applications"), "System"),
+            (PathBuf::from("/Applications"), ApplicationScope::Local),
+            (
+                PathBuf::from("/System/Applications"),
+                ApplicationScope::System,
+            ),
         ];
         if let Ok(home) = NativePlatform::default().directory(UserDirectory::Home)
             && let Ok(path) = crate::to_path(&home)
         {
-            roots.push((path.join("Applications"), "User"));
+            roots.push((path.join("Applications"), ApplicationScope::User));
         }
         roots
     }
     pub(super) fn discover(
-        roots: &[(PathBuf, &'static str)],
+        roots: &[(PathBuf, ApplicationScope)],
     ) -> (Vec<(InstalledApplication, PathBuf)>, bool) {
         let mut result = Vec::new();
         let mut complete = true;
@@ -143,7 +195,7 @@ mod native {
         while let Some((root, scope, depth)) = pending.pop() {
             if start.elapsed() >= Duration::from_secs(2)
                 || visited >= ENTRY_CAP
-                || result.len() >= CAP
+                || result.len() >= MAX_APPLICATIONS
             {
                 complete = false;
                 break;
@@ -167,7 +219,7 @@ mod native {
             for entry in entries {
                 if start.elapsed() >= Duration::from_secs(2)
                     || visited >= ENTRY_CAP
-                    || result.len() >= CAP
+                    || result.len() >= MAX_APPLICATIONS
                 {
                     complete = false;
                     break;
@@ -193,7 +245,7 @@ mod native {
                         complete = false;
                         continue;
                     };
-                    if id.len() > 8192 {
+                    if id.len() > MAX_KEY_BYTES {
                         complete = false;
                         continue;
                     }
@@ -224,8 +276,46 @@ mod native {
         });
         (result, complete)
     }
+    // Reuse the fixed-root scan for both process matching and the applications
+    // page. Replace the bounded index as a unit. Never hold it during I/O.
+    static BUNDLE_TARGETS: std::sync::Mutex<Vec<(String, PathBuf)>> =
+        std::sync::Mutex::new(Vec::new());
+    pub(super) fn activity_inventory() -> (Vec<(InstalledApplication, PathBuf)>, bool) {
+        let inventory = discover(&roots());
+        let next = inventory
+            .0
+            .iter()
+            .map(|(app, path)| (app.key.clone(), path.clone()))
+            .collect();
+        if let Ok(mut targets) = BUNDLE_TARGETS.lock() {
+            *targets = next;
+        }
+        inventory
+    }
+
+    fn current_bundle(path: &Path, id: &str) -> bool {
+        directory(path).is_ok_and(|m| identity(path, &m) == id)
+    }
+
+    pub(super) fn bundle_target(id: &str) -> Option<explorer_application::platform::NativePath> {
+        use explorer_application::{filesystem::FilesystemProvider, platform::Knowledge};
+        let path = BUNDLE_TARGETS
+            .lock()
+            .ok()?
+            .iter()
+            .find(|(key, _)| key == id)?
+            .1
+            .clone();
+        if !current_bundle(&path, id) {
+            return None;
+        }
+        let native = crate::from_path(&path);
+        let info = NativePlatform::default().inspect(&native).ok()?;
+        (info.resident() && info.application_bundle == Knowledge::Yes).then_some(native)
+    }
+
     pub(super) fn applications() -> ApplicationInventory {
-        let (found, complete) = discover(&roots());
+        let (found, complete) = activity_inventory();
         ApplicationInventory {
             supported: true,
             complete,
@@ -241,13 +331,11 @@ mod native {
             .metadata()
     }
     // Resolve only a current inventory member. Never turn a caller string into a path.
-    pub(super) fn target(roots: &[(PathBuf, &'static str)], id: &str) -> Option<PathBuf> {
-        let (_, path) = discover(roots)
-            .0
-            .into_iter()
-            .find(|(app, _)| app.key == id && matches!(app.scope, "Local" | "User"))?;
-        let metadata = directory(&path).ok()?;
-        if identity(&path, &metadata) != id || std::env::current_exe().ok()?.starts_with(&path) {
+    pub(super) fn target(roots: &[(PathBuf, ApplicationScope)], id: &str) -> Option<PathBuf> {
+        let (_, path) = discover(roots).0.into_iter().find(|(app, _)| {
+            app.key == id && matches!(app.scope, ApplicationScope::Local | ApplicationScope::User)
+        })?;
+        if !current_bundle(&path, id) || std::env::current_exe().ok()?.starts_with(&path) {
             return None;
         }
         Some(path)
@@ -404,7 +492,7 @@ mod native {
             }
         }
         let buffer = VmBuffer(info, count);
-        if !(1..=256).contains(&processors) || count != processors * 4 {
+        if !(1..=MAX_CORES).contains(&(processors as usize)) || count != processors * 4 {
             return None;
         }
         // SAFETY: Mach returned a valid count of initialized integer ticks.
@@ -423,7 +511,12 @@ mod native {
         if a.len() != b.len() || a.is_empty() {
             return None;
         }
-        Some(a.into_iter().zip(b).map(|(a, b)| cpu_delta(a, b)).collect())
+        Some(
+            a.into_iter()
+                .zip(b)
+                .map(|(a, b)| cpu_delta(a, b).map(|load| load.busy))
+                .collect(),
+        )
     }
     fn swap_and_pressure(sample: &mut ResourceSample) {
         use explorer_application::system_inventory::MemoryPressure;
@@ -469,28 +562,33 @@ mod native {
             };
         }
     }
-    fn cpu_delta(a: [u32; 4], b: [u32; 4]) -> Option<f64> {
-        let delta = std::array::from_fn::<_, 4, _>(|i| u64::from(b[i].wrapping_sub(a[i])));
-        let total: u64 = delta.iter().sum();
-        (total > 0)
-            .then(|| 100.0 * (total - delta[libc::CPU_STATE_IDLE as usize]) as f64 / total as f64)
+    fn cpu_delta(a: [u32; 4], b: [u32; 4]) -> Option<cpu_monitor::CpuLoad> {
+        // A small unsigned wrap is legitimate. A reset looks like a huge delta.
+        let ticks = |state: i32| {
+            let i = state as usize;
+            let delta = b[i].wrapping_sub(a[i]);
+            (delta <= i32::MAX as u32).then_some(u64::from(delta))
+        };
+        cpu_monitor::CpuLoad::from_ticks(
+            ticks(libc::CPU_STATE_USER)? + ticks(libc::CPU_STATE_NICE)?,
+            ticks(libc::CPU_STATE_SYSTEM)?,
+            ticks(libc::CPU_STATE_IDLE)?,
+        )
     }
     pub(super) fn resources() -> ResourceSample {
         let before = cpu();
         let core_before = core_ticks();
         let disk_before = hardware_monitor::disk_snapshot();
-        let network_before = hardware_monitor::network_snapshot();
+        let network_before = network_monitor::snapshot();
         std::thread::sleep(Duration::from_millis(250));
-        let cpu_percent = before.zip(cpu()).and_then(|(a, b)| cpu_delta(a, b));
+        let cpu_load = before.zip(cpu()).and_then(|(a, b)| cpu_delta(a, b));
         let core_percent = core_before
             .zip(core_ticks())
             .and_then(|(a, b)| core_rates(a, b));
         let disk_devices = disk_before
             .zip(hardware_monitor::disk_snapshot())
             .and_then(|(a, b)| hardware_monitor::disk_rates(a, b));
-        let network = network_before
-            .zip(hardware_monitor::network_snapshot())
-            .and_then(|(a, b)| hardware_monitor::network_rate(a, b));
+        let network_after = network_monitor::snapshot();
         let mut total = 0u64;
         let mut len = std::mem::size_of::<u64>();
         // SAFETY: sysctl writes at most len bytes to the initialized u64; no input value.
@@ -505,12 +603,14 @@ mod native {
         };
         let memory_total = (code == 0 && len == 8 && total > 0).then_some(total);
         let mut sample = ResourceSample {
-            cpu_percent,
             core_percent,
             disk_devices,
             memory_total,
             ..Default::default()
         };
+        if let Some(load) = cpu_load {
+            load.write_to(&mut sample);
+        }
         let mut info = std::mem::MaybeUninit::<libc::vm_statistics64>::zeroed();
         let mut count = libc::HOST_VM_INFO64_COUNT;
         // SAFETY: buffer matches HOST_VM_INFO64 and count is its Mach integer count.
@@ -527,18 +627,17 @@ mod native {
         if result == 0 && count >= libc::HOST_VM_INFO64_COUNT && pagesize > 0 {
             // SAFETY: success and full count initialize the requested VM stats.
             let info = unsafe { info.assume_init() };
-            let bytes = |pages: u32| u64::from(pages) * pagesize as u64;
-            sample.memory_active = Some(bytes(info.active_count));
-            sample.memory_inactive = Some(bytes(info.inactive_count));
-            sample.memory_wired = Some(bytes(info.wire_count));
-            sample.memory_compressed = Some(bytes(info.compressor_page_count));
-            sample.memory_free = Some(bytes(info.free_count));
+            let bytes = |pages: u32| page_bytes(u64::from(pages), pagesize as u64);
+            sample.memory_active = bytes(info.active_count);
+            sample.memory_inactive = bytes(info.inactive_count);
+            sample.memory_wired = bytes(info.wire_count);
+            sample.memory_compressed = bytes(info.compressor_page_count);
+            // VM backing and purgeability can overlap the page queues above.
+            sample.memory_file_backed = bytes(info.external_page_count);
+            sample.memory_purgeable = bytes(info.purgeable_count);
+            sample.memory_free = bytes(info.free_count);
         }
-        if let Some((receive, send, count)) = network {
-            sample.network_receive_bytes_per_second = Some(receive);
-            sample.network_send_bytes_per_second = Some(send);
-            sample.network_interface_count = Some(count);
-        }
+        network_monitor::write_rates(&mut sample, network_before, network_after);
         swap_and_pressure(&mut sample);
         hardware_monitor::power_and_thermal(&mut sample);
         sample
@@ -547,15 +646,32 @@ mod native {
     mod tests {
         use super::*;
         #[test]
+        fn icon_identity_rejects_replacement_and_linked_parents() {
+            let tmp = tempfile::tempdir().unwrap();
+            let root = tmp.path().canonicalize().unwrap();
+            let app = root.join("Utilities/Test.app");
+            fs::create_dir_all(&app).unwrap();
+            let id = key(&app).unwrap();
+            assert!(current_bundle(&app, &id));
+            assert!(!current_bundle(&app, "abcd"));
+            assert!(bundle_target(&id).is_none()); // Not in the fixed-root inventory.
+            fs::rename(root.join("Utilities"), root.join("Old")).unwrap();
+            std::os::unix::fs::symlink(root.join("Old"), root.join("Utilities")).unwrap();
+            assert!(!current_bundle(&app, &id));
+            fs::remove_file(root.join("Utilities")).unwrap();
+            fs::create_dir_all(&app).unwrap();
+            assert!(!current_bundle(&app, &id));
+        }
+        #[test]
         fn uninstall_refuses_stale_system_and_linked_targets() {
             let tmp = tempfile::tempdir().unwrap();
             let root = tmp.path().canonicalize().unwrap();
             let app = root.join("Test.app");
             fs::create_dir(&app).unwrap();
-            let roots = [(root.clone(), "User")];
+            let roots = [(root.clone(), ApplicationScope::User)];
             let id = key(&app).unwrap();
             assert_eq!(target(&roots, &id), Some(app.clone()));
-            assert!(target(&[(root.clone(), "System")], &id).is_none());
+            assert!(target(&[(root.clone(), ApplicationScope::System)], &id).is_none());
             fs::rename(&app, root.join("old")).unwrap();
             fs::create_dir(&app).unwrap();
             assert!(target(&roots, &id).is_none());
@@ -583,7 +699,7 @@ mod native {
             fs::write(root.join("Utilities/A.app/data"), b"hello").unwrap();
             std::os::unix::fs::symlink(tmp.path(), root.join("Utilities/A.app/loop")).unwrap();
             std::os::unix::fs::symlink(tmp.path(), root.join("Other.app")).unwrap();
-            let (apps, complete) = discover(&[(root, "Local")]);
+            let (apps, complete) = discover(&[(root, ApplicationScope::Local)]);
             assert!(complete);
             assert_eq!(apps.len(), 1);
             assert_eq!(apps[0].0.name, "A");
@@ -605,7 +721,36 @@ mod native {
                     .cpu_percent
                     .is_none_or(|v| v.is_finite() && (0.0..=100.0).contains(&v))
             );
+            if let Some(busy) = sample.cpu_percent {
+                let user = sample.cpu_user_percent.unwrap();
+                let system = sample.cpu_system_percent.unwrap();
+                assert!((user + system - busy).abs() < 1e-6);
+                println!("CPU split: busy {busy:.2}%, user {user:.2}%, system {system:.2}%");
+            }
             assert!(sample.memory_total.is_none_or(|v| v > 0));
+            println!(
+                "Hardware: interfaces {:?}, receive {:?}, send {:?}, GPU {:?} issue {:?}, battery present {:?}, saver {:?}, thermal {:?}",
+                sample.network_interface_count,
+                sample.network_receive_bytes_per_second,
+                sample.network_send_bytes_per_second,
+                sample.gpu_percent,
+                sample.gpu_issue,
+                sample.battery_present,
+                sample.power_saver,
+                sample.thermal_state
+            );
+            if sample.memory_active.is_some() {
+                let file_backed = sample.memory_file_backed.unwrap();
+                let purgeable = sample.memory_purgeable.unwrap();
+                assert!(
+                    sample
+                        .memory_total
+                        .is_none_or(|total| file_backed <= total && purgeable <= total)
+                );
+                println!(
+                    "Memory pages: file-backed {file_backed} bytes, purgeable {purgeable} bytes"
+                );
+            }
             println!(
                 "CPU cores: {:?}; swap: {:?}/{:?}; memory pressure: {:?}; devices: {:?}",
                 sample.core_percent,
@@ -630,7 +775,7 @@ mod native {
             let start = Instant::now();
             let inventory = applications();
             assert!(inventory.supported);
-            assert!(inventory.applications.len() <= CAP);
+            assert!(inventory.applications.len() <= MAX_APPLICATIONS);
             println!(
                 "Inventory: {} applications, complete={}, elapsed={:?}",
                 inventory.applications.len(),
@@ -647,7 +792,18 @@ mod native {
         #[test]
         fn cpu_deltas_are_bounded_and_zero_is_unknown() {
             assert_eq!(cpu_delta([0; 4], [0; 4]), None);
-            assert_eq!(cpu_delta([0; 4], [20, 20, 60, 0]), Some(40.0));
+            let mut sample = ResourceSample::default();
+            cpu_delta([0; 4], [15, 20, 60, 5])
+                .unwrap()
+                .write_to(&mut sample);
+            assert_eq!(sample.cpu_percent, Some(40.0));
+            assert_eq!(sample.cpu_user_percent, Some(20.0));
+            assert_eq!(sample.cpu_system_percent, Some(20.0));
+            assert!(cpu_delta([500; 4], [0; 4]).is_none());
+            assert_eq!(
+                cpu_delta([u32::MAX, 0, 0, 0], [0, 0, 1, 0]).unwrap().busy,
+                50.0
+            );
         }
     }
 }
@@ -665,45 +821,54 @@ mod native {
     pub(super) fn application_size(_: &str) -> Option<ApplicationSize> {
         None
     }
-    fn cpu() -> Option<(u64, u64)> {
-        use windows::Win32::{Foundation::FILETIME, System::Threading::GetSystemTimes};
-        let (mut idle, mut kernel, mut user) = (
-            FILETIME::default(),
-            FILETIME::default(),
-            FILETIME::default(),
-        );
-        // SAFETY: all three pointers refer to initialized FILETIME output buffers.
-        unsafe { GetSystemTimes(Some(&mut idle), Some(&mut kernel), Some(&mut user)) }.ok()?;
-        let ticks = |t: FILETIME| (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime);
-        Some((ticks(idle), ticks(kernel).checked_add(ticks(user))?))
-    }
-    pub(super) fn resources() -> ResourceSample {
+    fn physical_memory() -> ResourceSample {
+        use windows::Win32::System::ProcessStatus::{
+            K32GetPerformanceInfo, PERFORMANCE_INFORMATION,
+        };
+        let mut info = PERFORMANCE_INFORMATION::default();
+        let size = std::mem::size_of::<PERFORMANCE_INFORMATION>() as u32;
+        // SAFETY: the output buffer is writable for the supplied structure size.
+        if unsafe { K32GetPerformanceInfo(&mut info, size) }.as_bool() {
+            let bytes = |pages: usize| page_bytes(pages as u64, info.PageSize as u64);
+            if let Some(total) = bytes(info.PhysicalTotal).filter(|&value| value > 0) {
+                // Standby pages count toward both available RAM and system cache.
+                return ResourceSample {
+                    memory_total: Some(total),
+                    memory_available: bytes(info.PhysicalAvailable),
+                    memory_system_cache: bytes(info.SystemCache),
+                    ..Default::default()
+                };
+            }
+        }
         use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
-        let first = cpu();
-        std::thread::sleep(std::time::Duration::from_millis(250));
-        let cpu_percent = first
-            .zip(cpu())
-            .and_then(|((idle_a, total_a), (idle_b, total_b))| {
-                let idle = idle_b.checked_sub(idle_a)?;
-                let total = total_b.checked_sub(total_a)?;
-                (total > 0 && idle <= total).then(|| (total - idle) as f64 * 100.0 / total as f64)
-            });
         let mut memory = MEMORYSTATUSEX {
             dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
             ..Default::default()
         };
         // SAFETY: the native struct is initialized and its length is set.
         let valid = unsafe { GlobalMemoryStatusEx(&mut memory) }.is_ok();
-        let mut sample = ResourceSample {
-            cpu_percent,
+        ResourceSample {
             memory_total: valid.then_some(memory.ullTotalPhys),
             memory_available: valid.then_some(memory.ullAvailPhys),
             ..Default::default()
-        };
+        }
+    }
+    pub(super) fn resources() -> ResourceSample {
+        let mut sample = physical_memory();
+        let before = network_monitor::snapshot();
+        cpu_monitor::windows_sample(&mut sample);
+        network_monitor::write_rates(&mut sample, before, network_monitor::snapshot());
+        sample.gpu_issue = Some(explorer_application::system_inventory::GpuIssue::Unsupported);
+        sample.thermal_supported = Some(false);
         use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
         let mut power = SYSTEM_POWER_STATUS::default();
         // SAFETY: initialized writable native power status structure.
         if unsafe { GetSystemPowerStatus(&mut power) }.is_ok() {
+            sample.power_saver = match power.SystemStatusFlag {
+                0 => Some(false),
+                1 => Some(true),
+                _ => None,
+            };
             sample.on_ac_power = match power.ACLineStatus {
                 0 => Some(false),
                 1 => Some(true),
@@ -729,6 +894,7 @@ fn maintenance_apps_are_fixed_system_bundles() {
         MaintenanceTool::Storage,
         MaintenanceTool::Backup,
         MaintenanceTool::Snapshots,
+        MaintenanceTool::Startup,
     ] {
         let app = maintenance_app(tool);
         assert!(app.starts_with("/System/Applications"));

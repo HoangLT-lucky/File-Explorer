@@ -1,5 +1,43 @@
 # Product requirements
 
+> [Phase 29 · SA-34](PHASE29_VALIDATION.md#sa-34--safety-testing) Only one competing request can consume a force review. A dropped request must cancel pending work and leave admission with its worker. A late response must not restore an offer across a hidden window. Force quit requires fresh idle evidence immediately before dispatch.
+
+> [Phase 29 · SA-33](PHASE29_VALIDATION.md#sa-33--functional-testing) Verify navigation across all seven views, focus return from inspectors, visible provider limitations, capture history, task refresh and recovery from denied requests. Keep the settings handoff and external process controls out of the native walkthrough.
+
+> [Phase 29 · SA-32](PHASE29_VALIDATION.md#sa-32--performance-optimization) Measure native idle and active resource use separately. Benchmark full-size process samples and incremental scrolling. Preserve tie ordering, unknown metrics, partial coverage, process identity and keyboard navigation.
+
+> [Phase 29 · SA-31](PHASE29_VALIDATION.md#sa-31--empty-loading-and-error-states) Distinguish loading, no matches, empty or incomplete inventories, unavailable providers and denied requests. Preserve valid zero readings and allow manual process recovery while paused.
+
+> [Phase 29 · SA-30](PHASE29_VALIDATION.md#sa-30--keyboard-shortcuts-and-accessibility) Support keyboard entry into the last activity tab, preserve Control+Option navigation, describe process identity and safety, and return focus to the selected row or its filter on dismissal.
+
+> [Phase 29 · SA-29](PHASE29_VALIDATION.md#sa-29--system-activity-settings) Share the 3, 5 or 10 second interval between Settings and the monitor. Default to 3 seconds, 500 events, no hidden sampling and no optional task notices. Confirm smaller limits and keep mandatory protections read-only.
+
+> [Phase 29 · SA-28](PHASE29_VALIDATION.md#sa-28--history-and-audit-log) History must show the newest 500 recorded events across launches. Users can search, filter by action or result and export all matching pages to JSON or CSV. A failed refresh must remove the previous snapshot and export.
+
+> [Phase 29 · SA-27](PHASE29_VALIDATION.md#sa-27--rule-based-recommendations) Recommendations require sustained evidence and a read-only link to relevant measurements. Gaps and unsupported metrics cannot stand in for measured pressure. A cached drive inventory cannot count as multiple observations.
+
+> [Phase 29 · SA-26](PHASE29_VALIDATION.md#sa-26--diagnostics-center) Diagnostics must capture on request, show unavailable or incomplete samples, restrict file inspection to eligible instances, clear stale results and preview redacted data before copying.
+
+> [Phase 29 · SA-25](PHASE29_VALIDATION.md#sa-25--startup-and-background-items) Startup and background items are read-only in File Explorer. Display scope and incomplete results without claiming a definition is enabled or running. Use the operating system settings interface for changes.
+
+> [Phase 29 · SA-24](PHASE29_VALIDATION.md#sa-24--photographer-specific-monitoring) Distinguish the observed disk write rate from possible catalog, scratch, RAW, export and render work. A profile must never grant process control. Unknown or zero writes must never be presented as evidence that an editor can be safely closed.
+
+> [Phase 29 · SA-23](PHASE29_VALIDATION.md#sa-23--shutdown-protection) Offer wait, safe cancellation or continue when quitting with active work. Save every workspace before cancellation. A timeout must leave work running. On restart, show the count of interrupted operations and direct users to journal review.
+
+> [Phase 29 · SA-22](PHASE29_VALIDATION.md#sa-22--file-operation-integrity) Record each planned item before starting a batch. Verify staged and published data, recheck both copies before cross-volume removal, and refuse to overwrite a replacement during rollback. Interrupted operations must stay visible across journal reopens without automatic replay or deletion.
+
+> [Phase 29 · SA-21](PHASE29_VALIDATION.md#sa-21--task-lifecycle-and-scheduling) Managed folder and storage scans, thumbnails and previews must share a per-volume limit. Contention must release the worker. Running jobs keep permits through cancellation until the step returns. Paused work must respect remaining retry delays and dependency waits on resume. Active jobs and needed prerequisites must survive history pressure.
+
+> [Phase 29 · SA-20](PHASE29_VALIDATION.md#sa-20--task-manager-interface) Task Activity shows session jobs with identity, state, progress and available source and destination names. Only supported actions are available. Unknown totals do not imply zero progress. Failed status reads preserve the last rows and disable controls until a fresh snapshot arrives.
+
+> [Phase 29 · SA-19](PHASE29_VALIDATION.md#sa-19--advanced-process-actions) Controlled restart requires separate confirmation, a graceful quit, verified exit and one reopen of the same signed installation. A new owned process must be verified before reporting success. There is no force fallback, suspend or process-tree termination.
+
+> [Phase 29 · SA-18](PHASE29_VALIDATION.md#sa-18--protected-system-processes) Critical processes, security services and privileged or system processes remain monitor-only. A verified app signature cannot clear a protective signal. No override is available. Unknown ownership or identity blocks both quit actions.
+
+> [Phase 29 · SA-17](PHASE29_VALIDATION.md#sa-17--restricted-force-quit) Force quit requires an accepted normal quit request, a five-second wait, a matching stalled instance, verified write counters, separate native confirmation and an explicit acknowledgement of possible data loss. No automated retry, bulk action or override is available.
+
+> [Phase 29 · SA-16](PHASE29_VALIDATION.md#sa-16--graceful-termination) Accept only a normal quit request for one verified current-user application, after native confirmation. Recheck identity and protection, bound the wait and distinguish acceptance from verified exit. Never retry, escalate or act on an arbitrary PID.
+
 > [Phase 23](PHASE23_VALIDATION.md) · Preserve original state on corruption, refuse incompatible backups, recover valid windows independently, and leave interrupted file changes for explicit review. Require native consent for permanent deletion and replacement. Release gates remain open.
 
 > [Phase 22](PHASE22_VALIDATION.md) requires selection-scoped OS handoff, explicit launch consent, native keyboard conventions, recoverable deletion, permission-aware browsing, indexed search fallback and drive reconciliation. Preserve OS ownership of associations and shell defaults.

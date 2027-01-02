@@ -1,3 +1,14 @@
+import { activityIssue } from './activity-issue';
+import { activityControl, focusActivityTab } from './activity-keys';
+import { recordSpace, type SpaceHistory } from '../features/space-history';
+import { taskNotificationsEnabled } from '../settings/activity-preferences';
+import {
+  applyTaskPage,
+  taskNotice,
+  taskActions,
+  type TaskAction,
+  type TaskPhase,
+} from './task-model';
 import { WindowBus } from './window-bus';
 import { SessionSerializer } from './session-serializer';
 import type { ShellState, TaskManagerStatus, BrowsePage } from '@explorer/contracts';
@@ -30,16 +41,24 @@ export class ShellController {
   private bus: WindowBus | undefined;
   private moving = new Set<string>();
   private generation = 0;
+  private checkpoint: string | undefined;
+  private latestAttempt = 0n;
+  private beforeClose: 'ready' | 'unavailable' = 'ready';
   private noticeId = 0;
   private volumeRefreshPending = false;
   state = {
     workspace: defaultWorkspace(),
     session: { version: 1, tabs: [tab()], closed: [] } as Session,
     phase: 'loading' as 'loading' | 'ready' | 'unavailable' | 'closing',
+    quitReview: null as { token: string | null; waiting: boolean } | null,
     online: navigator.onLine,
     notices: [] as Notice[],
     jobs: [] as TaskManagerStatus['jobs'],
+    taskPhase: 'loading' as TaskPhase,
+    taskIssue: '',
+    pendingTasks: new Map<string, TaskAction>(),
     volumes: null as import('@explorer/contracts').ShellVolumes | null,
+    spaceHistory: new Map() as SpaceHistory,
     volumePhase: 'idle' as 'idle' | 'loading' | 'ready' | 'unavailable',
     query: '',
     tasksOpen: false,
@@ -57,20 +76,30 @@ export class ShellController {
     this.listeners.forEach((fn) => fn());
   }
   private toggleDrawer: ((side: 'sidebar' | 'preview') => boolean) | undefined;
+  private focusActivity: (() => void) | undefined;
   private travelDirectory: ((step: number) => boolean) | undefined;
   bindNavigation(
     drawer: (side: 'sidebar' | 'preview') => boolean,
     travel: (step: number) => boolean,
+    focusActivity: () => void,
   ) {
+    this.focusActivity = focusActivity;
     this.toggleDrawer = drawer;
     this.travelDirectory = travel;
     return () => {
+      this.focusActivity = undefined;
       this.toggleDrawer = undefined;
       this.travelDirectory = undefined;
     };
   }
   constructor() {
     for (const command of [
+      {
+        id: 'system-activity',
+        label: 'Focus System Activity',
+        shortcut: 'Mod+Shift+a',
+        run: () => this.focusActivity?.(),
+      },
       { id: 'duplicate-tab', label: 'Duplicate tab', run: () => this.duplicateTab() },
       { id: 'close-other-tabs', label: 'Close other tabs', run: () => this.closeOthers() },
       {
@@ -130,7 +159,7 @@ export class ShellController {
         id: 'search',
         label: 'Global search',
         shortcut: 'Mod+f',
-        run: () => document.getElementById('search')?.focus(),
+        run: () => (activityControl('search') ?? document.getElementById('search'))?.focus(),
       },
       {
         id: 'back',
@@ -146,10 +175,16 @@ export class ShellController {
       },
       {
         id: 'refresh',
-        label: 'Reconnect',
+        label: 'Refresh or check connection',
         shortcut: 'Mod+r',
         run: () => {
-          void this.start();
+          if (!document.querySelector('.activity-tabs')) return void this.start();
+          const previous = document.activeElement;
+          activityControl('refresh')?.click();
+          if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
+          requestAnimationFrame(() => {
+            if (document.activeElement === document.body) focusActivityTab();
+          });
         },
       },
       ...(import.meta.env.DEV
@@ -185,7 +220,15 @@ export class ShellController {
       return;
     }
     const generation = ++this.generation;
-    this.update({ phase: 'loading' });
+    this.jobSequence = '0';
+    this.taskRead = undefined;
+    this.update({
+      phase: 'loading',
+      taskPhase: 'loading',
+      taskIssue: '',
+      jobs: [],
+      pendingTasks: new Map(),
+    });
     try {
       const workspace = await gateway.restoreShell();
       if (generation !== this.generation) return;
@@ -205,7 +248,14 @@ export class ShellController {
       }
       void this.refreshVolumes();
       const status = await gateway.getStatus();
-      if (status.profile === 'perf-launch' || status.profile === 'perf-audit') {
+      if (status.profile === 'activity-smoke') {
+        const { probeActivity } = await import('../diagnostics/activity-probe');
+        await probeActivity(this);
+        await gateway.announceReady();
+      } else if (status.profile === 'perf-activity') {
+        const { measureActivity } = await import('../diagnostics/performance');
+        await measureActivity(this);
+      } else if (status.profile === 'perf-launch' || status.profile === 'perf-audit') {
         const { measureDesktop } = await import('../diagnostics/performance');
         await measureDesktop(workspace.tabs[0]!, status.profile === 'perf-audit', this);
       } else if (status.profile === 'smoke') {
@@ -228,7 +278,7 @@ export class ShellController {
           );
         else if (recovery.interrupted > 0)
           this.notify(
-            'Unfinished file operations detected. Open File operations and check the journal before retrying.',
+            `${recovery.interrupted} unfinished file operation${recovery.interrupted === 1 ? '' : 's'}. Open File operations to review the journal before retrying.`,
           );
       }
     } catch {
@@ -269,33 +319,99 @@ export class ShellController {
     }
     return this.saving;
   }
-  async checkpointQuit() {
+  private beginClose() {
+    if (this.state.phase !== 'closing')
+      this.beforeClose = this.state.phase === 'ready' ? 'ready' : 'unavailable';
     clearTimeout(this.saveTimer);
     this.saveTimer = undefined;
-    this.update({ phase: 'closing' });
-    try {
-      await this.save();
-      await gateway.quitReady();
-    } catch {
-      this.update({ phase: 'ready' });
-      this.notify('Quit paused: a window could not save its session. Retry Quit.');
-    }
+    this.update({ phase: 'closing', quitReview: null });
   }
-  async shutdown() {
-    if (this.state.phase === 'closing') return;
-    const ready = this.state.phase === 'ready';
-    this.update({ phase: 'closing' });
-    clearTimeout(this.saveTimer);
-    this.saveTimer = undefined;
+  async checkpointQuit(attempt: string) {
+    // The initiating window can receive both the IPC reply and the broadcast.
+    if (!/^[1-9]\d{0,19}$/.test(attempt) || BigInt(attempt) <= this.latestAttempt) return;
+    this.latestAttempt = BigInt(attempt);
+    this.checkpoint = attempt;
+    const loading = this.state.phase === 'loading';
+    if (!loading) this.beginClose();
+    let saved = !loading;
     try {
-      if (ready) await this.save();
-      await gateway.quitShell();
+      if (!loading && this.beforeClose === 'ready') await this.save();
     } catch {
-      this.update({ phase: ready ? 'ready' : 'unavailable' });
+      saved = false;
+    }
+    if (this.checkpoint !== attempt) return;
+    try {
+      await gateway.quitReady(attempt, saved);
+    } catch {
+      saved = false;
+    }
+    if (!saved) this.quitAborted(attempt);
+  }
+  quitAborted(attempt: string) {
+    if (this.checkpoint !== attempt) return;
+    this.checkpoint = undefined;
+    if (this.state.phase === 'closing') this.update({ phase: this.beforeClose });
+    this.notify(
+      'Quit stopped. Check for new tasks and make sure every window can save before retrying.',
+    );
+  }
+  shutdown() {
+    return this.requestClose(false);
+  }
+  closeWindow() {
+    return this.requestClose(true);
+  }
+  private async requestClose(windowOnly: boolean, token?: string) {
+    if (this.state.phase === 'closing' || this.state.phase === 'loading' || this.state.quitReview)
+      return;
+    this.beginClose();
+    try {
+      if (this.beforeClose === 'ready') await this.save();
+      if (this.checkpoint) return;
+      const reply = windowOnly ? await gateway.closeWindow() : await gateway.quitShell(token);
+      if (reply.kind === 'checkpoint') return this.checkpointQuit(reply.attempt);
+      if (reply.kind !== 'closing' && !this.checkpoint)
+        this.update({
+          phase: this.beforeClose,
+          quitReview: { token: reply.kind === 'review' ? reply.token : null, waiting: false },
+        });
+    } catch {
+      if (this.checkpoint) return;
+      this.update({ phase: this.beforeClose });
       this.notify('Could not save and close. Please retry.');
     }
   }
+  continueWorking() {
+    const review = this.state.quitReview;
+    this.update({ quitReview: null });
+    if (review?.token) void gateway.dismissQuit(review.token).catch(() => {});
+  }
+  cancelAndQuit() {
+    const token = this.state.quitReview?.token;
+    if (!token) return;
+    this.update({ quitReview: null });
+    return this.requestClose(false, token);
+  }
+  waitForTasks() {
+    const review = this.state.quitReview;
+    if (review) this.update({ quitReview: { ...review, waiting: true } });
+  }
+  async checkWait() {
+    const review = this.state.quitReview;
+    if (!review?.waiting) return;
+    try {
+      const idle = await gateway.quitIdle();
+      if (!idle || review !== this.state.quitReview) return;
+      this.update({ quitReview: null });
+      await this.requestClose(review.token === null);
+    } catch {
+      if (review !== this.state.quitReview) return;
+      this.continueWorking();
+      this.notify('Could not check running tasks. The window will stay open.');
+    }
+  }
   dispose() {
+    if (this.state.quitReview) this.continueWorking();
     ++this.generation;
     this.bus?.dispose();
     this.bus = undefined;
@@ -484,20 +600,6 @@ export class ShellController {
       this.notify('The new window could not be opened. Your tab remains here.');
     }
   }
-  async closeWindow() {
-    const phase = this.state.phase;
-    if (phase === 'closing') return;
-    clearTimeout(this.saveTimer);
-    this.saveTimer = undefined;
-    this.update({ phase: 'closing' });
-    try {
-      if (phase === 'ready') await this.save();
-      await gateway.closeWindow();
-    } catch {
-      this.update({ phase });
-      this.notify('The window could not be saved and closed.');
-    }
-  }
   async refreshVolumes() {
     if (this.state.volumePhase === 'loading') {
       this.volumeRefreshPending = true;
@@ -508,9 +610,15 @@ export class ShellController {
       this.volumeRefreshPending = false;
       try {
         const volumes = await gateway.loadVolumes();
-        if (!this.volumeRefreshPending) this.update({ volumes, volumePhase: 'ready' });
+        if (!this.volumeRefreshPending)
+          this.update({
+            volumes,
+            volumePhase: 'ready',
+            spaceHistory: recordSpace(this.state.spaceHistory, volumes, Date.now()),
+          });
       } catch {
-        if (!this.volumeRefreshPending) this.update({ volumePhase: 'unavailable' });
+        if (!this.volumeRefreshPending)
+          this.update({ volumePhase: 'unavailable', spaceHistory: new Map() });
       }
     } while (this.volumeRefreshPending);
   }
@@ -534,43 +642,85 @@ export class ShellController {
     this.updatePane(this.active.id, 0, { ...p, cursor });
   }
   private jobSequence = '0';
-  async poll() {
-    if (this.state.phase !== 'ready') return;
+  private taskRead: Promise<void> | undefined;
+  poll() {
+    if (this.state.phase !== 'ready') return Promise.resolve();
+    if (this.taskRead) return this.taskRead;
+    const generation = this.generation;
+    this.taskRead = this.readTasks(generation).finally(() => {
+      if (this.generation === generation) this.taskRead = undefined;
+    });
+    return this.taskRead;
+  }
+  private async readTasks(generation: number) {
     try {
       const cursor = this.jobSequence;
-      const status = await gateway.taskStatus(cursor);
-      // A control action may have polled while the timer request was in flight.
-      if (cursor !== this.jobSequence || this.state.phase !== 'ready') return;
-      this.jobSequence = status.latestSequence;
-      if (status.resyncRequired) {
-        if (status.jobs.length || this.state.jobs.length) this.update({ jobs: status.jobs });
-      } else if (status.events.length) {
-        const jobs = new Map(this.state.jobs.map((job) => [job.id, job]));
-        for (const { job, removed } of status.events) {
-          if (removed) jobs.delete(job.id);
-          else jobs.set(job.id, job);
-        }
-        this.update({ jobs: [...jobs.values()] });
-      }
-    } catch {
-      this.notify('Background task status is unavailable.');
+      const page = await gateway.taskStatus(cursor);
+      if (generation !== this.generation || this.state.phase !== 'ready') return;
+      const jobs = applyTaskPage(this.state.jobs, cursor, page);
+      const notice =
+        this.state.taskPhase === 'ready' &&
+        this.state.notices.length < 4 &&
+        page.events.length &&
+        taskNotificationsEnabled()
+          ? taskNotice(this.state.jobs, page)
+          : undefined;
+      this.jobSequence = page.latestSequence;
+      if (
+        this.state.taskPhase !== 'ready' ||
+        (jobs !== this.state.jobs && (jobs.length || this.state.jobs.length))
+      )
+        this.update({ jobs, taskPhase: 'ready', taskIssue: '' });
+      if (notice) this.notify(notice);
+    } catch (error) {
+      if (generation !== this.generation || this.state.phase !== 'ready') return;
+      this.jobSequence = '0';
+      const taskIssue = activityIssue(error);
+      if (this.state.taskPhase !== 'unavailable' || this.state.taskIssue !== taskIssue)
+        this.update({ taskPhase: 'unavailable', taskIssue });
     }
   }
+  // A timer read started before the command may not include its result.
+  private async refreshAfterCommand(generation: number) {
+    await this.taskRead;
+    if (generation === this.generation) await this.poll();
+  }
   async simulate() {
+    const generation = this.generation;
     try {
       await gateway.simulateJob();
       this.notify('Background simulation started.');
-      await this.poll();
+      await this.refreshAfterCommand(generation);
     } catch {
       this.notify('Could not start a background simulation.');
     }
   }
-  async cancel(id: string) {
+  async controlTask(id: string, action: TaskAction) {
+    const job = this.state.jobs.find((row) => row.id === id);
+    if (
+      !job ||
+      this.state.phase !== 'ready' ||
+      this.state.taskPhase !== 'ready' ||
+      this.state.pendingTasks.has(id) ||
+      !taskActions(job).includes(action)
+    )
+      return;
+    const generation = this.generation;
+    this.update({ pendingTasks: new Map(this.state.pendingTasks).set(id, action) });
     try {
-      await gateway.controlTask(id, 'Cancel');
-      await this.poll();
+      await gateway.controlTask(id, action);
     } catch {
-      this.notify('Task control is unavailable.');
+      if (generation === this.generation)
+        this.notify(
+          'Could not ' + action.toLowerCase() + ' task #' + id + '. Check its current status.',
+        );
+    } finally {
+      await this.refreshAfterCommand(generation);
+      if (generation === this.generation) {
+        const pendingTasks = new Map(this.state.pendingTasks);
+        pendingTasks.delete(id);
+        this.update({ pendingTasks });
+      }
     }
   }
 }

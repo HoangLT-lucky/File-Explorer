@@ -76,6 +76,7 @@ export function DesktopTabs({
         role="tablist"
         aria-label="Locations"
         onKeyDown={(e) => {
+          if (e.ctrlKey || e.metaKey || e.shiftKey || e.nativeEvent.isComposing) return;
           const delta = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
           if (!delta) return;
           e.preventDefault();

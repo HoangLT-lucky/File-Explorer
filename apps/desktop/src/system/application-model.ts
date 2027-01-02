@@ -32,6 +32,13 @@ const emptyHistory = (): AppHistory => ({
   writeBytesPerSecond: [],
 });
 export const emptyActivity = (): ActivityState => ({ groups: new Map(), history: emptyHistory() });
+export function addMetric(metric: Metric, raw: number | string | undefined | null) {
+  const value = numberValue(raw);
+  if (value == null) return;
+  const sum = metric.known > 0 && metric.total == null ? Infinity : (metric.total ?? 0) + value;
+  metric.total = Number.isFinite(sum) ? sum : null;
+  metric.known++;
+}
 export function groupProcesses(inventory: ProcessInventory): Map<string, AppObservation> {
   const groups = new Map<string, AppObservation>();
   if (!inventory.supported) return groups;
@@ -40,12 +47,7 @@ export function groupProcesses(inventory: ProcessInventory): Map<string, AppObse
     const group = groups.get(p.appKey) ?? { count: 0, metrics: emptyMetrics() };
     group.count++;
     for (const field of fields) {
-      const value = numberValue(p[field]);
-      if (value == null) continue;
-      const metric = group.metrics[field];
-      const sum = metric.known > 0 && metric.total == null ? Infinity : (metric.total ?? 0) + value;
-      metric.total = Number.isFinite(sum) ? sum : null;
-      metric.known++;
+      addMetric(group.metrics[field], p[field]);
     }
     groups.set(p.appKey, group);
   }

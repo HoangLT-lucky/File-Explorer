@@ -1,0 +1,2 @@
+# Layout restructure addendum
+Import under docs/design-system/layout-restructure/. This extends existing MOTION-07 and STO-UI-01/02/04/05/06, preserves all foundation, glass, motion, monitor/activity and storage contracts. This is a new planning document, not a code change. Read actual repository and AGENTS.md before implementing; audit real application and reconcile duplicate tasks. See LAYOUT_SPEC.md, WIREFRAMES.md, storage-navigation-map.json, layout-backlog.json and ACCEPTANCE_TESTS.md.

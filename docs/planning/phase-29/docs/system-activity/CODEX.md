@@ -1,0 +1,3 @@
+# Codex integration instructions
+
+Read README.md, ROADMAP.md, roadmap.json and icons.json. Audit the existing repository before modifying anything. Map SA phase IDs to existing project milestones without renumbering them. Reuse design components and safety services. Implement in dependency order; record evidence and blockers per phase. Do not enable destructive commands before backend safety tests pass. Validate icon names against installed library. Preserve existing features. Run build, functional, safety, visual and regression tests; inspect real-device UI where available. No phase is complete until acceptance criteria pass.

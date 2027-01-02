@@ -61,7 +61,7 @@ pub async fn export_photo_xmp(window: WebviewWindow, request: Export) -> Result<
             .2
             .enter()
             .ok_or_else(|| api_error(AppError::Cancelled))?;
-        let (_file, ext) = target.open(&app).map_err(|_| invalid())?;
+        let (_file, ext) = target.open(&app, None).map_err(|_| invalid())?;
         if preview::detect(&ext)
             .map_err(|_| invalid())?
             .capabilities()

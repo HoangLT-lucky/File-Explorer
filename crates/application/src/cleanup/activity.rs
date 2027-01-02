@@ -13,6 +13,11 @@ pub struct Activity {
 
 impl Activity {
     pub fn observe(&mut self, name: &str) {
+        // For cleanup a name alone may defer work, never authorize it.
+        if crate::system_inventory::CreativeProfile::from_name(name).is_some() {
+            self.editor = true;
+            return;
+        }
         let lower = name.trim().to_ascii_lowercase();
         let exe = lower.strip_suffix(".exe").unwrap_or(&lower);
         match exe {
@@ -21,8 +26,7 @@ impl Activity {
             | "swift-frontend" | "javac" | "gradle" | "webpack" | "esbuild" => self.build = true,
             "ffmpeg" | "blender" | "aerender" | "handbrakecli" | "compressor" | "render"
             | "mediaencoder" => self.render = true,
-            "photoshop" | "lightroom" | "final cut pro" | "resolve" | "davinci resolve"
-            | "premiere pro" | "afterfx" | "capture one" | "logic pro" => self.editor = true,
+            "final cut pro" | "afterfx" | "logic pro" => self.editor = true,
             _ if exe.starts_with("adobe media enc") => self.render = true,
             _ if [
                 "adobe photoshop",
@@ -104,6 +108,11 @@ mod tests {
             "Adobe Media Encoder",
             "Adobe Photoshop 2026",
             "Resolve.exe",
+            "Luminar Neo",
+            "Capture One 23",
+            "Adobe Lightroom Classic",
+            "Adobe Premiere Pro 2026",
+            "DaVinci Resolve Studio",
         ] {
             let mut busy = sample;
             busy.observe(name);

@@ -33,6 +33,7 @@
     "allow-download-item",
     "allow-shell-volumes",
     "allow-system-inventory",
+    "allow-application-icon",
     "allow-shell-probe",
     "allow-shell-restore",
     "allow-shell-save",

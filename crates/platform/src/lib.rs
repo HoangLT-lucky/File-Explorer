@@ -4,6 +4,7 @@ mod common;
 mod macos;
 pub mod mock;
 pub mod paths;
+pub mod startup;
 #[cfg(target_os = "windows")]
 mod windows;
 pub use common::{from_path, to_path};

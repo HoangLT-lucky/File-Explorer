@@ -839,3 +839,177 @@ fn changed_activity_preserves_both_migration_copies() -> Result<()> {
     assert_eq!(fs::read(f.p("other/b"))?, b"archive");
     Ok(())
 }
+
+#[test]
+fn restored_timestamps_cannot_hide_changes_at_commit_boundaries() -> Result<()> {
+    struct Edit {
+        phase: &'static str,
+        target: PathBuf,
+        fired: bool,
+    }
+    impl Journal for Edit {
+        fn record(&mut self, _: &str, _: usize, phase: &str, _: &[&Path]) -> Result<()> {
+            if phase == self.phase {
+                self.fired = true;
+                let modified = fs::metadata(&self.target)?.modified()?;
+                fs::write(&self.target, b"bad")?;
+                fs::File::options()
+                    .write(true)
+                    .open(&self.target)?
+                    .set_modified(modified)?;
+                assert_eq!(fs::metadata(&self.target)?.modified()?, modified);
+            }
+            Ok(())
+        }
+    }
+    for (action, phase, target) in [
+        (Action::Copy, "publishing", "other/.explorer-edit-0-partial"),
+        (Action::Copy, "published", "other/b"),
+        (Action::Copy, "retiring previous destination", "other/b"),
+        (Action::Move, "verified", "other/b"),
+        (Action::Move, "removing", "other/b"),
+        (Action::Move, "removing", "a"),
+        (Action::Move, "quarantined", ".explorer-edit-0-source"),
+        (Action::Move, "quarantined", "other/b"),
+    ] {
+        let f = Fixture::new();
+        fs::write(f.p("a"), b"new")?;
+        fs::write(f.p("other/b"), b"old")?;
+        let mut log = Edit {
+            phase,
+            target: f.p(target),
+            fired: false,
+        };
+        let result = f.plan(action, &[("a", "other/b")])?.execute(
+            &f,
+            &mut log,
+            "edit",
+            &[Decision {
+                index: 0,
+                choice: Choice::Replace,
+                remaining: false,
+            }],
+            false,
+            &Control::default(),
+        );
+        assert!(log.fired && result.is_err(), "{phase} {target}");
+        let source = if target == "a" || target.ends_with("-source") {
+            b"bad"
+        } else {
+            b"new"
+        };
+        assert_eq!(fs::read(f.p("a"))?, source, "{phase}");
+        let prior = if phase == "publishing" {
+            "other/b"
+        } else {
+            "other/.explorer-edit-0-previous"
+        };
+        assert_eq!(fs::read(f.p(prior))?, b"old", "{phase}");
+    }
+    Ok(())
+}
+
+#[test]
+fn failed_quarantine_record_restores_source_without_overwriting_a_new_entry() -> Result<()> {
+    struct Fail(bool);
+    impl Journal for Fail {
+        fn record(&mut self, _: &str, _: usize, phase: &str, paths: &[&Path]) -> Result<()> {
+            if phase == "quarantined" {
+                if self.0 {
+                    fs::write(paths[0], b"another file")?;
+                }
+                return Err(ErrorKind::StorageFull.into());
+            }
+            Ok(())
+        }
+    }
+    for occupied in [false, true] {
+        let f = Fixture::new();
+        fs::write(f.p("a"), b"original")?;
+        let result = f.plan(Action::Move, &[("a", "other/b")])?.execute(
+            &f,
+            &mut Fail(occupied),
+            "io",
+            &[],
+            false,
+            &Control::default(),
+        );
+        assert!(result.is_err());
+        if occupied {
+            assert_eq!(fs::read(f.p("a"))?, b"another file");
+            assert_eq!(fs::read(f.p(".explorer-io-0-source"))?, b"original");
+        } else {
+            assert_eq!(fs::read(f.p("a"))?, b"original");
+        }
+        assert_eq!(fs::read(f.p("other/b"))?, b"original");
+    }
+    Ok(())
+}
+
+#[test]
+fn ordinary_trash_batch_separates_uncertain_handoffs_from_unstarted_items() -> Result<()> {
+    let mut f = Fixture::new();
+    f.fault = "batch";
+    f.unavailable_trash = Some(f.p("two"));
+    let plan = reviewed_batch(&f);
+    let mut log = CleanupLog::default();
+    assert!(
+        plan.execute(&f, &mut log, "trash", &[], false, &Control::default())
+            .is_err()
+    );
+    assert_eq!(
+        &log.events[..3],
+        &[
+            (0, "planned Trash".into()),
+            (1, "planned Trash".into()),
+            (2, "planned Trash".into())
+        ]
+    );
+    assert!(log.events.contains(&(0, "completed".into())));
+    assert!(log.events.contains(&(1, "outcome unknown".into())));
+    assert_eq!(log.events.last(), Some(&(2, "not started".into())));
+    for (name, value) in [("bin-one", "one"), ("two", "two"), ("three", "three")] {
+        assert_eq!(fs::read_to_string(f.p(name))?, value);
+    }
+    Ok(())
+}
+
+#[test]
+fn quarantine_cancellation_recovers_only_the_identified_source() -> Result<()> {
+    struct Stop<'a>(&'a Control, bool);
+    impl Journal for Stop<'_> {
+        fn record(&mut self, _: &str, _: usize, phase: &str, paths: &[&Path]) -> Result<()> {
+            if phase == "quarantined" {
+                if self.1 {
+                    fs::rename(paths[1], paths[1].with_file_name("saved"))?;
+                    fs::write(paths[1], b"substitute")?;
+                }
+                self.0.cancel();
+            }
+            Ok(())
+        }
+    }
+    for swap in [false, true] {
+        let f = Fixture::new();
+        let c = Control::default();
+        fs::write(f.p("a"), b"original")?;
+        let result = f.plan(Action::Move, &[("a", "other/b")])?.execute(
+            &f,
+            &mut Stop(&c, swap),
+            "stop",
+            &[],
+            false,
+            &c,
+        );
+        assert!(result.is_err());
+        assert_eq!(fs::read(f.p("other/b"))?, b"original");
+        if swap {
+            assert!(!f.p("a").exists());
+            assert_eq!(fs::read(f.p("saved"))?, b"original");
+            assert_eq!(fs::read(f.p(".explorer-stop-0-source"))?, b"substitute");
+        } else {
+            assert_eq!(fs::read(f.p("a"))?, b"original");
+        }
+    }
+    Ok(())
+}

@@ -53,3 +53,69 @@ export function updateProcess(
         : 'notObserved';
   return { ...previous, status, history: historySample(previous.history, at) };
 }
+
+export const monitorReasons = {
+  system: 'System or privileged process',
+  critical: 'Critical process',
+  securityService: 'Security service',
+  fileExplorer: 'File Explorer',
+  otherUser: 'Owned by another user',
+  ownerUnknown: 'Owner unknown',
+  identityUnknown: 'Identity unverified',
+  protectionUnknown: 'Protection status unknown',
+  controlsDisabled: 'Process controls disabled',
+} satisfies Record<ProcessSelection['last']['monitorOnlyReason'], string>;
+
+export function systemProtected(p: Process) {
+  return (
+    p.pid <= 1 ||
+    p.owner === 'privileged' ||
+    p.monitorOnlyReason === 'critical' ||
+    p.monitorOnlyReason === 'system' ||
+    p.monitorOnlyReason === 'securityService'
+  );
+}
+
+export function processFileKey(p: Process) {
+  return !systemProtected(p) &&
+    p.owner === 'currentUser' &&
+    p.instanceId &&
+    (p.monitorOnlyReason === 'protectionUnknown' ||
+      p.monitorOnlyReason === 'fileExplorer' ||
+      p.monitorOnlyReason === 'controlsDisabled') &&
+    p.fileKey &&
+    /^[a-f0-9]{32}$/i.test(p.fileKey)
+    ? p.fileKey
+    : undefined;
+}
+
+export function photoProfile(p: Process) {
+  return p.owner === 'currentUser' &&
+    p.instanceId &&
+    p.appKey &&
+    p.appName &&
+    p.pid > 1 &&
+    (p.monitorOnlyReason === 'protectionUnknown' || p.monitorOnlyReason === 'controlsDisabled')
+    ? p.creativeProfile
+    : undefined;
+}
+
+export function controlReason(p: Process) {
+  return photoProfile(p)
+    ? 'Photo and video work may be in progress'
+    : monitorReasons[p.monitorOnlyReason];
+}
+
+// This only offers a native review. The host makes the decision on fresh evidence.
+export function quitReviewKey(p: Process) {
+  return !p.creativeProfile &&
+    p.monitorOnlyReason === 'protectionUnknown' &&
+    p.owner === 'currentUser' &&
+    p.instanceId &&
+    p.pid > 1 &&
+    p.appKey &&
+    p.quitKey &&
+    /^[a-f0-9]{48}$/i.test(p.quitKey)
+    ? p.quitKey
+    : undefined;
+}

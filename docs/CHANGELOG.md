@@ -2,6 +2,74 @@
 
 ## Unreleased
 
+On macOS, File Explorer checks the original consent deadline and cancellation immediately before sending a quit request. Force Quit also checks for new activity. A late response can no longer restore a Force Quit offer after the window was hidden.
+
+The desktop smoke test now restores its temporary history limit before relaunching the same profile for recovery checks.
+
+A new `pnpm activity:smoke` check visits all seven System Activity views in a disposable profile and follows a diagnostic capture into History. Browser tests cover Windows fallback screens and retrying denied bundle measurements and startup settings requests.
+
+System Activity now calculates only the application metric selected in Overview. Scrolling through processes reuses unchanged rows and leaves the filter and action controls in place. The refresh interval and process safeguards are unchanged.
+
+System Activity explains loading, empty results, partial coverage, unsupported features and permission failures. Failed process refreshes remove stale rows and actions while retaining filters. You can retry a failed first sample while monitoring stays paused.
+
+System Activity gains a View menu shortcut, tab-specific search and refresh, and keyboard access to application and process details. Escape restores focus when you close an inspector, the column chooser or the task panel. Control+Option arrows pass through the activity navigation controls for VoiceOver.
+
+Settings now saves the System Activity sampling interval, optional background host readings, task notices and a 100, 250 or 500 event history limit. Reducing the limit asks for confirmation before pruning older records. Mandatory process protections remain locked.
+
+System Activity now includes searchable History with filters and JSON or CSV clipboard export. Profile schema version 3 adds a local log of up to 500 events. The upgrade creates a backup. Older builds cannot open a version 3 profile.
+
+Overview now recommends reviewing sustained CPU load, memory pressure, swap usage, thermal pressure and low volume space. Each recommendation shows its evidence and links to the relevant reading.
+
+Diagnostics Center captures system and process readings on demand. Review direct parent and child links, check eligible open files and copy a previewed JSON report with names, paths and identifiers removed.
+
+Startup Items lists up to 512 local macOS launch definitions with search and pagination. Management opens System Settings on macOS or Startup Apps settings on Windows. App-managed registrations and system services are outside the list.
+
+Applications and Processes now distinguish measured writes from inferred work in Lightroom, Photoshop, Luminar, Capture One, Premiere Pro and DaVinci Resolve. Matched processes stay monitor-only, including helpers and samples with no measured writes. Cleanup also defers when it recognizes these editing tools.
+
+Quit and last-window closure now check for running and paused work. You can wait, cancel safely or continue working. File Explorer checks that each window saved before stopping tasks. After an interruption, the startup notice gives the number of file operations needing review.
+
+File Explorer checks the contents of staged and published copies. Before removing a source during a cross-volume move, it checks both copies again. The operation journal opens to items that need review, including uncertain Trash results and transfers that stopped after publication. Opening it leaves files untouched.
+
+Folder scans, storage scans, thumbnails and previews take turns on each volume. Cancellation keeps the volume reserved until the running step stops. Finished preview and thumbnail entries can now leave a full task list to make room for new jobs.
+
+Task Activity and the status bar panel now show progress, available source and destination names, retry attempts, failures and supported controls. Search or filter the full list. If task updates stop, the last readings stay visible with controls disabled until the connection recovers.
+
+**Restart…** asks for a normal quit and reopens the same signed macOS app once after verified exit. The host stops if the application, installation or authorization changes. It never escalates a restart to force quit.
+
+The Processes view now groups protected system processes in the safety filter. On macOS, the host rechecks process protection before either quit action and on both sides of an open-file lookup.
+
+After a failed normal quit, supported macOS apps may offer a separate Force Quit review. The host checks for continued activity, asks for explicit acknowledgement of data loss and revalidates the same process before acting. It never escalates automatically.
+
+Supported macOS apps now offer a native quit review. File Explorer asks once, reports whether exit was verified, and leaves an app running if it declines.
+
+The process table now has a keyboard-accessible row menu and toolbar. Inspect a process, reveal its matched macOS application, copy its PID or take one activity sample while paused. Locked commands display the process safety reason.
+
+Process details now separates identity, resource history, open files and safety information. On macOS, an explicit file check shows regular-file names, descriptor numbers and sizes for eligible processes owned by the current user. Results are discarded when the host cannot revalidate the process.
+
+Processes now scrolls through the full accessible sample with sortable headings, configurable columns and filters for status and safety. On macOS, the table can show process state, owner category, parent PID, thread count, CPU time and start time.
+
+Applications now expands a matched app to show individual processes and helpers. The Activity inspector shows how many processes reported CPU, resident RAM, disk reads and disk writes. Missing readings leave gaps in their respective charts.
+
+System Overview now distinguishes missing readings, inactive network interfaces and unsupported sensors. Network history supports bytes and bits per second. Power and thermal history pairs power source, charge, power saver and thermal pressure at each sample.
+
+Disk activity now shares one selection between Overview and Disk details. Select a physical disk for read and write history, observed processes for their combined rates, or a logical volume for capacity. The monitor explains shared APFS space and flags disconnected sources.
+
+Physical RAM now charts individual counters. Memory details pairs pressure readings with swap usage. The monitor shows file-backed and purgeable pages on macOS and system cache on Windows when available. Use View app resident RAM to rank matched apps. Shared pages can appear in more than one reading.
+
+CPU details now show user and system history alongside a selectable logical CPU. In Top processes, choose CPU · one core or CPU · host share. The second option estimates each process’s share of the machine when a matching CPU count is available.
+
+System Overview now links observations to CPU rankings, memory pressure and thermal details. Rank the top three matched applications by CPU or resident RAM and expand one to see the processes behind its total.
+
+Process details now explain read-only restrictions, including system protection, another owner or unverified identity. The inspector also warns that unsaved work is unknown. Process controls remain disabled.
+
+System Activity marks oversized inventories as partial and leaves invalid hardware percentages unavailable. Process CPU can still exceed 100% when several cores are busy.
+
+On macOS, application rows and inspectors share cached native icons. Matching processes display the same artwork. Tabs and the sidebar share symbols, and task rows show the operation type.
+
+System Activity remembers the last tab you chose. Open Processes to filter and inspect the current sample without scrolling through the dashboard. Overview and Processes share the same Pause control.
+
+System Activity tabs and search hints are easier to read against glass. Task Activity groups jobs on an opaque surface and shows the same labeled status badges on both desktop layouts.
+
 Mac package validation compares the DMG and ZIP copies, launches the app through Launch Services and checks for a final storage checkpoint.
 
 Packaging now stops if a required cleanup safety check fails or does not run. New fixtures cover redirected folders, replaced scan roots and interrupted cleanup journals.

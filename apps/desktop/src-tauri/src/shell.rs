@@ -1,7 +1,8 @@
+use crate::shutdown::{self, QuitBarrier, Reply};
 use explorer_application::{AppError, validate_request};
 use explorer_contracts::{ApiError, FoundationRequest, SaveShellRequest, ShellState};
 use explorer_infrastructure::storage::worker::StorageWorker;
-use tauri::{Emitter, Manager, State, WebviewWindow};
+use tauri::{Manager, State, WebviewWindow};
 
 #[tauri::command]
 pub async fn shell_restore(
@@ -181,6 +182,8 @@ pub async fn shell_open_window(
 ) -> Result<(), ApiError> {
     validate_request(window.label(), request.version, &request.request_id)
         .map_err(super::api_error)?;
+    let barrier = window.state::<QuitBarrier>();
+    let _change = barrier.change()?;
     if !request.state.valid() || window.app_handle().webview_windows().len() >= 16 {
         return Err(super::api_error(AppError::InvalidRequest));
     }
@@ -214,17 +217,17 @@ pub async fn shell_close_window(
     window: WebviewWindow,
     storage: State<'_, StorageWorker>,
     request: FoundationRequest,
-) -> Result<(), ApiError> {
+) -> Result<Reply, ApiError> {
     validate_request(window.label(), request.version, &request.request_id)
         .map_err(super::api_error)?;
-    // Closing the last window keeps its durable recovery checkpoint.
+    let barrier = window.state::<QuitBarrier>();
+    let change = barrier.change()?;
     if window.app_handle().webview_windows().len() == 1 {
-        window
-            .state::<super::RuntimeState>()
-            .quitting
-            .store(true, std::sync::atomic::Ordering::Release);
-        window.app_handle().exit(0);
-        return Ok(());
+        drop(change);
+        return shutdown::begin(&window, None);
+    }
+    if shutdown::busy(window.app_handle()) {
+        return Ok(Reply::WindowBusy);
     }
     let label = window.label().to_owned();
     let reply = storage
@@ -241,45 +244,14 @@ pub async fn shell_close_window(
         .map_err(|_| super::api_error(AppError::Internal))?
         .map_err(|_| super::api_error(AppError::Internal))?
         .map_err(|_| super::api_error(AppError::Internal))?;
-    window
-        .destroy()
-        .map_err(|_| super::api_error(AppError::Internal))
+    barrier.retiring(window.label())?;
+    window.destroy().map_err(|_| {
+        barrier.destroyed(window.label());
+        super::api_error(AppError::Internal)
+    })?;
+    Ok(Reply::Closing)
 }
 
-#[derive(Default)]
-pub struct QuitBarrier(std::sync::Mutex<std::collections::HashSet<String>>);
-#[tauri::command]
-pub fn shell_quit(window: WebviewWindow, request: FoundationRequest) -> Result<(), ApiError> {
-    validate_request(window.label(), request.version, &request.request_id)
-        .map_err(super::api_error)?;
-    let app = window.app_handle();
-    *app.state::<QuitBarrier>()
-        .0
-        .lock()
-        .map_err(|_| super::api_error(AppError::Internal))? =
-        app.webview_windows().keys().cloned().collect();
-    app.emit("shell-command", "checkpoint-quit")
-        .map_err(|_| super::api_error(AppError::Internal))
-}
-#[tauri::command]
-pub fn shell_quit_ready(window: WebviewWindow, request: FoundationRequest) -> Result<(), ApiError> {
-    validate_request(window.label(), request.version, &request.request_id)
-        .map_err(super::api_error)?;
-    let app = window.app_handle();
-    let barrier = app.state::<QuitBarrier>();
-    let mut pending = barrier
-        .0
-        .lock()
-        .map_err(|_| super::api_error(AppError::Internal))?;
-    if pending.remove(window.label()) && pending.is_empty() {
-        window
-            .state::<super::RuntimeState>()
-            .quitting
-            .store(true, std::sync::atomic::Ordering::Release);
-        app.exit(0);
-    }
-    Ok(())
-}
 pub fn menu(app: &tauri::App) -> tauri::Result<()> {
     use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
     let item = |id, text| {
@@ -288,6 +260,7 @@ pub fn menu(app: &tauri::App) -> tauri::Result<()> {
             "close-tab" => Some("CmdOrCtrl+W"),
             "new-window" => Some("CmdOrCtrl+N"),
             "reopen-tab" => Some("CmdOrCtrl+Shift+T"),
+            "system-activity" => Some("CmdOrCtrl+Shift+A"),
             "search" => Some("CmdOrCtrl+F"),
             "sidebar" => Some("CmdOrCtrl+B"),
             "preview" => Some("CmdOrCtrl+Shift+P"),
@@ -376,7 +349,8 @@ pub fn menu(app: &tauri::App) -> tauri::Result<()> {
                 &[
                     &item("sidebar", "Toggle Sidebar")?,
                     &item("preview", "Toggle Preview")?,
-                    &item("search", "Global Search")?,
+                    &item("search", "Search")?,
+                    &item("system-activity", "Focus System Activity")?,
                 ],
             )?,
         ],

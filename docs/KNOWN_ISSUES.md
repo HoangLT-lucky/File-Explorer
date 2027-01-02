@@ -1,5 +1,63 @@
 # Architectural risks, limitations and decision gates
 
+> [Phase 29 · SA-34](PHASE29_VALIDATION.md#sa-34--safety-testing) The temporary app tests cover AppKit dispatch and cancellation with a blank test bundle. Production signing policy rejects that bundle. Full verification against a supported disposable signed installation remains outstanding. Activity can change after the final check.
+
+> [Phase 29 · SA-33](PHASE29_VALIDATION.md#sa-33--functional-testing) The macOS ARM64 walkthrough checks DOM focus and control state. Screen reader output, native Windows behavior and actions against a disposable signed application still require separate verification. The release hold remains in effect.
+
+> [Phase 29 · SA-32](PHASE29_VALIDATION.md#sa-32--performance-optimization) The macOS CPU and RSS probe estimates WebKit membership from newly launched helpers. Other launches can distort the totals, and shared memory can be counted twice. Short measurements cannot establish long-term memory behavior.
+
+> [Phase 29 · SA-31](PHASE29_VALIDATION.md#sa-31--empty-loading-and-error-states) An incomplete inventory may reflect inaccessible entries, bounded discovery or processes exiting during sampling. The inventory alone cannot identify which cause applied. Native permission prompts and Windows runtime behavior remain unverified.
+
+> [Phase 29 · SA-30](PHASE29_VALIDATION.md#sa-30--keyboard-shortcuts-and-accessibility) VoiceOver was off and this process lacked macOS accessibility permission. Spoken output and real Windows keyboard and assistive technology behavior still require native testing.
+
+> [Phase 29 · SA-29](PHASE29_VALIDATION.md#sa-29--system-activity-settings) Hidden sampling requires an open monitor and may be throttled or suspended by the OS. Task notices can miss events during resynchronization or when the notice area is full. Refresh an open History view after changing retention in another window. Pruned records can remain in backup copies.
+
+> [Phase 29 · SA-28](PHASE29_VALIDATION.md#sa-28--history-and-audit-log) History is best effort. A full queue or abrupt termination can lose events. The missed-write warning lasts for the current session. Retention is count-based and older copies may remain in backups. Clipboard integration has browser fixture coverage only. Profile version 3 is incompatible with older builds.
+
+> [Phase 29 · SA-27](PHASE29_VALIDATION.md#sa-27--rule-based-recommendations) Repeated-crash advice is unavailable without validated crash history. A lost process or unclean exit alone cannot establish a crash. Low-space recommendations depend on separate volume refreshes. No advice is produced for ambiguous or incomplete inventories.
+
+> [Phase 29 · SA-26](PHASE29_VALIDATION.md#sa-26--diagnostics-center) Direct process relationships use sampled PIDs and can be incomplete. Signature details, loaded libraries, crash reports and connection lists are unavailable. Windows lacks process inventory. JSON export uses the clipboard or manual selection of the preview. Native clipboard behavior remains unverified.
+
+> [Phase 29 · SA-25](PHASE29_VALIDATION.md#sa-25--startup-and-background-items) The macOS list covers local launch-definition filenames only. It does not enumerate app-managed login registrations, inspect contents or report enabled state, current activity, publisher or startup impact. Windows inventory is unavailable. Directory replacement during enumeration can affect the observed filenames. Settings navigation and permissions vary by OS version.
+
+> [Phase 29 · SA-24](PHASE29_VALIDATION.md#sa-24--photographer-specific-monitoring) An editor with an unexpected name, location or helper bundle may be missed. A lookalike bundle can receive a conservative monitor-only label. Activity hints cannot verify the publisher, identify a file, measure job progress or determine whether an editor has pending writes. Check the editor before closing it.
+
+> [Phase 29 · SA-23](PHASE29_VALIDATION.md#sa-23--shutdown-protection) Waiting cannot finish a paused job or answer a pending prompt. Choose **Continue working** to intervene. A blocked provider call can delay even an approved cancellation. Forced termination can bypass the save barrier. Only journaled operations have per-item recovery evidence.
+
+> [Phase 29 · SA-22](PHASE29_VALIDATION.md#sa-22--file-operation-integrity) Cross-volume transfers cannot be atomic. An OS failure during removal can leave a partial tree. The journal describes recorded steps and does not prove present file contents. Unresolved entries can persist after manual reconciliation. Verification covers primary streams and link targets. Metadata fidelity, concurrent edits after the final check, hardware power loss and native Windows execution remain limitations. Two initial optimized Mac launches timed out at Cleanup. After adding more detailed diagnostics, three of four passed and one timed out during Frames. The release hold remains in effect.
+
+> [Phase 29 · SA-21](PHASE29_VALIDATION.md#sa-21--task-lifecycle-and-scheduling) Per-volume admission covers the managed scans and decoders. Identity lookup itself can overlap. Two volumes on the same physical device can run together, and unknown identities share one slot. Native calls may delay cancellation. Unrelated storage services and crash recovery remain outside this scheduler.
+
+> [Phase 29 · SA-20](PHASE29_VALIDATION.md#sa-20--task-manager-interface) Task Activity covers jobs submitted to the shared scheduler. Some operations use other services. A job may finish before a control request arrives. Unsupported actions are omitted. Display names and totals may be absent. Retained rows are session-local and producers can remove them.
+
+> [Phase 29 · SA-19](PHASE29_VALIDATION.md#sa-19--advanced-process-actions) The restart probe covers an isolated disposable app and the production denial of its ad hoc signature. A complete supported Developer ID flow remains unverified. A slow signature check, an update or a concurrent launch can leave an app closed or its status uncertain. Document restoration depends on the app.
+
+> [Phase 29 · SA-18](PHASE29_VALIDATION.md#sa-18--protected-system-processes) The protected-process filter shows recognized roles. It cannot identify every third-party security product. Only the existing three Mac products can reach signature review. Validation of a supported signed installation and native Windows runs remains outstanding.
+
+> [Phase 29 · SA-17](PHASE29_VALIDATION.md#verification-record-for-sa-17) The force dialog and transport passed separate isolated checks. The complete signed-app flow remains unverified. A frozen window may still have background activity and remain ineligible. Unseen pending work and a residual race can still cause data loss. All three Mac launches passed. Previous intermittent frame stalls, the SA-02 discrepancy and native Windows qualification remain open. Release stays on hold.
+
+> [Phase 29 · SA-16](PHASE29_VALIDATION.md#verification-record-for-sa-16) Three optimized Mac launches passed. The earlier intermittent startup timeouts and SA-02 open-file discrepancy remain unresolved. Native quit transport was tested on disposable applications only. The complete signed-app confirmation flow, native Windows execution and VoiceOver remain unverified. Release remains on hold.
+
+> [Phase 29 · SA-15](PHASE29_VALIDATION.md#verification-record-for-sa-15) Two of three optimized macOS launches passed. The third recorded a 1,809 ms frame and the renderer handshake timed out before process inspection. The release hold continues. Browser tests use a clipboard substitute and a simulated Finder response. Live application identity checks passed. Final Finder selection and native clipboard access remain unverified.
+
+> [Phase 29 · SA-14](PHASE29_VALIDATION.md#verification-record-for-sa-14) Two optimized Mac launches completed. The second of three timed out during Frames before process inspection. The release hold remains. File metadata is a best-effort snapshot of eligible macOS processes. Windows process inspection remains unavailable.
+
+> [Phase 29 · SA-13](PHASE29_VALIDATION.md#verification-record-for-sa-13) Two optimized Mac launches completed. The third passed the process checks and timed out during Cleanup. The release hold continues. Native Windows process monitoring is unavailable.
+
+> [Phase 29 · SA-12](PHASE29_VALIDATION.md#verification-record-for-sa-12) All three optimized Mac launches passed application grouping. The second timed out during Cleanup. Two completed. Keep the release hold pending investigation of intermittent launch failures and the earlier open-file discrepancy.
+
+> [Phase 29 · SA-11](PHASE29_VALIDATION.md#verification-record-for-sa-11) One of three optimized macOS ARM64 launches completed. A 914 ms frame caused the first shell probe to fail, and the third launch timed out during frame sampling. Both failures occurred before the hardware checks. The release hold continues.
+
+> [Phase 29 · SA-10](PHASE29_VALIDATION.md#verification-record-for-sa-10) Of four macOS ARM64 launch checks, two timed out during Frames and one during Cleanup. One completed. Both launches that reached the disk probe passed it. Keep the release hold in place.
+
+> [Phase 29 · SA-09](PHASE29_VALIDATION.md#verification-record-for-sa-09) The frame timeout recurred on the first macOS ARM64 launch with the display kept awake. Two retries passed. The cause remains open.
+
+> [Phase 29 · SA-08](PHASE29_VALIDATION.md#verification-record-for-sa-08) Three of four isolated macOS ARM64 launches timed out during the Frames stage before the CPU probe. One standard launch and both display-awake checks passed. The cause is still unknown. Keep native launch reliability on the release hold.
+
+> [Phase 29 · SA-03](PHASE29_VALIDATION.md#verification-record-for-sa-03) One macOS ARM64 smoke run reached the renderer deadline after logging the Cleanup stage. The shell probe had passed. Two subsequent runs passed with fresh profiles. The cause is unknown.
+
+> [Phase 29 validation](PHASE29_VALIDATION.md) A parallel macOS test once allowed review of an open temporary file. It failed before execution. The serial safety audit and three parallel reruns passed. The cause remains unresolved. Keep the release hold in place.
+
 > [Phase 28.26](PHASE28_VALIDATION.md#2826--release-validation) Packaged Mac smoke tests intermittently stalled during frame sampling, including one ARM64 Launch Services timeout. The cause remains unresolved.
 
 > [Phase 28.22](PHASE28_VALIDATION.md) Once the 16 MiB cache fills, later directories require enumeration until the next generation. The 10 million record benchmark uses generated metadata. Real storage speeds and directory layouts vary.

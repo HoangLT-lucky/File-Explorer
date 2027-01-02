@@ -320,7 +320,7 @@
   flex: none;
   flex-direction: column;
   gap: 4px;
-  padding: 7px 9px;
+  padding: 7px clamp(5px, 1.5vw - 7px, 9px);
   white-space: nowrap;
   font-size: 12px;
   border-radius: 10px;

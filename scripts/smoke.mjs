@@ -17,9 +17,11 @@ const binary = bundle ? join(target, 'Contents/MacOS/explorer-desktop') : target
 mkdirSync(join(root, 'artifacts'), { recursive: true });
 // Search policy excludes system temp trees. Only use the isolated, generated profile.
 const profile = mkdtempSync(join(root, 'artifacts', 'search-smoke-'));
+const shutdownProbe = process.env.EXPLORER_SHUTDOWN_PROBE === '1';
 const overrides = {
   EXPLORER_SMOKE_DIRECTORY: profile,
   EXPLORER_SEARCH_PROBE: '1',
+  ...(shutdownProbe ? { EXPLORER_SHUTDOWN_PROBE: '1' } : {}),
   ...(process.argv[3] ? { EXPLORER_THUMBNAIL_SMOKE_DIRECTORY: resolve(process.argv[3]) } : {}),
 };
 const logs = ['stdout.log', 'stderr.log'].map((name) => join(profile, name));
@@ -87,7 +89,9 @@ child.on('close', (code) => {
   // open -W reports the launcher's exit status. Require the app's final
   // storage checkpoint as well as the renderer and shell checks.
   const cleanShutdown = events.some((event) => event.fields?.event === 'recovery.shutdown');
+  const drained = events.find((event) => event.fields?.event === 'shutdown.drained')?.fields;
   const report = {
+    ...(shutdownProbe ? { drained, cleanShutdown } : {}),
     searchProbe,
     volumeSubscription,
     thumbnailScroll,
@@ -113,6 +117,7 @@ child.on('close', (code) => {
   if (
     code !== 0 ||
     (bundle && !cleanShutdown) ||
+    (shutdownProbe && (!cleanShutdown || drained?.windows !== 2 || drained.cancel !== false)) ||
     !ready ||
     !start ||
     !storageReady ||

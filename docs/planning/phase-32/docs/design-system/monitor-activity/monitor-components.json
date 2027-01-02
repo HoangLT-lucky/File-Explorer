@@ -1,0 +1,550 @@
+{
+  "schema_version": 1,
+  "status": "proposed",
+  "parents": [
+    "MOTION-10",
+    "MOTION-09"
+  ],
+  "components": [
+    {
+      "id": "MON-EL-01",
+      "component": "System status",
+      "scope": "Overview",
+      "visual_data": "CPU, RAM, disk, network, timestamp, availability",
+      "duration_token": "micro",
+      "motion": "Small status fade; no decorative pulse",
+      "acceptance": "Show stale/unsupported data explicitly",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-02",
+      "component": "CPU summary",
+      "scope": "CPU",
+      "visual_data": "Total utilization, user/system/idle if available",
+      "duration_token": "chart_max",
+      "motion": "Bounded chart interpolation; exact number immediate",
+      "acceptance": "Document normalization and denominator",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-03",
+      "component": "CPU per-core grid",
+      "scope": "CPU",
+      "visual_data": "Logical cores and utilization",
+      "duration_token": "micro",
+      "motion": "Stable color and small bars",
+      "acceptance": "Distinguish logical cores; no inferred topology",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-04",
+      "component": "CPU history",
+      "scope": "CPU",
+      "visual_data": "Timestamped utilization samples",
+      "duration_token": "chart_max",
+      "motion": "Stable scrolling plot, no repeated mount animation",
+      "acceptance": "Gaps shown; no invented samples",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-05",
+      "component": "CPU top consumers",
+      "scope": "CPU",
+      "visual_data": "Process/app CPU and sample interval",
+      "duration_token": "micro",
+      "motion": "Stable sorting with selection",
+      "acceptance": "Use same normalization or disclose difference",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-06",
+      "component": "Memory summary",
+      "scope": "Memory",
+      "visual_data": "Used/available, physical total",
+      "duration_token": "chart_max",
+      "motion": "Capacity bar and exact value",
+      "acceptance": "Use OS semantics and avoid overlap",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-07",
+      "component": "Memory pressure",
+      "scope": "Memory",
+      "visual_data": "Actual supported pressure state",
+      "duration_token": "micro",
+      "motion": "Status tint with text label",
+      "acceptance": "Unavailable if no equivalent validated metric",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-08",
+      "component": "Memory breakdown",
+      "scope": "Memory",
+      "visual_data": "App/cache/compressed/wired where supported",
+      "duration_token": "chart_max",
+      "motion": "Segment widths and legend",
+      "acceptance": "Nonoverlapping segments only; otherwise separate values",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-09",
+      "component": "Swap usage",
+      "scope": "Memory",
+      "visual_data": "Used swap and rates if available",
+      "duration_token": "chart_max",
+      "motion": "Line or bar update",
+      "acceptance": "Clearly distinguish capacity from I/O rate",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-10",
+      "component": "Memory history",
+      "scope": "Memory",
+      "visual_data": "Timestamped usage and pressure",
+      "duration_token": "chart_max",
+      "motion": "Bounded plot update",
+      "acceptance": "Missing samples are gaps",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-11",
+      "component": "GPU summary",
+      "scope": "GPU",
+      "visual_data": "Adapter, utilization, VRAM or shared memory when measurable",
+      "duration_token": "chart_max",
+      "motion": "Stable chart and metric cards",
+      "acceptance": "Do not conflate shared memory and dedicated VRAM",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-12",
+      "component": "GPU per-engine view",
+      "scope": "GPU",
+      "visual_data": "Graphics/compute/video engines when supported",
+      "duration_token": "micro",
+      "motion": "Stable bars and labels",
+      "acceptance": "Engine metrics may overlap; do not sum blindly",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-13",
+      "component": "GPU history",
+      "scope": "GPU",
+      "visual_data": "Actual measured samples",
+      "duration_token": "chart_max",
+      "motion": "Bounded plot update",
+      "acceptance": "Unsupported metric never appears as zero",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-14",
+      "component": "Disk throughput",
+      "scope": "Disk",
+      "visual_data": "Read/write bytes per second",
+      "duration_token": "chart_max",
+      "motion": "Directional line plot",
+      "acceptance": "Separate throughput from storage capacity",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-15",
+      "component": "Disk activity",
+      "scope": "Disk",
+      "visual_data": "Busy time, operations/s, latency if validated",
+      "duration_token": "chart_max",
+      "motion": "Line/bar update",
+      "acceptance": "Show units and availability; no inferred latency",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-16",
+      "component": "Disk selector",
+      "scope": "Disk",
+      "visual_data": "Device or volume identity",
+      "duration_token": "fast",
+      "motion": "Anchored menu and content crossfade",
+      "acceptance": "Distinguish device I/O from volume capacity",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-17",
+      "component": "Network summary",
+      "scope": "Network",
+      "visual_data": "Upload/download rate and counters",
+      "duration_token": "chart_max",
+      "motion": "Two-series plot and exact rates",
+      "acceptance": "Use actual interval and interface scope",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-18",
+      "component": "Network interface picker",
+      "scope": "Network",
+      "visual_data": "Interface name and state",
+      "duration_token": "fast",
+      "motion": "Shared dropdown",
+      "acceptance": "Handle interface disappearance",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-19",
+      "component": "Network history",
+      "scope": "Network",
+      "visual_data": "Timestamped throughput samples",
+      "duration_token": "chart_max",
+      "motion": "Stable dual plot",
+      "acceptance": "Counter resets and missing samples explicit",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-20",
+      "component": "Energy / battery",
+      "scope": "System",
+      "visual_data": "Battery state, charge, power when supported",
+      "duration_token": "micro",
+      "motion": "Stable status/icon and value",
+      "acceptance": "Do not estimate unsupported power values",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-21",
+      "component": "Thermal / fan",
+      "scope": "System",
+      "visual_data": "Temperature, fan speed, thermal state if supported",
+      "duration_token": "micro",
+      "motion": "Stable meter; threshold state text",
+      "acceptance": "No fabricated sensors or platform-equivalent labels",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-22",
+      "component": "Uptime and refresh",
+      "scope": "Overview",
+      "visual_data": "Uptime, sample age, refresh control",
+      "duration_token": "micro",
+      "motion": "Text update and button feedback",
+      "acceptance": "Use monotonic duration; show last successful refresh",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-23",
+      "component": "Time range selector",
+      "scope": "Charts",
+      "visual_data": "Live, 1m, 5m, 15m where retained",
+      "duration_token": "fast",
+      "motion": "Shared segmented control",
+      "acceptance": "No claim of history before collection",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-24",
+      "component": "Chart hover / keyboard cursor",
+      "scope": "Charts",
+      "visual_data": "Timestamp, values, units",
+      "duration_token": "micro",
+      "motion": "Crosshair and tooltip",
+      "acceptance": "Nearest actual sample, no false interpolated value",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-25",
+      "component": "Chart legend",
+      "scope": "Charts",
+      "visual_data": "Series state and unit",
+      "duration_token": "micro",
+      "motion": "Toggle tint and focus",
+      "acceptance": "Stable semantic colors; keyboard accessible",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-26",
+      "component": "Chart pause / resume",
+      "scope": "Charts",
+      "visual_data": "Frozen view, live status",
+      "duration_token": "press",
+      "motion": "Immediate visual acknowledgment",
+      "acceptance": "Distinguish paused view from paused collection",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-27",
+      "component": "Metric unavailable",
+      "scope": "Charts",
+      "visual_data": "Reason and retry if applicable",
+      "duration_token": "fast",
+      "motion": "Simple fade",
+      "acceptance": "Distinguish zero, unknown, denied and stale",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-28",
+      "component": "Process list",
+      "scope": "Processes",
+      "visual_data": "Name, PID, owner, CPU, memory, status",
+      "duration_token": "instant",
+      "motion": "Virtualized stable rows; no animated resort",
+      "acceptance": "Identify by PID plus verified start identity",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-29",
+      "component": "Process filters",
+      "scope": "Processes",
+      "visual_data": "Search, user/system scope, resource filters",
+      "duration_token": "micro",
+      "motion": "Shared inputs and filter chips",
+      "acceptance": "Protected processes still visible as read-only",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-30",
+      "component": "Process groups",
+      "scope": "Processes",
+      "visual_data": "Application grouping, service/system categorization",
+      "duration_token": "fast",
+      "motion": "Expand/collapse hierarchy",
+      "acceptance": "Avoid double counting parent and children",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-31",
+      "component": "Process tree",
+      "scope": "Processes",
+      "visual_data": "Parent-child relationship if available",
+      "duration_token": "fast",
+      "motion": "Chevron and virtualized expansion",
+      "acceptance": "Do not assume ownership from parent link",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-32",
+      "component": "Process selection",
+      "scope": "Processes",
+      "visual_data": "Selected process, row focus",
+      "duration_token": "micro",
+      "motion": "Selection tint and outline",
+      "acceptance": "Keep same identity across sample refresh",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-33",
+      "component": "Process inspector",
+      "scope": "Processes",
+      "visual_data": "Name, PID, status, path, usage, start time, permissions",
+      "duration_token": "panel",
+      "motion": "Shared inspector reveal",
+      "acceptance": "Mask unnecessary sensitive path/arguments in export",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-34",
+      "component": "Process timeline",
+      "scope": "Processes",
+      "visual_data": "Observed start/end/status events",
+      "duration_token": "standard",
+      "motion": "Incremental insertion",
+      "acceptance": "Label sampled observations; no invented events",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-35",
+      "component": "Process context menu",
+      "scope": "Processes",
+      "visual_data": "Inspect, reveal if allowed, request quit",
+      "duration_token": "fast",
+      "motion": "Anchored menu; accessible keyboard",
+      "acceptance": "Unavailable destructive actions show reason",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-36",
+      "component": "Protected indicator",
+      "scope": "Safety",
+      "visual_data": "Protected, unknown identity, insufficient authority",
+      "duration_token": "micro",
+      "motion": "Lock icon and status text",
+      "acceptance": "Backend default-deny on ambiguity",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-37",
+      "component": "Graceful quit",
+      "scope": "Safety",
+      "visual_data": "Request application/process stop if supported",
+      "duration_token": "dialog",
+      "motion": "Confirmation and actual backend status",
+      "acceptance": "Warn unsaved work; no forced escalation automatically",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-38",
+      "component": "Force quit",
+      "scope": "Safety",
+      "visual_data": "Separate explicit exceptional action",
+      "duration_token": "dialog",
+      "motion": "Standard destructive dialog",
+      "acceptance": "Only eligible targets after identity revalidation; protected blocked",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-39",
+      "component": "Action result",
+      "scope": "Safety",
+      "visual_data": "Pending, succeeded, failed, disappeared, denied",
+      "duration_token": "fast",
+      "motion": "Status reveal when verified",
+      "acceptance": "Distinguish signal request from confirmed exit",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-40",
+      "component": "Application list",
+      "scope": "Applications",
+      "visual_data": "Running app identity, icon, CPU/RAM aggregate",
+      "duration_token": "micro",
+      "motion": "Stable sort and grouping",
+      "acceptance": "Dedup members and document aggregation",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-41",
+      "component": "Application details",
+      "scope": "Applications",
+      "visual_data": "Related processes, resource use and optional installed size link",
+      "duration_token": "panel",
+      "motion": "Inspector reveal",
+      "acceptance": "App grouping is capability dependent; storage size from scan",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-42",
+      "component": "Application resource history",
+      "scope": "Applications",
+      "visual_data": "Captured app metrics",
+      "duration_token": "chart_max",
+      "motion": "Bounded plot",
+      "acceptance": "History gaps and app relaunch identity handled",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-43",
+      "component": "App status / background activity",
+      "scope": "Applications",
+      "visual_data": "Foreground/background/unknown if supported",
+      "duration_token": "micro",
+      "motion": "Status and icon",
+      "acceptance": "Never guess from CPU load",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-44",
+      "component": "Activity overview",
+      "scope": "Activity",
+      "visual_data": "Running, waiting, completed, failed file operations",
+      "duration_token": "micro",
+      "motion": "Stable state badges and counts",
+      "acceptance": "Actual operation IDs and events",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-45",
+      "component": "Operation queue",
+      "scope": "Activity",
+      "visual_data": "Copy, move, rename, scan, extraction, cleanup jobs",
+      "duration_token": "micro",
+      "motion": "Stable queue updates and selection",
+      "acceptance": "No fake percent or completion",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-46",
+      "component": "Operation progress",
+      "scope": "Activity",
+      "visual_data": "Bytes/items/phase/elapsed; ETA only if evidence",
+      "duration_token": "micro",
+      "motion": "Bounded progress interpolation",
+      "acceptance": "Unknown totals indeterminate; correct actual counters",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-47",
+      "component": "Operation details",
+      "scope": "Activity",
+      "visual_data": "Scope, source/destination, conflicts, errors",
+      "duration_token": "panel",
+      "motion": "Inspector reveal",
+      "acceptance": "Protect privacy and avoid leaking paths externally",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-48",
+      "component": "Operation actions",
+      "scope": "Activity",
+      "visual_data": "Pause/resume/cancel/retry if supported",
+      "duration_token": "press",
+      "motion": "Immediate feedback, then backend acknowledgement",
+      "acceptance": "No automatic retry of destructive operations",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-49",
+      "component": "Operation history",
+      "scope": "Activity",
+      "visual_data": "Start/end time and verified outcome",
+      "duration_token": "fast",
+      "motion": "Stable filter and pagination",
+      "acceptance": "Retention configurable; partial results explicit",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-50",
+      "component": "Activity event stream",
+      "scope": "Activity",
+      "visual_data": "Timestamped operation events, severity",
+      "duration_token": "micro",
+      "motion": "Batched insertion; pause auto-scroll on interaction",
+      "acceptance": "No scroll hijack or duplicate events",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-51",
+      "component": "Log filters / export",
+      "scope": "Activity",
+      "visual_data": "Event types, dates, redaction options",
+      "duration_token": "fast",
+      "motion": "Shared filter dialog",
+      "acceptance": "Export explicit only; opt-in sensitive fields",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-52",
+      "component": "Notification center",
+      "scope": "Activity",
+      "visual_data": "Alerts, errors, finished jobs",
+      "duration_token": "fast",
+      "motion": "Shared notification stack",
+      "acceptance": "Critical errors remain accessible",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-53",
+      "component": "Monitor settings",
+      "scope": "Settings",
+      "visual_data": "Sampling rate, retention, units, alert thresholds, reduced motion",
+      "duration_token": "fast",
+      "motion": "Shared settings transitions",
+      "acceptance": "Local defaults, capabilities, preference persistence",
+      "status": "planned"
+    },
+    {
+      "id": "MON-EL-54",
+      "component": "Monitor permissions",
+      "scope": "Settings",
+      "visual_data": "Access, unavailable features and explanations",
+      "duration_token": "fast",
+      "motion": "Shared permission state",
+      "acceptance": "Never request unnecessary privileges or imply success",
+      "status": "planned"
+    }
+  ]
+}

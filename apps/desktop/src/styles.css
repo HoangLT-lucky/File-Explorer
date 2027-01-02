@@ -352,6 +352,7 @@ body,
   color: var(--text-secondary);
 }
 .operation-journal p {
+  overflow-wrap: anywhere;
   padding-top: 8px;
   border-top: 1px solid var(--separator);
 }

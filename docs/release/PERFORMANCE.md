@@ -53,6 +53,23 @@ Some earlier component benchmarks ran alongside compilation or browser tests. Re
 
 The [decoder measurements](../benchmarks/phase25-thumbnails.jsonl) above cover all files separately from scrolling. The final native grid tests sampled 90 frame intervals in a 1,024-item folder. First thumbnail and frame p95 were [29 ms and 18 ms on ARM64](../benchmarks/phase25-aarch64-scroll.json), [51 ms and 18 ms under x86_64 translation](../benchmarks/phase25-x86_64-scroll.json) and [29 ms and 18 ms on the extracted ARM64 ZIP](../benchmarks/phase25-aarch64-repeat.json). No interval exceeded 50 ms in these samples. The scroll timer begins at the grid switch after navigation. These brief runs do not compare hardware performance.
 
+## System Activity measurements
+
+Use the pinned Node runtime for `pnpm activity:bench`. This measures model functions on 2,048 synthetic processes in 512 application groups. Each result gives the median elapsed and process CPU time per call in milliseconds across seven batches of 100 calls. Heap deltas follow explicit garbage collection. Negative values are possible. The script also reports the first keys to help check ranking stability.
+
+For rendering, run `pnpm exec playwright test --workers=1 --grep "keeps incremental scrolling"`. The test warms up the paused 2,048-row monitor and scrolls three times by one row per frame for 90 frames. Both engines report the 95th percentile frame interval and peak mounted rows. Chromium also reports main thread task and script durations and heap size after collection. These timings include development tooling. Use the same viewport, display and machine for comparisons.
+
+For native CPU and resident memory on macOS, build the current source with `pnpm desktop:build`. Run the following commands separately on an otherwise idle desktop. Keep the windows visible and avoid opening other WebKit apps during the runs.
+
+```sh
+node scripts/performance.mjs --idle
+node scripts/performance.mjs --activity
+```
+
+The first run holds the folder view open. The second opens Overview in a disposable profile and waits for two distinct live process samples before reporting readiness. Each run allows five seconds of warm-up and measures at least 60 seconds. The runner terminates only its own test process. Use the separate desktop smoke checks for normal shutdown.
+
+CPU is a percentage of one logical core. The group includes the host, its other direct children and newly observed WebKit helpers. The RSS sum can count shared pages more than once. Discard a run if `stableHelpers` is false. Check the host-only numbers separately. The process list and system workload vary between runs. See the [SA-32 record](../PHASE29_VALIDATION.md#sa-32--performance-optimization) for local results.
+
 ## Reproduction
 
 Run each workload separately. Use the same package path for both desktop measurements. The fixture generator uses private temporary directories. Filesystem benchmark results depend on available space and OS cache state.

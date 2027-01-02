@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Icon, type IconName } from './Icon';
+import { useId, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { menuPosition } from './menu-position';
@@ -7,21 +8,27 @@ export interface MenuItem {
   label: string;
   shortcut?: string | undefined;
   disabled?: boolean;
+  icon?: IconName;
+  disabledReason?: string | undefined;
+  separatorBefore?: boolean;
   run: () => void;
 }
 export function Menu({
   label,
+  heading,
   items,
   close,
   position = { x: 12, y: 40 },
   anchor,
 }: {
   label: string;
+  heading?: string;
   items: MenuItem[];
   close: () => void;
   position?: { x: number; y: number } | undefined;
   anchor?: HTMLElement | null | undefined;
 }) {
+  const menuId = useId();
   const ref = useRef<HTMLDivElement>(null);
   const closeRef = useRef(close);
   const anchorRef = useRef(anchor);
@@ -87,6 +94,7 @@ export function Menu({
         overflowWrap: 'anywhere',
       }}
       onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
         const buttons = [
           ...e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'),
         ];
@@ -113,20 +121,41 @@ export function Menu({
         }
       }}
     >
+      {heading && (
+        <div className="ui-menu-heading" title={heading}>
+          {heading}
+        </div>
+      )}
       {items.map((item) => (
         <button
           key={item.id}
           role="menuitem"
+          type="button"
           disabled={item.disabled}
+          data-separated={item.separatorBefore || undefined}
+          aria-disabled={item.disabledReason ? true : undefined}
+          aria-label={item.disabledReason ? item.label : undefined}
+          aria-describedby={item.disabledReason ? menuId + item.id : undefined}
           onClick={() => {
+            if (item.disabledReason) return;
             close();
             item.run();
           }}
         >
-          {item.label}
-          <small>
-            {item.shortcut?.replace('Mod', /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl')}
-          </small>
+          {item.icon && <Icon name={item.icon} />}
+          {item.disabledReason ? (
+            <span>
+              {item.label}
+              <small id={menuId + item.id}>{item.disabledReason}</small>
+            </span>
+          ) : (
+            item.label
+          )}
+          {item.shortcut && (
+            <small>
+              {item.shortcut.replace('Mod', /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl')}
+            </small>
+          )}
         </button>
       ))}
     </div>,

@@ -777,6 +777,7 @@ export function NativeDirectory({
       aria-label={gallery ? 'Gallery files' : 'Directory browser'}
       aria-busy={busy}
       onKeyDown={(e) => {
+        if (e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return;
         if (e.altKey && e.key === 'ArrowLeft' && travel(-1)) {
           e.preventDefault();
           e.stopPropagation();

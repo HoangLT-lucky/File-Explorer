@@ -1,3 +1,5 @@
+import { energyReading, gpuReading, networkReading, type EnergyPoint } from './hardware-model';
+import { memoryReading, type MemoryPoint } from './memory-model';
 import type { ChartPoint } from '@explorer/ui';
 import type { SystemInventoryView } from '@explorer/contracts';
 
@@ -27,44 +29,113 @@ export function observedRate(inventory: ProcessInventory | undefined, key: DiskF
   }
   return { value: known && Number.isFinite(total) ? total : null, known, count: processes.length };
 }
+type ProcessRank = { process: Process; value: number };
+
+// The cards only need five rows. Keep that short list in display order as
+// samples arrive, skipping candidates that cannot displace its last entry.
 export function topProcesses(
   inventory: ProcessInventory | undefined,
   field: 'cpuPercent' | 'residentBytes',
   limit = 5,
+  ceiling = Infinity,
 ) {
-  if (!inventory?.supported) return [];
-  return inventory.processes
-    .map((process: Process) => ({ process, value: numberValue(process[field]) }))
-    .filter((p): p is { process: Process; value: number } => p.value != null)
-    .sort((a, b) => b.value - a.value || a.process.pid - b.process.pid)
-    .slice(0, limit);
+  const rows: ProcessRank[] = [];
+  if (!inventory?.supported || limit === 0) return rows;
+  // Larger callers should not pay for repeated insertions into a long array.
+  const small = Number.isInteger(limit) && limit > 0 && limit <= 5;
+  for (const process of inventory.processes) {
+    const value = numberValue(process[field]);
+    if (value == null || value > ceiling) continue;
+    if (!small) {
+      rows.push({ process, value });
+      continue;
+    }
+    let index = rows.length;
+    while (index > 0) {
+      const previous = rows[index - 1]!;
+      if (
+        previous.value > value ||
+        (previous.value === value && previous.process.pid <= process.pid)
+      )
+        break;
+      index--;
+    }
+    if (index >= limit) continue;
+    if (rows.length === limit) rows.pop();
+    rows.splice(index, 0, { process, value });
+  }
+  if (!small)
+    return rows.sort((a, b) => b.value - a.value || a.process.pid - b.process.pid).slice(0, limit);
+  return rows;
+}
+
+export function topHostShares(inventory: ProcessInventory | undefined, cores: number | undefined) {
+  if (!cores || !Number.isInteger(cores) || cores > 256 || cores < 1) return [];
+  // Exclude impossible rates before selecting leaders so valid rows can move up.
+  return topProcesses(inventory, 'cpuPercent', 5, 100 * cores).map(({ process, value }) => ({
+    process,
+    value: value / cores,
+  }));
 }
 
 type HostSample = Extract<SystemInventoryView, { kind: 'resources' }>['data'];
 export type HostHistory = Record<
-  'cpu' | 'available' | 'free' | 'active' | 'receive' | 'send' | 'battery' | 'gpu' | 'swap',
+  'cpu' | 'cpuUser' | 'cpuSystem' | 'receive' | 'send' | 'battery' | 'gpu',
   ChartPoint[]
-> & { devices: Record<string, { read: ChartPoint[]; write: ChartPoint[] }> };
+> & {
+  memory: MemoryPoint[];
+  energy: EnergyPoint[];
+  cores: { at: number; values: (number | null)[] }[];
+  devices: Record<string, { read: ChartPoint[]; write: ChartPoint[] }>;
+};
 export const emptyHostHistory: HostHistory = {
   cpu: [],
-  available: [],
-  free: [],
-  active: [],
-  swap: [],
+  cpuUser: [],
+  cpuSystem: [],
+  cores: [],
+  memory: [],
+  energy: [],
   devices: {},
   receive: [],
   send: [],
   battery: [],
   gpu: [],
 };
-export function validGpu(sample: HostSample | undefined) {
-  const value = numberValue(sample?.gpuPercent);
-  return value != null && value <= 100 ? value : null;
+const percent = (value: number | null | undefined) =>
+  value != null && value >= 0 && value <= 100 ? value : null;
+
+export function cpuMetrics(sample?: HostSample) {
+  const busy = percent(sample?.cpuPercent);
+  const user = percent(sample?.cpuUserPercent);
+  const system = percent(sample?.cpuSystemPercent);
+  const valid =
+    busy != null && user != null && system != null && Math.abs(user + system - busy) < 1e-6;
+  return {
+    busy,
+    user: valid ? user : null,
+    system: valid ? system : null,
+    idle: busy == null ? null : 100 - busy,
+  };
 }
-export function validBattery(sample: HostSample | undefined) {
-  const value = numberValue(sample?.batteryPercent);
-  return sample?.batteryPresent === true && value != null && value <= 100 ? value : null;
+
+export function logicalCpus(sample?: HostSample) {
+  const values = sample?.corePercent;
+  return values && values.length <= 256 ? values.map(percent) : [];
 }
+
+// Store one compact row per host reading. Only the inspected CPU needs chart points.
+function appendCores(previous: HostHistory['cores'], at: number, sample?: HostSample) {
+  const count = previous.at(-1)?.values.length ?? 0;
+  const values = sample ? logicalCpus(sample) : Array<null>(count).fill(null);
+  if (!values.length) return [];
+  const history = values.length === count ? previous.slice(1 - HISTORY_LIMIT) : [];
+  return [...history, { at, values }];
+}
+
+export function coreHistory(history: HostHistory, index: number): ChartPoint[] {
+  return history.cores.map(({ at, values }) => ({ at, value: values[index] ?? null }));
+}
+
 export function appendHostSample(old: HostHistory, at: number, sample?: HostSample): HostHistory {
   const devices: HostHistory['devices'] = Object.create(null);
   if (sample?.diskDevices) {
@@ -83,16 +154,20 @@ export function appendHostSample(old: HostHistory, at: number, sample?: HostSamp
       };
     }
   }
+  const cpu = cpuMetrics(sample);
+  const network = networkReading(sample);
+  const energy = energyReading(sample);
   return {
     devices,
-    active: appendPoint(old.active, at, numberValue(sample?.memoryActive)),
-    swap: appendPoint(old.swap, at, numberValue(sample?.swapUsed)),
-    cpu: appendPoint(old.cpu, at, numberValue(sample?.cpuPercent)),
-    available: appendPoint(old.available, at, numberValue(sample?.memoryAvailable)),
-    free: appendPoint(old.free, at, numberValue(sample?.memoryFree)),
-    receive: appendPoint(old.receive, at, numberValue(sample?.networkReceiveBytesPerSecond)),
-    send: appendPoint(old.send, at, numberValue(sample?.networkSendBytesPerSecond)),
-    battery: appendPoint(old.battery, at, validBattery(sample)),
-    gpu: appendPoint(old.gpu, at, validGpu(sample)),
+    energy: [...old.energy.slice(1 - HISTORY_LIMIT), { at, ...energy }],
+    memory: [...old.memory.slice(1 - HISTORY_LIMIT), { at, ...memoryReading(sample) }],
+    cores: appendCores(old.cores, at, sample),
+    cpuUser: appendPoint(old.cpuUser, at, cpu.user),
+    cpuSystem: appendPoint(old.cpuSystem, at, cpu.system),
+    cpu: appendPoint(old.cpu, at, cpu.busy),
+    receive: appendPoint(old.receive, at, network.receive),
+    send: appendPoint(old.send, at, network.send),
+    battery: appendPoint(old.battery, at, energy.charge),
+    gpu: appendPoint(old.gpu, at, gpuReading(sample)),
   };
 }

@@ -1,0 +1,258 @@
+{
+  "schema_version": 1,
+  "status": "proposed",
+  "base": "../system-wide-interactions/tokens.json",
+  "presets": [
+    {
+      "id": "press",
+      "duration_token": "press",
+      "type": "tween",
+      "rule": "Small immediate feedback, no layout shift",
+      "reduced_motion": "instant_or_brief_nonspatial_fade",
+      "cubic_bezier": [
+        0.2,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    {
+      "id": "hover",
+      "duration_token": "hover",
+      "type": "tween",
+      "rule": "Color/outline only",
+      "reduced_motion": "instant_or_brief_nonspatial_fade",
+      "cubic_bezier": [
+        0.2,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    {
+      "id": "switch",
+      "duration_token": "fast",
+      "type": "spring",
+      "rule": "Near-critically damped thumb; bound to track",
+      "reduced_motion": "instant_or_brief_nonspatial_fade",
+      "proposed_spring": {
+        "natural_frequency_rad_per_s": 30,
+        "damping_ratio": 1.0,
+        "max_settle_ms": 300,
+        "clamp_boundaries": true,
+        "requires_toolkit_calibration": true
+      }
+    },
+    {
+      "id": "selection_indicator",
+      "duration_token": "standard",
+      "type": "spring",
+      "rule": "Move existing indicator, not whole panel",
+      "reduced_motion": "instant_or_brief_nonspatial_fade",
+      "proposed_spring": {
+        "natural_frequency_rad_per_s": 30,
+        "damping_ratio": 1.0,
+        "max_settle_ms": 300,
+        "clamp_boundaries": true,
+        "requires_toolkit_calibration": true
+      }
+    },
+    {
+      "id": "tab_content",
+      "duration_token": "standard",
+      "type": "tween",
+      "rule": "Subtle opacity and at most 5 logical px; preserve selection",
+      "reduced_motion": "instant_or_brief_nonspatial_fade",
+      "cubic_bezier": [
+        0.22,
+        1.0,
+        0.36,
+        1.0
+      ]
+    },
+    {
+      "id": "sidebar",
+      "duration_token": "panel",
+      "type": "layout",
+      "rule": "Coordinate width/content, transform/clip if suitable",
+      "reduced_motion": "instant_or_brief_nonspatial_fade",
+      "cubic_bezier": [
+        0.22,
+        1.0,
+        0.36,
+        1.0
+      ]
+    },
+    {
+      "id": "inspector",
+      "duration_token": "panel",
+      "type": "layout",
+      "rule": "Reveal from contextual edge; content follows",
+      "reduced_motion": "instant_or_brief_nonspatial_fade",
+      "cubic_bezier": [
+        0.22,
+        1.0,
+        0.36,
+        1.0
+      ]
+    },
+    {
+      "id": "menu",
+      "duration_token": "fast",
+      "type": "tween",
+      "rule": "Anchored origin with 4px offset; no large size changes",
+      "reduced_motion": "instant_or_brief_nonspatial_fade",
+      "cubic_bezier": [
+        0.22,
+        1.0,
+        0.36,
+        1.0
+      ]
+    },
+    {
+      "id": "tooltip",
+      "duration_token": "micro",
+      "type": "tween",
+      "rule": "Opacity only after hover intent",
+      "reduced_motion": "instant_or_brief_nonspatial_fade",
+      "cubic_bezier": [
+        0.2,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    {
+      "id": "dialog",
+      "duration_token": "dialog",
+      "type": "tween",
+      "rule": "Scrim, opacity and 8px reveal",
+      "reduced_motion": "instant_or_brief_nonspatial_fade",
+      "cubic_bezier": [
+        0.22,
+        1.0,
+        0.36,
+        1.0
+      ]
+    },
+    {
+      "id": "overlay_exit",
+      "duration_token": "exit",
+      "type": "tween",
+      "rule": "Reverse from current pose; restore focus",
+      "reduced_motion": "instant_or_brief_nonspatial_fade",
+      "cubic_bezier": [
+        0.4,
+        0.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "view_reflow",
+      "duration_token": "reflow",
+      "type": "layout",
+      "rule": "Stable visible identity; no all-row animation",
+      "reduced_motion": "instant_or_brief_nonspatial_fade",
+      "cubic_bezier": [
+        0.22,
+        1.0,
+        0.36,
+        1.0
+      ]
+    },
+    {
+      "id": "gallery_preview",
+      "duration_token": "panel",
+      "type": "shared_element",
+      "rule": "Only matched ready thumbnail and preview; otherwise fade",
+      "reduced_motion": "instant_or_brief_nonspatial_fade",
+      "cubic_bezier": [
+        0.22,
+        1.0,
+        0.36,
+        1.0
+      ]
+    },
+    {
+      "id": "drag",
+      "duration_token": "instant",
+      "type": "direct",
+      "rule": "Pointer direct manipulation",
+      "reduced_motion": "instant_or_brief_nonspatial_fade"
+    },
+    {
+      "id": "settle",
+      "duration_token": "fast",
+      "type": "spring",
+      "rule": "Bounded post-release settle only",
+      "reduced_motion": "instant_or_brief_nonspatial_fade",
+      "proposed_spring": {
+        "natural_frequency_rad_per_s": 30,
+        "damping_ratio": 1.0,
+        "max_settle_ms": 300,
+        "clamp_boundaries": true,
+        "requires_toolkit_calibration": true
+      }
+    },
+    {
+      "id": "chart",
+      "duration_token": "chart_max",
+      "type": "data_geometry",
+      "rule": "No fabricated measurements; max next sample interval",
+      "reduced_motion": "instant_or_brief_nonspatial_fade",
+      "cubic_bezier": [
+        0.2,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    {
+      "id": "progress",
+      "duration_token": "micro",
+      "type": "data_geometry",
+      "rule": "Actual backend progress only, unknown totals indeterminate",
+      "reduced_motion": "instant_or_brief_nonspatial_fade",
+      "cubic_bezier": [
+        0.2,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    {
+      "id": "process_sort",
+      "duration_token": "instant",
+      "type": "none",
+      "rule": "Stable, immediate sort; preserve identity/focus",
+      "reduced_motion": "instant_or_brief_nonspatial_fade"
+    },
+    {
+      "id": "toast",
+      "duration_token": "fast",
+      "type": "tween",
+      "rule": "Small contextual reveal; critical errors persistent",
+      "reduced_motion": "instant_or_brief_nonspatial_fade",
+      "cubic_bezier": [
+        0.22,
+        1.0,
+        0.36,
+        1.0
+      ]
+    },
+    {
+      "id": "theme",
+      "duration_token": "fast",
+      "type": "tween",
+      "rule": "Atomic token swap; optional limited fade, no blur morph",
+      "reduced_motion": "instant_or_brief_nonspatial_fade",
+      "cubic_bezier": [
+        0.2,
+        0.0,
+        0.0,
+        1.0
+      ]
+    }
+  ]
+}

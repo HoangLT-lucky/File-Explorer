@@ -5,6 +5,8 @@ use tauri::{Manager, State, WebviewWindow};
 fn view(s: app::JobSnapshot) -> JobView {
     JobView {
         id: s.id.0.to_string(),
+        source_name: s.source.map(|name| name.as_str().to_owned()),
+        destination_name: s.destination.map(|name| name.as_str().to_owned()),
         completed: s.progress.completed.to_string(),
         total: s.progress.total.map(|n| n.to_string()),
         attempt: s.attempt,
@@ -96,13 +98,15 @@ pub fn task_manager_control(
     validate_request(window.label(), request.version, &request.request_id)
         .map_err(super::api_error)?;
     let id = app::JobId(counter(&request.job_id)?);
-    match request.action {
+    let start = std::time::Instant::now();
+    let result = match request.action {
         TaskAction::Cancel => manager.cancel(id),
         TaskAction::Pause => manager.pause(id),
         TaskAction::Resume => manager.resume(id),
         TaskAction::Forget => manager.forget(id),
-    }
-    .map_err(super::api_error)
+    };
+    crate::activity_history::task(&window, start, request.action, id.0, result);
+    result.map_err(super::api_error)
 }
 
 #[tauri::command]
@@ -110,7 +114,7 @@ pub fn simulate_job(
     window: WebviewWindow,
     manager: State<'_, Arc<app::JobManager>>,
     request: FoundationRequest,
-) -> Result<(), ApiError> {
+) -> Result<String, ApiError> {
     validate_request(window.label(), request.version, &request.request_id)
         .map_err(super::api_error)?;
     if !cfg!(debug_assertions) && !window.state::<super::RuntimeState>().smoke {
@@ -119,9 +123,10 @@ pub fn simulate_job(
     let mut spec = app::JobSpec::new(app::JobKind::Hash);
     spec.priority = app::Priority::Background;
     spec.pause_supported = true;
+    spec.discardable = true;
     spec.deduplication_key = Some("shell-simulation".into());
     let mut completed = 0;
-    manager
+    let id = manager
         .submit(spec, move |ctx: &app::JobContext| {
             ctx.checkpoint()?;
             let start = std::time::Instant::now();
@@ -140,12 +145,44 @@ pub fn simulate_job(
             })
         })
         .map_err(super::api_error)?;
-    Ok(())
+    Ok(id.0.to_string())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn task_view_exposes_only_leaf_names_and_string_counters() {
+        use explorer_application::platform::NativePath;
+        let row = view(app::JobSnapshot {
+            id: app::JobId(u64::MAX),
+            kind: app::JobKind::Move,
+            priority: app::Priority::Normal,
+            state: app::JobState::Running,
+            progress: app::Progress {
+                completed: u64::MAX - 1,
+                total: Some(u64::MAX),
+            },
+            source: app::JobLabel::from_path(&NativePath::Unix(b"/private/one".to_vec())),
+            destination: app::JobLabel::from_path(&NativePath::Unix(b"/private/two".to_vec())),
+            attempt: 1,
+            error: None,
+            pause_supported: true,
+        });
+        let json = serde_json::to_value(row).unwrap();
+        assert!(!json.to_string().contains("private"));
+        assert_eq!(json["sourceName"], "one");
+        assert_eq!(json["destinationName"], "two");
+        assert_eq!(json["total"], u64::MAX.to_string());
+        assert_eq!(json["completed"], (u64::MAX - 1).to_string());
+        assert!(
+            serde_json::from_value::<TaskControlRequest>(serde_json::json!({
+                "version":1,"requestId":"test","jobId":"1","action":"Pause","sourceName":"one"
+            }))
+            .is_err()
+        );
+    }
+
     #[test]
     fn counters_are_lossless_and_strict() {
         assert_eq!(counter("18446744073709551615").unwrap(), u64::MAX);

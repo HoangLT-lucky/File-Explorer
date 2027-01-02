@@ -1,3 +1,4 @@
+import { activityVisualTests } from './activity-visuals';
 import { readableButton, storageVisualTests } from './storage-visuals';
 import { test, expect, type Page } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
@@ -15,7 +16,24 @@ test.beforeEach(async ({ page }, testInfo) => {
   const photography = testInfo.title.includes('photography workspace');
   const withImages = photography || /thumbnail scroll|image workspace/.test(testInfo.title);
   const fixture = {
+    activityWalk: testInfo.title.includes('System Activity functional walkthrough'),
+    activityStates: testInfo.title.includes('System Activity states'),
+    sustained: testInfo.title.includes('Sustained recommendations'),
+    shutdown: testInfo.title.includes('Shutdown protection'),
+    journalReview: testInfo.title.includes('interrupted file journal'),
     visual: testInfo.title.includes('storage visuals'),
+    protectedProcess: testInfo.title.includes('Protected process'),
+    delayedQuit: testInfo.title.includes('Restricted force review after a visibility change'),
+    forceReview: testInfo.title.includes('Restricted force'),
+    restart: testInfo.title.includes('Controlled restart'),
+    graceful: /Graceful quit|Restricted force|Controlled restart/.test(testInfo.title),
+    processActions: testInfo.title.includes('Process actions'),
+    inspectFiles: /Process Inspector|Diagnostics Center/.test(testInfo.title),
+    manyProcesses: testInfo.title.includes('Advanced Process Monitor'),
+    creative: testInfo.title.includes('Photo activity'),
+    groupedApps: testInfo.title.includes('Applications Monitor'),
+    taskManager: testInfo.title.includes('Task Manager'),
+    activityVisual: testInfo.title.includes('activity surfaces'),
     optimize: testInfo.title.includes('cloud optimization'),
     staleCloud: testInfo.title.includes('stale cloud optimization'),
     migration: testInfo.title.includes('verified migration'),
@@ -31,7 +49,15 @@ test.beforeEach(async ({ page }, testInfo) => {
     archive: testInfo.title.includes('archive browser'),
     cloud: testInfo.title.includes('cloud consent'),
     share: testInfo.title.includes('writable share'),
+    missingHardware: testInfo.title.includes('Windows hardware monitor'),
+    activityKeyboard: testInfo.title.includes('System Activity keyboard'),
+    windowsSettings: testInfo.title.includes('Windows activity settings'),
     windows:
+      testInfo.title.includes('Windows System Activity functional walkthrough') ||
+      testInfo.title.includes('Windows System Activity keyboard') ||
+      testInfo.title.includes('Windows activity settings') ||
+      testInfo.title.includes('Windows hardware monitor') ||
+      testInfo.title.includes('Windows activity surfaces') ||
       testInfo.title.includes('Windows storage visuals') ||
       testInfo.title.includes('Windows cloud optimization') ||
       testInfo.title.includes('Windows actions') ||
@@ -53,10 +79,18 @@ test.beforeEach(async ({ page }, testInfo) => {
     partialCleanup: testInfo.title.includes('partial cleanup outcome'),
     oldFiles: testInfo.title.includes('shared cleanup warning'),
     scheduled: testInfo.title.includes('scheduled maintenance'),
-    volumeOverview: testInfo.title.includes('volume capacity and filesystem'),
+    volumeOverview: /volume capacity and filesystem|Disk Activity Monitor/.test(testInfo.title),
   };
   await page.addInitScript((input) => {
     const { thumbnailFixture, photography } = input;
+    if (input.processActions || input.activityWalk)
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {
+          writeText: async (value: string) => {
+            document.body.dataset.copiedPid = value;
+          },
+        },
+      });
     const host = window as unknown as {
       isTauri: boolean;
       __TAURI_INTERNALS__: unknown;
@@ -97,7 +131,17 @@ test.beforeEach(async ({ page }, testInfo) => {
       input.windows
         ? { Windows: Array.from(value, (c) => c.charCodeAt(0)) }
         : { Unix: Array.from(new TextEncoder().encode(value)) };
-    if (input.artwork || input.maintenance || input.optimize || input.visual) {
+    if (
+      input.artwork ||
+      input.activityWalk ||
+      input.activityKeyboard ||
+      input.windowsSettings ||
+      input.maintenance ||
+      input.optimize ||
+      input.visual ||
+      input.missingHardware ||
+      input.activityVisual
+    ) {
       Object.defineProperty(navigator, 'platform', { value: input.windows ? 'Win32' : 'MacIntel' });
     }
     if (input.artwork) {
@@ -131,6 +175,8 @@ test.beforeEach(async ({ page }, testInfo) => {
         file.name = 'Screen Recording 2026-12-0' + (index + 1) + ' at 7.13.26 AM.mov';
       });
     }
+    let taskState = 'Running';
+    let taskSequence = 1;
     let hydrated = false;
     let disconnected = input.cloud;
     let cutPending = false;
@@ -143,8 +189,19 @@ test.beforeEach(async ({ page }, testInfo) => {
       convertFileSrc: (token: string) => `/thumbnail-fixture/${token}`,
       transformCallback: () => 1,
       unregisterCallback: () => {},
-      invoke: async (command: string, args: { request?: Record<string, unknown> } = {}) => {
+      invoke: async (
+        command: string,
+        args: { request?: Record<string, unknown>; smokeStage?: string } = {},
+      ) => {
         const request = args.request ?? {};
+        if (input.activityWalk) {
+          if (command === 'frontend_ready') {
+            calls.push(args.smokeStage ?? 'ready');
+            return null;
+          }
+          if (command === 'system_inventory') calls.push(String(request.action));
+          if (command === 'task_manager_control') calls.push(command);
+        }
         if (
           input.optimize &&
           ['download_item', 'file_operation', 'thumbnail_request', 'preview_request'].includes(
@@ -177,6 +234,29 @@ test.beforeEach(async ({ page }, testInfo) => {
           hydrated = true;
           return null;
         }
+        if (input.shutdown) {
+          const options = args as Record<string, unknown>;
+          if (command === 'shell_quit_ready') {
+            calls.push(options.attempt === '17' && options.saved === true ? 'saved' : 'invalid');
+            return null;
+          }
+          if (command === 'shell_close_window') return { kind: 'windowBusy' };
+          if (command === 'shell_quit') {
+            if (options.checkOnly) {
+              calls.push('checked');
+              return { kind: document.body.dataset.idle ? 'idle' : 'busy' };
+            }
+            if (options.dismissToken === '16') {
+              calls.push('dismissed');
+              return { kind: 'idle' };
+            }
+            if (options.cancelToken || document.body.dataset.idle) {
+              calls.push(options.cancelToken === '16' ? 'cancel' : 'idle');
+              return { kind: 'checkpoint', attempt: '17' };
+            }
+            return { kind: 'review', token: '16' };
+          }
+        }
         if (command === 'shell_restore')
           return {
             version: 1,
@@ -197,13 +277,225 @@ test.beforeEach(async ({ page }, testInfo) => {
             version: 1,
             requestId: request.requestId,
             appVersion: '0.1.0',
-            profile: 'test',
+            profile: input.activityWalk ? 'activity-smoke' : 'test',
             queueCapacity: 128,
             workerCount: 4,
           };
+        if (input.taskManager && command === 'task_manager_control') {
+          if (
+            request.jobId !== '9007199254740993' ||
+            Object.keys(request).some(
+              (key) => !['version', 'requestId', 'jobId', 'action'].includes(key),
+            )
+          )
+            throw Error('Invalid task request');
+          const actions: Record<string, string> = {
+            Pause: 'Paused',
+            Resume: 'Running',
+            Cancel: 'Cancelled',
+          };
+          const next = actions[String(request.action)];
+          if (!next) throw Error('Unexpected action');
+          taskState = next;
+          document.body.dataset.controls = String(++taskSequence - 1);
+          return;
+        }
+        if (input.taskManager && command === 'task_manager_status') {
+          if (document.body.hasAttribute('data-offline-tasks')) throw Error('private failure');
+          const job = {
+            id: '9007199254740993',
+            kind: 'DiskUsage',
+            priority: 'Background',
+            state: taskState,
+            completed: '12345',
+            total: null,
+            attempt: 1,
+            pauseSupported: true,
+            sourceName: 'Studio assets',
+          };
+          const cursor = Number(request.afterSequence);
+          const full = !cursor || cursor + 1 < taskSequence;
+          return {
+            version: 1,
+            latestSequence: String(taskSequence),
+            resyncRequired: full,
+            events:
+              full || cursor === taskSequence
+                ? []
+                : [{ sequence: String(taskSequence), removed: false, job }],
+            jobs: full
+              ? [
+                  job,
+                  {
+                    id: '2',
+                    kind: 'Copy',
+                    state: 'Running',
+                    priority: 'Normal',
+                    attempt: 1,
+                    completed: '33',
+                    total: '100',
+                    pauseSupported: false,
+                    sourceName: 'Camera archive',
+                    destinationName: 'Backup',
+                  },
+                  ...Array.from({ length: 510 }, (_, i) => ({
+                    id: String(i + 3),
+                    kind: i ? 'DirectoryScan' : 'Preview',
+                    priority: 'Interactive',
+                    attempt: i ? 1 : 2,
+                    state: i ? 'Succeeded' : 'Failed',
+                    error: i ? null : 'DependencyFailed',
+                    completed: i ? '42' : '0',
+                    total: i ? '42' : null,
+                    sourceName: i ? 'Folder ' + i : 'Studio clip',
+                    pauseSupported: false,
+                  })),
+                ]
+              : [],
+          };
+        }
+        if (command === 'task_manager_status' && input.activityVisual)
+          return {
+            version: 1,
+            latestSequence: '4',
+            resyncRequired: true,
+            events: [],
+            jobs: ['Running', 'Failed', 'Succeeded', 'Cancelled'].map((state, i) => ({
+              id: String(i + 1),
+              kind: ['DirectoryScan', 'DiskUsage', 'Copy', 'SearchIndex'][i],
+              priority: 'Normal',
+              state,
+              completed: state === 'Succeeded' ? '10' : '3',
+              total: '10',
+              attempt: 1,
+              pauseSupported: false,
+            })),
+          };
         if (command === 'task_manager_status')
           return { version: 1, latestSequence: '0', resyncRequired: false, jobs: [], events: [] };
+        if (command === 'application_icon') {
+          document.body.dataset.iconRequests = String(
+            Number(document.body.dataset.iconRequests ?? 0) + 1,
+          );
+          if (input.windows || request.appKey !== 'abcd' || 'path' in request || 'pid' in request)
+            throw Error('Unavailable');
+          const canvas = document.createElement('canvas');
+          canvas.width = canvas.height = 128;
+          const ctx = canvas.getContext('2d')!;
+          ctx.fillStyle = '#276bc3';
+          ctx.beginPath();
+          ctx.roundRect(6, 6, 116, 116, 28);
+          ctx.fill();
+          ctx.fillStyle = '#fff';
+          for (const y of [38, 58, 78]) ctx.fillRect(30, y, y === 78 ? 40 : 68, 10);
+          return Uint8Array.from(atob(canvas.toDataURL().split(',')[1]!), (c) => c.charCodeAt(0))
+            .buffer;
+        }
         if (command === 'system_inventory') {
+          const unsupported =
+            input.activityWalk &&
+            input.windows &&
+            ['applications', 'processes', 'startup'].includes(String(request.action));
+          if (input.activityStates || unsupported) {
+            const { fixtureAction } = document.body.dataset;
+            const fixtureState = unsupported ? 'unsupported' : document.body.dataset.fixtureState;
+            if (unsupported || fixtureAction === request.action) {
+              if (fixtureState === 'loading')
+                await new Promise<void>((resolve) =>
+                  window.addEventListener('release-inventory', () => resolve(), { once: true }),
+                );
+              if (fixtureState === 'denied')
+                throw { code: 'Forbidden', message: '/private/hidden-fixture', retryable: false };
+              if (fixtureState === 'offline') throw Error('/private/hidden-fixture');
+              if (
+                fixtureState === 'empty' ||
+                fixtureState === 'partial' ||
+                fixtureState === 'unsupported'
+              ) {
+                const availability = {
+                  supported: fixtureState !== 'unsupported',
+                  complete: fixtureState === 'empty',
+                };
+                if (request.action === 'applications')
+                  return { kind: request.action, data: { ...availability, applications: [] } };
+                if (request.action === 'processes')
+                  return {
+                    kind: request.action,
+                    data: { ...availability, processes: [], unavailable: 0 },
+                  };
+                if (request.action === 'activityHistory')
+                  return {
+                    kind: request.action,
+                    data: { limit: 500, missedWrites: false, events: [] },
+                  };
+                if (request.action === 'startup')
+                  return { kind: request.action, data: { ...availability, entries: [] } };
+              }
+            }
+          }
+          if (input.restart && request.action === 'requestRestart') {
+            if (
+              request.quitKey !== 'b'.repeat(48) ||
+              Object.keys(request).some(
+                (k) => !['version', 'requestId', 'action', 'quitKey'].includes(k),
+              )
+            )
+              throw Error('Unexpected restart payload');
+            const n = Number(document.body.dataset.restarts ?? 0);
+            document.body.dataset.restarts = String(n + 1);
+            return {
+              kind: request.action,
+              data: ['cancelled', 'stillRunning', 'reopenBlocked', 'restarted'][n],
+            };
+          }
+          if (input.graceful && request.action === 'requestGracefulQuit') {
+            if (
+              request.quitKey !== 'b'.repeat(48) ||
+              Object.keys(request).some(
+                (k) => !['action', 'quitKey', 'version', 'requestId'].includes(k),
+              )
+            )
+              throw Error('Unsafe quit request');
+            const attempts = Number(document.body.dataset.reviews ?? 0);
+            document.body.dataset.reviews = String(attempts + 1);
+            if (input.delayedQuit && attempts === 0)
+              await new Promise<void>((resolve) =>
+                window.addEventListener('finish-quit-check', () => resolve(), { once: true }),
+              );
+            return {
+              kind: request.action,
+              data: input.forceReview
+                ? { reviewAvailable: { forceKey: 'f'.repeat(64) } }
+                : ['cancelled', 'stillRunning', 'exited'][attempts],
+            };
+          }
+          if (input.forceReview && request.action === 'reviewForceQuit') {
+            if (
+              request.quitKey !== 'b'.repeat(48) ||
+              request.forceKey !== 'f'.repeat(64) ||
+              Object.keys(request).some(
+                (k) => !['action', 'quitKey', 'forceKey', 'version', 'requestId'].includes(k),
+              )
+            )
+              throw Error('Unsafe force review');
+            const attempts = Number(document.body.dataset.forceReviews ?? 0);
+            document.body.dataset.forceReviews = String(attempts + 1);
+            return { kind: request.action, data: ['cancelled', 'activity', 'exited'][attempts] };
+          }
+          if (input.processActions && request.action === 'processes') {
+            document.body.dataset.samples = String(Number(document.body.dataset.samples ?? 0) + 1);
+          }
+          if (input.processActions && request.action === 'revealApplication') {
+            if (
+              request.appKey !== 'abcd' ||
+              Object.keys(request).some(
+                (k) => !['action', 'appKey', 'requestId', 'version'].includes(k),
+              )
+            )
+              throw Error('Unexpected reveal target');
+            document.body.dataset.revealed = String(request.appKey);
+            return { kind: request.action, data: true };
+          }
           if (
             input.maintenance &&
             ['openStorageSettings', 'openSnapshotTools', 'openBackupSettings'].includes(
@@ -253,38 +545,279 @@ test.beforeEach(async ({ page }, testInfo) => {
                     : []),
                   {
                     key: 'abcd',
-                    name: 'Fixture Editor',
-                    location: '/Applications/Fixture Editor.app',
+                    name: input.creative ? 'Adobe Lightroom Classic' : 'Fixture Editor',
+                    location: input.creative
+                      ? '/Applications/Adobe Lightroom Classic.app'
+                      : '/Applications/Fixture Editor.app',
                     scope: 'Local',
                   },
                 ],
               },
             };
+          if (request.action === 'startup')
+            return {
+              kind: 'startup',
+              data: {
+                supported: true,
+                complete: false,
+                entries: Array.from({ length: 91 }, (_, i) => ({
+                  name: 'org.example.agent-' + i + '.plist',
+                  scope: 'User agents',
+                })),
+              },
+            };
+          if (request.action === 'openStartupSettings') {
+            calls.push('openStartupSettings');
+            return { kind: 'openStartupSettings', data: true };
+          }
+          if (request.action === 'activityRetention' || request.action === 'setActivityRetention') {
+            const current = Number(localStorage.getItem('fixture.retention') ?? 500);
+            if (request.action === 'activityRetention')
+              return { kind: request.action, data: current };
+            const change = request.retention as { expected: number; limit: number };
+            if (
+              change.expected !== current ||
+              ![100, 250, 500].includes(change.limit) ||
+              Object.keys(request).some(
+                (k) => !['action', 'requestId', 'version', 'retention'].includes(k),
+              ) ||
+              Object.keys(change).some((k) => !['expected', 'limit'].includes(k))
+            )
+              throw Error('Invalid retention');
+            localStorage.setItem('fixture.retention', String(change.limit));
+            return { kind: request.action, data: change.limit };
+          }
+          if (request.action === 'activityHistory') {
+            if (input.activityWalk)
+              return {
+                kind: 'activityHistory',
+                data: {
+                  limit: 500,
+                  missedWrites: false,
+                  events: document.body.dataset.captures
+                    ? [
+                        {
+                          timestampMs: 1769000000000,
+                          durationMs: 10,
+                          target: 'system',
+                          action: 'diagnostics',
+                          policy: 'readOnly',
+                          confirmation: 'notRequired',
+                          result: 'captured',
+                          error: null,
+                        },
+                      ]
+                    : [],
+                },
+              };
+            const limit = Number(localStorage.getItem('fixture.retention') ?? 500);
+            const counter = Number(document.body.dataset.auditReads ?? 0) + 1;
+            document.body.dataset.auditReads = String(counter);
+            return {
+              kind: 'activityHistory',
+              data: {
+                limit,
+                missedWrites: false,
+                events: Array.from({ length: limit }, (_, i) => ({
+                  timestampMs: 1769000000000 - i * 15000,
+                  durationMs: 12 + i,
+                  ...(i % 2 === 0
+                    ? {
+                        target: 'application',
+                        reference: 3529002,
+                        action: 'forceQuit',
+                        policy: 'failedQuitAndIdle',
+                        confirmation: 'notReached',
+                        result: 'blocked',
+                        error: 'activity',
+                      }
+                    : {
+                        target: 'task',
+                        reference: 500 - i,
+                        action: 'pause',
+                        policy: 'taskState',
+                        confirmation: 'notRequired',
+                        result: 'accepted',
+                        error: null,
+                      }),
+                })),
+              },
+            };
+          }
+          if (request.action === 'diagnostics') {
+            if (
+              request.appKey != null ||
+              'fileKey' in request ||
+              'quitKey' in request ||
+              'pid' in request
+            )
+              throw Error('Unexpected diagnostic target');
+            document.body.dataset.captures = String(
+              Number(document.body.dataset.captures ?? 0) + 1,
+            );
+            return {
+              kind: 'diagnostics',
+              data: {
+                host: {
+                  cpuPercent: 18.5,
+                  memoryTotal: '16000000000',
+                  memoryAvailable: '5000000000',
+                  swapUsed: '0',
+                  networkReceiveBytesPerSecond: '42000',
+                  networkSendBytesPerSecond: '12000',
+                },
+                inventory: {
+                  supported: !input.windows,
+                  complete: false,
+                  unavailable: input.windows ? 0 : 2,
+                  processes: input.windows
+                    ? []
+                    : [
+                        { pid: 81, name: 'Fixture Editor', monitorOnlyReason: 'identityUnknown' },
+                        {
+                          pid: 82,
+                          name: 'Import helper',
+                          parentPid: 81,
+                          instanceId: 'private-session',
+                          fileKey: 'a'.repeat(32),
+                          owner: 'currentUser',
+                          monitorOnlyReason: 'protectionUnknown',
+                          cpuPercent: 122,
+                          residentBytes: '300000000',
+                          threadCount: 4,
+                        },
+                        {
+                          pid: 83,
+                          name: 'Render agent',
+                          parentPid: 82,
+                          monitorOnlyReason: 'securityService',
+                        },
+                        ...Array.from({ length: input.inspectFiles ? 2045 : 6 }, (_, i) => ({
+                          pid: i + 90,
+                          name: 'Worker ' + i,
+                          monitorOnlyReason: 'identityUnknown',
+                        })),
+                      ],
+                },
+              },
+            };
+          }
+          if (input.sustained && request.action === 'resources') {
+            return {
+              kind: 'resources',
+              data: {
+                cpuPercent: 92,
+                memoryPressure: 'warning',
+                swapUsed: '850000000',
+                swapTotal: '1000000000',
+                thermalState: 'serious',
+                thermalSupported: true,
+                diskDevices: [{ id: 'disk0', name: 'Main disk' }],
+              },
+            };
+          }
           if (request.action === 'resources')
             return {
               kind: 'resources',
               data: {
                 cpuPercent: 18.5,
-                gpuPercent: 24,
+                cpuUserPercent: 12,
+                cpuSystemPercent: 6.5,
+                gpuPercent: input.windows ? null : 24,
+                gpuIssue: input.windows ? 'unsupported' : null,
                 corePercent: [20, 80, null],
                 swapUsed: '500000000',
                 swapTotal: '1000000000',
                 memoryPressure: 'warning',
                 diskDevices: [
-                  { id: 'a', name: 'disk0', readBytesPerSecond: '24000', writeBytesPerSecond: '0' },
+                  {
+                    id: 'a',
+                    name: 'disk0',
+                    capacityBytes: '500000000000',
+                    readBytesPerSecond: '24000',
+                    writeBytesPerSecond: '0',
+                  },
+                  {
+                    id: 'b',
+                    name: 'disk4',
+                    capacityBytes: '2000000000000',
+                    readBytesPerSecond: '25000000',
+                    writeBytesPerSecond: '5000000',
+                  },
                 ],
-                networkReceiveBytesPerSecond: '42000',
-                networkSendBytesPerSecond: '12000',
-                networkInterfaceCount: 2,
-                batteryPresent: true,
-                batteryPercent: 80,
-                batteryCharging: false,
+                networkReceiveBytesPerSecond: input.missingHardware ? null : '42000',
+                networkSendBytesPerSecond: input.missingHardware ? null : '12000',
+                networkInterfaceCount: input.missingHardware ? 0 : 2,
+                batteryPresent: !input.missingHardware,
+                batteryPercent: input.missingHardware ? null : 80,
+                batteryCharging: input.missingHardware ? null : false,
                 onAcPower: true,
-                thermalState: 'nominal',
+                powerSaver: !input.windows,
+                thermalSupported: !input.windows,
+                thermalState: input.windows ? null : 'nominal',
                 memoryTotal: '16000000000',
                 memoryWired: '1000000000',
+                memoryActive: '9000000000',
+                memoryInactive: '4000000000',
+                memoryFree: '500000000',
+                memoryCompressed: '1500000000',
+                memoryFileBacked: '8000000000',
+                memoryPurgeable: '0',
               },
             };
+          if (request.action === 'processFiles' && input.inspectFiles) {
+            if (
+              request.fileKey !== 'a'.repeat(32) ||
+              'pid' in request ||
+              'path' in request ||
+              'appKey' in request
+            )
+              throw Error('Invalid file lookup');
+            const checks = Number(document.body.dataset.fileChecks ?? '0') + 1;
+            document.body.dataset.fileChecks = String(checks);
+            return {
+              kind: 'processFiles',
+              data:
+                checks === 1
+                  ? {
+                      status: 'ready',
+                      complete: false,
+                      files: [
+                        { descriptor: 3, name: 'Catalog.db', logicalBytes: '12000' },
+                        { descriptor: 7, name: 'Import session 12.raw', logicalBytes: '0' },
+                      ],
+                    }
+                  : { status: checks === 2 ? 'denied' : 'stale' },
+            };
+          }
+          if (request.action === 'processes' && input.manyProcesses) {
+            return {
+              kind: 'processes',
+              data: {
+                supported: true,
+                complete: false,
+                unavailable: 2,
+                processes: Array.from({ length: 2048 }, (_, i) => ({
+                  pid: i + 1,
+                  name: 'Worker ' + (i + 1),
+                  instanceId: i + 1 + ':10:0',
+                  monitorOnlyReason: i % 2 ? 'otherUser' : 'protectionUnknown',
+                  appName: i % 4 === 0 ? 'Fixture Editor' : null,
+                  appKey: i % 4 === 0 ? 'abcd' : null,
+                  cpuPercent: i === 2047 ? null : (2047 - i) / 10,
+                  residentBytes: String(1024 * i),
+                  readBytesPerSecond: String(i * 1000),
+                  writeBytesPerSecond: i % 3 ? null : '0',
+                  parentPid: 0,
+                  threadCount: (i % 10) + 1,
+                  owner: i % 2 ? 'otherUser' : 'currentUser',
+                  status: i === 2047 ? null : i % 3 ? 'sleeping' : 'runnable',
+                  cpuTimeMs: String(i * 1000),
+                  startedUnixMs: '1700000000000',
+                })),
+              },
+            };
+          }
           if (request.action === 'processes')
             return {
               kind: 'processes',
@@ -295,16 +828,73 @@ test.beforeEach(async ({ page }, testInfo) => {
                 processes: [
                   {
                     pid: 123,
+                    monitorOnlyReason: input.protectedProcess
+                      ? 'securityService'
+                      : 'protectionUnknown',
                     name: 'Fixture helper',
+                    status: 'runnable',
+                    threadCount: 4,
+                    owner: 'currentUser',
+                    parentPid: 1,
+                    cpuTimeMs: '1200',
                     instanceId: '123:1:0',
+                    startedUnixMs: '1700000000123',
+                    quitKey:
+                      input.creative || input.graceful || input.protectedProcess
+                        ? 'b'.repeat(48)
+                        : null,
+                    fileKey: input.inspectFiles || input.protectedProcess ? 'a'.repeat(32) : null,
                     appKey: 'abcd',
-                    appName: 'Fixture Editor',
+                    appName: input.creative ? 'Adobe Lightroom Classic' : 'Fixture Editor',
+                    ...(input.creative ? { creativeProfile: 'lightroom' } : {}),
                     cpuPercent: 10.5,
                     residentBytes: '5000000',
                     readBytesPerSecond: '2000',
                     writeBytesPerSecond: '1000',
                   },
-                  { pid: 456, name: 'Other process', cpuPercent: null, residentBytes: '1000000' },
+                  ...(input.creative
+                    ? [
+                        {
+                          pid: 126,
+                          name: 'Adobe Lightroom Classic',
+                          appKey: 'abcd',
+                          appName: 'Adobe Lightroom Classic',
+                          creativeProfile: 'lightroom',
+                          instanceId: '126:1:0',
+                          monitorOnlyReason: 'protectionUnknown',
+                          owner: 'currentUser',
+                          writeBytesPerSecond: null,
+                        },
+                      ]
+                    : []),
+                  ...(input.groupedApps
+                    ? [
+                        {
+                          pid: 124,
+                          name: 'Export helper',
+                          appKey: 'abcd',
+                          appName: 'Fixture Editor',
+                          monitorOnlyReason: 'identityUnknown',
+                          cpuPercent: 101,
+                          residentBytes: '3000000',
+                          readBytesPerSecond: '0',
+                        },
+                        {
+                          pid: 125,
+                          name: 'Fixture Editor',
+                          monitorOnlyReason: 'identityUnknown',
+                          cpuPercent: 999,
+                          residentBytes: '900000000',
+                        },
+                      ]
+                    : []),
+                  {
+                    pid: 456,
+                    monitorOnlyReason: 'identityUnknown',
+                    name: 'Other process',
+                    cpuPercent: null,
+                    residentBytes: '1000000',
+                  },
                 ],
               },
             };
@@ -330,8 +920,8 @@ test.beforeEach(async ({ page }, testInfo) => {
                 kind: 'Internal',
                 filesystem: 'APFS',
                 total: '1000000000',
-                used: input.scheduled ? '970000000' : '400000000',
-                available: input.scheduled ? '30000000' : '600000000',
+                used: input.scheduled || input.sustained ? '970000000' : '400000000',
+                available: input.scheduled || input.sustained ? '30000000' : '600000000',
                 capacityError: false,
               },
               ...(input.volumeOverview
@@ -531,6 +1121,15 @@ test.beforeEach(async ({ page }, testInfo) => {
             document.body.dataset.restored = '1';
             return { done: true };
           }
+          if (request.action === 'history' && input.journalReview)
+            return {
+              interrupted: 2,
+              history: [
+                'Review · Check the original name and the hidden -source entry. Keep any remainder. move #1 · stopped InvalidData · /fixture/.explorer-move-0-source',
+                'Review · Check the original folder and Trash or Recycle Bin before retrying. trash #2 · outcome unknown · /fixture/Document 001.txt',
+                'rename #1 · completed · Document 002.txt',
+              ],
+            };
           if (request.action === 'history') return { history: [] };
           if (
             request.action === 'delete' &&
@@ -1321,7 +1920,7 @@ test.beforeEach(async ({ page }, testInfo) => {
     host.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
   }, fixture);
   await page.goto('/');
-  await expect(page.getByRole('grid', { name: 'Files' })).toBeVisible();
+  if (!fixture.activityWalk) await expect(page.getByRole('grid', { name: 'Files' })).toBeVisible();
 });
 test('native transport pages, selection, independent panes and safe review queue', async ({
   page,
@@ -1569,6 +2168,83 @@ for (const theme of ['light', 'dark'])
         path: `artifacts/phase25/${test.info().project.name}/browser-fixture-layouts-${theme}.png`,
       });
   });
+async function requestQuit(page: Page, windowOnly = false) {
+  const mac = await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform));
+  await page.keyboard.press((mac ? 'Meta+' : 'Control+') + (windowOnly ? 'Shift+w' : 'q'));
+}
+function shutdownCalls(page: Page) {
+  return page.evaluate(() => (window as unknown as { storageCalls: string[] }).storageCalls);
+}
+
+test('Shutdown protection keeps Continue working focused and requires explicit cancellation', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 860, height: 680 });
+  const review = page.getByRole('dialog', { name: 'Tasks are still running' });
+  await requestQuit(page, true);
+  await expect(review).toContainText('Other windows will stay open');
+  await expect(review.getByRole('button', { name: /Cancel tasks/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(review).toHaveCount(0);
+  await requestQuit(page);
+  await expect(review.getByRole('button', { name: 'Continue working' })).toBeFocused();
+  await page.screenshot({ path: info.outputPath('quit.png') });
+  await page.keyboard.press('Escape');
+  await expect(review).toHaveCount(0);
+  await expect.poll(() => shutdownCalls(page)).toEqual(['dismissed']);
+  await requestQuit(page);
+  await review.getByRole('button', { name: 'Cancel tasks and quit safely' }).click();
+  await expect.poll(() => shutdownCalls(page)).toEqual(['dismissed', 'cancel', 'saved']);
+  await expect(page.getByRole('dialog', { name: /Closing File Explorer/ })).toBeVisible();
+});
+
+test('Shutdown protection waits for an idle host without sending cancellation', async ({
+  page,
+}, info) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await requestQuit(page);
+  await page.getByRole('button', { name: 'Wait for tasks to finish' }).click();
+  const waiting = page.getByRole('dialog', { name: /Waiting for tasks/ });
+  await expect(waiting.getByRole('button', { name: 'Continue working' })).toBeFocused();
+  await expect.poll(() => shutdownCalls(page)).toContain('checked');
+  await page.screenshot({ path: info.outputPath('wait.png') });
+  expect(await shutdownCalls(page)).not.toContain('saved');
+  await page.evaluate(() => {
+    document.body.dataset.idle = 'true';
+  });
+  await expect.poll(() => shutdownCalls(page)).toContain('saved');
+  expect((await shutdownCalls(page)).filter((call) => call !== 'checked')).toEqual([
+    'idle',
+    'saved',
+  ]);
+});
+
+test('interrupted file journal opens for review without replay', async ({ page }, info) => {
+  await page.setViewportSize({ width: 860, height: 680 });
+  await page.locator('[data-file-index="0"]').first().click();
+  const open = page.getByRole('button', { name: 'File operations', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'File operations' });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await open.click();
+    await expect(dialog.getByRole('alert')).toContainText('2 journal items need review');
+    const rows = dialog.locator('.operation-journal p');
+    await expect(rows).toHaveCount(3);
+    await expect(rows.first()).toContainText('-source');
+    await expect(rows.nth(1)).toContainText('Trash or Recycle Bin');
+    await expect(rows.last()).toContainText('completed');
+    await rows.last().scrollIntoViewIfNeeded();
+    await expect(rows.first()).toBeVisible();
+    await expect(
+      dialog.getByRole('button', { name: 'Permanently delete', exact: true }),
+    ).toHaveCount(0);
+    await expect.poll(() => dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    if (!attempt)
+      await page.screenshot({ path: info.outputPath('journal.png'), animations: 'disabled' });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+  }
+});
+
 test('permanent deletion requires plan review and explicit confirmation in fixture transport', async ({
   page,
 }) => {
@@ -3157,6 +3833,394 @@ for (const colorScheme of ['light', 'dark'] as const) {
   });
 }
 
+test('CPU Monitor separates host shares, logical CPU history and process units', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.getByRole('button', { name: 'System Monitor', exact: true }).click();
+  const monitor = page.getByRole('region', { name: 'System monitor' });
+  await expect(monitor.getByRole('table', { name: 'System processes' })).toBeVisible();
+  const cpu = monitor.getByRole('article', { name: 'Host CPU', exact: true });
+  await expect(cpu.getByText('12.0%')).toBeVisible();
+  await expect(cpu.getByText('6.5%')).toBeVisible();
+  await expect(cpu.getByText('81.5%')).toBeVisible();
+  await cpu.getByRole('button', { name: 'CPU details' }).press('Enter');
+  const panel = monitor.getByRole('article', { name: 'Logical CPU cores' });
+  await expect(panel).toBeFocused();
+  await expect(panel).toBeInViewport();
+  await expect(
+    panel.getByRole('img', { name: /Host CPU time history.*User:.*12.0%.*System:.*6.5%/ }),
+  ).toBeVisible();
+  const core = panel.getByRole('combobox', { name: 'Logical CPU for history' });
+  await core.selectOption('1');
+  await expect(panel.getByRole('img', { name: /Core 2 CPU history.*80.0%/ })).toBeVisible();
+  await expect(panel.getByRole('progressbar', { name: 'Core 3 utilization' })).toHaveCount(0);
+  await expect(panel.getByRole('img', { name: /Core 2 CPU history.*2 readings/ })).toBeVisible({
+    timeout: 15000,
+  });
+  await monitor.getByRole('button', { name: 'Pause', exact: true }).click();
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await panel.scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: info.outputPath('cpu-' + colorScheme + '.png'),
+      animations: 'disabled',
+      scale: 'css',
+    });
+  }
+  const ranking = monitor.getByRole('combobox', { name: 'Rank processes by' });
+  await ranking.selectOption('hostShare');
+  const bars = monitor.getByRole('list', { name: 'Top observed processes' });
+  await expect(bars.getByText('3.5%')).toBeVisible();
+  await ranking.selectOption('cpuPercent');
+  await expect(bars.getByText('10.5%')).toBeVisible();
+  await page.setViewportSize({ width: 800, height: 600 });
+  await core.selectOption('2');
+  await expect(panel.getByText('No observations yet')).toBeVisible();
+  expect(await monitor.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+});
+
+test('hardware monitor converts network units and inspects power and sensor history', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1280, height: 920 });
+  await page.getByRole('button', { name: 'System Monitor', exact: true }).click();
+  const monitor = page.getByRole('region', { name: 'System monitor' });
+  const network = monitor.getByRole('article', { name: 'Network activity' });
+  const units = network.getByRole('combobox', { name: 'Network rate units' });
+  await expect(network.getByRole('img', { name: /Received:.*42 KB.*Sent:.*12 KB/ })).toBeVisible();
+  await units.selectOption('bits');
+  await expect(
+    network.getByRole('img', { name: /Received:.*336 kbit.*Sent:.*96 kbit/ }),
+  ).toBeVisible();
+  await network.getByText('Inspect readings').press('Enter');
+  const times = network.getByRole('combobox', { name: /throughput history sample time/ });
+  await expect(times).toBeVisible();
+  await times.selectOption({ index: 1 });
+  await expect(network.locator('dd').first()).toHaveText('336 kbit/s');
+  await units.selectOption('bytes');
+  await expect(network.locator('dd').first()).toHaveText('42 KB/s');
+  await network.getByText('Inspect readings').press('Enter');
+  const battery = monitor.getByRole('article', { name: 'Battery and power' });
+  await expect(battery.getByText('Power saver · On')).toBeVisible();
+  await monitor.getByRole('button', { name: 'Pause', exact: true }).click();
+  const summary = monitor.getByText('Power and thermal history', { exact: true });
+  await summary.press('Enter');
+  const readings = monitor.getByRole('list', { name: /Power and thermal readings/ });
+  await expect(readings.getByText('Sampling gap')).toBeVisible();
+  await expect(readings).toContainText('Charge · 80%');
+  await expect(readings).toContainText('Thermal · Normal');
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await network.evaluate((node) => node.scrollIntoView({ block: 'start' }));
+    await page.screenshot({
+      path: info.outputPath('hardware-' + colorScheme + '.png'),
+      animations: 'disabled',
+      scale: 'css',
+    });
+  }
+  await page.setViewportSize({ width: 800, height: 600 });
+  expect(await monitor.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+});
+
+test('Windows hardware monitor distinguishes unavailable sensors and an empty interface list', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.getByRole('button', { name: 'System Monitor', exact: true }).click();
+  const monitor = page.getByRole('region', { name: 'System monitor' });
+  const gpu = monitor.getByRole('article', { name: 'GPU utilization' });
+  await expect(gpu.getByText(/GPU monitoring is unsupported/)).toBeVisible();
+  await expect(monitor.getByText('No active interfaces')).toBeVisible();
+  await expect(monitor.getByText('No battery', { exact: true })).toBeVisible();
+  await expect(monitor.getByText('Power saver · Off')).toBeVisible();
+  await expect(monitor.getByText(/Thermal monitoring is unsupported/)).toBeVisible();
+  await expect(monitor.getByRole('combobox', { name: 'Network rate units' })).toHaveCount(0);
+  await expect(monitor.locator('.monitor-hardware').getByRole('img')).toHaveCount(0);
+  await page.emulateMedia({ contrast: 'more', colorScheme: 'dark' });
+  await gpu.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+  await page.screenshot({
+    path: info.outputPath('hardware-unavailable.png'),
+    animations: 'disabled',
+    scale: 'css',
+  });
+});
+
+test('Disk Activity Monitor shares a selector and keeps APFS capacity separate from throughput', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.getByRole('button', { name: 'System Monitor', exact: true }).click();
+  const monitor = page.getByRole('region', { name: 'System monitor' });
+  const card = monitor.getByRole('article', { name: 'Disk activity', exact: true });
+  const source = card.getByRole('combobox');
+  await expect(source).toHaveValue('a');
+  await expect(card.getByText('Whole device · 500 GB capacity')).toBeVisible();
+  await expect(
+    card.getByRole('img', { name: /disk0 disk activity.*Write:.*latest 0 B/ }),
+  ).toBeVisible();
+  await source.selectOption('b');
+  await card.getByRole('button', { name: 'Disk details' }).press('Enter');
+  const details = monitor.getByRole('article', { name: 'Disk activity details' });
+  await expect(details).toBeFocused();
+  await expect(details).toBeInViewport();
+  const selector = details.getByRole('combobox', { name: 'Select disk device' });
+  await expect(selector).toHaveValue('b');
+  await expect(
+    details.getByRole('img', { name: /disk4 physical disk throughput history.*25 MB.*5 MB/ }),
+  ).toBeVisible();
+  await expect(details.getByText('Whole device · 2 TB capacity')).toBeVisible();
+  await expect(details.getByText(/Peak read · 25 MB/)).toBeVisible();
+  await expect(details.getByText('3 logical volumes')).toBeVisible();
+  await monitor.getByRole('button', { name: 'Pause', exact: true }).click();
+  const capture = async (name: string) => {
+    await details.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+    await page.screenshot({
+      path: info.outputPath(name + '.png'),
+      animations: 'disabled',
+      scale: 'css',
+    });
+  };
+  await page.emulateMedia({ colorScheme: 'light' });
+  await capture('disk-light');
+  const apfs = selector.locator('option').filter({ hasText: 'Test volume' });
+  const mount = await apfs.getAttribute('value');
+  await selector.selectOption(mount!);
+  await expect(source).toHaveValue(mount!);
+  await expect(details.getByText('1 GB', { exact: true })).toBeVisible();
+  await expect(details.getByText('600 MB', { exact: true })).toBeVisible();
+  await expect(details.getByRole('progressbar')).toHaveAttribute('value', '40');
+  await expect(card.getByText(/APFS volumes in one container/)).toBeVisible();
+  await expect(details.getByText(/Per-volume throughput unavailable/)).toBeVisible();
+  await expect(details.getByRole('img')).toHaveCount(0);
+  await expect(card.getByRole('img')).toHaveCount(0);
+  await details.getByRole('button', { name: 'Refresh volumes' }).press('Enter');
+  await expect(details.getByText('3 logical volumes')).toBeVisible();
+  await expect(source).toHaveValue(mount!);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await capture('disk-apfs-dark');
+  await page.setViewportSize({ width: 800, height: 600 });
+  expect(await monitor.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await selector.selectOption({ label: 'Observed processes' });
+  await expect(
+    card.getByRole('img', { name: /Observed process disk throughput history/ }),
+  ).toBeVisible();
+  await expect(details.getByText(/accessible processes across drives/)).toBeVisible();
+  await source.selectOption('a');
+  await expect(selector).toHaveValue('a');
+  await expect(
+    details.getByRole('img', { name: /disk0 physical disk throughput history/ }),
+  ).toBeVisible();
+});
+
+test('Memory Monitor distinguishes overlapping counts, swap and app resident RAM', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.getByRole('button', { name: 'System Monitor', exact: true }).click();
+  const monitor = page.getByRole('region', { name: 'System monitor' });
+  const host = monitor.getByRole('article', { name: 'Physical RAM' });
+  const selector = host.getByRole('combobox', { name: 'Memory counter for history' });
+  await expect(selector).toHaveValue('memoryActive');
+  await selector.selectOption('memoryPurgeable');
+  await expect(
+    host.getByRole('img', { name: /Purgeable pages history.*latest 0 B/ }),
+  ).toBeVisible();
+  await selector.selectOption('memoryFileBacked');
+  await expect(
+    host.getByRole('img', { name: /File-backed pages history.*latest 8 GB/ }),
+  ).toBeVisible();
+  await expect(monitor.getByRole('button', { name: 'View app resident RAM' })).toBeVisible();
+  await monitor.getByRole('button', { name: 'Pause', exact: true }).click();
+  await host.getByRole('button', { name: 'Memory details' }).press('Enter');
+  const panel = monitor.getByRole('article', { name: 'Swap and memory pressure' });
+  await expect(panel).toBeFocused();
+  await expect(panel).toBeInViewport();
+  await expect(panel.getByText('Swap capacity · 1 GB')).toBeVisible();
+  await expect(panel.getByRole('img', { name: /Swap usage history.*latest 500 MB/ })).toBeVisible();
+  await panel.getByText('Pressure history').press('Enter');
+  const history = panel.getByRole('list', { name: /Pressure history/ });
+  await expect(history.getByText('Sampling gap')).toBeVisible();
+  await expect(history).toContainText('Warning');
+  await expect(history).toContainText('Swap · 500 MB');
+  const bars = monitor.getByRole('list', { name: 'Independent memory counters' });
+  await expect(bars.getByRole('listitem')).toHaveCount(7);
+  await expect(bars).toContainText('Compressed physical pages');
+  await expect(bars).toContainText('File-backed pages');
+  await expect(monitor.getByText(/These counters can overlap/)).toBeVisible();
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await panel.evaluate((node) => node.scrollIntoView({ block: 'start' }));
+    await page.screenshot({
+      path: info.outputPath('memory-' + colorScheme + '.png'),
+      animations: 'disabled',
+      scale: 'css',
+    });
+  }
+  await monitor.getByRole('button', { name: 'View app resident RAM' }).press('Enter');
+  const apps = monitor.getByRole('region', { name: 'Top applications' });
+  const ranking = apps.getByRole('combobox', { name: 'Rank applications by' });
+  await expect(ranking).toBeFocused();
+  await expect(ranking).toHaveValue('residentBytes');
+  await expect(apps.getByRole('button', { name: /Fixture Editor/ })).toContainText('5 MB');
+  await expect(apps.getByText(/Shared pages/)).toBeVisible();
+  await page.setViewportSize({ width: 800, height: 600 });
+  await selector.selectOption('memoryCompressed');
+  await expect(
+    host.getByRole('img', { name: /Compressed physical pages history.*latest 1.5 GB/ }),
+  ).toBeVisible();
+  expect(await monitor.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+});
+
+test('Overview links pressure and CPU evidence to details and groups only matched processes', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1024, height: 720 });
+  await page.getByRole('button', { name: 'System Monitor', exact: true }).click();
+  const monitor = page.getByRole('region', { name: 'System monitor' });
+  const apps = monitor.getByRole('region', { name: 'Top applications' });
+  const row = apps.getByRole('button', { name: /Fixture Editor/ });
+  await expect(row).toContainText('10.5%');
+  await monitor.getByRole('button', { name: 'Pause', exact: true }).click();
+  await expect(apps.getByText(/Partial sample/)).toBeVisible();
+  await row.press('Enter');
+  const table = apps.getByRole('table', { name: 'Application processes' });
+  await expect(table.getByText('Fixture helper')).toBeVisible();
+  await expect(table.getByText('Other process')).toHaveCount(0);
+  await apps.getByRole('combobox', { name: 'Rank applications by' }).selectOption('residentBytes');
+  await expect(row).toContainText('5 MB');
+  await expect(table).toHaveCount(0);
+  const notes = monitor.getByRole('region', { name: 'Observations' });
+  const memory = notes.getByRole('button', { name: /Memory pressure · warning/ });
+  await memory.press('Enter');
+  const pressure = monitor.getByRole('article', { name: 'Swap and memory pressure' });
+  await expect(pressure).toBeFocused();
+  await expect(pressure).toBeInViewport();
+  const ranking = monitor.getByRole('combobox', { name: 'Rank processes by' });
+  await ranking.selectOption('residentBytes');
+  await notes.getByRole('button', { name: /Review CPU/ }).press('Enter');
+  await expect(ranking).toHaveValue('cpuPercent');
+  await expect(ranking).toBeFocused();
+  await page.setViewportSize({ width: 800, height: 600 });
+  await monitor.evaluate((node) => {
+    node.scrollTop = 0;
+  });
+  await expect(monitor.getByText('Sampling paused')).toBeVisible();
+  expect(await monitor.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath('overview-compact.png'), animations: 'disabled' });
+});
+
+test('Photo activity distinguishes observed helper writes from an inferred export', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.getByRole('button', { name: 'Applications', exact: true }).click();
+  const apps = page.getByRole('region', { name: 'Applications inventory' });
+  await apps.getByRole('button', { name: /Adobe Lightroom Classic/ }).click();
+  await apps.getByRole('button', { name: 'Check activity' }).click();
+  const activity = apps.getByRole('region', { name: 'Photo and video activity' });
+  await expect(activity).toContainText('Observed writes · 1 KB/s · Partial sample');
+  await expect(activity).toContainText('Inferred · Possible catalog update or export');
+  await expect(activity).toContainText('Wait for writes to finish');
+  await page.screenshot({
+    path: info.outputPath('photo-app.png'),
+    scale: 'css',
+    animations: 'disabled',
+  });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.setViewportSize({ width: 800, height: 600 });
+  await activity.scrollIntoViewIfNeeded();
+  expect(await activity.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({
+    path: info.outputPath('photo-compact.png'),
+    scale: 'css',
+    animations: 'disabled',
+  });
+});
+
+test('Photo activity filters helpers and locks quit, restart and force quit despite stale keys', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.getByRole('button', { name: 'Processes', exact: true }).click();
+  const row = page.getByRole('button', { name: /Inspect Fixture helper/ });
+  await expect(row).toBeVisible();
+  const filter = page.getByRole('combobox', { name: 'Filter by safety reason' });
+  await filter.selectOption('quitReview');
+  await expect(row).toHaveCount(0);
+  await filter.selectOption('creative');
+  await expect(page.getByRole('button', { name: /Inspect Other process/ })).toHaveCount(0);
+  await row.press('Shift+F10');
+  for (const name of ['Quit', 'Restart', 'Force Quit']) {
+    const item = page.getByRole('menuitem', { name, exact: true });
+    await expect(item).toBeDisabled();
+    await expect(item).toHaveAccessibleDescription('Photo and video work may be in progress');
+  }
+  await page.getByRole('menuitem', { name: 'Inspect', exact: true }).click();
+  const details = page.getByRole('complementary', { name: 'Process details' });
+  await details.getByRole('radio', { name: 'Safety' }).check();
+  const activity = details.getByRole('region', { name: 'Photo and video activity' });
+  await expect(activity).toContainText('Inferred · Possible catalog update or export');
+  await expect(activity).not.toContainText('Partial sample');
+  await page.screenshot({
+    path: info.outputPath('photo-safety.png'),
+    scale: 'css',
+    animations: 'disabled',
+  });
+  await page.getByRole('button', { name: /Inspect Adobe Lightroom Classic/ }).click();
+  await expect(activity).toContainText('Write rate unavailable');
+  await expect(activity).not.toContainText('Inferred');
+  await expect(page.locator('body')).not.toHaveAttribute('data-file-checks', /./);
+});
+
+test('Applications Monitor expands matched helpers and labels partial totals', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1360, height: 920 });
+  await page.getByRole('button', { name: 'Applications', exact: true }).click();
+  const apps = page.getByRole('region', { name: 'Applications inventory' });
+  await apps.getByRole('button', { name: /Fixture Editor/ }).click();
+  await apps.getByRole('button', { name: 'Check activity' }).click();
+  const toggle = apps.getByRole('button', { name: 'Matched processes for Fixture Editor' });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.press('Enter');
+  const region = apps.getByRole('region', { name: 'Processes in Fixture Editor' });
+  await expect(region.getByRole('row')).toHaveCount(3);
+  await expect(region.getByRole('columnheader', { name: 'Read / Write' })).toBeVisible();
+  await expect(region.getByText('PID 124')).toBeVisible();
+  await expect(region.getByText('PID 123')).toBeVisible();
+  await expect(region.getByText('PID 125')).toHaveCount(0);
+  await expect(region.getByText('0 B/s', { exact: true })).toBeVisible();
+  const details = apps.getByRole('complementary', { name: 'Application details' });
+  await expect(details.getByText('2 matched processes')).toBeVisible();
+  await expect(details.getByText('2 of 2 reporting')).toHaveCount(3);
+  await expect(details.getByText('1 of 2 reporting')).toBeVisible();
+  await expect(details.getByText('111.5%', { exact: true }).first()).toBeVisible();
+  await expect(details.getByText('8 MB', { exact: true }).first()).toBeVisible();
+  await apps
+    .getByRole('combobox', { name: 'Sort applications by' })
+    .selectOption('writeBytesPerSecond');
+  await expect(apps.locator('.application-row-activity')).toContainText('1 of 2 reporting');
+  await details.getByText('How totals work').press('Enter');
+  await expect(details.getByText(/Shared pages can count/)).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath('applications-light.png'),
+    animations: 'disabled',
+  });
+  await page.setViewportSize({ width: 800, height: 600 });
+  await region.scrollIntoViewIfNeeded();
+  expect(await apps.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  expect(await region.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await page.screenshot({
+    path: info.outputPath('applications-narrow.png'),
+    animations: 'disabled',
+  });
+  await toggle.press('Space');
+  await expect(toggle).toBeFocused();
+  await expect(region).toHaveCount(0);
+});
+
 test('application inventory and system monitor expose real-shaped read-only fixture data', async ({
   page,
 }) => {
@@ -3182,7 +4246,9 @@ test('application inventory and system monitor expose real-shaped read-only fixt
   await page.getByRole('button', { name: 'System Monitor', exact: true }).click();
   const monitor = page.getByRole('region', { name: 'System monitor' });
   await expect(monitor.getByText('18.5%', { exact: true })).toBeVisible();
-  await expect(monitor.getByText('16 GB', { exact: true })).toBeVisible();
+  await expect(
+    monitor.getByRole('article', { name: 'Physical RAM' }).locator('.monitor-value'),
+  ).toHaveText('16 GB');
   await expect(monitor.getByRole('img', { name: /CPU utilization history/ })).toBeVisible();
   await expect(
     monitor.getByRole('img', { name: /Network interface throughput history/ }),
@@ -3200,6 +4266,9 @@ test('application inventory and system monitor expose real-shaped read-only fixt
   await expect(activity.getByText('Fixture helper')).toBeVisible();
   await activity.getByRole('button', { name: /Inspect Fixture helper/ }).click();
   const details = monitor.getByRole('complementary', { name: 'Process details' });
+  await expect(details.getByText(/Monitor only · Protection status unknown/)).toBeVisible();
+  await expect(details.getByRole('button', { name: /quit|terminate/i })).toHaveCount(0);
+  await details.getByRole('radio', { name: 'Resources' }).check();
   await expect(details.getByRole('img', { name: /Selected process CPU history/ })).toBeVisible();
   await expect(details.getByRole('img', { name: /Selected process RAM history/ })).toBeVisible();
   await monitor.getByRole('checkbox', { name: 'Matched apps only' }).check();
@@ -4634,3 +5703,1219 @@ test('stale cloud optimization handoff requires a refresh', async ({ page }) => 
 });
 
 storageVisualTests(openStorageSection);
+
+test('Controlled restart uses a separate review and never offers escalation', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.getByRole('button', { name: 'Processes', exact: true }).click();
+  const row = page.getByRole('button', { name: /Inspect Fixture helper/ });
+  await row.click();
+  const panel = page.getByRole('complementary', { name: 'Process details' });
+  await panel.getByRole('radio', { name: 'Safety' }).check();
+  await expect(panel.getByText(/Documents may stay closed/)).toBeVisible();
+  const body = page.locator('body');
+  for (const [i, text] of [
+    'Restart cancelled',
+    'Restart stopped',
+    'Reopening was blocked',
+    'Restart verified',
+  ].entries()) {
+    await row.press('Shift+F10');
+    const command = page.getByRole('menuitem', { name: 'Restart…', exact: true });
+    await expect(page.getByRole('menuitem', { name: 'Force Quit', exact: true })).toBeDisabled();
+    await command.focus();
+    if (!i) await page.screenshot({ path: info.outputPath('restart.png'), animations: 'disabled' });
+    await command.press('Enter');
+    await expect(page.getByText(new RegExp(text))).toBeVisible();
+    await expect(body).toHaveAttribute('data-restarts', String(i + 1));
+    await expect(body).not.toHaveAttribute('data-reviews', /./);
+    await expect(body).not.toHaveAttribute('data-force-reviews', /./);
+  }
+});
+
+test('Protected process blocks stale keys, inspection and every control', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.getByRole('button', { name: 'Processes', exact: true }).click();
+  const row = page.getByRole('button', { name: /Inspect Fixture helper/ });
+  await expect(row).toBeVisible();
+  const filter = page.getByRole('combobox', { name: 'Filter by safety reason' });
+  await filter.selectOption('quitReview');
+  await expect(row).toHaveCount(0);
+  await filter.selectOption('protected');
+  await row.press('Shift+F10');
+  for (const name of ['Quit', 'Force Quit', 'Restart']) {
+    const action = page.getByRole('menuitem', { name, exact: true });
+    await expect(action).toBeDisabled();
+    await expect(action).toHaveAccessibleDescription('Security service');
+  }
+  await page.getByRole('menuitem', { name: 'Inspect', exact: true }).click();
+  const details = page.getByRole('complementary', { name: 'Process details' });
+  await details.getByRole('radio', { name: 'Files' }).click();
+  await expect(details.getByRole('note')).toContainText('No override.');
+  await expect(details.getByRole('button', { name: 'Check open files' })).toHaveCount(0);
+  await details.getByRole('radio', { name: 'Safety' }).click();
+  await expect(details.getByText('Protected system process')).toBeVisible();
+  await expect(details.getByText('Disabled')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('protection.png'), animations: 'disabled' });
+  for (const key of ['reviews', 'force-reviews', 'file-checks'])
+    await expect(page.locator('body')).not.toHaveAttribute('data-' + key, /./);
+});
+
+test('Restricted force review after a visibility change requires a fresh normal request', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Processes', exact: true }).click();
+  const row = page.getByRole('button', { name: /Inspect Fixture helper/ });
+  const item = (name: string) => page.getByRole('menuitem', { name, exact: true });
+  const body = page.locator('body');
+  const background = () =>
+    page.evaluate(() => {
+      for (const hidden of [true, false]) {
+        Object.defineProperty(document, 'hidden', { configurable: true, value: hidden });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }
+      Reflect.deleteProperty(document, 'hidden');
+    });
+  await row.press('Shift+F10');
+  await item('Quit…').click();
+  await expect(body).toHaveAttribute('data-reviews', '1');
+  await background();
+  await page.evaluate(() => window.dispatchEvent(new Event('finish-quit-check')));
+  const expired = page.getByText(/Force review expired/);
+  await expect(expired).toBeVisible();
+  await row.press('Shift+F10');
+  await expect(item('Force Quit')).toBeDisabled();
+  await item('Quit…').click();
+  await expect(page.getByText(/No exit or new writes observed/)).toBeVisible();
+  await background();
+  await expect(expired).toBeVisible();
+  await row.press('Shift+F10');
+  await expect(item('Force Quit')).toBeDisabled();
+  await expect(body).toHaveAttribute('data-reviews', '2');
+  await expect(body).not.toHaveAttribute('data-force-reviews', /./);
+});
+
+test('Restricted force quit requires a new user action and consumes each native review', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.getByRole('button', { name: 'Processes', exact: true }).click();
+  const row = page.getByRole('button', { name: /Inspect Fixture helper/ });
+  const other = page.getByRole('button', { name: /Inspect Other process/ });
+  const item = (name: string) => page.getByRole('menuitem', { name, exact: true });
+  const body = page.locator('body');
+  await row.click();
+  const actions = page
+    .getByRole('group', { name: 'Process actions' })
+    .getByRole('button', { name: 'Actions', exact: true });
+  for (const [i, result] of [
+    'Force quit cancelled',
+    'Activity resumed',
+    'Exit verified after force quit',
+  ].entries()) {
+    await row.press('Shift+F10');
+    await expect(item('Force Quit')).toBeDisabled();
+    await item('Quit…').click();
+    await expect(page.getByText(/No exit or new writes observed/)).toBeVisible();
+    if (i === 0) {
+      await expect(body).not.toHaveAttribute('data-force-reviews', /./);
+      await other.press('Shift+F10');
+      await expect(item('Force Quit')).toBeDisabled();
+      await page.keyboard.press('Escape');
+    }
+    await actions.press('ArrowDown');
+    await page.keyboard.press('End');
+    await expect(item('Force Quit…')).toBeFocused();
+    await expect(item('Restart')).toBeDisabled();
+    if (i === 0)
+      await page.screenshot({ path: info.outputPath('force-review.png'), animations: 'disabled' });
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(new RegExp(result))).toBeVisible();
+    await expect(body).toHaveAttribute('data-force-reviews', String(i + 1));
+    await expect(body).toHaveAttribute('data-reviews', String(i + 1));
+  }
+  await actions.click();
+  await expect(item('Force Quit')).toBeDisabled();
+});
+
+test('Graceful quit requests review once and never escalates on timeout', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.getByRole('button', { name: 'Processes', exact: true }).click();
+  const row = page.getByRole('button', { name: /Inspect Fixture helper/ });
+  await row.click();
+  const panel = page.getByRole('complementary', { name: 'Process details' });
+  await panel.getByRole('radio', { name: 'Safety' }).check();
+  await expect(panel.getByText('Normal quit requires review')).toBeVisible();
+  await expect(panel.getByText(/Unsaved work is unknown/)).toBeVisible();
+  const actions = page
+    .getByRole('group', { name: 'Process actions' })
+    .getByRole('button', { name: 'Actions', exact: true });
+  const item = (name: string) => page.getByRole('menuitem', { name, exact: true });
+  const body = page.locator('body');
+  await actions.press('ArrowDown');
+  await expect(item('Force Quit')).toBeDisabled();
+  await expect(item('Restart…')).toBeEnabled();
+  await page.keyboard.press('q');
+  await expect(item('Quit…')).toBeFocused();
+  await page.screenshot({ path: info.outputPath('review.png'), animations: 'disabled' });
+  await page.keyboard.press('Escape');
+  await expect(body).not.toHaveAttribute('data-reviews', /./);
+  await row.press('Shift+F10');
+  await item('Quit…').click();
+  await expect(page.getByText(/review closed without approval/)).toBeVisible();
+  await expect(body).toHaveAttribute('data-reviews', '1');
+  await actions.click();
+  await item('Quit…').click();
+  await expect(page.getByText(/Still running after 5 seconds/)).toBeVisible();
+  await page.screenshot({ path: info.outputPath('still-running.png'), animations: 'disabled' });
+  await page.getByRole('button', { name: 'Dismiss quit result' }).click();
+  await actions.click();
+  await expect(item('Force Quit')).toBeDisabled();
+  await expect(body).toHaveAttribute('data-reviews', '2');
+  await item('Quit…').click();
+  await expect(page.getByText(/Exit verified/)).toBeVisible();
+  await expect(body).toHaveAttribute('data-reviews', '3');
+});
+
+test('Process actions share menu commands, keyboard focus and one paused sample', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole('button', { name: 'Processes', exact: true }).click();
+  const row = page.getByRole('button', { name: /Inspect Fixture helper/ });
+  await expect(row).toBeVisible();
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  const before = Number(await page.locator('body').getAttribute('data-samples'));
+  await page.getByRole('cell', { name: '123', exact: true }).click({ button: 'right' });
+  const menu = page.getByRole('menu', { name: /Actions for Fixture helper/ });
+  const item = (name: string) => menu.getByRole('menuitem', { name, exact: true });
+  await expect(item('Inspect')).toBeFocused();
+  await expect(menu.getByRole('menuitem')).toHaveCount(7);
+  for (const label of ['Quit', 'Restart', 'Force Quit']) {
+    await expect(item(label)).toBeDisabled();
+    await expect(item(label)).toHaveAccessibleDescription('Protection status unknown');
+  }
+  await page.keyboard.press('End');
+  await expect(item('Force Quit')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(menu).toBeVisible();
+  await page.screenshot({ path: info.outputPath('process-menu.png'), animations: 'disabled' });
+  await page.keyboard.press('Escape');
+  await expect(row).toBeFocused();
+  await row.press('Shift+F10');
+  await expect(item('Inspect')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('complementary', { name: 'Process details' })).toBeFocused();
+  const group = page.getByRole('group', { name: 'Process actions' });
+  const actions = group.getByRole('button', { name: 'Actions', exact: true });
+  await actions.press('ArrowDown');
+  await expect(item('Inspect')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(item('Reveal application')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('body')).toHaveAttribute('data-revealed', 'abcd');
+  await expect(actions).toBeFocused();
+  await group.getByRole('button', { name: 'Copy PID' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-copied-pid', '123');
+  await actions.click();
+  await item('Sample now').click();
+  await expect(page.locator('body')).toHaveAttribute('data-samples', String(before + 1));
+  await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
+  const other = page.getByRole('button', { name: /Inspect Other process/ });
+  await other.press('Shift+F10');
+  const unmatched = page.getByRole('menu', { name: /Actions for Other process/ });
+  await expect(
+    unmatched.getByRole('menuitem', { name: 'Reveal application' }),
+  ).toHaveAccessibleDescription('No matched application');
+  await unmatched.getByRole('menuitem', { name: 'Copy PID' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-copied-pid', '456');
+  await expect(group).toContainText('PID 123');
+});
+
+test('Process Inspector checks files on demand and withdraws stale details', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole('button', { name: 'Processes', exact: true }).click();
+  await page.getByRole('button', { name: /Inspect Fixture helper/ }).click();
+  const panel = page.getByRole('complementary', { name: 'Process details' });
+  const section = (name: string) => panel.getByRole('radio', { name, exact: true });
+  await expect(section('Overview')).toBeChecked();
+  await expect(panel.getByText('Current user')).toBeVisible();
+  await expect(panel.getByText('0:00:01.200')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('identity.png'), animations: 'disabled' });
+  await section('Overview').press('ArrowRight');
+  await expect(section('Resources')).toBeChecked();
+  await expect(panel.getByRole('img', { name: /Selected process CPU history/ })).toBeVisible();
+  await section('Files').check();
+  await expect(page.locator('body')).not.toHaveAttribute('data-file-checks', /./);
+  await panel.getByRole('button', { name: 'Check open files' }).press('Enter');
+  await expect(panel.getByText('Catalog.db')).toBeVisible();
+  await expect(panel.getByText('FD 7 · 0 B')).toBeVisible();
+  await expect(panel.getByText(/Partial list/)).toBeVisible();
+  await page.screenshot({ path: info.outputPath('files.png'), animations: 'disabled' });
+  const refresh = panel.getByRole('button', { name: 'Refresh files' });
+  await refresh.click();
+  await expect(panel.getByText(/denied access/)).toBeVisible();
+  await expect(panel.getByText('Catalog.db')).toHaveCount(0);
+  await refresh.click();
+  await expect(panel.getByText(/could not be revalidated/)).toBeVisible();
+  await section('Safety').check();
+  await expect(panel.getByText('1 KB/s observed')).toBeVisible();
+  await expect(panel.getByText(/unsaved work or pending writes/)).toBeVisible();
+  await expect(panel.getByRole('button', { name: /quit|restart|terminate/i })).toHaveCount(0);
+  await page.setViewportSize({ width: 800, height: 600 });
+  await page.emulateMedia({ colorScheme: 'dark', contrast: 'more' });
+  await page.screenshot({ path: info.outputPath('safety.png'), animations: 'disabled' });
+  expect(await panel.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await page.getByRole('button', { name: /Inspect Other process/ }).click();
+  await expect(section('Overview')).toBeChecked();
+  await section('Files').check();
+  await expect(panel.getByText(/verified current-user instance/)).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Check open files' })).toHaveCount(0);
+  await expect(page.locator('body')).toHaveAttribute('data-file-checks', '3');
+});
+
+test('Advanced Process Monitor virtualizes 2048 rows and supports keyboard and column changes', async ({
+  page,
+  browserName,
+}, info) => {
+  await page.setViewportSize({ width: 1440, height: 880 });
+  await page.getByRole('button', { name: 'Processes', exact: true }).click();
+  const table = page.getByRole('table', { name: 'System processes' });
+  await expect(table).toHaveAttribute('aria-rowcount', '2049');
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  const scroll = page.getByRole('region', { name: 'Scrollable processes' });
+  const inspect = (pid: number) =>
+    table.getByRole('button', { name: 'Inspect Worker ' + pid + ', PID ' + pid, exact: true });
+  const column = (name: string) => table.getByRole('columnheader', { name, exact: true });
+  await expect(column('CPU')).toHaveAttribute('aria-sort', 'descending');
+  await page.screenshot({ path: info.outputPath('process-table.png'), animations: 'disabled' });
+  await inspect(1).press('ArrowDown');
+  await expect(inspect(2)).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(inspect(2048)).toBeFocused();
+  await expect(inspect(2048)).toBeInViewport();
+  await expect(inspect(1)).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('complementary', { name: 'Process details' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(inspect(2048)).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(inspect(1)).toBeFocused();
+  await page.keyboard.press('PageDown');
+  await expect(table.locator('tbody button:focus')).toBeInViewport();
+  const stats = await scroll.evaluate(async (node) => {
+    const gaps: number[] = [];
+    let peak = 0;
+    let last = performance.now();
+    for (let i = 0; i < 60; i++) {
+      node.scrollTop = ((node.scrollHeight - node.clientHeight) * i) / 59;
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      const now = performance.now();
+      gaps.push(now - last);
+      last = now;
+      peak = Math.max(peak, node.querySelectorAll('tr[data-index]').length);
+    }
+    return { peak, p95: gaps.sort((a, b) => a - b)[56] };
+  });
+  console.log(JSON.stringify({ processTable: browserName, ...stats }));
+  expect(stats.peak).toBeLessThanOrEqual(24);
+  await expect(inspect(2048)).toBeInViewport();
+  await column('CPU').getByRole('button').click();
+  await expect(column('CPU')).toHaveAttribute('aria-sort', 'ascending');
+  await expect(inspect(2047)).toBeInViewport();
+  await column('PID').getByRole('button').click();
+  await expect(inspect(1)).toBeInViewport();
+  await page.getByRole('button', { name: 'Columns', exact: true }).click();
+  const options = page.getByRole('group', { name: 'Visible columns' });
+  for (const name of ['Threads', 'CPU time', 'Owner', 'Parent PID', 'Started'])
+    await options.getByRole('checkbox', { name, exact: true }).check();
+  await expect(column('CPU time')).toBeVisible();
+  await column('Threads').getByRole('button').click();
+  await expect(inspect(10)).toBeInViewport();
+  await options.getByRole('checkbox', { name: 'Threads' }).uncheck();
+  await expect(column('Process')).toHaveAttribute('aria-sort', 'ascending');
+  await page.getByRole('combobox', { name: 'Filter by process status' }).selectOption('runnable');
+  await page.getByRole('combobox', { name: 'Filter by safety reason' }).selectOption('otherUser');
+  await page.getByRole('checkbox', { name: 'Matched apps only' }).check();
+  await expect(page.getByText('No matching processes.')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await page.getByRole('searchbox', { name: 'Filter processes' }).fill('worker 2048');
+  await expect(table).toHaveAttribute('aria-rowcount', '2');
+  await expect(inspect(2048)).toBeVisible();
+  await options.getByRole('button', { name: 'Reset columns and sort' }).click();
+  await expect(column('CPU time')).toHaveCount(0);
+  await expect(column('CPU')).toHaveAttribute('aria-sort', 'descending');
+  await page.setViewportSize({ width: 800, height: 600 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(column('Safety')).toBeInViewport({ ratio: 0.99 });
+  await page.screenshot({ path: info.outputPath('process-columns.png'), animations: 'disabled' });
+  const panel = page.getByRole('region', { name: 'Processes', exact: true });
+  expect(await panel.evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(true);
+  await inspect(2048).press('Enter');
+  await expect(page.getByRole('complementary', { name: 'Process details' })).toContainText(
+    'PID 2048',
+  );
+});
+
+test('Task Manager shares live controls, exact progress and recovery between views', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1360, height: 900 });
+  const footer = page.getByRole('contentinfo').getByRole('button', { name: /background task/i });
+  await footer.click();
+  const panel = page.getByRole('region', { name: 'Background tasks' });
+  const label = 'Scan storage #9007199254740993';
+  const action = (name: string) =>
+    page.getByRole('button', { name: name + ' ' + label, exact: true });
+  await expect(panel.getByRole('listitem')).toHaveCount(4);
+  await action('Pause').press('Enter');
+  await expect(panel.getByText('Paused', { exact: true })).toBeVisible();
+  await panel.getByRole('button', { name: 'View all tasks' }).click();
+  await expect(page.getByRole('tab', { name: 'Task Activity' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(panel).toHaveCount(0);
+  const list = page.getByRole('list', { name: 'File Explorer tasks' });
+  await expect(list.getByRole('listitem')).toHaveCount(20);
+  await expect(list.getByText('Backup', { exact: true })).toBeVisible();
+  await expect(list.getByText('A required task did not finish successfully.')).toBeVisible();
+  await expect(list.getByRole('progressbar', { name: 'Copy files #2 progress' })).toHaveAttribute(
+    'value',
+    '33',
+  );
+  await expect(page.getByRole('button', { name: 'Pause Copy files #2' })).toHaveCount(0);
+  await action('Resume').click();
+  await expect(action('Pause')).toBeEnabled();
+  await expect(list.getByText('Total unknown')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('tasks.png'), animations: 'disabled' });
+  await page.locator('body').evaluate((el) => el.setAttribute('data-offline-tasks', '1'));
+  await page.getByRole('button', { name: 'Refresh tasks' }).click();
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'Task status unavailable' }),
+  ).toBeVisible();
+  await expect(action('Pause')).toBeDisabled();
+  await expect(page.getByText(/private failure/)).toHaveCount(0);
+  await page.locator('body').evaluate((el) => el.removeAttribute('data-offline-tasks'));
+  await page.getByRole('button', { name: 'Refresh tasks' }).click();
+  await expect(action('Cancel')).toBeEnabled();
+  await action('Cancel').click();
+  await expect(list.getByText('Cancelled', { exact: true })).toBeVisible();
+  await expect(action('Cancel')).toHaveCount(0);
+  await expect(page.locator('body')).toHaveAttribute('data-controls', '3');
+  await expect(footer).toContainText('1 background task');
+});
+
+test('Task Manager bounds rendered jobs and keeps search available in narrow windows', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 860, height: 760 });
+  await page.getByRole('button', { name: 'System Activity', exact: true }).click();
+  await page.getByRole('tab', { name: 'Task Activity' }).click();
+  const list = page.getByRole('list', { name: 'File Explorer tasks' });
+  const rows = list.getByRole('listitem');
+  await expect(rows).toHaveCount(20);
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.getByText('21–40 of 512')).toBeVisible();
+  const search = page.getByRole('searchbox', { name: 'Search tasks' });
+  await search.fill('Folder 509');
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText(['Folder 509']);
+  await search.fill('No such task');
+  await expect(page.getByText('No matching tasks')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await page.getByRole('radio', { name: 'Active 2' }).check();
+  await expect(rows).toHaveCount(2);
+  await expect(list.getByRole('button', { name: /Pause Scan storage/ })).toBeVisible();
+  await expect
+    .poll(() => list.evaluate((el) => el.scrollWidth - el.clientWidth))
+    .toBeLessThanOrEqual(1);
+  await page.screenshot({ path: info.outputPath('tasks-narrow.png'), animations: 'disabled' });
+});
+
+test('System Activity preserves folder tabs and shares a paused sampler across views', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1240, height: 840 });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  const nav = page.getByRole('navigation', { name: 'Workspaces' });
+  const link = (name: string) => nav.getByRole('button', { name, exact: true });
+  await page.getByRole('button', { name: 'New tab', exact: true }).click();
+  await page.getByRole('button', { name: 'Dual pane', exact: true }).click();
+  await link('System Activity').click();
+  const tabs = page.getByRole('tablist', { name: 'System Activity' });
+  const tab = (name: string) => tabs.getByRole('tab', { name, exact: true });
+  await expect(tab('Overview')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tablist', { name: 'Locations' })).toHaveCount(0);
+  await expect(page.getByRole('toolbar', { name: 'Navigation toolbar' })).toHaveCount(0);
+  await expect(page.getByRole('table', { name: 'System processes' })).toBeVisible();
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await tab('Processes').click();
+  await expect(page.getByRole('tabpanel', { name: 'Processes' })).toBeVisible();
+  await expect(page.getByText('Sampling paused')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'CPU utilization' })).toHaveCount(0);
+  await expect(link('Processes')).toHaveAttribute('aria-current', 'page');
+  await expect(link('Processes')).toBeInViewport({ ratio: 1 });
+  await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+  await readableButton(tab('Processes'));
+  await page.getByRole('button', { name: /Inspect Fixture helper/ }).click();
+  await expect(page.getByRole('complementary', { name: 'Process details' })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('processes-light.png'), animations: 'disabled' });
+  await tab('Processes').press('Home');
+  await expect(tab('Overview')).toBeFocused();
+  await expect(page.getByText('Sampling paused')).toBeVisible();
+  await tab('Overview').press('ArrowRight');
+  await expect(tab('Applications')).toBeFocused();
+  await expect(page.getByRole('region', { name: 'Applications inventory' })).toBeVisible();
+  await tab('Applications').press('End');
+  await expect(tab('Task Activity')).toBeFocused();
+  await expect(page.getByText('No background jobs')).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+t');
+  await link('Explorer').click();
+  await expect(page.getByRole('tab')).toHaveCount(2);
+  await expect(page.getByRole('region', { name: 'Directory browser' })).toHaveCount(2);
+});
+
+test('System Activity restores only a valid tab from the compact rail', async ({ page }, info) => {
+  const key = 'explorer.system-activity.v1';
+  await page.setViewportSize({ width: 800, height: 560 });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.evaluate((key) => localStorage.setItem(key, JSON.stringify('Storage')), key);
+  await page.reload();
+  const resume = page.getByRole('button', { name: 'System Activity', exact: true });
+  await resume.click();
+  await expect(page.getByRole('tab', { name: 'Overview', selected: true })).toBeVisible();
+  const processes = page.getByRole('tab', { name: 'Processes', exact: true });
+  await processes.click();
+  await expect(resume).toHaveAttribute('aria-current', 'page');
+  await page.getByRole('searchbox', { name: 'Filter processes' }).fill('Fixture');
+  await expect
+    .poll(() => page.evaluate((key) => localStorage.getItem(key), key))
+    .toBe('"Processes"');
+  await page.reload();
+  await expect(page.getByRole('tablist', { name: 'Locations' })).toBeVisible();
+  await resume.click();
+  await expect(processes).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('searchbox', { name: 'Filter processes' })).toHaveValue('');
+  await expect(page.getByRole('tab', { name: 'Task Activity' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Toggle sidebar' })).toBeInViewport({ ratio: 1 });
+  await page.mouse.move(0, 0);
+  await readableButton(processes);
+  const ram = page.getByRole('columnheader', { name: 'Resident RAM' });
+  expect(await ram.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath('processes-dark.png'), animations: 'disabled' });
+  await page.setViewportSize({ width: 640, height: 480 });
+  await expect(page.getByRole('tab', { name: 'Task Activity' })).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: 'Toggle sidebar' }).click();
+  await page.getByRole('button', { name: 'Applications', exact: true }).click();
+  await expect(page.getByRole('tab', { name: 'Applications', selected: true })).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Navigation sidebar' })).toHaveCount(0);
+});
+
+activityVisualTests();
+
+test('Startup items paginate read-only definitions and hand management to settings', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1000, height: 740 });
+  await page.getByRole('button', { name: 'Startup Items', exact: true }).first().click();
+  const panel = page.getByRole('region', { name: 'Startup and background items' });
+  await expect(panel.getByText(/91 definitions/)).toBeVisible();
+  await expect(panel.getByRole('row')).toHaveCount(41);
+  await panel.getByRole('button', { name: 'Next' }).click();
+  await expect(panel.getByText('org.example.agent-40.plist', { exact: true })).toBeVisible();
+  await panel.getByRole('searchbox', { name: 'Find a startup definition' }).fill('agent-90.');
+  await expect(panel.getByRole('row')).toHaveCount(2);
+  await panel.getByRole('button', { name: 'Open system settings' }).click();
+  await expect(panel.getByRole('status')).toContainText('opened');
+  expect(await shutdownCalls(page)).toEqual(['openStartupSettings']);
+  await page.screenshot({ path: info.outputPath('startup-light.png'), scale: 'css' });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.setViewportSize({ width: 800, height: 600 });
+  await page.screenshot({ path: info.outputPath('startup-dark.png'), scale: 'css' });
+});
+
+test('Diagnostics Center captures on demand and copies only previewed metrics', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (value: string) => {
+          document.body.dataset.copied = value;
+        },
+      },
+    });
+  });
+  await page.getByRole('button', { name: 'Diagnostics', exact: true }).click();
+  const panel = page.getByRole('region', { name: 'Diagnostics Center' });
+  const body = page.locator('body');
+  await expect(panel.getByText('System and process readings')).toBeVisible();
+  expect(await body.getAttribute('data-captures')).toBeNull();
+  const start = Date.now();
+  await panel.getByRole('button', { name: 'Capture snapshot' }).click();
+  await expect(panel.getByText(/2048 observed/)).toBeVisible();
+  const processButtons = panel.locator('.diagnostic-list button');
+  await expect(processButtons).toHaveCount(10);
+  console.log(
+    JSON.stringify({ diagnosticFixtureMs: Date.now() - start, rows: await processButtons.count() }),
+  );
+  await panel.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(panel.getByText('Page 2 of 205')).toBeVisible();
+  const search = panel.getByRole('searchbox');
+  await search.fill('Import helper');
+  await expect(processButtons).toHaveCount(1);
+  await processButtons.first().click();
+  const details = panel.getByRole('region', { name: 'Process snapshot' });
+  await expect(details.getByText('Fixture Editor')).toBeVisible();
+  await expect(details.getByText('Render agent')).toBeVisible();
+  expect(await body.getAttribute('data-file-checks')).toBeNull();
+  await details.getByRole('button', { name: 'Check open files' }).click();
+  await expect(details.getByText('Catalog.db')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('inspection.png'), animations: 'disabled' });
+  await panel.getByText('Export redacted JSON').click();
+  const preview = await panel.getByRole('textbox', { name: 'Redacted JSON preview' }).inputValue();
+  expect(JSON.parse(preview).selectedProcess.cpuPercent).toBe(122);
+  expect(preview).not.toMatch(
+    /private-session|Catalog|Fixture|helper|Render|aaaa|pid|fileKey|name/i,
+  );
+  await panel.getByRole('button', { name: 'Copy redacted JSON' }).click();
+  await expect(body).toHaveAttribute('data-copied', preview);
+  await expect(body).toHaveAttribute('data-captures', '1');
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 640, height: 480 });
+  await expect(panel).toBeVisible();
+  expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await expect(page.getByRole('tab', { name: 'Diagnostics' })).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath('compact.png'), animations: 'disabled' });
+  await panel.getByRole('button', { name: 'Clear snapshot' }).click();
+  await expect(panel.getByText('Export redacted JSON')).toHaveCount(0);
+  await expect(details).toHaveCount(0);
+});
+
+test('Sustained recommendations require independent samples and navigate only to evidence', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1280, height: 920 });
+  await page.getByRole('button', { name: 'System Monitor', exact: true }).click();
+  const monitor = page.getByRole('region', { name: 'System monitor' });
+  const panel = monitor.getByRole('region', { name: 'System recommendations' });
+  await monitor.getByRole('button', { name: 'Disk details' }).click();
+  const disk = monitor.getByRole('article', { name: 'Disk activity details' });
+  const refresh = disk.getByRole('button', { name: 'Refresh volumes' });
+  await expect(disk.getByText('1 logical volume')).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  await expect(
+    monitor.getByRole('img', { name: /CPU utilization history.*CPU: 2 readings/ }),
+  ).toBeVisible({ timeout: 8500 });
+  await refresh.click();
+  await expect(panel).toHaveCount(0);
+  await expect(panel.getByRole('button')).toHaveCount(4, { timeout: 8500 });
+  await expect(panel.getByText(/Host CPU reached at least 85%/)).toBeVisible();
+  await expect(panel.getByText(/850 MB of 1 GB/)).toBeVisible();
+  // Host and volume reads have independent clocks. Let a full additional
+  // cycle pass so two fast clicks cannot count as sustained capacity evidence.
+  await expect(
+    monitor.getByRole('img', { name: /CPU utilization history.*CPU: 4 readings/ }),
+  ).toBeVisible({ timeout: 8500 });
+  await expect(panel.getByRole('button')).toHaveCount(4);
+  await refresh.click();
+  await expect(panel.getByRole('button')).toHaveCount(5);
+  await monitor.evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await page.screenshot({
+    path: info.outputPath('recommendations-light.png'),
+    animations: 'disabled',
+  });
+  const follow = async (name: string) =>
+    panel.getByRole('button', { name: new RegExp(name) }).press('Enter');
+  await follow('View capacity');
+  await expect(disk).toBeFocused();
+  await expect(disk.getByText('30 MB', { exact: true })).toBeVisible();
+  await follow('View CPU usage');
+  await expect(monitor.getByRole('combobox', { name: 'Rank processes by' })).toBeFocused();
+  await follow('View thermal levels');
+  await expect(
+    monitor.getByRole('article', { name: 'Thermal pressure', exact: true }),
+  ).toBeFocused();
+  for (const name of ['View swap history', 'View pressure']) {
+    await follow(name);
+    await expect(monitor.getByRole('article', { name: 'Swap and memory pressure' })).toBeFocused();
+  }
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 640, height: 600 });
+  await panel.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  expect(await monitor.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await page.screenshot({
+    path: info.outputPath('recommendations-dark.png'),
+    animations: 'disabled',
+  });
+  await monitor.getByRole('button', { name: 'Pause', exact: true }).click();
+  await expect(panel).toHaveCount(0);
+  expect(await shutdownCalls(page)).toEqual([]);
+});
+
+test('Activity history pages and exports exactly the filtered records', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1280, height: 840 });
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (value: string) => {
+          document.body.dataset.copied = value;
+        },
+      },
+    }),
+  );
+  const start = Date.now();
+  await page.getByRole('button', { name: 'History', exact: true }).click();
+  const panel = page.getByRole('region', { name: 'Activity history' });
+  const rows = panel.getByRole('listitem');
+  await expect(rows).toHaveCount(20);
+  // Development StrictMode can mount twice. Local interactions must never re-read the log.
+  const initialReads = Number(await page.locator('body').getAttribute('data-audit-reads'));
+  expect(initialReads).toBeGreaterThan(0);
+  console.log(JSON.stringify({ historyFixtureMs: Date.now() - start, rows: await rows.count() }));
+  await panel.getByRole('button', { name: 'Next' }).click();
+  await expect(panel.getByText('21–40 of 500 events')).toBeVisible();
+  await panel.getByLabel('Filter by result').selectOption({ label: 'Blocked' });
+  await expect(panel.getByText('1–20 of 250 events')).toBeVisible();
+  await panel.getByRole('button', { name: 'Export matches' }).click();
+  const preview = await panel.getByLabel('JSON preview').inputValue();
+  expect(JSON.parse(preview)).toHaveLength(250);
+  expect(preview).not.toContain('Pause');
+  await panel.getByRole('button', { name: 'Copy JSON' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-copied', preview);
+  await panel.getByLabel('Export format').selectOption('CSV');
+  const csv = await panel.getByLabel('CSV preview').inputValue();
+  expect(csv.split('\n')).toHaveLength(251);
+  await panel.getByRole('button', { name: 'Copy CSV' }).click();
+  await expect
+    .poll(async () =>
+      (await page.locator('body').getAttribute('data-copied'))?.replaceAll('\r\n', '\n'),
+    )
+    .toBe(csv);
+  await panel.getByRole('searchbox').fill('Task #499');
+  await expect(panel.getByText('No matching events')).toBeVisible();
+  await expect(panel.locator('textarea')).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Clear filters' }).click();
+  await panel.getByLabel('Filter by action').selectOption({ label: 'Pause' });
+  await panel.getByRole('searchbox').fill('Task #499');
+  await expect(rows).toHaveCount(1);
+  await expect(page.locator('body')).toHaveAttribute('data-audit-reads', String(initialReads));
+  await panel.getByRole('button', { name: 'Refresh' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-audit-reads', String(initialReads + 1));
+  await expect(rows).toHaveCount(20);
+  await page.setViewportSize({ width: 640, height: 480 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect
+    .poll(() => panel.evaluate((node) => node.scrollWidth - node.clientWidth))
+    .toBeLessThanOrEqual(1);
+  await page.screenshot({ path: info.outputPath('history-narrow.png'), animations: 'disabled' });
+});
+
+test('Task Manager settings persist without exposing safety overrides', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  const workspaces = page.getByRole('navigation', { name: 'Workspaces' });
+  const open = (name: string) => workspaces.getByRole('button', { name, exact: true }).click();
+  const section = page.getByRole('region', { name: 'System Activity', exact: true });
+  const interval = page.getByRole('combobox', { name: 'Sampling interval' });
+  const retention = page.getByRole('combobox', { name: 'History retention' });
+  const notices = page.getByLabel('Show task notifications');
+  const background = page.getByLabel('Sample host metrics in the background');
+  await open('Settings');
+  await page.getByRole('searchbox', { name: 'Search settings' }).fill('sampling');
+  await expect(section).toBeVisible();
+  await expect(section.getByText('Always on')).toBeVisible();
+  await expect(section.getByRole('checkbox')).toHaveCount(2);
+  await expect(interval).toHaveValue('3000');
+  await expect(background).not.toBeChecked();
+  await expect(notices).not.toBeChecked();
+  await interval.selectOption('5000');
+  await background.check();
+  await notices.check();
+  await expect(retention).toHaveValue('500');
+  await retention.focus();
+  await retention.selectOption('100');
+  await expect(page.getByRole('dialog', { name: 'Reduce activity history?' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(retention).toBeFocused();
+  await expect(retention).toHaveValue('500');
+  await retention.selectOption('250');
+  await page.getByRole('button', { name: 'Keep 250 events' }).click();
+  await expect(retention).toHaveValue('250');
+  await page.screenshot({ path: info.outputPath('settings-light.png'), animations: 'disabled' });
+  await page.reload();
+  await open('System Monitor');
+  await expect(interval).toHaveValue('5000');
+  await interval.selectOption('10000');
+  await open('History');
+  await expect(page.getByText(/Last 250 events/)).toBeVisible();
+  await open('Settings');
+  await page
+    .getByRole('navigation', { name: 'Settings sections' })
+    .getByRole('button', { name: 'System Activity' })
+    .click();
+  await expect(interval).toHaveValue('10000');
+  await expect(retention).toHaveValue('250');
+  await expect(background).toBeChecked();
+  await expect(notices).toBeChecked();
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 780, height: 660 });
+  await expect
+    .poll(() => section.evaluate((el) => el.scrollWidth - el.clientWidth))
+    .toBeLessThanOrEqual(1);
+  await page.screenshot({ path: info.outputPath('settings-dark.png'), animations: 'disabled' });
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await open('Activity');
+  await page.getByRole('button', { name: 'Cancel Scan storage #9007199254740993' }).click();
+  await expect(page.locator('.notifications')).toContainText(
+    'Scan storage #9007199254740993 · Cancelled',
+  );
+  await expect(page.locator('.notifications')).not.toContainText('Studio assets');
+});
+
+test('Windows activity settings reject stale retention changes and ignore forged preferences', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1080, height: 800 });
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'explorer.activity-preferences.v1',
+      JSON.stringify({
+        notifications: true,
+        background: true,
+        intervalMs: 3000,
+        skipConfirmation: true,
+      }),
+    ),
+  );
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Settings sections' })
+    .getByRole('button', { name: 'System Activity' })
+    .click();
+  await expect(page.getByLabel('Show task notifications')).not.toBeChecked();
+  await expect(page.getByLabel('Sample host metrics in the background')).not.toBeChecked();
+  const limit = page.getByLabel('History retention');
+  await expect(limit).toHaveValue('500');
+  await limit.selectOption('100');
+  await page.evaluate(() => localStorage.setItem('fixture.retention', '250'));
+  await page.getByRole('button', { name: 'Keep 100 events' }).click();
+  await expect(page.getByText(/Could not verify the history limit/)).toBeVisible();
+  await page.getByRole('button', { name: 'Reload history limit' }).click();
+  await expect(limit).toHaveValue('250');
+  await expect(page.getByText('Always on')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('windows-settings.png'), animations: 'disabled' });
+});
+
+test('photography workspace keeps Select All separate from System Activity keyboard entry', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Photography', exact: true }).click();
+  const sheet = page.getByRole('listbox', { name: 'Contact sheet' });
+  const first = sheet.getByRole('option').first();
+  await expect(first).toBeVisible();
+  await sheet.press('Meta+a');
+  await expect(first).toHaveAttribute('aria-selected', 'true');
+  await sheet.press('Meta+Shift+a');
+  await expect(page.getByRole('tab', { name: 'Overview', exact: true })).toBeFocused();
+});
+
+for (const platform of ['macOS', 'Windows']) {
+  test(
+    platform + ' System Activity keyboard navigation and Process actions',
+    async ({ page }, info) => {
+      const mod = platform === 'macOS' ? 'Meta' : 'Control';
+      await page.setViewportSize({ width: 1280, height: 860 });
+      const body = page.locator('body');
+      const press = (key: string) => page.keyboard.press(key);
+      const tab = (name: string) => page.getByRole('tab', { name, exact: true });
+      const button = (name: string) => page.getByRole('button', { name, exact: true });
+      const search = (name: string) => page.getByRole('searchbox', { name, exact: true });
+      const modifiedArrow = (key = 'ArrowLeft') =>
+        page.evaluate(
+          (key) =>
+            document.activeElement!.dispatchEvent(
+              new KeyboardEvent('keydown', {
+                key,
+                ctrlKey: true,
+                altKey: true,
+                bubbles: true,
+                cancelable: true,
+              }),
+            ),
+          key,
+        );
+      await page
+        .getByRole('tablist', { name: 'Locations' })
+        .getByRole('tab', { selected: true })
+        .focus();
+      expect(await modifiedArrow()).toBe(true);
+      await page.getByRole('grid', { name: 'Files' }).press(mod + '+Shift+a');
+      await expect(tab('Overview')).toBeFocused();
+      expect(await modifiedArrow()).toBe(true);
+      await expect(tab('Overview')).toBeFocused();
+      await press('ArrowRight');
+      await expect(tab('Applications')).toBeFocused();
+      const app = page.locator('.system-app-row').filter({ hasText: 'Fixture Editor' });
+      await app.press('Enter');
+      const details = page.getByRole('complementary', { name: 'Application details' });
+      await expect(details).toBeFocused();
+      await expect(details).toHaveAccessibleDescription(/Fixture Editor/);
+      await press('Escape');
+      await expect(app).toBeFocused();
+      await press(mod + '+Shift+a');
+      await expect(tab('Applications')).toBeFocused();
+      await press('ArrowRight');
+      await expect(tab('Processes')).toBeFocused();
+      const row = page.getByRole('button', { name: /Inspect Fixture helper/ });
+      await expect(row).toBeVisible();
+      await button('Pause').press('Enter');
+      const before = Number(await body.getAttribute('data-samples'));
+      const filter = search('Filter processes');
+      await press(mod + '+f');
+      await expect(filter).toBeFocused();
+      await expect(filter).toHaveAttribute('aria-keyshortcuts', mod + '+F');
+      await filter.fill('helper');
+      await press(mod + '+r');
+      await expect(body).toHaveAttribute('data-samples', String(before + 1));
+      await expect(filter).toBeFocused();
+      await expect(button('Resume')).toBeVisible();
+      await button('Columns').press('Enter');
+      await button('Reset columns and sort').press('Escape');
+      await expect(button('Columns')).toBeFocused();
+      await expect(button('Columns')).toHaveAttribute('aria-expanded', 'false');
+      await row.press('Enter');
+      const panel = page.getByRole('complementary', { name: 'Process details' });
+      await expect(panel).toBeFocused();
+      await expect(panel).toHaveAccessibleDescription(/Fixture helper.*PID 123.*Unsaved work/);
+      await writeFile(
+        info.outputPath('process.yml'),
+        await page.locator('#content').ariaSnapshot(),
+      );
+      await page.screenshot({ path: info.outputPath('inspector.png'), animations: 'disabled' });
+      await press('Escape');
+      await expect(row).toBeFocused();
+      expect(await modifiedArrow('ArrowDown')).toBe(true);
+      await press('Shift+F10');
+      const inspect = page.getByRole('menuitem', { name: 'Inspect', exact: true });
+      await expect(inspect).toBeFocused();
+      expect(await modifiedArrow('ArrowDown')).toBe(true);
+      await press(mod + '+f');
+      await expect(inspect).toBeFocused();
+      await press('Escape');
+      await expect(row).toBeFocused();
+      await press('Enter');
+      await expect(panel).toBeFocused();
+      await press(mod + '+f');
+      await filter.fill('Other process');
+      await expect(row).toHaveCount(0);
+      await button('Close process details').press('Enter');
+      await expect(filter).toBeFocused();
+      await press(mod + '+Shift+a');
+      await expect(tab('Processes')).toBeFocused();
+      await press('ArrowRight');
+      await expect(search('Search history')).toBeVisible();
+      await press(mod + '+f');
+      await expect(search('Search history')).toBeFocused();
+      const reads = Number(await body.getAttribute('data-audit-reads'));
+      await press(mod + '+r');
+      await expect(body).toHaveAttribute('data-audit-reads', String(reads + 1));
+      await tab('History').press('ArrowRight');
+      await expect(search('Find a startup definition')).toBeVisible();
+      await press(mod + '+f');
+      await expect(search('Find a startup definition')).toBeFocused();
+      await tab('Startup Items').press('ArrowRight');
+      await expect(tab('Diagnostics')).toBeFocused();
+      await press(mod + '+r');
+      await expect(tab('Diagnostics')).toBeFocused();
+      expect(await body.getAttribute('data-captures')).toBeNull();
+      const tasks = page.locator('#task-panel-toggle');
+      await tasks.press('Enter');
+      await expect(button('View all tasks')).toBeFocused();
+      await press('Escape');
+      await expect(tasks).toBeFocused();
+      await tasks.press('Enter');
+      await button('View all tasks').press('Enter');
+      await expect(tab('Task Activity')).toBeFocused();
+      await page.setViewportSize({ width: 940, height: 660 });
+      await page.emulateMedia({ colorScheme: 'dark', contrast: 'more', reducedMotion: 'reduce' });
+      await press('Home');
+      await expect(tab('Overview')).toBeFocused();
+      await expect(tab('Overview')).toBeInViewport();
+      await page.screenshot({
+        path: info.outputPath('focus-dark.png'),
+        animations: 'disabled',
+        scale: 'css',
+      });
+    },
+  );
+}
+
+for (const platform of ['macOS', 'Windows']) {
+  test(platform + ' System Activity functional walkthrough stays read-only', async ({ page }) => {
+    await expect.poll(() => shutdownCalls(page), { timeout: 12000 }).toContain('ready');
+    const actions = await shutdownCalls(page);
+    expect(actions.filter((action) => action.startsWith('Activity') || action === 'ready')).toEqual(
+      [
+        'ActivityOverview',
+        'ActivityProcesses',
+        'ActivityApplications',
+        'ActivityStartup',
+        'ActivityDiagnostics',
+        'ActivityHistory',
+        'ActivityTasks',
+        'ActivityComplete',
+        'ready',
+      ],
+    );
+    expect(
+      [
+        ...new Set(
+          actions.filter((action) => !action.startsWith('Activity') && action !== 'ready'),
+        ),
+      ].sort(),
+    ).toEqual([
+      'activityHistory',
+      'applications',
+      'diagnostics',
+      'processes',
+      'resources',
+      'startup',
+    ]);
+    await expect(page.locator('body')).toHaveAttribute('data-captures', '1');
+    expect(await page.locator('body').getAttribute('data-copied-pid')).toBeNull();
+    await expect(page.locator('#activity-tab-tasks')).toHaveAttribute('aria-selected', 'true');
+  });
+}
+
+test('System Activity states recover from denied bundle measurement and settings handoff', async ({
+  page,
+}) => {
+  const panel = page.locator('#content');
+  await page.getByRole('button', { name: 'Applications', exact: true }).click();
+  await panel.locator('.system-app-row').filter({ hasText: 'Fixture Editor' }).click();
+  const measure = panel.getByRole('button', { name: 'Measure bundle size' });
+  await activityResponse(page, 'applicationSize', 'denied');
+  await measure.click();
+  await expect(panel).toContainText('Access denied.');
+  await expect(panel).not.toContainText('hidden-fixture');
+  await expect(panel).toContainText('Not measured');
+  await activityResponse(page, 'applicationSize', 'ready');
+  await measure.click();
+  await expect(panel.getByText('12 MB', { exact: true })).toBeVisible();
+  await expect(panel).not.toContainText('Access denied.');
+  await page.getByRole('button', { name: 'Startup Items', exact: true }).first().click();
+  const settings = panel.getByRole('button', { name: 'Open system settings' });
+  await activityResponse(page, 'openStartupSettings', 'denied');
+  await settings.click();
+  await expect(panel.getByRole('status')).toContainText('Access denied.');
+  await expect(panel).not.toContainText('hidden-fixture');
+  expect(await shutdownCalls(page)).toEqual([]);
+  await activityResponse(page, 'openStartupSettings', 'ready');
+  await settings.click();
+  await expect(panel.getByRole('status')).toContainText('opened');
+  await expect(panel).not.toContainText('Access denied.');
+  expect(await shutdownCalls(page)).toEqual(['openStartupSettings']);
+});
+
+async function activityResponse(
+  page: Page,
+  action: string,
+  state: 'loading' | 'denied' | 'offline' | 'unsupported' | 'empty' | 'partial' | 'ready',
+) {
+  await page.evaluate(
+    ({ action, state }) => {
+      document.body.dataset.fixtureAction = action;
+      document.body.dataset.fixtureState = state;
+    },
+    { action, state },
+  );
+}
+
+test('System Activity states separate loading, denial, partial inventories and empty filters', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1040, height: 740 });
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const panel = page.locator('#content');
+  const refresh = panel.getByRole('button', { name: 'Refresh', exact: true });
+  await activityResponse(page, 'applications', 'loading');
+  await button('Applications').click();
+  await expect(panel.getByText('Reading application locations…')).toBeVisible();
+  await expect(refresh).toBeDisabled();
+  await expect(panel.getByText(/No applications|No matching/)).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('loading.png'), scale: 'css' });
+  await page.evaluate(() => window.dispatchEvent(new Event('release-inventory')));
+  const filter = panel.getByRole('searchbox', { name: 'Filter applications' });
+  await filter.fill('no such app');
+  await expect(panel.getByText('No matching applications.')).toBeVisible();
+  await button('Clear filters').press('Enter');
+  await expect(filter).toBeFocused();
+  const row = page.locator('.system-app-row').filter({ hasText: 'Fixture Editor' });
+  await row.press('Enter');
+  await expect(button('Measure bundle size')).toBeVisible();
+  await activityResponse(page, 'applications', 'denied');
+  await refresh.click();
+  await expect(panel.getByRole('alert')).toContainText('Access denied.');
+  await expect(panel).not.toContainText('hidden-fixture');
+  await expect(row).toHaveCount(0);
+  await expect(button('Measure bundle size')).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('denied.png'), scale: 'css' });
+  await activityResponse(page, 'applications', 'partial');
+  await refresh.click();
+  await expect(panel.getByText('Application inventory incomplete.')).toBeVisible();
+  await expect(panel.getByRole('alert')).toHaveCount(0);
+  await activityResponse(page, 'applications', 'empty');
+  await refresh.click();
+  await expect(panel.getByText('No applications found.')).toBeVisible();
+  await expect(panel.getByText('No matching applications.')).toHaveCount(0);
+  await activityResponse(page, 'applications', 'ready');
+  await refresh.click();
+  await expect(row).toBeVisible();
+  await page.setViewportSize({ width: 820, height: 640 });
+  await page.emulateMedia({ colorScheme: 'dark', contrast: 'more' });
+  await activityResponse(page, 'startup', 'unsupported');
+  await page.getByRole('tab', { name: 'Startup Items' }).click();
+  await expect(panel.getByText(/inventory is unavailable on this platform/)).toBeVisible();
+  await expect(button('Open system settings')).toBeEnabled();
+  await page.screenshot({ path: info.outputPath('unsupported-dark.png'), scale: 'css' });
+  await activityResponse(page, 'startup', 'denied');
+  await refresh.click();
+  await expect(panel.getByRole('alert')).toContainText('Access denied.');
+  await activityResponse(page, 'activityHistory', 'empty');
+  await page.getByRole('tab', { name: 'History' }).click();
+  await expect(panel.getByText('No recorded events yet.')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('empty-dark.png'), scale: 'css' });
+  await activityResponse(page, 'activityHistory', 'offline');
+  await refresh.click();
+  await expect(panel.getByRole('alert')).toContainText('History unavailable.');
+  await expect(panel).not.toContainText('hidden-fixture');
+  await expect(button('Export matches')).toHaveCount(0);
+  await activityResponse(page, 'diagnostics', 'denied');
+  await page.getByRole('tab', { name: 'Diagnostics' }).click();
+  await button('Capture snapshot').click();
+  await expect(panel.getByRole('alert')).toContainText('Access denied.');
+  await expect(panel).not.toContainText('hidden-fixture');
+  await activityResponse(page, 'diagnostics', 'ready');
+  await button('Capture snapshot').click();
+  await expect(panel.getByRole('region', { name: 'System snapshot' })).toBeVisible();
+});
+
+test('System Activity states withdraw stale processes and recover without resuming', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1200, height: 820 });
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const monitor = page.getByRole('region', { name: 'Processes', exact: true });
+  const row = monitor.getByRole('button', { name: /Inspect Fixture helper/ });
+  await activityResponse(page, 'processes', 'denied');
+  await button('Processes').click();
+  await expect(monitor.getByRole('alert')).toContainText('Access denied.');
+  await expect(monitor).not.toContainText('hidden-fixture');
+  await button('Pause').click();
+  await activityResponse(page, 'processes', 'ready');
+  await button('Retry sample').click();
+  await expect(row).toBeVisible();
+  await expect(button('Resume')).toBeVisible();
+  await monitor.getByRole('searchbox').fill('helper');
+  await row.press('Enter');
+  await expect(monitor.getByRole('complementary', { name: 'Process details' })).toBeFocused();
+  await activityResponse(page, 'processes', 'offline');
+  await button('Sample now').click();
+  await expect(monitor.getByRole('alert')).toContainText('Process sample unavailable.');
+  await expect(row).toHaveCount(0);
+  await expect(button('Actions')).toHaveCount(0);
+  await expect(monitor.getByRole('table')).toHaveCount(0);
+  await expect(monitor.getByRole('searchbox')).toHaveValue('helper');
+  await page.screenshot({ path: info.outputPath('sample-failed.png'), scale: 'css' });
+  await activityResponse(page, 'processes', 'ready');
+  await button('Sample now').click();
+  await expect(row).toBeVisible();
+  await expect(monitor.getByRole('alert')).toHaveCount(0);
+  await expect(button('Resume')).toBeVisible();
+  await activityResponse(page, 'processes', 'unsupported');
+  await page.getByRole('tab', { name: 'History' }).click();
+  await page.getByRole('tab', { name: 'Processes' }).click();
+  await expect(monitor.getByText('Process sampling unavailable')).toBeVisible();
+  await expect(monitor.getByText('Live sampling')).toHaveCount(0);
+  await expect(monitor.getByRole('table')).toHaveCount(0);
+});
+
+test('Advanced Process Monitor keeps incremental scrolling bounded across repeated passes', async ({
+  page,
+  browserName,
+}, info) => {
+  await page.setViewportSize({ width: 1440, height: 880 });
+  await page.getByRole('button', { name: 'Processes', exact: true }).click();
+  const monitor = page.getByRole('region', { name: 'Scrollable processes' });
+  await expect(monitor.getByRole('table')).toHaveAttribute('aria-rowcount', '2049');
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  const session = browserName === 'chromium' ? await page.context().newCDPSession(page) : undefined;
+  await session?.send('Performance.enable');
+  async function metrics() {
+    if (!session) return;
+    await session.send('HeapProfiler.collectGarbage');
+    const { metrics } = await session.send('Performance.getMetrics');
+    const read = (name: string) => metrics.find((metric) => metric.name === name)!.value;
+    return {
+      tasks: read('TaskDuration'),
+      script: read('ScriptDuration'),
+      heap: read('JSHeapUsedSize'),
+    };
+  }
+  const scroll = (frames: number) =>
+    monitor.evaluate(async (node, count) => {
+      const history: number[] = [];
+      const frame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve));
+      let peak = 0;
+      node.scrollTop = 0;
+      await frame();
+      let last = await frame();
+      for (let i = 1; i <= count; i++) {
+        node.scrollTop = 38 * i;
+        const now = await frame();
+        history.push(now - last);
+        last = now;
+        peak = Math.max(peak, node.querySelectorAll('tr[data-index]').length);
+      }
+      await frame();
+      return { peak, frameP95: history.sort((a, b) => a - b)[Math.ceil(count * 0.95) - 1] };
+    }, frames);
+  await scroll(20);
+  const passes = [];
+  let previous = await metrics();
+  for (let i = 0; i < 3; i++) {
+    const rendered = await scroll(90);
+    expect(rendered.peak).toBeGreaterThan(0);
+    expect(rendered.peak).toBeLessThanOrEqual(24);
+    await expect(monitor.getByRole('button', { name: /Inspect Worker 95,/ })).toBeInViewport();
+    const after = await metrics();
+    passes.push({
+      ...rendered,
+      ...(after && previous
+        ? {
+            taskMs: (after.tasks - previous.tasks) * 1000,
+            scriptMs: (after.script - previous.script) * 1000,
+            heapBytes: after.heap,
+            heapDelta: after.heap - previous.heap,
+          }
+        : {}),
+    });
+    previous = after;
+  }
+  await session?.detach();
+  await writeFile(info.outputPath('scroll.json'), JSON.stringify(passes, null, 2));
+  console.log(JSON.stringify({ incremental: browserName, passes }));
+});

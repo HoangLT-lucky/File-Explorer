@@ -417,3 +417,128 @@ fn foundation_rejects_ambiguous_links_without_moving_either_name() {
     assert_eq!(std::fs::read(path).unwrap(), b"fixture");
     assert_eq!(std::fs::read(alias).unwrap(), b"fixture");
 }
+
+#[test]
+fn native_ram_counters_fit_individually_within_physical_memory() {
+    use explorer_application::system_inventory::MonitorProvider;
+
+    let sample = NativePlatform::default().resources();
+    let total = sample
+        .memory_total
+        .expect("physical memory on the test host");
+    assert!(total > 0);
+    #[cfg(target_os = "windows")]
+    {
+        assert!(sample.memory_available.expect("available RAM") <= total);
+        assert!(sample.memory_system_cache.expect("system cache") <= total);
+        assert!(sample.swap_used.is_none() && sample.swap_total.is_none());
+        assert!(sample.memory_pressure.is_none());
+    }
+    #[cfg(target_os = "macos")]
+    {
+        assert!(sample.memory_file_backed.expect("file-backed pages") <= total);
+        assert!(sample.memory_purgeable.expect("purgeable pages") <= total);
+        assert!(sample.memory_system_cache.is_none());
+    }
+}
+
+#[test]
+fn native_disk_observations_keep_physical_and_aggregate_scopes_distinct() {
+    use explorer_application::system_inventory::{MAX_DISKS, MonitorProvider};
+
+    let sample = NativePlatform::default().resources();
+    let Some(devices) = sample.disk_devices else {
+        // A restricted host may deny the driver or performance query.
+        return;
+    };
+    assert!(devices.len() <= MAX_DISKS);
+    let mut seen = std::collections::HashSet::new();
+    for disk in devices {
+        assert!(!disk.id.is_empty() && seen.insert(disk.id));
+        #[cfg(target_os = "macos")]
+        {
+            assert!(!disk.aggregate);
+            assert!(disk.capacity_bytes.is_none_or(|bytes| bytes > 0));
+        }
+        #[cfg(target_os = "windows")]
+        {
+            assert!(disk.aggregate);
+            assert!(disk.capacity_bytes.is_none());
+            assert!(disk.read_bytes_per_second.is_some() || disk.write_bytes_per_second.is_some());
+        }
+    }
+}
+
+#[test]
+fn native_hardware_reports_supported_readings_or_an_explicit_gap() {
+    use explorer_application::system_inventory::{MAX_INTERFACES, MonitorProvider};
+    let sample = NativePlatform::default().resources();
+    assert_ne!(sample.gpu_percent.is_some(), sample.gpu_issue.is_some());
+    assert!(
+        sample
+            .network_interface_count
+            .is_none_or(|n| n <= MAX_INTERFACES)
+    );
+    if sample.network_interface_count.unwrap_or_default() == 0 {
+        assert_eq!(sample.network_receive_bytes_per_second, None);
+        assert_eq!(sample.network_send_bytes_per_second, None);
+    }
+    if sample.battery_present != Some(true) {
+        assert_eq!(sample.battery_percent, None);
+        assert_eq!(sample.battery_charging, None);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        assert_eq!(sample.thermal_supported, Some(true));
+        assert!(sample.power_saver.is_some());
+    }
+    #[cfg(windows)]
+    {
+        assert_eq!(sample.thermal_supported, Some(false));
+        assert_eq!(
+            sample.gpu_issue,
+            Some(explorer_application::system_inventory::GpuIssue::Unsupported)
+        );
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn protected_process_samples_expose_no_lookup_keys() {
+    use explorer_application::{
+        process_safety::MonitorOnlyReason as Reason,
+        system_inventory::{MonitorQuery, Snapshot},
+    };
+    let start = std::time::Instant::now();
+    let Snapshot::Processes(data) = MonitorQuery::Processes
+        .sample(&NativePlatform::default())
+        .unwrap()
+    else {
+        panic!("expected a process inventory");
+    };
+    assert!(data.supported);
+    let mut counts = [0usize; 3];
+    for row in &data.processes {
+        if row.pid == std::process::id() {
+            assert!(row.quit_key.is_none());
+        }
+        let index = match row.monitor_only_reason {
+            Reason::System => 0,
+            Reason::Critical => 1,
+            Reason::SecurityService => 2,
+            _ => continue,
+        };
+        counts[index] += 1;
+        assert!(row.file_key.is_none() && row.quit_key.is_none());
+    }
+    // Accessible roles vary with session type and permissions. Never log names or keys.
+    assert!(!data.processes.is_empty());
+    eprintln!(
+        "{} visible rows, {} system, {} critical, {} security in {:?}",
+        data.processes.len(),
+        counts[0],
+        counts[1],
+        counts[2],
+        start.elapsed()
+    );
+}

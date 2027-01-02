@@ -9,8 +9,9 @@ use std::{
 };
 
 pub use explorer_domain::storage::StorageError;
+mod activity;
 pub(crate) mod recovery;
-pub const SCHEMA_VERSION: i64 = 2;
+pub const SCHEMA_VERSION: i64 = 3;
 pub struct Database {
     connection: Mutex<Connection>,
 }
@@ -77,7 +78,7 @@ fn migrations() -> Vec<String> {
     for collection in Collection::ALL {
         indexes.push_str(&format!("CREATE INDEX {0}_updated ON {0}(updated_at,key); CREATE INDEX {0}_path ON {0}(path_platform,path) WHERE path IS NOT NULL;", collection.table()));
     }
-    vec![initial, indexes]
+    vec![initial, indexes, activity::SCHEMA.to_owned()]
 }
 impl Database {
     pub fn open(path: &Path) -> StorageResult<Self> {
@@ -636,7 +637,7 @@ mod migration_tests {
             assert_eq!(
                 c.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                     .unwrap(),
-                if fail { 1 } else { 2 }
+                if fail { 1 } else { SCHEMA_VERSION }
             );
             if fail {
                 assert_eq!(c.query_row("SELECT count(*) FROM sqlite_master WHERE name='application_settings_updated'",[],|r|r.get::<_,i64>(0)).unwrap(),0);

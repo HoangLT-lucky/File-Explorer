@@ -1,5 +1,9 @@
 //! Central bounded executor. Workloads run outside scheduler locks and must cooperate at step boundaries.
+mod label;
+mod scheduling;
 use crate::{AppError, scheduler::CancellationToken};
+pub use label::JobLabel;
+use scheduling::Volume;
 use std::{
     collections::{BTreeMap, VecDeque},
     panic::{AssertUnwindSafe, catch_unwind},
@@ -97,6 +101,8 @@ impl Default for RetryPolicy {
 #[derive(Clone, Debug)]
 pub struct JobSpec {
     pub kind: JobKind,
+    pub source: Option<JobLabel>,
+    pub destination: Option<JobLabel>,
     pub priority: Priority,
     /// All classes are acquired atomically, preventing resource-order deadlocks.
     pub resources: Vec<ResourceClass>,
@@ -107,6 +113,8 @@ pub struct JobSpec {
     pub pause_supported: bool,
     /// True only for workloads whose repeated attempts are safe.
     pub retry_safe: bool,
+    /// Allow this terminal record to be forgotten only when history fills.
+    pub discardable: bool,
     pub retry: RetryPolicy,
 }
 impl JobSpec {
@@ -121,6 +129,8 @@ impl JobSpec {
         };
         Self {
             kind,
+            source: None,
+            destination: None,
             priority: Priority::Normal,
             resources,
             memory_bytes: 1024 * 1024,
@@ -128,6 +138,7 @@ impl JobSpec {
             deduplication_key: None,
             pause_supported: false,
             retry_safe: false,
+            discardable: false,
             retry: RetryPolicy::default(),
         }
     }
@@ -136,6 +147,8 @@ impl JobSpec {
 pub struct JobSnapshot {
     pub id: JobId,
     pub kind: JobKind,
+    pub source: Option<JobLabel>,
+    pub destination: Option<JobLabel>,
     pub priority: Priority,
     pub state: JobState,
     pub progress: Progress,
@@ -214,6 +227,20 @@ impl JobContext {
             .get(&self.id)
             .is_some_and(|r| r.pause)
     }
+    /// Decoder inputs become known only after the worker resolves a snapshot.
+    pub fn describe_source(&self, path: &crate::platform::NativePath) {
+        let Some(label) = JobLabel::from_path(path) else {
+            return;
+        };
+        let mut state = self.shared.state.lock().expect("jobs lock");
+        if let Some(record) = state.jobs.get_mut(&self.id)
+            && record.snapshot.source.is_none()
+            && !record.token.is_cancelled()
+        {
+            record.snapshot.source = Some(label);
+            emit(&mut state, self.id, self.shared.limits.event_capacity);
+        }
+    }
     /// Progress is monotonic within an attempt; retries reset it to zero.
     pub fn report(&self, progress: Progress) -> Result<(), AppError> {
         if progress.total.is_some_and(|n| progress.completed > n) {
@@ -224,6 +251,9 @@ impl JobContext {
             .jobs
             .get_mut(&self.id)
             .ok_or(AppError::InvalidRequest)?;
+        if record.token.is_cancelled() {
+            return Err(AppError::Cancelled);
+        }
         if progress.completed < record.snapshot.progress.completed {
             return Err(AppError::InvalidRequest);
         }
@@ -239,6 +269,7 @@ struct Record {
     snapshot: JobSnapshot,
     task: Option<Box<dyn JobTask>>,
     token: CancellationToken,
+    volume: Option<Volume>,
     pause: bool,
     ready_at: Instant,
     order: u64,
@@ -250,7 +281,7 @@ struct State {
     order: u64,
     used: [usize; 5],
     memory: usize,
-    active: usize,
+    volumes: BTreeMap<Volume, JobId>,
     stopping: bool,
 }
 struct Shared {
@@ -286,6 +317,33 @@ fn finish(
     // Drop workload captures only after removing them outside this lock (worker/submit cleanup).
     emit(state, id, capacity);
 }
+// Return queued captures to the caller for destruction outside the scheduler lock.
+fn cancel_job(
+    state: &mut State,
+    id: JobId,
+    capacity: usize,
+) -> Result<Option<Box<dyn JobTask>>, AppError> {
+    let record = state.jobs.get_mut(&id).ok_or(AppError::InvalidRequest)?;
+    if record.snapshot.state.terminal() || record.snapshot.state == JobState::Cancelling {
+        return Ok(None);
+    }
+    record.token.cancel();
+    let task = record.task.take();
+    if task.is_some() {
+        finish(
+            state,
+            id,
+            JobState::Cancelled,
+            Some(JobError::Cancelled),
+            capacity,
+        );
+    } else {
+        record.snapshot.state = JobState::Cancelling;
+        emit(state, id, capacity);
+    }
+    Ok(task)
+}
+
 impl JobManager {
     pub fn new(limits: Limits) -> Result<Self, AppError> {
         if !(1..=64).contains(&limits.workers)
@@ -307,7 +365,7 @@ impl JobManager {
                     order: 0,
                     used: [0; 5],
                     memory: 0,
-                    active: 0,
+                    volumes: BTreeMap::new(),
                     stopping: false,
                 }),
                 wake: Condvar::new(),
@@ -330,7 +388,9 @@ impl JobManager {
             JobKind::Thumbnail | JobKind::Preview => {
                 &[ResourceClass::Cpu, ResourceClass::DiskIo][..]
             }
-            JobKind::SearchIndex | JobKind::DiskUsage => &[ResourceClass::DiskIo][..],
+            JobKind::DirectoryScan | JobKind::SearchIndex | JobKind::DiskUsage => {
+                &[ResourceClass::DiskIo][..]
+            }
             _ => &[],
         } {
             if !spec.resources.contains(required) {
@@ -389,8 +449,11 @@ impl JobManager {
             .count();
         let capacity =
             self.shared.limits.capacity - usize::from(spec.priority != Priority::Interactive);
-        if outstanding >= capacity || state.jobs.len() >= self.shared.limits.retained_jobs {
+        if outstanding >= capacity {
             return Err(AppError::Busy);
+        }
+        if state.jobs.len() >= self.shared.limits.retained_jobs {
+            state.reclaim_history(&spec, self.shared.limits.event_capacity)?;
         }
         static NEXT: AtomicU64 = AtomicU64::new(1);
         let id = JobId(
@@ -402,6 +465,8 @@ impl JobManager {
         let snapshot = JobSnapshot {
             id,
             kind: spec.kind,
+            source: spec.source.take(),
+            destination: spec.destination.take(),
             priority: spec.priority,
             state: if spec.dependencies.is_empty() {
                 JobState::Queued
@@ -420,6 +485,7 @@ impl JobManager {
                 snapshot,
                 task: Some(Box::new(task)),
                 token: CancellationToken::default(),
+                volume: None,
                 pause: false,
                 ready_at: Instant::now(),
                 order,
@@ -492,25 +558,7 @@ impl JobManager {
     }
     pub fn cancel(&self, id: JobId) -> Result<(), AppError> {
         let mut state = self.shared.state.lock().expect("jobs lock");
-        let record = state.jobs.get_mut(&id).ok_or(AppError::InvalidRequest)?;
-        if record.snapshot.state.terminal() {
-            return Ok(());
-        }
-        record.token.cancel();
-        let removed = record.task.take();
-        if removed.is_some() {
-            finish(
-                &mut state,
-                id,
-                JobState::Cancelled,
-                Some(JobError::Cancelled),
-                self.shared.limits.event_capacity,
-            );
-        }
-        if removed.is_none() {
-            state.jobs.get_mut(&id).expect("job").snapshot.state = JobState::Cancelling;
-            emit(&mut state, id, self.shared.limits.event_capacity);
-        }
+        let removed = cancel_job(&mut state, id, self.shared.limits.event_capacity)?;
         drop(state);
         drop(removed);
         self.shared.wake.notify_all();
@@ -524,10 +572,20 @@ impl JobManager {
     }
     fn set_pause(&self, id: JobId, pause: bool) -> Result<(), AppError> {
         let mut state = self.shared.state.lock().expect("jobs lock");
-        let r = state.jobs.get_mut(&id).ok_or(AppError::InvalidRequest)?;
+        let r = state.jobs.get(&id).ok_or(AppError::InvalidRequest)?;
         if !r.spec.pause_supported || r.snapshot.state.terminal() || r.token.is_cancelled() {
             return Err(AppError::InvalidRequest);
         }
+        if r.pause == pause {
+            return Ok(());
+        }
+        let waiting = r.spec.dependencies.iter().any(|id| {
+            state
+                .jobs
+                .get(id)
+                .is_none_or(|d| d.snapshot.state != JobState::Succeeded)
+        });
+        let r = state.jobs.get_mut(&id).expect("known job");
         r.pause = pause;
         r.snapshot.state = if r.task.is_none() {
             if pause {
@@ -537,6 +595,10 @@ impl JobManager {
             }
         } else if pause {
             JobState::Paused
+        } else if waiting {
+            JobState::Waiting
+        } else if r.ready_at > Instant::now() {
+            JobState::RetryWaiting
         } else {
             JobState::Queued
         };
@@ -558,13 +620,35 @@ impl JobManager {
         {
             return Err(AppError::InvalidRequest);
         }
-        emit(&mut state, id, self.shared.limits.event_capacity);
-        state.events.back_mut().expect("removal event").removed = true;
-        let removed = state.jobs.remove(&id);
-        drop(state);
-        drop(removed);
+        state.remove_terminal(id, self.shared.limits.event_capacity);
         Ok(())
     }
+    /// Includes queued, paused and retrying work, even when no worker is running.
+    pub fn has_outstanding(&self) -> bool {
+        self.shared
+            .state
+            .lock()
+            .expect("jobs lock")
+            .jobs
+            .values()
+            .any(|job| !job.snapshot.state.terminal())
+    }
+
+    /// Check and close admission under the same lock used by submit.
+    pub fn try_stop_idle(&self) -> bool {
+        let mut state = self.shared.state.lock().expect("jobs lock");
+        if state
+            .jobs
+            .values()
+            .any(|job| !job.snapshot.state.terminal())
+        {
+            return false;
+        }
+        state.stopping = true;
+        self.shared.wake.notify_all();
+        true
+    }
+
     /// Nonblocking shutdown request. Join on a lifecycle thread, not the UI thread.
     pub fn request_shutdown(&self) {
         let mut state = self.shared.state.lock().expect("jobs lock");
@@ -572,19 +656,10 @@ impl JobManager {
         let ids: Vec<_> = state.jobs.keys().copied().collect();
         let mut removed = Vec::new();
         for id in ids {
-            let r = state.jobs.get_mut(&id).expect("job");
-            if !r.snapshot.state.terminal() {
-                r.token.cancel();
-                if let Some(task) = r.task.take() {
-                    removed.push(task);
-                    finish(
-                        &mut state,
-                        id,
-                        JobState::Cancelled,
-                        Some(JobError::Cancelled),
-                        self.shared.limits.event_capacity,
-                    );
-                }
+            if let Some(task) =
+                cancel_job(&mut state, id, self.shared.limits.event_capacity).expect("known job")
+            {
+                removed.push(task);
             }
         }
         drop(state);
@@ -654,6 +729,7 @@ fn worker(shared: Arc<Shared>) {
                             && r.task.is_some()
                             && !r.pause
                             && r.ready_at <= now
+                            && r.volume.is_none_or(|v| !state.volumes.contains_key(&v))
                             && r.spec.dependencies.iter().all(|id| {
                                 state
                                     .jobs
@@ -670,15 +746,18 @@ fn worker(shared: Arc<Shared>) {
                 if let Some(id) = next {
                     let r = state.jobs.get_mut(&id).expect("job");
                     r.snapshot.state = JobState::Running;
+                    r.snapshot.error = None;
                     let task = r.task.take().expect("queued task");
                     let token = r.token.clone();
                     let resources = r.spec.resources.clone();
                     let bytes = r.spec.memory_bytes;
+                    if let Some(volume) = r.volume {
+                        state.volumes.insert(volume, id);
+                    }
                     for c in &resources {
                         state.used[c.index()] += 1;
                     }
                     state.memory += bytes;
-                    state.active += 1;
                     emit(&mut state, id, shared.limits.event_capacity);
                     break (id, task, token, resources, bytes);
                 }
@@ -707,14 +786,18 @@ fn worker(shared: Arc<Shared>) {
             shared: shared.clone(),
             cancellation: token.clone(),
         };
-        let result = catch_unwind(AssertUnwindSafe(|| task.step(&context)))
-            .unwrap_or(Err(JobError::WorkerPanicked));
+        let result = catch_unwind(AssertUnwindSafe(|| {
+            context.checkpoint()?;
+            task.step(&context)
+        }))
+        .unwrap_or(Err(JobError::WorkerPanicked));
         let mut state = shared.state.lock().expect("jobs lock");
         for c in resources {
             state.used[c.index()] -= 1;
         }
         state.memory -= bytes;
-        state.active -= 1;
+        // The first step may have discovered a volume already held by another job.
+        state.volumes.retain(|_, owner| *owner != id);
         state.order += 1;
         let order = state.order;
         let r = state.jobs.get_mut(&id).expect("running job");

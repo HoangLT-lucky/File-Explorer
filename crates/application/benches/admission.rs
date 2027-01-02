@@ -3,6 +3,22 @@ use explorer_application::scheduler::{AdmissionQueue, CancellationToken, Priorit
 use explorer_domain::ResourceLimits;
 use std::hint::black_box;
 fn admission(c: &mut Criterion) {
+    c.bench_function("creative_profile_2048_labels", |b| {
+        use explorer_application::system_inventory::{CreativeProfile, MAX_PROCESSES};
+        let labels = [
+            "Adobe Lightroom Classic",
+            "Adobe Photoshop 2026",
+            "Finder",
+            "Helper",
+        ];
+        b.iter(|| {
+            for i in 0..MAX_PROCESSES {
+                black_box(CreativeProfile::from_name(black_box(
+                    labels[i % labels.len()],
+                )));
+            }
+        });
+    });
     let limits = ResourceLimits::new(1024, 4).expect("valid benchmark limits");
     c.bench_function("admit_and_dispatch", |b| {
         let mut queue = AdmissionQueue::new(limits);

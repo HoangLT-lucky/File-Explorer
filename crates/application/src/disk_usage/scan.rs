@@ -96,7 +96,7 @@ impl Cursor {
         expected: Option<ObjectId>,
         volume: Option<u64>,
         context: &JobContext,
-    ) -> PlatformResult<Batch> {
+    ) -> PlatformResult<Option<Batch>> {
         let mut root = None;
         if self.stream.is_none() {
             // Recheck queued directories before descending, including the selected root.
@@ -108,6 +108,25 @@ impl Cursor {
             {
                 return Err(PlatformError::new(
                     PlatformErrorKind::InvalidPath,
+                    "usage_directory",
+                ));
+            }
+            if self.index == 0 {
+                let volume = m.volume_id.or_else(|| m.object_id.map(|id| id.volume));
+                match context.try_volume(volume) {
+                    Ok(true) => (),
+                    Ok(false) => return Ok(None),
+                    Err(_) => {
+                        return Err(PlatformError::new(
+                            PlatformErrorKind::Unavailable,
+                            "usage_volume",
+                        ));
+                    }
+                }
+            }
+            if context.cancellation.is_cancelled() {
+                return Err(PlatformError::new(
+                    PlatformErrorKind::Cancelled,
                     "usage_directory",
                 ));
             }
@@ -127,12 +146,12 @@ impl Cursor {
                 }
             }
         }
-        Ok(Batch {
+        Ok(Some(Batch {
             cursor: self,
             entries,
             directory: root,
             path: path.clone(),
-        })
+        }))
     }
 }
 
@@ -486,7 +505,7 @@ impl UsageScan {
         })?;
         for (_, batch) in &batches {
             context.checkpoint()?;
-            if let Ok(b) = batch {
+            if let Ok(Some(b)) = batch {
                 observe(
                     &b.path,
                     b.directory.as_ref(),
@@ -498,7 +517,13 @@ impl UsageScan {
         let mut r = shared.lock().map_err(|_| JobError::Permanent)?;
         for (index, batch) in batches {
             let batch = match batch {
-                Ok(b) => b,
+                Ok(Some(b)) => b,
+                // Only the initial root can contend. No stream is open and no
+                // child has been queued yet, so retry with fresh metadata.
+                Ok(None) => {
+                    self.queue.push_front(0);
+                    return Ok(Step::Yield);
+                }
                 Err(e) => {
                     r.issue(index, None, e.kind);
                     if index == 0 && r.expected_root.is_some() {

@@ -1,0 +1,82 @@
+[
+  {
+    "name": "affectUI",
+    "url": "https://affectui.com",
+    "research_hypothesis": "Component styling and micro-interactions",
+    "verification_status": "unverified",
+    "license_status": "unknown",
+    "integration_approved": false
+  },
+  {
+    "name": "Kobra",
+    "url": "https://kobra.systems",
+    "research_hypothesis": "Typography and visual foundations",
+    "verification_status": "unverified",
+    "license_status": "unknown",
+    "integration_approved": false
+  },
+  {
+    "name": "Transitions",
+    "url": "https://transitions.dev",
+    "research_hypothesis": "Motion and transitions",
+    "verification_status": "unverified",
+    "license_status": "unknown",
+    "integration_approved": false
+  },
+  {
+    "name": "BoardUI",
+    "url": "https://boardui.com",
+    "research_hypothesis": "Dashboard patterns",
+    "verification_status": "unverified",
+    "license_status": "unknown",
+    "integration_approved": false
+  },
+  {
+    "name": "UIArc",
+    "url": "https://uiarc.dev",
+    "research_hypothesis": "Layout and component patterns",
+    "verification_status": "unverified",
+    "license_status": "unknown",
+    "integration_approved": false
+  },
+  {
+    "name": "HorizonX",
+    "url": "https://horizonx.so",
+    "research_hypothesis": "Dashboard and navigation",
+    "verification_status": "unverified",
+    "license_status": "unknown",
+    "integration_approved": false
+  },
+  {
+    "name": "EvilCharts",
+    "url": "https://evilcharts.com",
+    "research_hypothesis": "Chart patterns",
+    "verification_status": "unverified",
+    "license_status": "unknown",
+    "integration_approved": false
+  },
+  {
+    "name": "Bencho",
+    "url": "https://bencho.dev",
+    "research_hypothesis": "Interaction patterns",
+    "verification_status": "unverified",
+    "license_status": "unknown",
+    "integration_approved": false
+  },
+  {
+    "name": "Libraries.dev",
+    "url": "https://libraries.dev",
+    "research_hypothesis": "Component discovery",
+    "verification_status": "unverified",
+    "license_status": "unknown",
+    "integration_approved": false
+  },
+  {
+    "name": "BEUI",
+    "url": "https://beui.dev",
+    "research_hypothesis": "Component styling",
+    "verification_status": "unverified",
+    "license_status": "unknown",
+    "integration_approved": false
+  }
+]

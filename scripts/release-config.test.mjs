@@ -3,6 +3,8 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { requiredChecks, verifyCleanupResults } from './cleanup-audit.mjs';
 import { macTransports, releaseConfig, updateManifest } from './release-config.mjs';
+import { requiredProcessChecks } from './activity-audit.mjs';
+import { verifySafetyResults } from './safety-audit.mjs';
 import Ajv from 'ajv';
 
 const json = (path) => JSON.parse(readFileSync('apps/desktop/' + path, 'utf8'));
@@ -142,4 +144,16 @@ test('Mac release checks require a matched pair and both unique checksums', () =
   assert.throws(() => macTransports(files, line(image)), /Missing/);
   assert.throws(() => macTransports(files, sums + line(zip)), /Invalid/);
   assert.throws(() => macTransports(files, sums + line('../elsewhere')), /Invalid/);
+});
+
+test('process safety requires every named policy check and the IPC denial test', () => {
+  const results = requiredProcessChecks.map((name) => 'test ' + name + ' ... ok');
+  const verify = (lines) => verifySafetyResults(lines.join('\n'), requiredProcessChecks, 'Process');
+  assert.doesNotThrow(() => verify(results));
+  assert.throws(() => verify(results.slice(0, -1)), /Missing Process/);
+  assert.throws(() => verify(results.slice(1)), /Missing Process/);
+  assert.throws(
+    () => verify(results.map((line) => line.replace(/ok$/, 'ignored'))),
+    /Unexpected Process/,
+  );
 });

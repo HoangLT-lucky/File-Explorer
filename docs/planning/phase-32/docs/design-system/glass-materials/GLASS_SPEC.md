@@ -1,0 +1,26 @@
+# Unified Glass Material System
+
+## Design intent
+Use a coherent, original desktop glass visual identity wherever appropriate, not simply a transparent background on every element. Component Library supplies interaction and states, Motion Engine supplies transitions, Material System supplies surfaces, elevation and contrast. Shared design tokens remain authoritative; candidate treatments in glass-material-tokens.json augment them, not silently overwrite existing values.
+
+## Material hierarchy
+1. Window chrome and navigation: shared translucent glass for sidebar, toolbar, breadcrumbs and status bar groups. Stable text hierarchy and subtle edge highlight; inset controls sit on parent rather than blurring independently.
+2. Textboxes, searches, selects and ordinary buttons: use inset tinted surfaces and restrained border/highlight. Hover increases tint slightly; focus adds a visible semantic ring, selected/pressed state changes tint or accent. Disabled/read-only remain legible. Inputs never animate blur or shift the caret. Primary/destructive buttons use strong semantic solid/tinted surface.
+3. Dropdowns and menus: trigger is an inset control; popup is a separate elevated glass surface, with cohesive edge, shadow and semantic highlighted row. Menu items inherit material; no glass layer per row. Anchor placement, focus, keyboard and scrolling follow foundation contracts. Opaque fallback where backdrop text/noise harms legibility.
+4. Popovers, tooltips, command palette, notifications: floating glass material with bounded backdrop and readable surface; critical/error wording stays opaque if needed. No permanently animated reflection or glowing decoration.
+5. Dialogs: glass frame and subtle scrim when suitable; opaque/near-opaque body for text-heavy or critical review. Destructive confirmations and protection warnings remain high-contrast, stable and readable. No glass effect can change safe defaults, modal focus or backend action policy.
+6. Explorer, Gallery, Storage, Monitor, Activity: solid data surfaces for file rows, thumbnails, treemap, capacity, charts, process tables, job list and forms requiring sustained reading. Glass only for surrounding chrome, menus, contextual inspector and appropriate small overlays. Colors and focus selection consistent with rest of UI. No blur behind treemap labels. Gallery image content never filtered by glass except appropriate overlay.
+7. Dividers, labels, icons and field error text inherit parent; no independent backdrop.
+
+## Appearance modes
+- Native glass: verified platform-provided material when actually supported in current toolkit and OS. Respect system preferences and capability. Do not reproduce proprietary interface exactly or claim availability without verification.
+- Soft glass: optional cross-platform rendering using shared tint/backdrop only where supported and measured. Same semantic hierarchy and contrast.
+- Solid: fully opaque, equivalent layout, borders, elevation, contrast and interaction. No loss of functionality.
+- System/Light/Dark theme independent of material choice; reduced transparency/system high contrast wins over user cosmetic preference where needed. When system preference or renderer capability changes, atomically swap material policy, retain selection and focus. Persistence via existing settings. If native unavailable, choose policy-defined soft or solid fallback; never silently fake a native API.
+
+## Material architecture
+Shared MaterialPolicy resolves requested material, OS accessibility preferences, toolkit capability, window activation, theme, performance and semantic role. MaterialSurface applies unique semantic layer using the existing renderer; no independent local blur constants or nested live backdrops. Target at most one overlapping live backdrop layer; when a popup overlays a glass sidebar, use compositor support only if measured safe, otherwise tint/solid for nested material. Material tokens describe surface, border, edge, elevation, focus, selection and warning colors. Exact colors derive from semantic palette and must be tested against real backgrounds. Existing base blur/opacity/radii remain proposed values pending platform validation.
+Motion Engine owns lifecycle of overlay opacity/transform and coordinated panels. Don't animate backdrop blur radius, glass sheen, or blur under a moving cursor. Prefer bounded shared blur and tint transitions, transform or opacity where safe; direct resize/drag no smoothing. Glass affects visual output only, never input hit-testing, file-operation state or process policy. Degrade material before compromising responsiveness. Use shared renderer, do not introduce new frontend or unnecessary dependency. OS-specific APIs, native material support and rendering performance must be verified after audit.
+
+## State treatments
+Default subtle fill/border; hover tint; pressed immediate small feedback with preserved geometry; focus distinct ring; selected accent and text/icon; disabled/read-only stable; loading actual state; warning/error semantic text and icon plus sufficient contrast; mixed/indeterminate non-color cue. All states preserve legible text and caret, hit targets, keyboard access, scroll state and exact backend progress.

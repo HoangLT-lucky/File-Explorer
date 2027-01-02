@@ -305,6 +305,7 @@ impl FilesystemEngine {
                 None => false,
             });
             let mut spec = crate::jobs::JobSpec::new(crate::jobs::JobKind::DirectoryScan);
+            spec.source = crate::jobs::JobLabel::from_path(&job.root);
             spec.priority = crate::jobs::Priority::Interactive;
             spec.memory_bytes = self.shared.limits.snapshot_bytes;
             let mut work = ManagedScan {
@@ -313,14 +314,20 @@ impl FilesystemEngine {
                 job: Some(job),
             };
             match executor.submit(spec, move |context: &crate::jobs::JobContext| {
-                let mut job = work.job.take().expect("scan executes once");
+                let job = work.job.as_mut().expect("pending scan");
                 job.manager_token = Some(context.cancellation.clone());
                 {
                     let mut state = work.shared.state.lock().expect("engine lock");
                     state.active += 1;
                     state.peak_active = state.peak_active.max(state.active);
                 }
-                execute(&work.shared, work.provider.as_ref(), &job);
+                if matches!(
+                    execute(&work.shared, work.provider.as_ref(), job, Some(context)),
+                    crate::jobs::Step::Yield
+                ) {
+                    return Ok(crate::jobs::Step::Yield);
+                }
+                let job = work.job.take().expect("completed scan");
                 match job
                     .completion
                     .lock()
@@ -467,7 +474,7 @@ fn worker(shared: Arc<Shared>, provider: Arc<dyn FilesystemProvider>) {
             state.peak_active = state.peak_active.max(state.active);
             job
         };
-        execute(&shared, provider.as_ref(), &job);
+        execute(&shared, provider.as_ref(), &job, None);
     }
 }
 struct ManagedScan {
@@ -484,12 +491,23 @@ impl Drop for ManagedScan {
         }
     }
 }
-fn execute(shared: &Shared, provider: &dyn FilesystemProvider, job: &Job) {
-    let result =
-        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| scan(shared, provider, job)))
-            .unwrap_or_else(|_| Err(error(PlatformErrorKind::OsError, "worker_panic")));
+fn execute(
+    shared: &Shared,
+    provider: &dyn FilesystemProvider,
+    job: &Job,
+    context: Option<&crate::jobs::JobContext>,
+) -> crate::jobs::Step {
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        scan(shared, provider, job, context)
+    }))
+    .unwrap_or_else(|_| Err(error(PlatformErrorKind::OsError, "worker_panic")));
     let mut state = shared.state.lock().expect("engine lock");
     state.active -= 1;
+    let result = match result {
+        Ok(None) => return crate::jobs::Step::Yield,
+        Ok(Some(data)) => Ok(data),
+        Err(e) => Err(e),
+    };
     state.tokens.remove(&job.id);
     let result = match result {
         Ok(data) if check_cancel(job).is_ok() && !state.shutdown => {
@@ -507,6 +525,7 @@ fn execute(shared: &Shared, provider: &dyn FilesystemProvider, job: &Job) {
         Err(e) => Err(e),
     };
     *job.completion.lock().expect("completion lock") = Some(result);
+    crate::jobs::Step::Complete
 }
 
 fn check_cancel(job: &Job) -> PlatformResult<()> {
@@ -620,10 +639,24 @@ fn scan(
     shared: &Shared,
     provider: &dyn FilesystemProvider,
     job: &Job,
-) -> PlatformResult<SnapshotData> {
+    context: Option<&crate::jobs::JobContext>,
+) -> PlatformResult<Option<SnapshotData>> {
     check_cancel(job)?;
     let root = provider.inspect(&job.root)?;
     check_cancel(job)?;
+    if let Some(context) = context {
+        let volume = root
+            .volume_id
+            .or_else(|| root.object_id.map(|id| id.volume));
+        match context.try_volume(volume) {
+            Ok(true) => (),
+            Ok(false) => return Ok(None),
+            Err(crate::jobs::JobError::Cancelled) => {
+                return Err(error(PlatformErrorKind::Cancelled, "enumeration"));
+            }
+            Err(_) => return Err(error(PlatformErrorKind::Unavailable, "directory_changed")),
+        }
+    }
     let stream = provider.read_directory(&job.root)?;
     let mut summary = SnapshotSummary {
         id: job.id,
@@ -654,9 +687,20 @@ fn scan(
             s.to_lowercase()
         }
     });
+    let mut last_report = Instant::now();
     for observation in stream {
         check_cancel(job)?;
         summary.observed += 1;
+        if let Some(ctx) = context
+            && summary.observed.is_multiple_of(64)
+            && last_report.elapsed() >= Duration::from_millis(250)
+        {
+            let _ = ctx.report(crate::jobs::Progress {
+                completed: summary.observed,
+                total: None,
+            });
+            last_report = Instant::now();
+        }
         let observation = match observation {
             Ok(o) => o,
             Err(e) => {
@@ -766,9 +810,9 @@ fn scan(
     check_cancel(job)?;
     summary.entries = rows.len();
     summary.reserved_bytes = budget.bytes;
-    Ok(SnapshotData {
+    Ok(Some(SnapshotData {
         rows,
         summary,
         _budget: budget,
-    })
+    }))
 }

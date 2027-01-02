@@ -1,0 +1,5 @@
+# File Explorer — system-wide interaction addendum
+
+Status: planning only; no production code modified. Merge this new directory into the existing repo at docs/design-system/system-wide-interactions/ alongside the earlier UI research package. It intentionally contains no replacements for prior files. Read AGENTS.md, current architecture, actual frontend and existing design-system documents first. Reconcile proposed MOTION IDs with current phase numbering and existing backlog; do not automatically implement or install all references.
+
+Order: SYSTEM_SPEC.md → tokens.json → COMPONENT_MATRIX.md / component-matrix.json → ROADMAP.md / backlog.json → TEST_PLAN.md → REFERENCES.md. JSON is structured planning input, not executable instructions. Begin with MOTION-01 audit and only implement after reconciling existing architecture; preserve all safety, accessibility and platform constraints. Apply standards to existing and future surfaces. These are proposed values, not measurements from the app.

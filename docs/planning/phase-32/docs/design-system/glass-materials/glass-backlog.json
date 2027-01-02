@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "status": "proposed",
+  "parent": "MOTION-04",
+  "tasks": [
+    {
+      "id": "GLASS-MAT-01",
+      "title": "Audit",
+      "description": "Inventory actual glass surfaces, platform capabilities, existing theme/token definitions and rendering baseline.",
+      "depends_on": [],
+      "status": "planned"
+    },
+    {
+      "id": "GLASS-MAT-02",
+      "title": "Material policy",
+      "description": "Implement semantic roles, native/soft/solid resolution, system preferences and fallback.",
+      "depends_on": [
+        "GLASS-MAT-01"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "GLASS-MAT-03",
+      "title": "Shared material surfaces",
+      "description": "Implement chrome, inset control, floating surface, frame, solid data and critical roles using existing toolkit.",
+      "depends_on": [
+        "GLASS-MAT-02"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "GLASS-MAT-04",
+      "title": "Foundation application",
+      "description": "Apply mapping to buttons, textboxes, selects, menu items, overlays and all shared state variants.",
+      "depends_on": [
+        "GLASS-MAT-03"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "GLASS-MAT-05",
+      "title": "Feature integration",
+      "description": "Apply to Explorer, Gallery, Storage, Monitor, Activity and Settings without duplicate backdrop layers.",
+      "depends_on": [
+        "GLASS-MAT-04"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "GLASS-MAT-06",
+      "title": "Glass Lab",
+      "description": "Extend actual component/motion lab with material variants, contrasting backgrounds and interrupted transitions.",
+      "depends_on": [
+        "GLASS-MAT-05"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "GLASS-MAT-07",
+      "title": "Performance and accessibility",
+      "description": "Measure actual hardware, contrast, fallback, resize and mixed material stacks; approve before rollout.",
+      "depends_on": [
+        "GLASS-MAT-06"
+      ],
+      "status": "planned"
+    }
+  ]
+}

@@ -41,12 +41,18 @@ jobs:
       - run: pnpm env:check
       - run: pnpm build
       - run: pnpm cleanup:audit
+      - run: pnpm activity:audit
       - run: pnpm check
       - run: pnpm release:check
       - run: cargo test --locked -p explorer-desktop --bin explorer-desktop --features signed-updates updates
       - run: pnpm rust:fmt
       - run: pnpm rust:lint
       - run: pnpm rust:test
+      - name: Verify protected signing metadata without process control
+        if: runner.os == 'macOS'
+        run: |
+          clang -fobjc-arc -Wall -Wextra -Werror -framework AppKit -framework Security crates/platform/tests/fixtures/quit_protection.m -o "$RUNNER_TEMP/quit_protection"
+          "$RUNNER_TEMP/quit_protection"
       - if: runner.os == 'macOS'
         run: pnpm thumbnail:sandbox-probe
       - run: pnpm jobs:bench -- --test
@@ -70,6 +76,7 @@ jobs:
           binary="target/${{ matrix.target }}/release/explorer-desktop"
           if [[ "$RUNNER_OS" == "Windows" ]]; then binary="$binary.exe"; fi
           pnpm desktop:smoke "$binary"
+          pnpm activity:smoke "$binary"
           node scripts/session-smoke.mjs "$binary"
           if [[ "$RUNNER_OS" == "macOS" ]]; then node scripts/thumbnail-stress.mjs "$binary"; fi
       - run: pnpm bench -- --test
@@ -124,6 +131,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm cleanup:audit
+      - run: pnpm activity:audit
       - run: pnpm check
       - run: pnpm release:check
       - run: pnpm rust:fmt

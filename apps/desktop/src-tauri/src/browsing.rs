@@ -47,6 +47,19 @@ impl Drain {
         let lease = self.running.read().ok()?;
         (!self.stopped()).then_some(lease)
     }
+    pub fn busy(&self) -> bool {
+        self.running.try_write().is_err()
+    }
+    pub fn try_stop_idle(&self, close_jobs: impl FnOnce() -> bool) -> bool {
+        let Ok(_exclusive) = self.running.try_write() else {
+            return false;
+        };
+        if !close_jobs() {
+            return false;
+        }
+        self.stop();
+        true
+    }
     pub fn stop(&self) {
         self.stopping.store(true, Ordering::Release);
     }
@@ -425,6 +438,19 @@ pub async fn browse_directory(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn idle_shutdown_rechecks_both_worker_groups_before_stopping() {
+        let drain = Drain::default();
+        let lease = drain.enter().unwrap();
+        assert!(drain.busy());
+        assert!(!drain.try_stop_idle(|| panic!("must leave scheduler open")));
+        drop(lease);
+        assert!(!drain.try_stop_idle(|| false));
+        assert!(drain.enter().is_some());
+        assert!(drain.try_stop_idle(|| true));
+        assert!(drain.enter().is_none());
+    }
 
     #[test]
     fn shutdown_stops_queued_admission_and_drains_workers() {

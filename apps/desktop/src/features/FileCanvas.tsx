@@ -197,10 +197,11 @@ export function FileCanvas({
         delete e.currentTarget.dataset.keyboard;
       }}
       onKeyDown={(e) => {
-        if (e.target !== e.currentTarget) return;
+        if (e.target !== e.currentTarget || e.nativeEvent.isComposing || (e.ctrlKey && e.altKey))
+          return;
         // WebKit may keep pointer focus styling after Shift+Arrow extends a range.
         e.currentTarget.dataset.keyboard = 'true';
-        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a') {
+        if (!e.shiftKey && !e.altKey && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a') {
           e.preventDefault();
           onSelectAll?.();
           return;
@@ -280,7 +281,12 @@ export function FileCanvas({
                 disabled={key === 'tag' || key === 'rating'}
                 onClick={() => onSort(key)}
                 onKeyDown={(e) => {
-                  if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+                  if (
+                    e.altKey &&
+                    !e.ctrlKey &&
+                    !e.metaKey &&
+                    (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
+                  ) {
                     e.preventDefault();
                     e.stopPropagation();
                     const target = (configuredColumns ?? columnOrder)[

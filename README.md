@@ -1,5 +1,43 @@
 # File Explorer
 
+> [Phase 29 · System Activity](docs/PHASE29_VALIDATION.md) opens Overview, Applications, Processes, History, Startup Items, Diagnostics and Task Activity. Select the pulse icon in the compact sidebar to return to your last tab. Overview links CPU, memory and thermal observations to their details. Open CPU details to compare user and system time and inspect a logical CPU’s history. In Physical RAM, select a counter to chart its history. Open Memory details to check pressure and swap when available. Use Disk activity to compare read and write rates or select a mounted volume for its last reported capacity. Switch network rates between bytes and bits per second or expand Power and thermal history to review recent readings. Expand a ranked app to see its matched processes. In Applications, choose **Check activity**, then expand an app to see its helpers. Select the app and open **How totals work** in Activity to check which readings contribute. On macOS, Applications and matching process details show native app icons when available. In Processes, select a heading to sort, choose **Columns** to customize the table and filter by status or safety reason. Use the arrow keys on a process name and press Enter to inspect it.
+
+> Press **Command+Shift+A** on macOS or **Ctrl+Shift+A** on Windows to focus the last System Activity tab. Use Left and Right to switch tabs. See [keyboard shortcuts](docs/release/SHORTCUTS.md) for filtering, sampling and inspecting a process.
+
+> [Process safety checks](docs/PHASE29_VALIDATION.md#sa-34--safety-testing) run with `pnpm activity:audit`. Hiding the window ends a Force Quit offer, including one that arrives after the window returns.
+
+> After `pnpm desktop:build`, run `pnpm activity:smoke` to [check all seven System Activity views](docs/PHASE29_VALIDATION.md#sa-33--functional-testing) in a temporary desktop profile. The check previews diagnostic and history exports without copying them.
+
+> Run `pnpm activity:bench` to measure System Activity rankings and process sorting on synthetic data. See the [performance guide](docs/release/PERFORMANCE.md#system-activity-measurements) for native CPU, memory and scrolling checks.
+
+> [System Activity status messages](docs/release/USER_GUIDE.md#understand-system-activity-results) distinguish empty results, filters, incomplete inventories and denied access. If a process sample fails, the list and actions return after a successful sample.
+
+> **Settings → System Activity** saves the sampling interval, optional background readings, task notifications and history limit. On macOS, choose **Activity** in Settings. Process safety checks stay enabled.
+
+> **System Activity → History** keeps the latest 500 recorded events locally by default. Search by action or outcome, filter the list and choose **Export matches** to preview and copy JSON or CSV.
+
+> **System Activity → Overview** shows recommendations after repeated high CPU, memory pressure, swap usage, thermal pressure or low available space. Each link takes you to the readings behind it.
+
+> In **System Activity → Diagnostics**, choose **Capture snapshot** for a one-time reading. Select a process to inspect its parent and children or check eligible open files. **Export redacted JSON** previews the metrics you can copy to the clipboard.
+
+> Open **System Activity → Startup Items** to review local launch definitions. Use **Open system settings** to manage login and background activity. Enabled and running states are unavailable in this read-only inventory.
+
+> In **Processes**, filter by **Photo and video apps** to see supported editors and helpers. **Applications → Check activity** shows the write rate for a selected app. Possible catalog updates, exports, scratch activity and renders are labeled **Inferred**. Check progress in the editor before closing it.
+
+> Open **Task Activity** for File Explorer’s current and recently finished jobs. Search by task, name or ID. Use **Pause**, **Resume** or **Cancel** where supported. The background tasks button in the status bar opens a compact view with the same controls. Folder scans, storage scans, thumbnails and previews take turns on the same volume.
+
+> When tasks are active, Quit and closing the last window offer **Wait for tasks to finish**, **Cancel tasks and quit safely** and **Continue working**. Escape keeps the app open. Resume paused tasks before waiting.
+
+> After an interrupted transfer, open **File operations → Operation journal**. Items needing review appear first. Keep the original and any hidden copies until you verify the destination. Opening the journal never retries a write.
+
+> Right-click a process or press **Shift+F10** on its name to inspect it, reveal its matched application in Finder, copy its PID or take a fresh activity sample. The **Actions** button opens the same menu for the inspected process. **Sample now** keeps a paused monitor paused.
+
+> Choose **Protected processes** in the safety filter to see recognized system, critical and security processes. The **Safety** and **Files** tabs explain why controls and file inspection are locked. There is no override.
+
+> **Quit…** opens a native review for supported macOS applications. The initial list covers the main Google Chrome, Firefox and Notion apps installed directly in `/Applications`. Save your work first. Cancel is the default. File Explorer watches for exit for five seconds. It never escalates automatically. If a separate **Force Quit…** review becomes available, check for a save prompt first. Force quitting may lose work or damage files. For a normal quit followed by reopening, choose **Restart…** instead. File Explorer requires separate approval and verified exit. The app may stay closed if the installation changes or approval expires. Documents may not reopen.
+
+> Process details opens on **Overview**. Choose **Resources** for CPU, resident RAM and disk history. On macOS, use **Files** and **Check open files** to inspect regular files for an eligible process owned by your account. **Safety** shows whether quit review is available and why unsaved work remains unknown.
+
 > [Phase 28 Mac package checks](docs/PHASE28_VALIDATION.md#2826--release-validation) · [Phase 25 release decision](docs/PHASE25_VALIDATION.md) · **0.3.0 is an internal test candidate. Public release is on hold.** [Install and troubleshoot](docs/release/INSTALLATION.md) · [User guide](docs/release/USER_GUIDE.md) · [Shortcuts](docs/release/SHORTCUTS.md)
 
 > [Phase 24 performance audit](docs/PHASE24_VALIDATION.md) · After upgrading, refresh existing folder indexes to use the new filename search format. Direct search remains available.

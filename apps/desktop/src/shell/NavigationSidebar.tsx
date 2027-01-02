@@ -145,6 +145,7 @@ export function NavigationSidebar({
                 setMenu({ x: e.clientX, y: e.clientY, name });
               }}
               onKeyDown={(e) => {
+                if (e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return;
                 if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
                   e.preventDefault();
                   move(name, i + (e.key === 'ArrowDown' ? 1 : -1));

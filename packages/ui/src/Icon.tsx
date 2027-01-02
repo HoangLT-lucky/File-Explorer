@@ -1,5 +1,7 @@
 import type { CSSProperties } from 'react';
 const paths = {
+  cpu: 'M5 5h14v14H5ZM9 9h6v6H9ZM8 2v3m4-3v3m4-3v3M8 19v3m4-3v3m4-3v3M2 8h3m-3 4h3m-3 4h3M19 8h3m-3 4h3m-3 4h3',
+  memory: 'M2 6h20v10H2ZM5 10v2m4-2v2m6-2v2m4-2v2M5 16v3m3-3v3m3-3v3m5-3v3m3-3v3',
   gauge: 'M3 18a10 10 0 1 1 18 0H3ZM12 14l5-6M7 12H5m7-5V5',
   calendarClock: 'M9 21H4V5h16v5M8 3v4m8-4v4M4 10h10m8 7a5 5 0 1 1-10 0 5 5 0 1 1 10 0Zm-5-3v3l2 1',
   trendingUp: 'M3 18l7-7 4 4 7-9M15 6h6v6',
@@ -62,6 +64,7 @@ const paths = {
   rename: 'M4 17v4h4L21 8l-4-4ZM14 7l4 4',
   trash: 'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
   delete: 'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 11l4 5m-4 0 4-5',
+  stop: 'M5 5h14v14H5Z',
   pause: 'M8 5v14M16 5v14',
   play: 'm8 5 12 7-12 7Z',
   journal: 'M4 3h16v18H4ZM8 3v18M11 8h6m-6 4h6m-6 4h4',

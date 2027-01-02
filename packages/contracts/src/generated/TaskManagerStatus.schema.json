@@ -76,6 +76,7 @@
           "minimum": 0
         },
         "completed": { "type": "string" },
+        "destinationName": { "type": ["string", "null"] },
         "error": {
           "anyOf": [{ "$ref": "#/definitions/JobFailure" }, { "type": "null" }]
         },
@@ -83,6 +84,7 @@
         "kind": { "$ref": "#/definitions/JobKind" },
         "pauseSupported": { "type": "boolean" },
         "priority": { "$ref": "#/definitions/JobPriority" },
+        "sourceName": { "type": ["string", "null"] },
         "state": { "$ref": "#/definitions/JobState" },
         "total": { "type": ["string", "null"] }
       },

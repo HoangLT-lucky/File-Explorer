@@ -1,0 +1,1221 @@
+{
+  "schema_version": 1,
+  "components": [
+    {
+      "id": "INT-001",
+      "component": "App window",
+      "scope": "Shell",
+      "motion": "Short opacity entrance, platform window motion",
+      "duration_token": "standard",
+      "requirement": "Do not animate first paint; honor OS window behavior",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-002",
+      "component": "Sidebar",
+      "scope": "Shell",
+      "motion": "Width and selection indicator",
+      "duration_token": "panel",
+      "requirement": "Preserve keyboard focus and scroll; interruptible",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-003",
+      "component": "Sidebar group",
+      "scope": "Shell",
+      "motion": "Expand/collapse height or reveal",
+      "duration_token": "fast",
+      "requirement": "Do not animate virtualized offscreen rows",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-004",
+      "component": "Toolbar",
+      "scope": "Shell",
+      "motion": "Reveal/fade and compact layout",
+      "duration_token": "fast",
+      "requirement": "Pinned and auto-hide modes; never hide focused controls",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-005",
+      "component": "Breadcrumb",
+      "scope": "Shell",
+      "motion": "Selection underline and label crossfade",
+      "duration_token": "micro",
+      "requirement": "Preserve path navigation and focus",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-006",
+      "component": "Tabs",
+      "scope": "Shell",
+      "motion": "Indicator movement and content crossfade",
+      "duration_token": "standard",
+      "requirement": "Keep panel state; no direction if ambiguous",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-007",
+      "component": "Split pane",
+      "scope": "Shell",
+      "motion": "Direct pointer tracking; optional settle",
+      "duration_token": "fast",
+      "requirement": "No delayed drag response",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-008",
+      "component": "Inspector",
+      "scope": "Shell",
+      "motion": "Slide/fade panel",
+      "duration_token": "panel",
+      "requirement": "Keep selected item and focus behavior",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-009",
+      "component": "Status bar",
+      "scope": "Shell",
+      "motion": "Small status crossfade",
+      "duration_token": "micro",
+      "requirement": "Errors persist until resolved or dismissed",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-010",
+      "component": "Button",
+      "scope": "Controls",
+      "motion": "Hover tint; pressed feedback",
+      "duration_token": "press",
+      "requirement": "Disabled and busy states; no layout shift",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-011",
+      "component": "Icon button",
+      "scope": "Controls",
+      "motion": "Hover tint; press feedback",
+      "duration_token": "press",
+      "requirement": "Accessible name and optional tooltip",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-012",
+      "component": "Toggle button",
+      "scope": "Controls",
+      "motion": "Selection tint and icon change",
+      "duration_token": "micro",
+      "requirement": "Selected state not color alone",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-013",
+      "component": "Switch",
+      "scope": "Controls",
+      "motion": "Thumb movement",
+      "duration_token": "fast",
+      "requirement": "Respect reduced motion; observable state",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-014",
+      "component": "Checkbox",
+      "scope": "Controls",
+      "motion": "Checkmark reveal",
+      "duration_token": "micro",
+      "requirement": "Checked/indeterminate/disabled",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-015",
+      "component": "Radio",
+      "scope": "Controls",
+      "motion": "Selection dot",
+      "duration_token": "micro",
+      "requirement": "Keyboard arrows and focus",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-016",
+      "component": "Input",
+      "scope": "Controls",
+      "motion": "Focus ring and border state",
+      "duration_token": "micro",
+      "requirement": "Never animate typed text or caret",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-017",
+      "component": "Text area",
+      "scope": "Controls",
+      "motion": "Focus ring; optional height change",
+      "duration_token": "fast",
+      "requirement": "Preserve caret and scroll",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-018",
+      "component": "Select / combobox",
+      "scope": "Controls",
+      "motion": "Anchored popover fade",
+      "duration_token": "fast",
+      "requirement": "Arrow navigation, escape, typed search",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-019",
+      "component": "Slider",
+      "scope": "Controls",
+      "motion": "Immediate thumb tracking",
+      "duration_token": "instant",
+      "requirement": "Keyboard increments; numeric value visible",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-020",
+      "component": "Stepper",
+      "scope": "Controls",
+      "motion": "Value update tint",
+      "duration_token": "micro",
+      "requirement": "No delayed value commitment",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-021",
+      "component": "Segmented control",
+      "scope": "Controls",
+      "motion": "Selection indicator slide",
+      "duration_token": "fast",
+      "requirement": "Keep semantic selected state",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-022",
+      "component": "Date picker",
+      "scope": "Controls",
+      "motion": "Popover reveal and month swap",
+      "duration_token": "fast",
+      "requirement": "Accessible calendar and focus",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-023",
+      "component": "Color picker",
+      "scope": "Controls",
+      "motion": "Popover reveal",
+      "duration_token": "fast",
+      "requirement": "Support manual color value and keyboard",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-024",
+      "component": "Filter chips",
+      "scope": "Controls",
+      "motion": "Tint; optional add/remove crossfade",
+      "duration_token": "micro",
+      "requirement": "No shifting unrelated controls unnecessarily",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-025",
+      "component": "Sort control",
+      "scope": "Controls",
+      "motion": "Icon rotation or crossfade",
+      "duration_token": "micro",
+      "requirement": "Expose sorting direction accessibly",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-026",
+      "component": "Scroll area",
+      "scope": "Controls",
+      "motion": "Native movement and scrollbar feedback",
+      "duration_token": "instant",
+      "requirement": "No custom scroll hijacking",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-027",
+      "component": "Tooltip",
+      "scope": "Overlays",
+      "motion": "Opacity fade after hover intent",
+      "duration_token": "micro",
+      "requirement": "Accessible description; no obscuring required info",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-028",
+      "component": "Context menu",
+      "scope": "Overlays",
+      "motion": "Anchored fade and small offset",
+      "duration_token": "fast",
+      "requirement": "Keyboard/escape; restore focus; avoid collision",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-029",
+      "component": "Dropdown menu",
+      "scope": "Overlays",
+      "motion": "Anchored fade and small offset",
+      "duration_token": "fast",
+      "requirement": "Same primitives as context menu",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-030",
+      "component": "Submenu",
+      "scope": "Overlays",
+      "motion": "Opacity reveal",
+      "duration_token": "micro",
+      "requirement": "Pointer grace and keyboard navigation",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-031",
+      "component": "Popover",
+      "scope": "Overlays",
+      "motion": "Anchored opacity/offset",
+      "duration_token": "fast",
+      "requirement": "Close on escape/outside when appropriate",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-032",
+      "component": "Command palette",
+      "scope": "Overlays",
+      "motion": "Short fade/scale or offset",
+      "duration_token": "dialog",
+      "requirement": "Focus input; preserve typed query",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-033",
+      "component": "Dialog",
+      "scope": "Overlays",
+      "motion": "Scrim plus surface fade/offset",
+      "duration_token": "dialog",
+      "requirement": "Trap focus and restore; cancel safe default",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-034",
+      "component": "Confirmation dialog",
+      "scope": "Overlays",
+      "motion": "Standard dialog transition",
+      "duration_token": "dialog",
+      "requirement": "Do not preselect destructive action",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-035",
+      "component": "Error dialog",
+      "scope": "Overlays",
+      "motion": "Standard dialog transition",
+      "duration_token": "dialog",
+      "requirement": "Do not shake or auto-dismiss critical error",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-036",
+      "component": "Toast",
+      "scope": "Feedback",
+      "motion": "Small slide/fade",
+      "duration_token": "fast",
+      "requirement": "Screen reader announcement; persistent critical failures",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-037",
+      "component": "Notification stack",
+      "scope": "Feedback",
+      "motion": "Reflow and dismiss",
+      "duration_token": "reflow",
+      "requirement": "Avoid moving focused item",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-038",
+      "component": "Progress bar",
+      "scope": "Feedback",
+      "motion": "Smooth bounded interpolation",
+      "duration_token": "micro",
+      "requirement": "Actual backend progress; never fake completion",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-039",
+      "component": "Spinner",
+      "scope": "Feedback",
+      "motion": "Loop only while actual indeterminate work",
+      "duration_token": "standard",
+      "requirement": "Static alternative under reduced motion",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-040",
+      "component": "Skeleton",
+      "scope": "Feedback",
+      "motion": "Shared low-cost optional shimmer",
+      "duration_token": "standard",
+      "requirement": "Only when genuine loading; stable dimensions",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-041",
+      "component": "Empty state",
+      "scope": "Feedback",
+      "motion": "Optional fade",
+      "duration_token": "fast",
+      "requirement": "No decorative looping; useful action",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-042",
+      "component": "Inline validation",
+      "scope": "Feedback",
+      "motion": "Border and text reveal",
+      "duration_token": "micro",
+      "requirement": "Error text and accessible association",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-043",
+      "component": "File list",
+      "scope": "Explorer",
+      "motion": "Selection tint; incremental updates",
+      "duration_token": "micro",
+      "requirement": "Virtualized rows, no staggered entrance on folders",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-044",
+      "component": "Folder navigation",
+      "scope": "Explorer",
+      "motion": "Brief content crossfade if appropriate",
+      "duration_token": "fast",
+      "requirement": "Preserve loading responsiveness, avoid stale paths",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-045",
+      "component": "Tree view",
+      "scope": "Explorer",
+      "motion": "Chevron rotation and optional reveal",
+      "duration_token": "fast",
+      "requirement": "Tree keyboard semantics and virtualization",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-046",
+      "component": "Grid view",
+      "scope": "Explorer",
+      "motion": "Crossfade list/grid; visible item reflow",
+      "duration_token": "reflow",
+      "requirement": "Selection retained, use stable item IDs",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-047",
+      "component": "File preview",
+      "scope": "Explorer",
+      "motion": "Placeholder-to-preview crossfade",
+      "duration_token": "fast",
+      "requirement": "Cancel stale decode and preserve aspect",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-048",
+      "component": "Drag and drop",
+      "scope": "Explorer",
+      "motion": "Immediate drag ghost and target tint",
+      "duration_token": "instant",
+      "requirement": "Backend validates drop, errors show explicitly",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-049",
+      "component": "Rename",
+      "scope": "Explorer",
+      "motion": "Inline edit state transition",
+      "duration_token": "micro",
+      "requirement": "No selection jump, commit/cancel clear",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-050",
+      "component": "Multiselect",
+      "scope": "Explorer",
+      "motion": "Selection background and count",
+      "duration_token": "micro",
+      "requirement": "Keyboard range selection",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-051",
+      "component": "Copy/move queue",
+      "scope": "Explorer",
+      "motion": "Status transition and real progress",
+      "duration_token": "micro",
+      "requirement": "Cancellation, conflicts and rollback status",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-052",
+      "component": "Delete/trash",
+      "scope": "Explorer",
+      "motion": "Remove row after confirmed successful action",
+      "duration_token": "fast",
+      "requirement": "Never animate success before backend confirmation",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-053",
+      "component": "Search results",
+      "scope": "Explorer",
+      "motion": "Incremental result insertion without stagger",
+      "duration_token": "micro",
+      "requirement": "Cancel stale searches, preserve selection",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-054",
+      "component": "Thumbnail gallery",
+      "scope": "Photography",
+      "motion": "Image fade and stable placeholders",
+      "duration_token": "fast",
+      "requirement": "Virtualization and no layout shifts",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-055",
+      "component": "Photo zoom",
+      "scope": "Photography",
+      "motion": "Direct transform to gesture",
+      "duration_token": "instant",
+      "requirement": "Maintain anchor and accessible keyboard zoom",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-056",
+      "component": "Photo compare",
+      "scope": "Photography",
+      "motion": "Direct divider tracking / optional crossfade",
+      "duration_token": "fast",
+      "requirement": "No accidental edits",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-057",
+      "component": "Rating",
+      "scope": "Photography",
+      "motion": "Small star/check feedback",
+      "duration_token": "micro",
+      "requirement": "Persist after confirmed write",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-058",
+      "component": "Color label",
+      "scope": "Photography",
+      "motion": "Tint or icon state change",
+      "duration_token": "micro",
+      "requirement": "Text/shape fallback for color meaning",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-059",
+      "component": "EXIF inspector",
+      "scope": "Photography",
+      "motion": "Crossfade metadata values",
+      "duration_token": "micro",
+      "requirement": "No animation on every field update",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-060",
+      "component": "Storage summary",
+      "scope": "Storage",
+      "motion": "Optional bounded value transitions",
+      "duration_token": "chart_max",
+      "requirement": "Exact values always available",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-061",
+      "component": "Treemap",
+      "scope": "Storage",
+      "motion": "Optional visible node geometry interpolation",
+      "duration_token": "reflow",
+      "requirement": "Labels remain readable; direct drill-down fallback",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-062",
+      "component": "Drive selector",
+      "scope": "Storage",
+      "motion": "Popover and content replacement",
+      "duration_token": "fast",
+      "requirement": "Cancel stale scans",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-063",
+      "component": "Disk scan",
+      "scope": "Storage",
+      "motion": "Real progress or indeterminate state",
+      "duration_token": "micro",
+      "requirement": "Do not obscure actionable controls",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-064",
+      "component": "Large files / folders",
+      "scope": "Storage",
+      "motion": "Stable sorted updates",
+      "duration_token": "micro",
+      "requirement": "Do not animate thousands of rows",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-065",
+      "component": "Cleanup preview",
+      "scope": "Storage",
+      "motion": "Expand candidate details",
+      "duration_token": "fast",
+      "requirement": "Show reasoning, size, exclusions, protected targets",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-066",
+      "component": "Cleanup confirmation",
+      "scope": "Storage",
+      "motion": "Standard dialog",
+      "duration_token": "dialog",
+      "requirement": "Revalidate targets and keep cancel prominent",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-067",
+      "component": "CPU/RAM/disk/network charts",
+      "scope": "Monitor",
+      "motion": "Update plot from actual samples",
+      "duration_token": "chart_max",
+      "requirement": "No count-up from zero; no animated layout churn",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-068",
+      "component": "Process list",
+      "scope": "Monitor",
+      "motion": "Stable live updates",
+      "duration_token": "instant",
+      "requirement": "Avoid reordering while pointer/focus active where feasible",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-069",
+      "component": "Process details",
+      "scope": "Monitor",
+      "motion": "Inspector reveal",
+      "duration_token": "panel",
+      "requirement": "Revalidate process identity for actions",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-070",
+      "component": "Quit / force quit",
+      "scope": "Monitor",
+      "motion": "Dialog and backend status",
+      "duration_token": "dialog",
+      "requirement": "Graceful first; protected targets blocked",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-071",
+      "component": "Settings navigation",
+      "scope": "Settings",
+      "motion": "Selection and short crossfade",
+      "duration_token": "fast",
+      "requirement": "Persist preferences, restore focus",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-072",
+      "component": "Permissions",
+      "scope": "Settings",
+      "motion": "Status update tint/icon",
+      "duration_token": "micro",
+      "requirement": "Show actual OS result; no fake grant",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-073",
+      "component": "Shortcut editor",
+      "scope": "Settings",
+      "motion": "Focus state and conflict warning",
+      "duration_token": "micro",
+      "requirement": "Do not intercept global shortcuts unexpectedly",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-074",
+      "component": "Appearance preview",
+      "scope": "Settings",
+      "motion": "Bounded theme crossfade",
+      "duration_token": "fast",
+      "requirement": "Use atomic token swap and honor system accessibility",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-075",
+      "component": "Archive extraction",
+      "scope": "Operations",
+      "motion": "Queue progress and state updates",
+      "duration_token": "micro",
+      "requirement": "Validate paths; display errors and cancellation",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "INT-076",
+      "component": "Background jobs",
+      "scope": "Operations",
+      "motion": "Real status and progress",
+      "duration_token": "micro",
+      "requirement": "Suspend decorative effects when app inactive",
+      "states": [
+        "default",
+        "disabled_or_unavailable",
+        "focus_when_interactive",
+        "reduced_motion",
+        "light_dark"
+      ],
+      "status": "planned"
+    }
+  ]
+}

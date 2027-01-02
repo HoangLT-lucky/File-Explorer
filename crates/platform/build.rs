@@ -15,7 +15,10 @@ fn main() {
     };
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR"));
     println!("cargo:rerun-if-changed=native/desktop.m");
-    for source in ["thumbnail", "desktop"] {
+    println!("cargo:rerun-if-changed=native/process_files.m");
+    println!("cargo:rerun-if-changed=native/graceful_quit.m");
+    println!("cargo:rerun-if-changed=native/restart.h");
+    for source in ["thumbnail", "desktop", "process_files", "graceful_quit"] {
         let object = out.join(format!("{source}.o"));
         assert!(
             Command::new("/usr/bin/clang")
@@ -105,6 +108,7 @@ fn main() {
     println!("cargo:rustc-link-search=native={}", out.display());
     println!("cargo:rustc-link-lib=static=explorer_thumbnail");
     for framework in [
+        "Security",
         "Quartz",
         "AppKit",
         "ImageIO",

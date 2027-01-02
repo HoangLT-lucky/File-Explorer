@@ -463,13 +463,15 @@ export function FileOperations({
                   )}
                   {response.interrupted ? (
                     <p role="alert">
-                      {response.interrupted} unfinished journal items appear first. Compare the
-                      source, destination and any partial or previous copies before retrying.
-                      Nothing was replayed.
+                      {response.interrupted === 1
+                        ? 'One journal item needs review.'
+                        : response.interrupted + ' journal items need review.'}{' '}
+                      Check the first entries below and keep all copies until verified. Nothing was
+                      replayed.
                     </p>
                   ) : null}
                   {response.history ? (
-                    <details className="operation-journal">
+                    <details className="operation-journal" open={!!response.interrupted}>
                       <summary>
                         <Icon name="journal" />
                         Operation journal

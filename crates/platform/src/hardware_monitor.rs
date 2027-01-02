@@ -1,108 +1,12 @@
 //! Read-only macOS interface counters and public power/thermal APIs.
-use explorer_application::system_inventory::{DiskDeviceRate, ResourceSample, ThermalState};
+use explorer_application::system_inventory::{
+    DiskDeviceRate, GpuIssue, ResourceSample, ThermalState,
+};
 use std::{
     collections::BTreeMap,
     ffi::{CStr, c_void},
     time::Instant,
 };
-
-type Counters = BTreeMap<u16, (u64, u64)>;
-pub(super) struct NetworkSnapshot {
-    at: Instant,
-    counters: Counters,
-}
-
-fn parse_interfaces(data: &[u8]) -> Option<Counters> {
-    let mut result = BTreeMap::new();
-    let mut offset = 0;
-    while offset < data.len() {
-        let rest = data.get(offset..)?;
-        let len = u16::from_ne_bytes(rest.get(..2)?.try_into().ok()?) as usize;
-        if len < 4 || len > rest.len() {
-            return None;
-        }
-        if rest[2] == libc::RTM_VERSION as u8 && rest[3] == libc::RTM_IFINFO2 as u8 {
-            if len < std::mem::size_of::<libc::if_msghdr2>() {
-                return None;
-            }
-            // SAFETY: length has been validated; routing records may be unaligned.
-            let info = unsafe { rest.as_ptr().cast::<libc::if_msghdr2>().read_unaligned() };
-            let flags = info.ifm_flags;
-            if flags & (libc::IFF_UP | libc::IFF_RUNNING) == (libc::IFF_UP | libc::IFF_RUNNING)
-                && flags & libc::IFF_LOOPBACK == 0
-                && result
-                    .insert(
-                        info.ifm_index,
-                        (info.ifm_data.ifi_ibytes, info.ifm_data.ifi_obytes),
-                    )
-                    .is_some()
-            {
-                return None;
-            }
-        }
-        offset += len;
-    }
-    Some(result)
-}
-
-pub(super) fn network_snapshot() -> Option<NetworkSnapshot> {
-    let mut mib = [libc::CTL_NET, libc::PF_ROUTE, 0, 0, libc::NET_RT_IFLIST2, 0];
-    let mut size = 0usize;
-    // SAFETY: fixed read-only MIB, initialized length output; no input value.
-    let code = unsafe {
-        libc::sysctl(
-            mib.as_mut_ptr(),
-            mib.len() as u32,
-            std::ptr::null_mut(),
-            &mut size,
-            std::ptr::null_mut(),
-            0,
-        )
-    };
-    if code != 0 || size == 0 || size > 1024 * 1024 {
-        return None;
-    }
-    let mut buffer = vec![0u8; size];
-    // SAFETY: buffer is initialized and sized by previous query; kernel may fail if list changes.
-    let code = unsafe {
-        libc::sysctl(
-            mib.as_mut_ptr(),
-            mib.len() as u32,
-            buffer.as_mut_ptr().cast(),
-            &mut size,
-            std::ptr::null_mut(),
-            0,
-        )
-    };
-    if code != 0 || size > buffer.len() {
-        return None;
-    }
-    Some(NetworkSnapshot {
-        at: Instant::now(),
-        counters: parse_interfaces(&buffer[..size])?,
-    })
-}
-
-pub(super) fn network_rate(a: NetworkSnapshot, b: NetworkSnapshot) -> Option<(u64, u64, u32)> {
-    let elapsed = b.at.checked_duration_since(a.at)?.as_secs_f64();
-    if !(0.05..=5.0).contains(&elapsed)
-        || a.counters.is_empty()
-        || a.counters.len() != b.counters.len()
-    {
-        return None;
-    }
-    let (mut receive, mut send) = (0u64, 0u64);
-    for (index, (rx, tx)) in &a.counters {
-        let (new_rx, new_tx) = b.counters.get(index)?;
-        receive = receive.checked_add(new_rx.checked_sub(*rx)?)?;
-        send = send.checked_add(new_tx.checked_sub(*tx)?)?;
-    }
-    Some((
-        (receive as f64 / elapsed).round() as u64,
-        (send as f64 / elapsed).round() as u64,
-        u32::try_from(b.counters.len()).ok()?,
-    ))
-}
 
 type Cf = *const c_void;
 #[link(name = "IOKit", kind = "framework")]
@@ -180,7 +84,9 @@ fn boolean(dict: Cf, key: &CStr) -> Option<bool> {
     unsafe { (CFGetTypeID(value) == CFBooleanGetTypeID()).then(|| CFBooleanGetValue(value) != 0) }
 }
 fn integer(dict: Cf, key: &CStr) -> Option<i64> {
-    let value = lookup(dict, key)?;
+    number_value(lookup(dict, key)?)
+}
+fn number_value(value: Cf) -> Option<i64> {
     let mut number = 0i64;
     // SAFETY: type checked; kCFNumberSInt64Type (4) writes to an i64.
     unsafe {
@@ -262,7 +168,12 @@ impl Drop for IoObject {
         unsafe { IOObjectRelease(self.0) };
     }
 }
-type DiskCounters = BTreeMap<(u64, u64, String), (u64, u64)>;
+struct DiskCounts {
+    read: u64,
+    write: u64,
+    capacity: Option<u64>,
+}
+type DiskCounters = BTreeMap<(u64, u64, String), DiskCounts>;
 pub(super) struct DiskSnapshot {
     at: Instant,
     counters: DiskCounters,
@@ -277,7 +188,7 @@ fn entry_id(entry: &IoObject) -> Option<u64> {
     // SAFETY: live object, initialized 64-bit output.
     (unsafe { IORegistryEntryGetRegistryEntryID(entry.0, &mut id) } == 0 && id != 0).then_some(id)
 }
-fn whole_media(entry: &IoObject) -> Option<(u64, String)> {
+fn whole_media(entry: &IoObject) -> Option<(IoObject, String)> {
     let mut iter = 0;
     // SAFETY: live registry entry, static service plane, writable iterator output.
     if unsafe { IORegistryEntryGetChildIterator(entry.0, c"IOService".as_ptr(), &mut iter) } != 0 {
@@ -326,7 +237,7 @@ fn whole_media(entry: &IoObject) -> Option<(u64, String)> {
         if media.is_some() {
             return None;
         }
-        media = Some((entry_id(&child)?, text.to_owned()));
+        media = Some((child, text.to_owned()));
     }
     None
 }
@@ -357,7 +268,10 @@ fn collect_disks(strict: bool) -> Option<DiskSnapshot> {
                 counters,
             });
         };
-        let Some((media_id, name)) = whole_media(&driver) else {
+        let Some((media, name)) = whole_media(&driver) else {
+            continue;
+        };
+        let Some(media_id) = entry_id(&media) else {
             continue;
         };
         let values = || {
@@ -377,7 +291,23 @@ fn collect_disks(strict: bool) -> Option<DiskSnapshot> {
             }
             continue;
         };
-        counters.insert((id, media_id, name), (read, write));
+        // Size is the whole IOMedia length. The cleanup sampler needs only rates.
+        let capacity = if strict {
+            None
+        } else {
+            property(&media, c"Size")
+                .and_then(|value| number_value(value.0))
+                .and_then(|n| u64::try_from(n).ok())
+                .filter(|&n| n > 0)
+        };
+        counters.insert(
+            (id, media_id, name),
+            DiskCounts {
+                read,
+                write,
+                capacity,
+            },
+        );
     }
     None
 }
@@ -411,13 +341,15 @@ pub(super) fn disk_rates(a: DiskSnapshot, b: DiskSnapshot) -> Option<Vec<DiskDev
     let mut output: Vec<_> = b
         .counters
         .iter()
-        .map(|(key, (r, w))| {
+        .map(|(key, current)| {
             let old = a.counters.get(key);
             DiskDeviceRate {
                 id: format!("{}-{}", key.0, key.1),
                 name: key.2.clone(),
-                read_bytes_per_second: old.and_then(|(old, _)| rate(*old, *r)),
-                write_bytes_per_second: old.and_then(|(_, old)| rate(*old, *w)),
+                capacity_bytes: current.capacity,
+                aggregate: false,
+                read_bytes_per_second: old.and_then(|prev| rate(prev.read, current.read)),
+                write_bytes_per_second: old.and_then(|prev| rate(prev.write, current.write)),
             }
         })
         .collect();
@@ -429,25 +361,30 @@ fn gpu_percent_value(value: i64) -> Option<f64> {
 }
 // Best-effort driver property; not a guaranteed macOS system-wide GPU API.
 // Only report a single accelerator; never sum or choose between multiple GPUs.
-fn gpu_percent() -> Option<f64> {
+fn gpu_percent() -> Result<f64, GpuIssue> {
     // SAFETY: static, terminated class name; matching dictionary is owned.
     let matching = unsafe { IOServiceMatching(c"IOAccelerator".as_ptr()) };
     if matching.is_null() {
-        return None;
+        return Err(GpuIssue::CounterUnavailable);
     }
     let mut iter = 0;
     // SAFETY: default main port, matching dictionary ownership consumed by API,
     // valid initialized iterator output.
     if unsafe { IOServiceGetMatchingServices(0, matching, &mut iter) } != 0 {
-        return None;
+        return Err(GpuIssue::CounterUnavailable);
     }
-    let iter = IoObject::new(iter)?;
+    let iter = IoObject::new(iter).ok_or(GpuIssue::CounterUnavailable)?;
     // SAFETY: iterator is a live IOKit handle; next returns owned service or zero.
-    let service = IoObject::new(unsafe { IOIteratorNext(iter.0) })?;
+    let service =
+        IoObject::new(unsafe { IOIteratorNext(iter.0) }).ok_or(GpuIssue::NoAccelerator)?;
     // SAFETY: same live iterator; release any second service before returning unknown.
     if IoObject::new(unsafe { IOIteratorNext(iter.0) }).is_some() {
-        return None;
+        return Err(GpuIssue::MultipleAccelerators);
     }
+    driver_utilization(&service).ok_or(GpuIssue::CounterUnavailable)
+}
+
+fn driver_utilization(service: &IoObject) -> Option<f64> {
     let key = OwnedCf::string(c"PerformanceStatistics")?;
     // SAFETY: live registry service and CFString; default allocator, options zero;
     // Create returns owned CF property or null.
@@ -463,16 +400,23 @@ fn gpu_percent() -> Option<f64> {
 
 pub(super) fn power_and_thermal(sample: &mut ResourceSample) {
     use objc2_foundation::{NSProcessInfo, NSProcessInfoThermalState as State};
-    sample.thermal_state =
-        objc2::rc::autoreleasepool(|_| match NSProcessInfo::processInfo().thermalState() {
+    sample.thermal_supported = Some(true);
+    sample.thermal_state = objc2::rc::autoreleasepool(|_| {
+        let process = NSProcessInfo::processInfo();
+        sample.power_saver = Some(process.isLowPowerModeEnabled());
+        match process.thermalState() {
             State::Nominal => Some(ThermalState::Nominal),
             State::Fair => Some(ThermalState::Fair),
             State::Serious => Some(ThermalState::Serious),
             State::Critical => Some(ThermalState::Critical),
             _ => None,
-        });
+        }
+    });
     let _ = power(sample);
-    sample.gpu_percent = gpu_percent();
+    match gpu_percent() {
+        Ok(value) => sample.gpu_percent = Some(value),
+        Err(issue) => sample.gpu_issue = Some(issue),
+    }
 }
 
 #[cfg(test)]
@@ -480,40 +424,24 @@ mod tests {
     use super::*;
     use std::time::Duration;
     #[test]
-    fn invalid_route_records_rejected() {
-        assert!(parse_interfaces(&[0, 0, 0, 0]).is_none());
-        assert!(parse_interfaces(&[10, 0, 0, 0]).is_none());
-        assert!(
-            parse_interfaces(&[4, 0, libc::RTM_VERSION as u8, libc::RTM_IFINFO2 as u8]).is_none()
-        );
-    }
-    #[test]
-    fn network_deltas_reject_reset_or_changed_interfaces() {
-        let at = Instant::now();
-        let snapshot = |dt, index, rx, tx| NetworkSnapshot {
-            at: at + Duration::from_millis(dt),
-            counters: [(index, (rx, tx))].into(),
-        };
-        assert_eq!(
-            network_rate(snapshot(0, 1, 10, 10), snapshot(250, 1, 110, 60)),
-            Some((400, 200, 1))
-        );
-        assert_eq!(
-            network_rate(snapshot(0, 1, 10, 10), snapshot(250, 1, 10, 10)),
-            Some((0, 0, 1))
-        );
-        assert!(network_rate(snapshot(0, 1, 10, 10), snapshot(250, 1, 9, 10)).is_none());
-        assert!(network_rate(snapshot(0, 1, 10, 10), snapshot(250, 2, 11, 11)).is_none());
-    }
-    #[test]
     fn disk_rates_require_matching_media_identity_and_valid_counters() {
         let at = Instant::now();
         let snapshot = |dt, id, r, w| DiskSnapshot {
             at: at + Duration::from_millis(dt),
-            counters: [((1, id, "disk0".to_owned()), (r, w))].into(),
+            counters: [(
+                (1, id, "disk0".to_owned()),
+                DiskCounts {
+                    read: r,
+                    write: w,
+                    capacity: Some(1_000_000),
+                },
+            )]
+            .into(),
         };
         let values = disk_rates(snapshot(0, 1, 100, 20), snapshot(250, 1, 200, 19)).unwrap();
         assert_eq!(values[0].read_bytes_per_second, Some(400));
+        assert_eq!(values[0].capacity_bytes, Some(1_000_000));
+        assert!(!values[0].aggregate);
         assert_eq!(values[0].write_bytes_per_second, None);
         let values = disk_rates(snapshot(0, 1, 100, 20), snapshot(250, 2, 200, 30)).unwrap();
         assert_eq!(values[0].read_bytes_per_second, None);
@@ -532,12 +460,16 @@ mod tests {
     #[test]
     fn live_hardware_read_is_bounded() {
         let start = Instant::now();
-        let a = network_snapshot();
+        use crate::system_inventory::network_monitor;
+        let before = network_monitor::snapshot();
         std::thread::sleep(Duration::from_millis(250));
-        let net = a
-            .zip(network_snapshot())
-            .and_then(|(a, b)| network_rate(a, b));
         let mut sample = ResourceSample::default();
+        network_monitor::write_rates(&mut sample, before, network_monitor::snapshot());
+        let net = (
+            sample.network_receive_bytes_per_second,
+            sample.network_send_bytes_per_second,
+            sample.network_interface_count,
+        );
         power_and_thermal(&mut sample);
         assert!(
             sample

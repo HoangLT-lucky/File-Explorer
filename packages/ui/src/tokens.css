@@ -564,6 +564,34 @@ select:focus-visible {
   background: transparent;
   align-items: center;
 }
+.ui-menu-heading {
+  padding: var(--space-1) 9px;
+  color: var(--text-secondary);
+  font-size: var(--font-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-menu button:has(> .ui-icon) {
+  justify-content: flex-start;
+  gap: var(--space-2);
+}
+.ui-menu button[data-separated] {
+  border-top: 1px solid var(--separator);
+  margin-top: var(--space-1);
+}
+.ui-menu button[aria-disabled='true'] {
+  cursor: not-allowed;
+  color: var(--text-secondary);
+  padding-block: var(--space-1);
+  height: auto;
+  white-space: normal;
+}
+.ui-menu button[aria-disabled='true'] small {
+  display: block;
+  margin: 0;
+  line-height: 1.4;
+}
 .ui-menu button:focus {
   background: var(--state-selected);
   outline: none;

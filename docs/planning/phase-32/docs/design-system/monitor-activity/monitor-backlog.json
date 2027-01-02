@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "status": "proposed",
+  "parents": [
+    "MOTION-10",
+    "MOTION-09"
+  ],
+  "tasks": [
+    {
+      "id": "MON-UI-01",
+      "title": "Audit",
+      "description": "Inventory current monitor/activity features, existing process action policy, platform telemetry capability and prior task IDs.",
+      "depends_on": [],
+      "status": "planned"
+    },
+    {
+      "id": "MON-UI-02",
+      "title": "Shared telemetry model",
+      "description": "Define read-only samples, units, timestamps, capability gates, history ring buffers and lifecycle.",
+      "depends_on": [
+        "MON-UI-01"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "MON-UI-03",
+      "title": "Overview and CPU/RAM",
+      "description": "Build dashboard, core bars, memory breakdown and histories with shared tokens.",
+      "depends_on": [
+        "MON-UI-02"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "MON-UI-04",
+      "title": "GPU, Disk, Network, Sensors",
+      "description": "Implement only verified supported metrics; use standard charts, interface/device selectors and unsupported states.",
+      "depends_on": [
+        "MON-UI-03"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "MON-UI-05",
+      "title": "Processes and Applications",
+      "description": "Virtualized, stable tables, application grouping, filters, inspector, process timelines.",
+      "depends_on": [
+        "MON-UI-04"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "MON-UI-06",
+      "title": "Safe action layer",
+      "description": "Default-deny protected process actions, identity revalidation, explicit confirmation, actual results and backend tests.",
+      "depends_on": [
+        "MON-UI-05"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "MON-UI-07",
+      "title": "Activity queue and history",
+      "description": "Integrate existing file operation job events, progress/cancellation, logs, notifications and local retention.",
+      "depends_on": [
+        "MON-UI-06"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "MON-UI-08",
+      "title": "Settings and accessibility",
+      "description": "Sampling rates, units, history, alerts, motion/appearance, capability-state feedback and keyboard coverage.",
+      "depends_on": [
+        "MON-UI-07"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "MON-UI-09",
+      "title": "Testing and final audit",
+      "description": "Cross-platform real app workflows, synthetic telemetry and safe test process actions, chart accuracy and performance regression.",
+      "depends_on": [
+        "MON-UI-08"
+      ],
+      "status": "planned"
+    }
+  ]
+}

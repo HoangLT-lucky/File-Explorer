@@ -1,9 +1,11 @@
+import { activityControl, escapePanel, focusActivityTab } from './shell/activity-keys';
 import { useMaintenance } from './hooks/useMaintenance';
 import { deferred } from './deferred';
 import { folderOptions } from './shell/folder-marks';
 import type { Profile } from './shell/LocalProfile';
 import { DesktopSettings } from './settings/DesktopSettings';
 import './settings/settings.css';
+import { activityViews, isActivityWorkspace, type ActivityWorkspace } from './shell/activity-views';
 import { WorkspaceLinks } from './shell/WorkspaceLinks';
 import { usePanelVisibility } from './shell/usePanelVisibility';
 import { materialPlatform, useWindowMaterial } from './shell/material';
@@ -28,11 +30,21 @@ import { type NativeEntry, type DirectoryHandle } from './workspaces/NativeDirec
 
 import './workspaces/workspace.css';
 import './workspaces/native.css';
+import { ShutdownDialog } from './shell/ShutdownDialog';
+import { TaskManager } from './shell/TaskManager';
+import { taskActive } from './shell/task-model';
 
 import { NavigationSidebar } from './shell/NavigationSidebar';
 import { DesktopTabs } from './shell/DesktopTabs';
-import { AppearanceControls, SearchField, Notification, Icon, StatusBadge } from '@explorer/ui';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { AppearanceControls, SearchField, Notification, Icon, TabList } from '@explorer/ui';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { shellEvents } from './gateway';
 import { ShellController } from './shell/controller';
 import { PanelHandle } from './shell/PanelHandle';
@@ -42,6 +54,15 @@ import { ErrorBoundary } from './ErrorBoundary';
 
 const DuplicateWorkspace = deferred(() =>
   import('./duplicates/DuplicateWorkspace').then((m) => m.DuplicateWorkspace),
+);
+const HistoryWorkspace = deferred(() =>
+  import('./system/HistoryWorkspace').then((m) => m.HistoryWorkspace),
+);
+const DiagnosticsWorkspace = deferred(() =>
+  import('./system/DiagnosticsWorkspace').then((m) => m.DiagnosticsWorkspace),
+);
+const StartupWorkspace = deferred(() =>
+  import('./system/StartupWorkspace').then((m) => m.StartupWorkspace),
 );
 const ApplicationsWorkspace = deferred(() =>
   import('./system/SystemWorkspace').then((m) => m.ApplicationsWorkspace),
@@ -112,9 +133,35 @@ export function App() {
   const setSecondQuery = (value: string) => controller.patchTab({ secondQuery: value });
   const [selectedCount, setSelectedCount] = useState(0);
   const browser = ['Explorer', 'Gallery'].includes(workspace);
-  const locationTabs = !['Settings', 'Activity', 'Applications', 'System Monitor'].includes(
-    workspace,
+  const [lastActivity, setLastActivity] = useStoredState<ActivityWorkspace>(
+    'explorer.system-activity.v1',
+    'System Monitor',
+    isActivityWorkspace,
   );
+  const activityView = activityViews.find((view) => view.workspace === workspace);
+  const locationTabs = workspace !== 'Settings' && !activityView;
+  const commandAvailable = (id: string) => {
+    if (state.phase === 'closing' || state.quitReview) return false;
+    if (
+      [
+        'duplicate-tab',
+        'close-other-tabs',
+        'reopen-tab',
+        'move-window',
+        'new-tab',
+        'close-tab',
+      ].includes(id)
+    )
+      return locationTabs;
+    if (activityView && (id === 'search' || id === 'refresh')) return !!activityControl(id);
+    if (id === 'preview') return browser;
+    if (['back', 'forward', 'address'].includes(id)) return browser || workspace === 'Photography';
+    if (id === 'search')
+      return browser || ['Search', 'Photography', 'Settings'].includes(workspace);
+    return true;
+  };
+  const allowCommand = useEffectEvent(commandAvailable);
+  const viewingTasks = useEffectEvent(() => workspace === 'Activity');
   const dual = active.split !== 'none';
   const sourceIndex = dual && active.activePane === 1 ? 1 : 0;
   const second = browser && sourceIndex === 1;
@@ -161,7 +208,9 @@ export function App() {
     }
     setContentMaximized(false);
   };
-  const setWorkspace = (next: string) => {
+  const setWorkspace = (name: string) => {
+    const next = name === 'System Activity' ? lastActivity : name;
+    if (isActivityWorkspace(next)) setLastActivity(next);
     panels.close();
     if (next === workspace) return;
     if (workspace === 'Photography' || next === 'Photography') activatePane(0);
@@ -171,6 +220,12 @@ export function App() {
     setContentMaximized(false);
     changeWorkspace(next);
   };
+  const enterActivity = useEffectEvent(() => {
+    if (controller.state.tasksOpen) controller.toggleTasks();
+    setSubmitSearchOnOpen(false);
+    setWorkspace('System Activity');
+    focusActivityTab();
+  });
   const [selected, setSelected] = useState<PreviewTarget>();
   const [quick, setQuick] = useState(false);
   const inspect = useCallback(
@@ -252,6 +307,7 @@ export function App() {
           // An empty pane history must never fall through to the other pane's history.
           return true;
         },
+        () => enterActivity(),
       ),
     [controller, panels, currentPane],
   );
@@ -276,7 +332,16 @@ export function App() {
         return;
       }
       if (id === 'volumes-changed') return void controller.refreshVolumes();
-      if (id === 'checkpoint-quit') return void controller.checkpointQuit();
+      if (id.startsWith('checkpoint-quit:'))
+        return void controller.checkpointQuit(id.slice('checkpoint-quit:'.length));
+      if (id.startsWith('quit-aborted:'))
+        return controller.quitAborted(id.slice('quit-aborted:'.length));
+      if (
+        controller.state.phase === 'closing' ||
+        controller.state.quitReview ||
+        document.querySelector('dialog[open],[role="menu"]')
+      )
+        return;
       const pane = secondDirectoryRef.current?.focused()
         ? secondDirectoryRef.current
         : directoryRef.current;
@@ -291,35 +356,35 @@ export function App() {
         pane?.command(id === 'native-preview' ? 'preview' : id);
         return;
       }
-      controller.commands.execute(id);
+      if (allowCommand(id)) controller.commands.execute(id);
     }, controller.scheduleSave)
       .then((unlisten) => {
         if (disposed) unlisten();
         else stop = unlisten;
       })
       .catch(() => controller.notify('Native menu events are unavailable.'));
+    let polling = false;
     const poll = async () => {
+      if (disposed || document.hidden || polling) return;
+      polling = true;
       await controller.poll();
-      if (!disposed) {
+      polling = false;
+      if (!disposed && !document.hidden) {
         const current = controller.snapshot();
-        const active =
-          current.tasksOpen ||
-          current.jobs.some((j) => !['Succeeded', 'Failed', 'Cancelled'].includes(j.state));
-        timer = setTimeout(
-          () => {
-            void poll();
-          },
-          active ? 500 : 2000,
-        );
+        const active = viewingTasks() || current.tasksOpen || current.jobs.some(taskActive);
+        timer = setTimeout(() => void poll(), active ? 500 : 2000);
       }
     };
-    timer = setTimeout(() => {
-      void poll();
-    }, 500);
+    const visibility = () => {
+      clearTimeout(timer);
+      if (!document.hidden) void poll();
+    };
+    document.addEventListener('visibilitychange', visibility);
+    timer = setTimeout(() => void poll(), 500);
     const key = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
       const before = controller.snapshot().workspace;
-      controller.commands.keydown(event);
+      controller.commands.keydown(event, (id) => allowCommand(id));
       const after = controller.snapshot().workspace;
       if (before.sidebarOpen !== after.sidebarOpen || before.previewOpen !== after.previewOpen)
         setContentMaximized(false);
@@ -332,6 +397,7 @@ export function App() {
       disposed = true;
       stop?.();
       clearTimeout(timer);
+      document.removeEventListener('visibilitychange', visibility);
       controller.dispose();
       document.removeEventListener('keydown', key);
       window.removeEventListener('online', online);
@@ -340,14 +406,20 @@ export function App() {
   }, [controller]);
   useEffect(() => {
     const restore = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) setContentMaximized(false);
+      if (
+        event.key === 'Escape' &&
+        !event.defaultPrevented &&
+        !document.querySelector('dialog[open]')
+      )
+        setContentMaximized(false);
     };
     document.addEventListener('keydown', restore);
     return () => document.removeEventListener('keydown', restore);
   }, []);
-  const activeJobs = state.jobs.filter(
-    (j) => !['Succeeded', 'Failed', 'Cancelled'].includes(j.state),
-  );
+  useEffect(() => {
+    if ((workspace === 'Activity' || state.tasksOpen) && !document.hidden) void controller.poll();
+  }, [controller, workspace, state.tasksOpen, state.phase]);
+  const activeJobs = state.jobs.filter(taskActive);
   if (import.meta.env.DEV && previewDesign)
     return <PreviewWorkspace onExit={() => setPreviewDesign(false)} />;
   const openWorkspace = (name: string) => {
@@ -443,10 +515,10 @@ export function App() {
                     if (panels.small) panels.close();
                   },
                 }}
-                location={location}
+                location={activityView ? '' : location}
                 driveInventory={state.volumes}
                 drivePhase={state.volumePhase}
-                activePath={source.history[source.cursor]?.path ?? null}
+                activePath={activityView ? null : (source.history[source.cursor]?.path ?? null)}
                 openDrive={(drive) => {
                   panels.close();
                   if (browser || workspace === 'Photography') {
@@ -555,6 +627,20 @@ export function App() {
                 }}
                 onReorder={(from, to) => controller.reorderTab(from, to)}
               />
+            ) : activityView ? (
+              <div className="activity-tabs">
+                <TabList
+                  id="activity"
+                  label="System Activity"
+                  items={activityViews}
+                  value={activityView.id}
+                  panelId="content"
+                  onChange={(id) => {
+                    const next = activityViews.find((view) => view.id === id);
+                    if (next) openWorkspace(next.workspace);
+                  }}
+                />
+              </div>
             ) : (
               <div className="shell-workspace-title">{workspace}</div>
             )}
@@ -650,14 +736,8 @@ export function App() {
           </header>
           {workspace !== 'Search' &&
             (!browser || state.phase !== 'ready') &&
-            ![
-              'Settings',
-              'Activity',
-              'Storage',
-              'Duplicates',
-              'Applications',
-              'System Monitor',
-            ].includes(workspace) && (
+            locationTabs &&
+            !['Storage', 'Duplicates'].includes(workspace) && (
               <nav className="toolbar" aria-label="Navigation toolbar">
                 <div className="navigation-cluster" role="group" aria-label="Folder navigation">
                   <button
@@ -718,9 +798,15 @@ export function App() {
             {' '}
             <main
               id="content"
-              role={locationTabs ? 'tabpanel' : undefined}
-              aria-labelledby={locationTabs ? `tab-${w.activeTab}` : undefined}
-              aria-label={!locationTabs ? workspace : undefined}
+              role={locationTabs || activityView ? 'tabpanel' : undefined}
+              aria-labelledby={
+                activityView
+                  ? `activity-tab-${activityView.id}`
+                  : locationTabs
+                    ? `tab-${w.activeTab}`
+                    : undefined
+              }
+              aria-label={!locationTabs && !activityView ? workspace : undefined}
               tabIndex={0}
               onContextMenu={(e) => {
                 if (e.defaultPrevented || e.target !== e.currentTarget) return;
@@ -868,71 +954,27 @@ export function App() {
                       ) : undefined
                     }
                   />
+                ) : workspace === 'History' ? (
+                  <HistoryWorkspace />
+                ) : workspace === 'Diagnostics' ? (
+                  <DiagnosticsWorkspace />
+                ) : workspace === 'Startup Items' ? (
+                  <StartupWorkspace />
                 ) : workspace === 'Applications' ? (
                   <ApplicationsWorkspace />
-                ) : workspace === 'System Monitor' ? (
-                  <SystemMonitorWorkspace />
+                ) : workspace === 'System Monitor' || workspace === 'Processes' ? (
+                  <SystemMonitorWorkspace
+                    processesOnly={workspace === 'Processes'}
+                    inventory={{
+                      volumes: state.volumes ?? undefined,
+                      phase: state.volumePhase,
+                      spaceHistory: state.spaceHistory,
+                      refresh: () => void controller.refreshVolumes(),
+                    }}
+                  />
                 ) : workspace === 'Activity' ? (
                   <section className="activity-workspace">
-                    <div className="workspace-heading">
-                      <div>
-                        {!material.mac && <div className="eyebrow">Background work</div>}
-                        <h1>Activity</h1>
-                        <p>
-                          {material.mac
-                            ? 'Track folder reads and storage scans.'
-                            : 'Directory browsing and storage scans share the Rust job scheduler.'}
-                        </p>
-                      </div>
-                    </div>
-                    {state.jobs.length ? (
-                      state.jobs.map((job) => (
-                        <div className="activity-row" key={job.id}>
-                          <Icon name="activity" />
-                          <strong>{job.kind}</strong>
-                          {material.mac ? (
-                            <StatusBadge
-                              tone={
-                                job.state === 'Succeeded'
-                                  ? 'success'
-                                  : job.state === 'Failed'
-                                    ? 'danger'
-                                    : job.state === 'Cancelled'
-                                      ? 'neutral'
-                                      : 'info'
-                              }
-                            >
-                              {job.state}
-                            </StatusBadge>
-                          ) : (
-                            <span>{job.state}</span>
-                          )}
-                          <span>
-                            {job.completed} / {job.total ?? 'Unknown'}
-                          </span>
-                          {!['Succeeded', 'Cancelled', 'Failed'].includes(job.state) && (
-                            <button
-                              onClick={() => {
-                                void controller.cancel(job.id);
-                              }}
-                            >
-                              Cancel
-                            </button>
-                          )}
-                        </div>
-                      ))
-                    ) : (
-                      <div className="empty-state">
-                        {material.mac ? (
-                          <>
-                            <Icon name="activity" />
-                            <p>No background jobs</p>
-                          </>
-                        ) : (
-                          'No background jobs'
-                        )}
-                      </div>
-                    )}
+                    <TaskManager controller={controller} />
                   </section>
                 ) : (
                   <>
@@ -1103,34 +1145,29 @@ export function App() {
           <PreviewDialog target={selected} close={() => setQuick(false)} />
         )}
       {state.tasksOpen && (
-        <section className="task-panel" aria-label="Background tasks">
-          <h2>Background tasks</h2>
-          {import.meta.env.DEV && (
-            <button
-              onClick={() => {
-                void controller.simulate();
-              }}
-              disabled={state.phase !== 'ready'}
-            >
-              Simulate background job
-            </button>
-          )}
-          {state.jobs.length === 0 && <p>No background tasks</p>}
-          {state.jobs.map((job) => (
-            <div key={job.id}>
-              {job.kind} · {job.state} · {job.completed}/{job.total ?? '?'}{' '}
-              {!['Succeeded', 'Failed', 'Cancelled'].includes(job.state) && (
-                <button
-                  onClick={() => {
-                    void controller.cancel(job.id);
-                  }}
-                >
-                  Cancel
-                </button>
-              )}
-            </div>
-          ))}
+        <section
+          id="task-panel"
+          className="task-panel"
+          aria-label="Background tasks"
+          onKeyDown={(event) =>
+            escapePanel(event, () => {
+              controller.toggleTasks();
+              document.getElementById('task-panel-toggle')?.focus();
+            })
+          }
+        >
+          <TaskManager
+            controller={controller}
+            openAll={() => {
+              controller.toggleTasks();
+              setWorkspace('Activity');
+              focusActivityTab();
+            }}
+          />
         </section>
+      )}
+      {(state.quitReview || state.phase === 'closing') && (
+        <ShutdownDialog controller={controller} />
       )}
       <footer className="status-bar">
         <AppearanceControls />
@@ -1144,10 +1181,27 @@ export function App() {
                 : 'Desktop unavailable'}{' '}
           · {w.tabs.length} tab{w.tabs.length === 1 ? '' : 's'}
         </span>
-        <button aria-expanded={state.tasksOpen} onClick={() => controller.toggleTasks()}>
-          {activeJobs.length
-            ? `◌ ${activeJobs.length} background task(s)`
-            : 'Background tasks · Idle'}
+        <button
+          id="task-panel-toggle"
+          aria-controls={state.tasksOpen ? 'task-panel' : undefined}
+          aria-expanded={state.tasksOpen}
+          onClick={(event) => {
+            controller.toggleTasks();
+            if (!state.tasksOpen && event.detail === 0)
+              requestAnimationFrame(() =>
+                document
+                  .querySelector<HTMLElement>('#task-panel .task-panel-heading button:last-child')
+                  ?.focus(),
+              );
+          }}
+        >
+          {state.phase === 'unavailable' || state.taskPhase === 'unavailable'
+            ? 'Background tasks · Unavailable'
+            : state.taskPhase === 'loading'
+              ? 'Background tasks · Checking…'
+              : activeJobs.length
+                ? `◌ ${activeJobs.length} background task(s)`
+                : 'Background tasks · Idle'}
         </button>
       </footer>
       <div className="notifications" aria-label="Notifications">
@@ -1161,25 +1215,7 @@ export function App() {
         <CommandMenu
           commands={controller.commands
             .list()
-            .filter((command) => {
-              if (
-                [
-                  'duplicate-tab',
-                  'close-other-tabs',
-                  'reopen-tab',
-                  'move-window',
-                  'new-tab',
-                  'close-tab',
-                ].includes(command.id)
-              )
-                return locationTabs;
-              if (command.id === 'preview') return browser;
-              if (['back', 'forward', 'address'].includes(command.id))
-                return browser || workspace === 'Photography';
-              if (command.id === 'search')
-                return browser || ['Search', 'Photography', 'Settings'].includes(workspace);
-              return true;
-            })
+            .filter((command) => commandAvailable(command.id))
             .concat(
               menu.kind === 'application'
                 ? [

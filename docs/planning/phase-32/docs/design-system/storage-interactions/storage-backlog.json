@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "status": "proposed",
+  "tasks": [
+    {
+      "id": "STO-UI-01",
+      "title": "Inventory",
+      "description": "Audit actual storage screens, current metrics, frontend, drive selectors and existing roadmap; identify missing elements.",
+      "dependencies": [],
+      "status": "planned",
+      "parent": "MOTION-09"
+    },
+    {
+      "id": "STO-UI-02",
+      "title": "Overview",
+      "description": "Shared volume selector, capacity states, category breakdown and filesystem details.",
+      "dependencies": [
+        "STO-UI-01"
+      ],
+      "status": "planned",
+      "parent": "MOTION-09"
+    },
+    {
+      "id": "STO-UI-03",
+      "title": "Scan",
+      "description": "Scope selection, asynchronous progress, partial/error/cancel state, activity details.",
+      "dependencies": [
+        "STO-UI-02"
+      ],
+      "status": "planned",
+      "parent": "MOTION-09"
+    },
+    {
+      "id": "STO-UI-04",
+      "title": "Visualization",
+      "description": "Treemap, categories, drill-down, tooltip, keyboard-accessible equivalent and optional sunburst evaluation.",
+      "dependencies": [
+        "STO-UI-03"
+      ],
+      "status": "planned",
+      "parent": "MOTION-09"
+    },
+    {
+      "id": "STO-UI-05",
+      "title": "Analysis",
+      "description": "Virtualized large files/folders, duplicates, unused candidates, filters and inspector.",
+      "dependencies": [
+        "STO-UI-04"
+      ],
+      "status": "planned",
+      "parent": "MOTION-09"
+    },
+    {
+      "id": "STO-UI-06",
+      "title": "Cleanup",
+      "description": "Review, selected bytes, guardrails, confirmation, real execution states, receipt and exclusions.",
+      "dependencies": [
+        "STO-UI-05"
+      ],
+      "status": "planned",
+      "parent": "MOTION-09"
+    },
+    {
+      "id": "STO-UI-07",
+      "title": "Verification",
+      "description": "Accessibility, motion, real metrics, performance and safety regression gates; reconcile status with existing roadmap.",
+      "dependencies": [
+        "STO-UI-06"
+      ],
+      "status": "planned",
+      "parent": "MOTION-09"
+    }
+  ]
+}

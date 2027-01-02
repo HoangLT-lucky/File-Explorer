@@ -3,6 +3,7 @@ mod control;
 mod migration;
 pub use migration::VerifiedCopy;
 mod transfer;
+mod verification;
 use crate::filesystem::ObjectId;
 pub use control::*;
 use std::{

@@ -857,6 +857,7 @@ pub(crate) fn open_maintenance(
 ) -> bool {
     use explorer_application::system_inventory::MaintenanceTool;
     open_settings(match tool {
+        MaintenanceTool::Startup => w!("ms-settings:startupapps"),
         MaintenanceTool::Storage => w!("ms-settings:storagesense"),
         MaintenanceTool::Snapshots => w!("ms-settings:about"),
         MaintenanceTool::Backup => w!("ms-settings:sync"),

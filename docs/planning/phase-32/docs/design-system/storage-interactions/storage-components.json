@@ -1,0 +1,407 @@
+{
+  "schema_version": 1,
+  "parent": "MOTION-09",
+  "status": "proposed",
+  "components": [
+    {
+      "id": "STO-EL-01",
+      "component": "Volume selector",
+      "scope": "Overview",
+      "visual_data": "Drive icon, label, type, mount state, capacity",
+      "duration_token": "fast",
+      "motion": "Anchored menu and content swap; preserve per-volume selection",
+      "acceptance": "Stable volume ID; cancel or isolate previous scan",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-02",
+      "component": "Volume card",
+      "scope": "Overview",
+      "visual_data": "Used, available, total, filesystem and status",
+      "duration_token": "micro",
+      "motion": "Selection color and focus ring",
+      "acceptance": "Unknown capacity shown as unknown",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-03",
+      "component": "Capacity bar",
+      "scope": "Overview",
+      "visual_data": "Used/available/reserved segments only when known",
+      "duration_token": "chart_max",
+      "motion": "Bounded width interpolation; exact numbers immediate",
+      "acceptance": "No double-counting; distinguish free and available",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-04",
+      "component": "Category breakdown",
+      "scope": "Overview",
+      "visual_data": "Category bars, exact bytes and legend",
+      "duration_token": "chart_max",
+      "motion": "Stable color, bar transitions and category selection",
+      "acceptance": "Unknown/unclassified remains explicit",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-05",
+      "component": "Donut chart",
+      "scope": "Overview",
+      "visual_data": "Nonoverlapping category distribution",
+      "duration_token": "chart_max",
+      "motion": "Bounded arc transition; no repeated spin",
+      "acceptance": "Legend and accessible table; denominator disclosed",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-06",
+      "component": "Capacity warning",
+      "scope": "Overview",
+      "visual_data": "Low available space status",
+      "duration_token": "micro",
+      "motion": "Static warning and optional fade",
+      "acceptance": "Threshold configurable or documented",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-07",
+      "component": "Storage history",
+      "scope": "Overview",
+      "visual_data": "Timestamped snapshots, used/available",
+      "duration_token": "chart_max",
+      "motion": "Plot actual sample updates; no extrapolation",
+      "acceptance": "Only show history if captured; gaps explicit",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-08",
+      "component": "Filesystem details",
+      "scope": "Overview",
+      "visual_data": "Mount path, filesystem, encryption when available",
+      "duration_token": "panel",
+      "motion": "Inspector reveal",
+      "acceptance": "No inferred support or security status",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-09",
+      "component": "Drive disconnection",
+      "scope": "Overview",
+      "visual_data": "Unavailable and reselect action",
+      "duration_token": "fast",
+      "motion": "Status update; retain stale data only labeled",
+      "acceptance": "No destructive action on missing volume",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-10",
+      "component": "Scan scope picker",
+      "scope": "Scan",
+      "visual_data": "Volume, folder, exclusions, hidden files policy",
+      "duration_token": "fast",
+      "motion": "Standard popover and focus",
+      "acceptance": "Validate authorized scope; protect system paths",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-11",
+      "component": "Scan progress",
+      "scope": "Scan",
+      "visual_data": "Visited count, scanned bytes, phase, elapsed",
+      "duration_token": "micro",
+      "motion": "Real determinate bar or indeterminate feedback",
+      "acceptance": "Never invent percentage, total or ETA",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-12",
+      "component": "Scan pause/resume/cancel",
+      "scope": "Scan",
+      "visual_data": "Job controls and state",
+      "duration_token": "press",
+      "motion": "Instant feedback; wait for genuine acknowledgement",
+      "acceptance": "Expose unsupported controls as unavailable",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-13",
+      "component": "Scan results status",
+      "scope": "Scan",
+      "visual_data": "Complete, partial, cancelled, error, stale",
+      "duration_token": "micro",
+      "motion": "Meaningful icon and text change",
+      "acceptance": "Show inaccessible and excluded counts if known",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-14",
+      "component": "Scan activity log",
+      "scope": "Scan",
+      "visual_data": "Errors, permissions, skipped paths",
+      "duration_token": "panel",
+      "motion": "Reveal and filter; virtualized",
+      "acceptance": "Redact unnecessary details in exported logs",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-15",
+      "component": "Treemap",
+      "scope": "Disk usage",
+      "visual_data": "Area proportional to selected byte metric",
+      "duration_token": "reflow",
+      "motion": "Stable layout, bounded transition, no decorative motion",
+      "acceptance": "Exact size and share in tooltip/table",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-16",
+      "component": "Treemap selection",
+      "scope": "Disk usage",
+      "visual_data": "Hover, focus, selection and category colors",
+      "duration_token": "micro",
+      "motion": "Outline and tint without shifting nodes",
+      "acceptance": "Labels legible in dark/light; no color-only encoding",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-17",
+      "component": "Treemap drill-down",
+      "scope": "Disk usage",
+      "visual_data": "Directory navigation and breadcrumbs",
+      "duration_token": "standard",
+      "motion": "Directional content transition or instant reduced motion",
+      "acceptance": "Preserve path and correct parent context",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-18",
+      "component": "Treemap zoom/pan",
+      "scope": "Disk usage",
+      "visual_data": "Direct manipulation and reset",
+      "duration_token": "instant",
+      "motion": "Anchor under pointer; no latency-inducing easing",
+      "acceptance": "Keyboard equivalent and zoom reset",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-19",
+      "component": "Treemap legend",
+      "scope": "Disk usage",
+      "visual_data": "Category filters and units",
+      "duration_token": "micro",
+      "motion": "Tint/selection with keyboard focus",
+      "acceptance": "Stable semantic categories; filters never mutate file data",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-20",
+      "component": "Treemap tooltip",
+      "scope": "Disk usage",
+      "visual_data": "Name, path, exact metric, percent, type",
+      "duration_token": "micro",
+      "motion": "Hover intent and fade",
+      "acceptance": "Never obscure selection; equivalent keyboard access",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-21",
+      "component": "Directory tree",
+      "scope": "Disk usage",
+      "visual_data": "Path, size, children, protected status",
+      "duration_token": "fast",
+      "motion": "Chevron rotation; virtualized expansion",
+      "acceptance": "Do not recursively animate rows",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-22",
+      "component": "Sunburst optional",
+      "scope": "Disk usage",
+      "visual_data": "Hierarchical area view and breadcrumb",
+      "duration_token": "reflow",
+      "motion": "Bounded drill-down; alternate table",
+      "acceptance": "Only adopt after readability/performance audit",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-23",
+      "component": "Large file table",
+      "scope": "Analysis",
+      "visual_data": "Name, path, size, type, modified, status",
+      "duration_token": "micro",
+      "motion": "Stable sort, selection and visible row updates",
+      "acceptance": "Virtualized; distinguish logical and allocated bytes",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-24",
+      "component": "Largest folder table",
+      "scope": "Analysis",
+      "visual_data": "Folder aggregates and scan completeness",
+      "duration_token": "micro",
+      "motion": "Stable row sorting, no mass entrance",
+      "acceptance": "Partial aggregate clearly labeled",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-25",
+      "component": "Duplicate groups",
+      "scope": "Analysis",
+      "visual_data": "Group size, file paths, confidence/evidence",
+      "duration_token": "fast",
+      "motion": "Expandable group and selection",
+      "acceptance": "Verify duplicates by content; never default-select all copies",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-26",
+      "component": "Unused file view",
+      "scope": "Analysis",
+      "visual_data": "Last-access evidence or unknown",
+      "duration_token": "micro",
+      "motion": "Filter changes without layout animation",
+      "acceptance": "Never infer unused from missing/unreliable access time",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-27",
+      "component": "File type filter",
+      "scope": "Analysis",
+      "visual_data": "Category chips and result counts",
+      "duration_token": "micro",
+      "motion": "Selection feedback",
+      "acceptance": "Counts from actual filtered results",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-28",
+      "component": "File inspector",
+      "scope": "Analysis",
+      "visual_data": "Size, type, metadata, open/reveal actions",
+      "duration_token": "panel",
+      "motion": "Slide/fade with current selection",
+      "acceptance": "Guard file existence; show unavailable metadata",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-29",
+      "component": "Protected item indicator",
+      "scope": "Analysis",
+      "visual_data": "Lock icon and explicit explanation",
+      "duration_token": "micro",
+      "motion": "State tint only",
+      "acceptance": "Backend protections mandatory",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-30",
+      "component": "Cleanup recommendation",
+      "scope": "Cleanup",
+      "visual_data": "Reason, candidate size, confidence, risk",
+      "duration_token": "fast",
+      "motion": "Expandable detail; no attention-grabbing pulse",
+      "acceptance": "Estimate not guaranteed freed space",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-31",
+      "component": "Cleanup selection",
+      "scope": "Cleanup",
+      "visual_data": "Checkbox, count, selected bytes",
+      "duration_token": "micro",
+      "motion": "Immediate selection state",
+      "acceptance": "No protected target or hidden automatic selection",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-32",
+      "component": "Reclaimable summary",
+      "scope": "Cleanup",
+      "visual_data": "Estimated bytes and affected count",
+      "duration_token": "chart_max",
+      "motion": "Bounded visual bar only; exact figures update immediately",
+      "acceptance": "Deduplicate overlapping selections; note uncertainty",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-33",
+      "component": "Cleanup confirmation",
+      "scope": "Cleanup",
+      "visual_data": "Scope, candidate list, recovery method, cancel",
+      "duration_token": "dialog",
+      "motion": "Shared confirmation dialog",
+      "acceptance": "Revalidate targets and explicit confirmation; prefer trash",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-34",
+      "component": "Cleanup execution",
+      "scope": "Cleanup",
+      "visual_data": "Actual progress and item outcomes",
+      "duration_token": "micro",
+      "motion": "Real progress; no fake completion animation",
+      "acceptance": "Handle cancellation, partial success and failure",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-35",
+      "component": "Cleanup receipt",
+      "scope": "Cleanup",
+      "visual_data": "Succeeded/failed/skipped and observed free-space change",
+      "duration_token": "fast",
+      "motion": "Status reveal after verified results",
+      "acceptance": "Report observed delta separately from candidate estimates",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-36",
+      "component": "Exclusions editor",
+      "scope": "Cleanup",
+      "visual_data": "Path/rule, reason, validation status",
+      "duration_token": "fast",
+      "motion": "Shared input and list states",
+      "acceptance": "Protected paths cannot be overridden by UI",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-37",
+      "component": "Restore/trash view",
+      "scope": "Cleanup",
+      "visual_data": "Recoverable items and recovery state when supported",
+      "duration_token": "fast",
+      "motion": "Shared list and confirmation interactions",
+      "acceptance": "No promise of restoration when unavailable",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-38",
+      "component": "Storage empty/error",
+      "scope": "Shared",
+      "visual_data": "No volume, empty folder, access denied, retry",
+      "duration_token": "fast",
+      "motion": "Simple fade only",
+      "acceptance": "Explain actual cause; actionable retry or permissions",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-39",
+      "component": "Storage toolbar",
+      "scope": "Shared",
+      "visual_data": "Scan, refresh, filter, view, scope",
+      "duration_token": "fast",
+      "motion": "Shared button/toolbar primitives",
+      "acceptance": "Disable unavailable actions; keep focus",
+      "status": "planned"
+    },
+    {
+      "id": "STO-EL-40",
+      "component": "Storage settings",
+      "scope": "Shared",
+      "visual_data": "Units, display options, scan policy, thresholds",
+      "duration_token": "fast",
+      "motion": "Shared settings transitions",
+      "acceptance": "Persist via existing preference layer",
+      "status": "planned"
+    }
+  ]
+}

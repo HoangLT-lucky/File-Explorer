@@ -1,0 +1,10 @@
+# Automated and manual quality gates
+
+- Cover every component-matrix ID with applicable state tests, screenshot or visual review, keyboard and reduced-motion checks. Mark non-applicable states explicitly rather than manufacturing states.
+- Test light/dark/system theme, full/reduced/system motion, native/soft/solid material (including unsupported hardware fallback), high contrast, multiple DPI/display scales, small/large windows and long/localized strings.
+- Unit test semantic token loading, preference precedence, transition interruption, cleanup on disposal and no invalid state after repeated open/close. Verify rapid navigation, resize, drag/drop and keyboard navigation during motion.
+- Snapshot deterministic start, intermediate and final frames using a test clock where supported; disable nondeterministic animations for static regression baselines. Review clipping, shadows, focus rings, text contrast, alignment, glass artifacts and layer ordering.
+- Test real app flows: launch → explorer → search → gallery → storage → process monitor → settings → dialogs → return. Verify state retention, tab transitions, selected item, menus, correct feedback and accessibility. Test OS preference changes during runtime.
+- Test copy/move/rename/archive/cleanup in temporary fixtures only: conflicting names, partial success, permissions, cancellation, symlink cases, stale identity, protected targets, failures and exact reported progress. Process action tests use test-owned processes only. Validate protections directly at backend boundaries.
+- Measure baseline and post-change on supported hardware: frame time while scrolling large directories and updating charts, resize/drag latency, CPU/GPU/memory, idle usage, startup. No decorative background activity. Target 60 fps on capable devices (16.67 ms per frame), record p95 and dropped-frame evidence; degrade or disable effects on unsupported/slow hardware. Do not claim a pass without measurements.
+- Release only after matrix coverage and relevant platform tests pass, with evidence and documented exceptions. Roll back individual animation/material features if they regress responsiveness or safety.

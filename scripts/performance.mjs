@@ -15,6 +15,8 @@ const scratch = mkdtempSync(join(tmpdir(), 'explorer-perf-'));
 const dir = join(scratch, 'd1');
 const quick = process.argv.includes('--quick');
 const idle = process.argv.includes('--idle');
+const activity = process.argv.includes('--activity');
+if (idle && activity) throw Error('Choose one measurement mode');
 function processes() {
   return execFileSync('ps', ['-axo', 'pid=,ppid=,rss=,time=,comm='], { encoding: 'utf8' })
     .trim()
@@ -32,7 +34,8 @@ function processes() {
     });
 }
 async function launch(mode) {
-  const profile = mode === 'idle' ? join(scratch, 'idle') : join(scratch, 'profile');
+  const sustained = mode === 'idle' || mode === 'activity';
+  const profile = sustained ? join(scratch, 'idle') : join(scratch, 'profile');
   const observe = mode !== 'launch';
   const existing = new Set(observe ? processes().map((p) => p.pid) : []);
   const start = performance.now();
@@ -44,7 +47,7 @@ async function launch(mode) {
       ...env,
       EXPLORER_SMOKE_DIRECTORY: profile,
       EXPLORER_THUMBNAIL_SMOKE_DIRECTORY: dir,
-      EXPLORER_PERF: mode === 'audit' ? 'audit' : 'launch',
+      EXPLORER_PERF: mode === 'idle' ? 'launch' : mode,
       ...(observe ? { EXPLORER_SMOKE_HOLD: '1' } : {}),
     },
   });
@@ -60,6 +63,7 @@ async function launch(mode) {
     helpers = 0,
     first,
     last,
+    stableHelpers = true,
     finished = false;
   function measure() {
     const rows = processes();
@@ -71,7 +75,7 @@ async function launch(mode) {
     peakKiB = Math.max(kib, peakKiB);
     helpers = Math.max(helpers, candidates.length);
     hostPeakKiB = Math.max(hostPeakKiB, host.kib);
-    if (mode === 'idle' && ready && performance.now() - start - ready >= 5000) {
+    if (sustained && ready && performance.now() - start - ready >= 5000) {
       last = {
         ms: performance.now() - start,
         hostKiB: host.kib,
@@ -84,6 +88,7 @@ async function launch(mode) {
           .join(),
       };
       first ??= last;
+      if (first.helpers !== last.helpers || !last.helpers) stableHelpers = false;
       if (last.ms - first.ms >= 60000) {
         finished = true;
         child.kill();
@@ -108,7 +113,7 @@ async function launch(mode) {
         console.error(fields.event);
     });
   }
-  const sampler = observe ? setInterval(measure, mode === 'idle' ? 1000 : 100) : undefined;
+  const sampler = observe ? setInterval(measure, sustained ? 1000 : 100) : undefined;
   const timer = setTimeout(() => child.kill(), 90000);
   const { code, signal } = await done.finally(() => {
     clearInterval(sampler);
@@ -131,14 +136,14 @@ async function launch(mode) {
     storage,
     ...(observe ? { peakKiB, hostPeakKiB, helpers, metrics } : {}),
   };
-  if (mode === 'idle') {
-    if (!finished) throw Error('Short idle window');
+  if (sustained) {
+    if (!finished) throw Error('Short measurement window');
     const seconds = (last.ms - first.ms) / 1000;
     Object.assign(result, {
       seconds,
       hostKiB: last.hostKiB,
       kib: last.kib,
-      stableHelpers: first.helpers === last.helpers,
+      stableHelpers,
       cpuPercent: ((last.cpu - first.cpu) * 100) / seconds,
       hostCpuPercent: ((last.hostCpu - first.hostCpu) * 100) / seconds,
     });
@@ -151,7 +156,7 @@ try {
     ['-other', 10000, 'other'],
     ['-large', 110000, 'large'],
   ]) {
-    if (idle && suffix) continue;
+    if ((idle || activity) && suffix) continue;
     mkdirSync(dir + suffix);
     for (let i = 0; i < count; i++)
       writeFileSync(
@@ -160,7 +165,8 @@ try {
         { flag: 'wx' },
       );
   }
-  if (idle) await launch('idle');
+  if (activity) await launch('activity');
+  else if (idle) await launch('idle');
   else {
     const generator = join(scratch, 'fixture');
     execFileSync('clang', [

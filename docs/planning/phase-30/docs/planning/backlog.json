@@ -1,0 +1,448 @@
+{
+  "schema_version": 1,
+  "project": "Rust File Explorer",
+  "status": "planning_only",
+  "phase_numbers": "provisional",
+  "items": [
+    {
+      "id": "FE-27.4",
+      "proposed_phase": "27.4",
+      "priority": "P0",
+      "title": "Audit existing implementation",
+      "scope": "Inventory code, features, UI and tests; classify gaps",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [],
+      "spec": "README.md"
+    },
+    {
+      "id": "FE-28.0",
+      "proposed_phase": "28.0",
+      "priority": "P0",
+      "title": "Shared filesystem engine",
+      "scope": "Metadata cache, incremental scanning, cancellation and platform adapters",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "README.md"
+    },
+    {
+      "id": "FE-28.1",
+      "proposed_phase": "28.1",
+      "priority": "P0",
+      "title": "Safe operations",
+      "scope": "Queue, copy verification, conflict resolution, Trash, Undo where supported, history",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "README.md"
+    },
+    {
+      "id": "FE-28.2",
+      "proposed_phase": "28.2",
+      "priority": "P0",
+      "title": "Explorer navigation",
+      "scope": "Dual pane, persistent pinned colored tabs, list/grid/columns/gallery, batch rename, drag/drop, context menu, previews",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "README.md"
+    },
+    {
+      "id": "FE-28.3",
+      "proposed_phase": "28.3",
+      "priority": "P0",
+      "title": "Global search",
+      "scope": "Filename, content, metadata, optional OCR without ML if feasible, scoped disk/folder/workspace, saved filters and exclusions",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "README.md"
+    },
+    {
+      "id": "FE-29.0",
+      "proposed_phase": "29.0",
+      "priority": "P1",
+      "title": "Home dashboard",
+      "scope": "Recent files, storage, quick actions and workspaces",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "README.md"
+    },
+    {
+      "id": "FE-29.1",
+      "proposed_phase": "29.1",
+      "priority": "P1",
+      "title": "Workspaces",
+      "scope": "Virtual collections, tabs, notes, bookmarks, search scope, colors and storage summaries",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "README.md"
+    },
+    {
+      "id": "FE-29.2",
+      "proposed_phase": "29.2",
+      "priority": "P1",
+      "title": "Smart Organizer",
+      "scope": "Downloads or selected folder/drive, type/date/size/camera/custom rules, preview, conflicts, presets, optional watcher",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "README.md"
+    },
+    {
+      "id": "FE-29.3",
+      "proposed_phase": "29.3",
+      "priority": "P1",
+      "title": "Smart Clean",
+      "scope": "Risk classification, verified caches, installers, leftovers, protected files and review",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "README.md"
+    },
+    {
+      "id": "FE-29.4",
+      "proposed_phase": "29.4",
+      "priority": "P1",
+      "title": "Duplicates",
+      "scope": "Content verification, group review, safe removal",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "README.md"
+    },
+    {
+      "id": "FE-30.0",
+      "proposed_phase": "30.0",
+      "priority": "P1",
+      "title": "Professional Gallery",
+      "scope": "RAW previews, ratings, compare, fullscreen, contact sheets",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "photography.md"
+    },
+    {
+      "id": "FE-30.1",
+      "proposed_phase": "30.1",
+      "priority": "P1",
+      "title": "Photography metadata",
+      "scope": "EXIF, camera/lens filters, RAW+JPEG pairing",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "photography.md"
+    },
+    {
+      "id": "FE-30.2",
+      "proposed_phase": "30.2",
+      "priority": "P1",
+      "title": "Image analysis",
+      "scope": "Histograms, clipping, color, sharpness, noise, horizon and overlays",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "photography.md"
+    },
+    {
+      "id": "FE-30.3",
+      "proposed_phase": "30.3",
+      "priority": "P1",
+      "title": "Photo culling",
+      "scope": "Quality scoring, burst groups, similar images, focus inspection",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "photography.md"
+    },
+    {
+      "id": "FE-30.4",
+      "proposed_phase": "30.4",
+      "priority": "P1",
+      "title": "Lightroom recommendations",
+      "scope": "Explainable bounded technical correction rules",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "photography.md"
+    },
+    {
+      "id": "FE-30.5",
+      "proposed_phase": "30.5",
+      "priority": "P1",
+      "title": "Creative styles",
+      "scope": "Adaptive offline presets and intensity",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "photography.md"
+    },
+    {
+      "id": "FE-30.6",
+      "proposed_phase": "30.6",
+      "priority": "P1",
+      "title": "Preview engine",
+      "scope": "Non-destructive approximate rendering",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "photography.md"
+    },
+    {
+      "id": "FE-30.7",
+      "proposed_phase": "30.7",
+      "priority": "P1",
+      "title": "XMP export",
+      "scope": "Preset and opt-in sidecar, copy settings, validation",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "photography.md"
+    },
+    {
+      "id": "FE-30.8",
+      "proposed_phase": "30.8",
+      "priority": "P2",
+      "title": "Reference matching",
+      "scope": "Color statistics and numerical optimization",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "photography.md"
+    },
+    {
+      "id": "FE-30.9",
+      "proposed_phase": "30.9",
+      "priority": "P2",
+      "title": "Batch consistency",
+      "scope": "Batch analysis, cancellation and correction",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "photography.md"
+    },
+    {
+      "id": "FE-30.10",
+      "proposed_phase": "30.10",
+      "priority": "P2",
+      "title": "Preset library",
+      "scope": "Import, organize, compare and export",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "photography.md"
+    },
+    {
+      "id": "FE-30.11",
+      "proposed_phase": "30.11",
+      "priority": "P2",
+      "title": "Photography statistics",
+      "scope": "Camera/lens/ISO/focal length usage",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "photography.md"
+    },
+    {
+      "id": "FE-30.12",
+      "proposed_phase": "30.12",
+      "priority": "P2",
+      "title": "Lightroom integration",
+      "scope": "Supported plugin feasibility and compatibility",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "photography.md"
+    },
+    {
+      "id": "FE-30.13",
+      "proposed_phase": "30.13",
+      "priority": "P0",
+      "title": "Photography release audit",
+      "scope": "Golden fixtures, real Lightroom validation, benchmarks",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "photography.md"
+    },
+    {
+      "id": "FE-31.0",
+      "proposed_phase": "31.0",
+      "priority": "P1",
+      "title": "Developer Center",
+      "scope": "Project discovery, terminal and developer cache analysis",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "README.md"
+    },
+    {
+      "id": "FE-31.1",
+      "proposed_phase": "31.1",
+      "priority": "P1",
+      "title": "Git and IDE",
+      "scope": "Repository status, branch, changes, open in editor",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "README.md"
+    },
+    {
+      "id": "FE-31.2",
+      "proposed_phase": "31.2",
+      "priority": "P1",
+      "title": "Packages",
+      "scope": "Homebrew, Cargo, npm, pip, Go inventory and safe management",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "README.md"
+    },
+    {
+      "id": "FE-31.3",
+      "proposed_phase": "31.3",
+      "priority": "P2",
+      "title": "AI agents and local servers",
+      "scope": "Local usage data only, MCP discovery, ports/PID/uptime/resource usage; no secrets exposure",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "README.md"
+    },
+    {
+      "id": "FE-32.0",
+      "proposed_phase": "32.0",
+      "priority": "P2",
+      "title": "Storage intelligence",
+      "scope": "History, growth, observed usage, cross-drive comparison, alerts, report export",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "README.md"
+    },
+    {
+      "id": "FE-33.0",
+      "proposed_phase": "33.0",
+      "priority": "P2",
+      "title": "NAS and cloud",
+      "scope": "Network shares, sync and availability state",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "README.md"
+    },
+    {
+      "id": "FE-33.1",
+      "proposed_phase": "33.1",
+      "priority": "P2",
+      "title": "Media import",
+      "scope": "iPhone and SD card copy, checksum verification and backup",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "README.md"
+    },
+    {
+      "id": "FE-34.0",
+      "proposed_phase": "34.0",
+      "priority": "P2",
+      "title": "Productivity",
+      "scope": "Drop Shelf, Notch, clipboard paths, Markdown editor, notes, bookmarks, automation rules",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "README.md"
+    },
+    {
+      "id": "FE-35.0",
+      "proposed_phase": "35.0",
+      "priority": "P2",
+      "title": "Windows compatibility",
+      "scope": "Platform adapters and Windows 11 validation",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "README.md"
+    },
+    {
+      "id": "FE-36.0",
+      "proposed_phase": "36.0",
+      "priority": "P0",
+      "title": "Release audit",
+      "scope": "Full functional, visual, safety, performance and real-app regression",
+      "status": "proposed",
+      "acceptance": "Audit existing implementation; verify scope with automated functional, safety and UI tests as applicable; document results before completion.",
+      "dependencies": [
+        "FE-27.4"
+      ],
+      "spec": "README.md"
+    }
+  ]
+}

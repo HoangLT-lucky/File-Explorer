@@ -1,7 +1,8 @@
-import { environment, run } from './tooling.mjs';
+import { auditSafety, verifySafetyResults } from './safety-audit.mjs';
 
 // Cargo succeeds when a filter matches nothing. Require an explicit pass for each case.
 export const requiredChecks = [
+  'cleanup::activity::tests::matches_tool_names_without_substring_false_positives',
   'cleanup_rules::tests::packaged_rules_are_complete_and_bound_to_this_build',
   'cleanup_rules::tests::invalid_config_never_returns_a_partial_catalog',
   'cleanup_safety::tests::temporary_suffixes_never_turn_protected_components_into_targets',
@@ -22,45 +23,22 @@ export const requiredChecks = [
   'unavailable_trash_at_each_handoff_preserves_the_remaining_batch',
   'failed_migration_never_dispatches_trash',
   'journal_failure_before_removal_keeps_both_verified_copies',
+  'restored_timestamps_cannot_hide_changes_at_commit_boundaries',
+  'failed_quarantine_record_restores_source_without_overwriting_a_new_entry',
+  'quarantine_cancellation_recovers_only_the_identified_source',
+  'ordinary_trash_batch_separates_uncertain_handoffs_from_unstarted_items',
+  'operations::tests::interrupted_batch_rename_reopens_without_replaying_any_item',
+  'journal::integrity_tests::stopped_after_publication_stays_visible_across_reopens_and_id_reuse',
   'cleanup_interruption_is_reported_without_replay',
   'journal::cleanup_batch_tests::reopened_batches_preserve_partial_results_and_recovery_without_replay',
 ];
 
 export function verifyCleanupResults(output) {
-  const results = output.split(/\r?\n/).filter((line) => /^test \S+ \.\.\. /.test(line));
-  const expected = new Set(requiredChecks.map((name) => 'test ' + name + ' ... ok'));
-  for (const line of results) {
-    if (!expected.delete(line)) throw Error('Unexpected cleanup test result: ' + line);
-  }
-  if (expected.size || !results.length)
-    throw Error('Missing cleanup safety checks: ' + [...expected].join(', '));
+  verifySafetyResults(output, requiredChecks, 'Cleanup');
 }
 
 export function auditCleanup() {
-  const env = environment();
-  // Keep release signing and notarization credentials out of the test binaries.
-  for (const key of Object.keys(env)) {
-    if (/^(APPLE_|TAURI_SIGNING_|WINDOWS_CERTIFICATE_|EXPLORER_HELPER_IDENTITY)/i.test(key))
-      delete env[key];
-  }
-  const result = run(
-    'cargo',
-    [
-      'test',
-      '--workspace',
-      '--locked',
-      '--tests',
-      '--',
-      '--format=pretty',
-      '--color=never',
-      '--test-threads=1',
-      '--exact',
-      ...requiredChecks,
-    ],
-    { env, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' },
-  );
-  verifyCleanupResults(result.stdout);
-  console.log('Cleanup safety checks passed (' + requiredChecks.length + ').');
+  auditSafety(requiredChecks, 'Cleanup');
 }
 
 if (import.meta.main) auditCleanup();

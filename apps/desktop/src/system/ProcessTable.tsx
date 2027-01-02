@@ -1,149 +1,66 @@
 import { useMemo, useState } from 'react';
-import { Button, Icon, SearchField } from '@explorer/ui';
+import { Button, Icon } from '@explorer/ui';
 import type { SystemInventoryView } from '@explorer/contracts';
 import { formatBytes } from '../features/file-format';
 
 export type ProcessInventory = Extract<SystemInventoryView, { kind: 'processes' }>['data'];
-type Process = ProcessInventory['processes'][number];
-type Sort = 'cpuPercent' | 'residentBytes' | 'readBytesPerSecond' | 'writeBytesPerSecond';
 const pageSize = 40;
 const rate = (value: string | null | undefined) =>
   value == null ? '—' : formatBytes(value) + '/s';
-const metric = (p: Process, field: Sort) => (p[field] == null ? -1 : Number(p[field]));
 
+// Small, embedded application groups keep their existing bounded pagination.
 export function ProcessTable({
   inventory,
   appKey,
-  selected,
-  onSelect,
+  showRates = false,
 }: {
   inventory: ProcessInventory;
-  appKey?: string;
-  selected?: Process | undefined;
-  onSelect?: (process: Process) => void;
+  appKey: string;
+  showRates?: boolean;
 }) {
-  const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<Sort>('cpuPercent');
   const [page, setPage] = useState(0);
-  const [linkedOnly, setLinkedOnly] = useState(false);
   const filtered = useMemo(
     () =>
       inventory.processes
-        .filter(
-          (p) =>
-            (!appKey || p.appKey === appKey) &&
-            (!linkedOnly || p.appKey != null) &&
-            (!query ||
-              (p.name + ' ' + (p.appName ?? '') + ' ' + p.pid)
-                .toLowerCase()
-                .includes(query.toLowerCase())),
-        )
-        .sort((a, b) => metric(b, sort) - metric(a, sort) || a.pid - b.pid),
-    [inventory, appKey, linkedOnly, query, sort],
+        .filter((p) => p.appKey === appKey)
+        .sort((a, b) => (b.cpuPercent ?? -1) - (a.cpuPercent ?? -1) || a.pid - b.pid),
+    [inventory, appKey],
   );
   const currentPage = Math.min(page, Math.max(0, Math.ceil(filtered.length / pageSize) - 1));
   if (!inventory.supported)
     return <p className="system-notice">Process metrics are not available on this platform.</p>;
   return (
-    <div className={appKey ? 'process-table compact' : 'process-table'}>
-      {!appKey && (
-        <div className="system-toolbar">
-          <SearchField
-            label="Filter processes"
-            placeholder="Process, application or PID"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setPage(0);
-            }}
-          />
-          <label className="process-check">
-            <input
-              type="checkbox"
-              checked={linkedOnly}
-              onChange={(e) => {
-                setLinkedOnly(e.target.checked);
-                setPage(0);
-              }}
-            />{' '}
-            Matched apps only
-          </label>
-          <select
-            aria-label="Sort processes by"
-            value={sort}
-            onChange={(e) => {
-              setSort(e.target.value as Sort);
-              setPage(0);
-            }}
-          >
-            <option value="cpuPercent">CPU usage</option>
-            <option value="residentBytes">Resident RAM</option>
-            <option value="readBytesPerSecond">Disk read rate</option>
-            <option value="writeBytesPerSecond">Disk write rate</option>
-          </select>
-        </div>
-      )}
+    <div className="process-table compact">
       <p className="system-footnote">
-        {filtered.length} {appKey ? 'matched' : 'visible'} processes
+        {filtered.length} matched {filtered.length === 1 ? 'process' : 'processes'}
         {!inventory.complete && ' · Partial sample'}
         {inventory.unavailable > 0 && ` · ${inventory.unavailable} inaccessible or exited`}
       </p>
       {filtered.length ? (
         <div className="process-scroll">
-          <table aria-label={appKey ? 'Application processes' : 'System processes'}>
+          <table aria-label="Application processes">
             <thead>
               <tr>
                 <th scope="col">Process</th>
-                {!appKey && <th scope="col">Application</th>}
                 <th scope="col">CPU</th>
                 <th scope="col">Resident RAM</th>
-                {!appKey && (
-                  <>
-                    <th scope="col">Disk read</th>
-                    <th scope="col">Disk write</th>
-                  </>
-                )}
+                {showRates && <th scope="col">Read / Write</th>}
               </tr>
             </thead>
             <tbody>
               {filtered.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map((p) => (
-                <tr
-                  key={p.instanceId ?? p.pid}
-                  data-selected={
-                    !!selected &&
-                    p.pid === selected.pid &&
-                    p.instanceId != null &&
-                    p.instanceId === selected.instanceId
-                  }
-                >
+                <tr key={p.instanceId ?? p.pid}>
                   <td>
-                    {onSelect ? (
-                      <button
-                        className="process-name-button"
-                        aria-label={`Inspect ${p.name}, PID ${p.pid}`}
-                        aria-pressed={
-                          !!selected &&
-                          p.pid === selected.pid &&
-                          p.instanceId != null &&
-                          p.instanceId === selected.instanceId
-                        }
-                        onClick={() => onSelect(p)}
-                      >
-                        <strong title={p.name}>{p.name}</strong>
-                      </button>
-                    ) : (
-                      <strong title={p.name}>{p.name}</strong>
-                    )}
+                    <strong title={p.name}>{p.name}</strong>
                     <small>PID {p.pid}</small>
                   </td>
-                  {!appKey && <td title={p.appName ?? undefined}>{p.appName ?? 'Not matched'}</td>}
                   <td>{p.cpuPercent == null ? '—' : p.cpuPercent.toFixed(1) + '%'}</td>
                   <td>{p.residentBytes == null ? '—' : formatBytes(p.residentBytes)}</td>
-                  {!appKey && (
-                    <>
-                      <td>{rate(p.readBytesPerSecond)}</td>
-                      <td>{rate(p.writeBytesPerSecond)}</td>
-                    </>
+                  {showRates && (
+                    <td>
+                      <span>{rate(p.readBytesPerSecond)}</span>
+                      <small>{rate(p.writeBytesPerSecond)}</small>
+                    </td>
                   )}
                 </tr>
               ))}
@@ -151,9 +68,7 @@ export function ProcessTable({
           </table>
         </div>
       ) : (
-        <p className="system-notice">
-          {appKey ? 'No accessible process matched this bundle.' : 'No matching processes.'}
-        </p>
+        <p className="system-notice">No accessible process matched this bundle.</p>
       )}
       {filtered.length > pageSize && (
         <footer className="system-pages">
@@ -176,8 +91,7 @@ export function ProcessTable({
       )}
       <p className="system-footnote">
         CPU: 100% = one logical core. Resident RAM can include shared pages.{' '}
-        {!appKey && 'Disk rates are OS-reported process I/O, not drive utilization. '}— =
-        unavailable.
+        {showRates && 'Disk rates measure process I/O across drives. '}— = unavailable.
       </p>
     </div>
   );

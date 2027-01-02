@@ -1,5 +1,67 @@
 # System architecture
 
+> [Phase 29 · SA-34](PHASE29_VALIDATION.md#sa-34--safety-testing) The application layer passes one monotonic deadline to the native transport. Quit, force quit and restart share a synchronous cancellation and deadline check. A dropped inventory request marks its worker cancelled. The worker retains its slot until it returns.
+
+> [Phase 29 · SA-33](PHASE29_VALIDATION.md#sa-33--functional-testing) The main smoke window loads the walkthrough on demand through the shell controller. It uses the same tabs, renderer controls and native services as the interactive desktop. The test runner owns the temporary profile.
+
+> [Phase 29 · SA-32](PHASE29_VALIDATION.md#sa-32--performance-optimization) ProcessViewport owns virtualization and keyboard movement. ProcessMonitor owns sorting, filters and menus. Overview aggregates only its selected metric. Applications retains its four-metric history.
+
+> [Phase 29 · SA-31](PHASE29_VALIDATION.md#sa-31--empty-loading-and-error-states) Activity views share a compact status component and a fixed set of error messages. Host and process samples fail independently. A failed process refresh drops the old inventory while retaining filter state and command feedback.
+
+> [Phase 29 · SA-30](PHASE29_VALIDATION.md#sa-30--keyboard-shortcuts-and-accessibility) The native View command and renderer shortcut enter the same shell navigation path. Search and refresh use the active tab’s enabled controls. Inspectors restore focus within their own workspace.
+
+> [Phase 29 · SA-29](PHASE29_VALIDATION.md#sa-29--system-activity-settings) The settings panel and monitor share a validated local preference store. The shell derives in-app notices from existing task deltas. The native worker owns history retention and commits the new limit and pruning together.
+
+> [Phase 29 · SA-28](PHASE29_VALIDATION.md#sa-28--history-and-audit-log) The desktop host records outcomes at the task and inventory command boundaries. The bounded storage worker serializes writes and reads. The renderer can request a snapshot, search it and copy a preview. History supplies no control authority.
+
+> [Phase 29 · SA-27](PHASE29_VALIDATION.md#sa-27--rule-based-recommendations) The renderer checks the last three samples of existing host history. The shell records at most three qualifying times per low-space mount from completed inventory refreshes. Only the latest inventory and in-memory evidence are used. No worker or storage table was added.
+
+> [Phase 29 · SA-26](PHASE29_VALIDATION.md#sa-26--diagnostics-center) Diagnostics uses the existing inventory worker and runs validated system and process queries in sequence. The application removes device lists and control keys. The renderer keeps one snapshot in memory, resolves direct process links within it and discards late replies after clearing, hiding or leaving the view.
+
+> [Phase 29 · SA-25](PHASE29_VALIDATION.md#sa-25--startup-and-background-items) Startup inventory uses the existing bounded inventory worker and fixed settings dispatcher. The platform adapter enumerates filenames from three fixed local macOS locations. It does not parse launch instructions. The renderer searches and paginates the bounded response.
+
+> [Phase 29 · SA-24](PHASE29_VALIDATION.md#sa-24--photographer-specific-monitoring) The Mac inventory links a process to its closest discovered application bundle. The application layer maps the bundle label to one of six photo and video profiles for eligible current-user processes. The inspector combines this label with the existing process I/O measurements. Cleanup reuses the same product names as conservative deferral hints.
+
+> [Phase 29 · SA-23](PHASE29_VALIDATION.md#sa-23--shutdown-protection) The desktop host coordinates Quit and last-window closure. It serializes window changes, collects one acknowledgement per window and checks the file worker leases and scheduler again before closing admission. The blocking worker pool joins tasks before the event loop exits. The existing storage worker finalizes recovery data.
+
+> [Phase 29 · SA-22](PHASE29_VALIDATION.md#sa-22--file-operation-integrity) The single file writer records publication intent, compares the stage against the selected source and holds one temporary digest per regular file. [Transfer verification](../crates/application/src/operations/verification.rs) shares the migration checksum reader. The [journal](../crates/infrastructure/src/journal.rs) classifies outcomes on read. Opening it never executes a plan.
+
+> [Phase 29 · SA-21](PHASE29_VALIDATION.md#sa-21--task-lifecycle-and-scheduling) The [scheduler](../crates/application/src/jobs/scheduling.rs) assigns one running step per identified volume across managed folder scans, storage scans and decoders. Workers discover identity using existing native metadata or the authorized snapshot. A contending step yields before opening a stream. The next dispatch reserves its volume, memory and resource classes together.
+
+> [Phase 29 · SA-20](PHASE29_VALIDATION.md#sa-20--task-manager-interface) The [shell controller](../apps/desktop/src/shell/controller.ts) maintains one task feed per window, shared by the status panel and [Task Activity](../apps/desktop/src/shell/TaskManager.tsx). The Rust job manager owns transitions. The renderer applies complete snapshots or contiguous event batches and refreshes after control requests.
+
+> [Phase 29 · SA-19](PHASE29_VALIDATION.md#sa-19--advanced-process-actions) The [restart coordinator](../crates/application/src/process_safety/restart.rs) binds one normal quit and one conditional reopen to a separate review. The [Mac adapter](../crates/platform/src/restart.rs) holds the installation identity across exit. Only a verified replacement can produce a success result.
+
+> [Phase 29 · SA-18](PHASE29_VALIDATION.md#sa-18--protected-system-processes) The [Mac adapter](../crates/platform/src/process_protection.rs) translates kernel and executable evidence into typed signals. The [shared policy](../crates/application/src/process_safety.rs) resolves conflicts before an app can qualify for review. The monitor removes keys inconsistent with the observed restrictions.
+
+> [Phase 29 · SA-17](PHASE29_VALIDATION.md#sa-17--restricted-force-quit) The [force review coordinator](../crates/application/src/process_safety/force.rs) owns a single-use opportunity tied to native activity evidence. The Mac host binds its lookup to the calling window and the original quit key. Normal and force reviews share one worker slot and reuse the same signature, process identity and kernel exit checks.
+
+> [Phase 29 · SA-16](PHASE29_VALIDATION.md#sa-16--graceful-termination) The [graceful quit coordinator](../crates/application/src/process_safety/graceful.rs) uses the SA-06 review and single-use authorization. A [macOS adapter](../crates/platform/src/graceful_quit.rs) validates signed application identity, dispatches one native request and checks a pre-registered kernel observer. Only the native confirmation runs on the UI thread.
+
+> [Phase 29 · SA-15](PHASE29_VALIDATION.md#sa-15--context-menus-and-toolbar) [Process actions](../apps/desktop/src/system/ProcessActions.tsx) uses the shared menu and the monitor’s existing sampler. The row menu tracks its own process instance. The toolbar follows the inspected row. Finder dispatch uses the same native inventory index as application icons.
+
+> [Phase 29 · SA-14](PHASE29_VALIDATION.md#sa-14--process-inspector) The [process inspector](../apps/desktop/src/system/ProcessDetails.tsx) uses the monitor’s existing instance selection and four history series. [File inspection](../crates/platform/src/process_files.rs) uses a separate two-second, single-request permit. The Mac adapter keeps an in-memory mapping from opaque keys to the latest eligible process identities. It releases the map lock before using libproc. The renderer drops results when the selection, eligibility or page changes.
+
+> [Phase 29 · SA-13](PHASE29_VALIDATION.md#sa-13--advanced-process-monitor) Overview and Processes share one [process monitor](../apps/desktop/src/system/ProcessMonitor.tsx). Its [column model](../apps/desktop/src/system/process-columns.ts) filters and sorts the latest bounded sample before TanStack Virtual chooses the rows to mount. The compact application tables keep their existing pagination. The Mac adapter uses the existing task and resource reads for all six new fields.
+
+> [Phase 29 · SA-12](PHASE29_VALIDATION.md#sa-12--applications-monitor) The [Mac sampler](../crates/platform/src/process_inventory.rs) indexes discovered bundles per snapshot and walks executable ancestors from the inside out. The [application model](../apps/desktop/src/system/application-model.ts) groups the returned keys for both Overview and Applications. Expanding a group filters the current snapshot locally. No extra sample or icon request is needed.
+
+> [Phase 29 · SA-11](PHASE29_VALIDATION.md#sa-11--network-gpu-and-energy) The [network sampler](../crates/platform/src/network_monitor.rs) compares active non-loopback interfaces across the existing resource interval on macOS and Windows. It uses checked deltas and reports only the aggregate. The [hardware model](../apps/desktop/src/system/hardware-model.ts) validates each reading before display and history capture.
+
+> [Phase 29 · SA-10](PHASE29_VALIDATION.md#sa-10--disk-activity-monitor) The [disk monitor](../apps/desktop/src/system/DiskMonitor.tsx) consumes the existing host and process samples and the shell’s mounted-volume inventory. The [source model](../apps/desktop/src/system/disk-model.ts) keeps driver IDs separate from mount identities. Neither labels nor capacity values establish a physical mapping.
+
+> [Phase 29 · SA-09](PHASE29_VALIDATION.md#sa-09--memory-monitor) The [native adapter](../crates/platform/src/system_inventory.rs) converts VM page counts to bytes with checked multiplication. macOS uses the existing Mach sample. Windows reads performance information with a physical RAM fallback. The [memory model](../apps/desktop/src/system/memory-model.ts) keeps counters, pressure and swap aligned within the existing 60-sample window.
+
+> [Phase 29 · SA-08](PHASE29_VALIDATION.md#sa-08--cpu-monitor) The [native CPU adapter](../crates/platform/src/cpu_monitor.rs) normalizes host time in the existing resource worker. The [renderer](../apps/desktop/src/system/monitor-model.ts) retains at most 60 sample rows with up to 256 logical CPU values each and materializes only the selected chart. Process rankings retain the logical CPU count from their own sampling cycle. No additional timer, command, cache on disk or privilege is required.
+
+> [Phase 29 · SA-07](PHASE29_VALIDATION.md#sa-07--system-overview) The [Overview model](../apps/desktop/src/system/overview-model.ts) reads the monitor’s bounded CPU history and the existing application grouping model. It runs within the current window and adds no sampling loop, inventory action or persistent state. A hidden window interrupts history and invalidates in-flight responses. A paused window keeps its last observations until sampling resumes.
+
+> [Phase 29 · SA-06](PHASE29_VALIDATION.md#sa-06--central-safety-engine) The [macOS sampler](../crates/platform/src/process_inventory.rs) passes local identity and protection evidence to the [process policy](../crates/application/src/process_safety.rs). Only a read-only reason joins the existing process sample. Reviews and confirmations have no wire representation. Inventory sampling, cleanup deferral and job cancellation remain separate.
+
+> [Phase 29](PHASE29_VALIDATION.md) System Activity uses the existing shell, inventory provider and job manager. Overview and Processes share a mounted monitor. Switching to Applications or Task Activity releases the monitor timer. The host retains its single inventory permit until outstanding native work returns. The macOS adapter retains a bounded key-to-bundle index from the same discovery pass. Optional icon requests have separate admission and reuse the native shell PNG provider. Each window shares one in-memory artwork cache between application rows and inspectors.
+
+> [Phase 29 · SA-05](PHASE29_VALIDATION.md) The [Rust application layer](../crates/application/src/system_inventory/service.rs) owns admission limits, typed monitoring queries and snapshot validation. The [platform adapter](../crates/platform/src/system_inventory.rs) implements separate `MonitorProvider` and `MaintenanceProvider` interfaces. The [desktop boundary](../apps/desktop/src-tauri/src/system_inventory.rs) validates requests, runs admitted work on the blocking pool and maps snapshots to the version-1 response. No platform or Tauri dependencies enter the application crate.
+
 > [Phase 28.22](PHASE28_VALIDATION.md) Disk usage reads batches of 256 entries with up to four readers. The SQLite observer retains completed listings at capacity. The renderer measures visible ranking rows and keeps a small buffer above and below them.
 
 > [Phase 28.21](PHASE28_VALIDATION.md) Native adapters collect a bounded process inventory and two disk readings on a worker. Application policy reduces them to workload flags and an optional reason to defer cleanup. Cleanup and exact duplicate review repeat the checks before Trash. Migration checks before offering and dispatching original removal.

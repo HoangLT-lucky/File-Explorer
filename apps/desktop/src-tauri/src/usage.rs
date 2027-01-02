@@ -103,6 +103,9 @@ pub async fn storage_usage(
                 request.request_id
             );
             let mut spec = JobSpec::new(JobKind::DiskUsage);
+            spec.source = start
+                .as_ref()
+                .and_then(explorer_application::jobs::JobLabel::from_path);
             spec.priority = Priority::Background;
             spec.memory_bytes = 176 * 1024 * 1024;
             spec.pause_supported = true;
@@ -151,6 +154,7 @@ pub async fn storage_usage(
                             if complete && let Some(id) = identity {
                                 capture_capacity(&mut history, &path, id);
                             }
+                            context.checkpoint()?;
                             let json =
                                 serde_json::to_string(&history).map_err(|_| JobError::Permanent)?;
                             let record = Record {
@@ -176,7 +180,10 @@ pub async fn storage_usage(
                     },
                 )
                 .map_err(super::api_error)?;
-            *active = Some((id, result));
+            if let Some((previous, _)) = active.replace((id, result)) {
+                // The previous result is superseded. Durable scan history is separate.
+                let _ = manager.forget(previous);
+            }
         }
         active.clone()
     };

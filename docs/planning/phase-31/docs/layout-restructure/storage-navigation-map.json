@@ -1,0 +1,292 @@
+{
+  "schema_version": 1,
+  "status": "proposed",
+  "storage_tabs": [
+    "Overview",
+    "Disk Usage",
+    "File Analysis",
+    "Cleanup"
+  ],
+  "mapping": [
+    {
+      "source_id": "STO-EL-01",
+      "component": "Volume selector",
+      "destination": "Shared storage toolbar / status",
+      "visibility": "persistent_when_relevant",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-02",
+      "component": "Volume card",
+      "destination": "Overview",
+      "visibility": "primary",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-03",
+      "component": "Capacity bar",
+      "destination": "Overview",
+      "visibility": "primary",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-04",
+      "component": "Category breakdown",
+      "destination": "Overview",
+      "visibility": "primary",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-05",
+      "component": "Donut chart",
+      "destination": "Overview",
+      "visibility": "optional_secondary_not_default",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-06",
+      "component": "Capacity warning",
+      "destination": "Overview",
+      "visibility": "primary",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-07",
+      "component": "Storage history",
+      "destination": "Overview",
+      "visibility": "optional_secondary_not_default",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-08",
+      "component": "Filesystem details",
+      "destination": "Overview",
+      "visibility": "on_selection",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-09",
+      "component": "Drive disconnection",
+      "destination": "Overview",
+      "visibility": "contextual",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-10",
+      "component": "Scan scope picker",
+      "destination": "Shared scan controls / Activity",
+      "visibility": "contextual",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-11",
+      "component": "Scan progress",
+      "destination": "Shared storage toolbar / status",
+      "visibility": "persistent_when_relevant",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-12",
+      "component": "Scan pause/resume/cancel",
+      "destination": "Shared scan controls / Activity",
+      "visibility": "contextual",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-13",
+      "component": "Scan results status",
+      "destination": "Shared storage toolbar / status",
+      "visibility": "persistent_when_relevant",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-14",
+      "component": "Scan activity log",
+      "destination": "Activity (linked from Storage)",
+      "visibility": "contextual",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-15",
+      "component": "Treemap",
+      "destination": "Disk Usage",
+      "visibility": "primary",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-16",
+      "component": "Treemap selection",
+      "destination": "Disk Usage",
+      "visibility": "primary",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-17",
+      "component": "Treemap drill-down",
+      "destination": "Disk Usage",
+      "visibility": "primary",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-18",
+      "component": "Treemap zoom/pan",
+      "destination": "Disk Usage",
+      "visibility": "primary",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-19",
+      "component": "Treemap legend",
+      "destination": "Disk Usage",
+      "visibility": "primary",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-20",
+      "component": "Treemap tooltip",
+      "destination": "Disk Usage",
+      "visibility": "on_selection",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-21",
+      "component": "Directory tree",
+      "destination": "Disk Usage",
+      "visibility": "contextual",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-22",
+      "component": "Sunburst optional",
+      "destination": "Disk Usage",
+      "visibility": "optional_secondary_not_default",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-23",
+      "component": "Large file table",
+      "destination": "File Analysis",
+      "visibility": "selected_mode_only",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-24",
+      "component": "Largest folder table",
+      "destination": "File Analysis",
+      "visibility": "selected_mode_only",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-25",
+      "component": "Duplicate groups",
+      "destination": "File Analysis",
+      "visibility": "selected_mode_only",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-26",
+      "component": "Unused file view",
+      "destination": "File Analysis",
+      "visibility": "selected_mode_only",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-27",
+      "component": "File type filter",
+      "destination": "File Analysis",
+      "visibility": "contextual",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-28",
+      "component": "File inspector",
+      "destination": "File Analysis",
+      "visibility": "on_selection",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-29",
+      "component": "Protected item indicator",
+      "destination": "File Analysis",
+      "visibility": "contextual",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-30",
+      "component": "Cleanup recommendation",
+      "destination": "Cleanup",
+      "visibility": "primary",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-31",
+      "component": "Cleanup selection",
+      "destination": "Cleanup",
+      "visibility": "primary",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-32",
+      "component": "Reclaimable summary",
+      "destination": "Cleanup",
+      "visibility": "primary",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-33",
+      "component": "Cleanup confirmation",
+      "destination": "Cleanup",
+      "visibility": "contextual",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-34",
+      "component": "Cleanup execution",
+      "destination": "Activity (linked from Storage)",
+      "visibility": "contextual",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-35",
+      "component": "Cleanup receipt",
+      "destination": "Activity (linked from Storage)",
+      "visibility": "contextual",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-36",
+      "component": "Exclusions editor",
+      "destination": "Settings / Cleanup exclusions link",
+      "visibility": "on_demand",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-37",
+      "component": "Restore/trash view",
+      "destination": "Cleanup",
+      "visibility": "contextual",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-38",
+      "component": "Storage empty/error",
+      "destination": "Shared storage toolbar / status",
+      "visibility": "persistent_when_relevant",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-39",
+      "component": "Storage toolbar",
+      "destination": "Shared storage toolbar / status",
+      "visibility": "persistent_when_relevant",
+      "retained": true
+    },
+    {
+      "source_id": "STO-EL-40",
+      "component": "Storage settings",
+      "destination": "Settings / Cleanup exclusions link",
+      "visibility": "on_demand",
+      "retained": true
+    }
+  ]
+}

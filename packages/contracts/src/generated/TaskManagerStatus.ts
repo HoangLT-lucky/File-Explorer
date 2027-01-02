@@ -42,11 +42,13 @@ export interface TaskEvent {
 export interface JobView {
   attempt: number;
   completed: string;
+  destinationName?: string | null;
   error?: JobFailure | null;
   id: string;
   kind: JobKind;
   pauseSupported: boolean;
   priority: JobPriority;
+  sourceName?: string | null;
   state: JobState;
   total?: string | null;
 }

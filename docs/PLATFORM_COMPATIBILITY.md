@@ -1,5 +1,57 @@
 # Platform compatibility
 
+> [Phase 29 · SA-34](PHASE29_VALIDATION.md#sa-34--safety-testing) The additional native dispatch guard applies to macOS. Windows keeps process control unavailable. The process audit runs 31 shared checks and adds one native guard check on macOS.
+
+> [Phase 29 · SA-33](PHASE29_VALIDATION.md#sa-33--functional-testing) The validation workflow runs the walkthrough on macOS ARM64, Intel macOS and Windows x64 builds. Windows expects explicit unavailable states for process, application and local startup inventories. Only macOS ARM64 ran natively during local validation.
+
+> [Phase 29 · SA-32](PHASE29_VALIDATION.md#sa-32--performance-optimization) The ranking workload uses Node. Chromium and WebKit report scrolling intervals. Chromium adds script duration and heap measurements. The native process sampler is macOS-specific. Windows and physical Intel performance remain unverified.
+
+> [Phase 29 · SA-31](PHASE29_VALIDATION.md#sa-31--empty-loading-and-error-states) An unsupported process provider shows its platform limitation. Startup Items retains the system settings shortcut even when local inventory is unsupported. Denied requests were simulated through the transport fixture.
+
+> [Phase 29 · SA-30](PHASE29_VALIDATION.md#sa-30--keyboard-shortcuts-and-accessibility) Command+Shift+A on macOS and Ctrl+Shift+A on Windows focus System Activity. Chromium and WebKit exercised both modifier layouts. The macOS ARM64 probe checked a synthetic Control+Option arrow. Windows execution and spoken VoiceOver output remain unverified.
+
+> [Phase 29 · SA-29](PHASE29_VALIDATION.md#sa-29--system-activity-settings) Task notices use the in-app notification area. No OS notification permission or background service is required. Webview visibility and timer throttling can differ by platform. Native Windows behavior remains unverified.
+
+> [Phase 29 · SA-28](PHASE29_VALIDATION.md#sa-28--history-and-audit-log) History uses the shared SQLite worker on both platforms. Recorded actions depend on available native providers. Windows layouts and shared-library builds do not verify Windows execution.
+
+> [Phase 29 · SA-27](PHASE29_VALIDATION.md#sa-27--rule-based-recommendations) Rules use supported readings on each platform. When process readings are unavailable, the CPU link focuses the host chart. Thermal and memory pressure require reported OS state. Native Windows behavior remains unverified.
+
+> [Phase 29 · SA-26](PHASE29_VALIDATION.md#sa-26--diagnostics-center) Diagnostics uses the existing macOS resource, process and eligible open-file providers. Windows can request available host readings. Windows process inspection remains unavailable. The selectable JSON preview provides a fallback when clipboard access is denied.
+
+> [Phase 29 · SA-25](PHASE29_VALIDATION.md#sa-25--startup-and-background-items) macOS opens the fixed System Settings application. Windows dispatches the documented `ms-settings:startupapps` URI. Windows inventory and native Windows execution remain unverified. No private login database or deprecated registration API is used.
+
+> [Phase 29 · SA-24](PHASE29_VALIDATION.md#sa-24--photographer-specific-monitoring) Photo and video activity requires the macOS bundle and process adapters. Windows has no equivalent process sample yet. The independent cleanup checks can recognize supported executable names on both platforms.
+
+> [Phase 29 · SA-23](PHASE29_VALIDATION.md#sa-23--shutdown-protection) The shared host intercepts ordinary exit requests and the last window close. Forced termination and power loss can bypass the checkpoint on either platform. Windows native quit behavior still requires Windows validation.
+
+> [Phase 29 · SA-22](PHASE29_VALIDATION.md#sa-22--file-operation-integrity) The shared transfer engine uses the existing exclusive rename, checked removal and local file readers. Native macOS and Windows differ in metadata, link and Trash support. A missing Trash receipt never authorizes a permanent delete. Windows execution remains a separate qualification gate.
+
+> [Phase 29 · SA-21](PHASE29_VALIDATION.md#sa-21--task-lifecycle-and-scheduling) The scheduler consumes existing macOS device IDs and Windows volume serials through the shared filesystem abstraction. Unidentified volumes share one fallback slot. These values are scheduling hints only. Native Windows scheduling and removable media behavior need hardware verification.
+
+> [Phase 29 · SA-20](PHASE29_VALIDATION.md#sa-20--task-manager-interface) Task Activity uses the shared scheduler and generated transport on both platforms. A producer supplies a name only when a displayable final path component is available. Windows path handling has portable tests. Native Windows execution remains unverified.
+
+> [Phase 29 · SA-19](PHASE29_VALIDATION.md#sa-19--advanced-process-actions) The three macOS main applications eligible for normal quit can request restart. This requires a single instance, an unchanged fixed installation and a verified signed image. AppKit handles reopening. Windows returns unsupported.
+
+> [Phase 29 · SA-18](PHASE29_VALIDATION.md#sa-18--protected-system-processes) On macOS the adapter uses libproc flags, credential samples, image location and Security framework signing records. The shared denial rules are portable. Windows process discovery and controls remain unavailable.
+
+> [Phase 29 · SA-17](PHASE29_VALIDATION.md#sa-17--restricted-force-quit) The restricted force review uses AppKit and Darwin counters on the same three signed macOS products as normal quit. The action is unavailable when verification fails. An app with a hung window may still show process activity and remain locked. A sandboxed caller may be denied. Windows has no implementation.
+
+> [Phase 29 · SA-16](PHASE29_VALIDATION.md#sa-16--graceful-termination) macOS supports review of standard Google Chrome, Firefox and Notion main executables in `/Applications` with the expected Developer ID signatures. Other locations, versions with different identities and helpers stay locked. Windows has no process inventory or quit adapter. The force review is a separate SA-17 operation.
+
+> [Phase 29 · SA-15](PHASE29_VALIDATION.md#sa-15--context-menus-and-toolbar) Reveal application requires a current macOS bundle match. Acknowledgment covers dispatch to Finder. The final selection depends on Finder. Windows still lacks native application and process inventory. Copy PID requires clipboard access in the webview.
+
+> [Phase 29 · SA-14](PHASE29_VALIDATION.md#sa-14--process-inspector) macOS uses the installed SDK’s libproc descriptor list and vnode metadata APIs for eligible current-user processes. Coverage varies with permissions, descriptor churn and the process lifetime. A descriptor can close or be reused during a check. The Windows provider returns unsupported for open file inspection.
+
+> [Phase 29 · SA-13](PHASE29_VALIDATION.md#sa-13--advanced-process-monitor) The Mac process table reports the BSD state observed during the sample. Runnable includes processes waiting for CPU time. The renderer handles absent fields and unsupported providers. Windows per-process telemetry remains unavailable. Executable architecture, paths and signatures are outside this snapshot.
+
+> [Phase 29 · SA-12](PHASE29_VALIDATION.md#sa-12--applications-monitor) macOS matches accessible executables to discovered application bundles, including nested helpers. Helpers outside those bundles remain unmatched. Windows application discovery and per-process sampling are unavailable. The Windows visual fixture exercises the layout only.
+
+> [Phase 29 · SA-11](PHASE29_VALIDATION.md#sa-11--network-gpu-and-energy) macOS reports single-accelerator driver utilization when available, OS thermal state and Low Power Mode. Windows uses IP Helper interface counters and system power status. Windows GPU utilization and thermal state remain unsupported in this adapter. Native Windows execution is pending.
+
+> [Phase 29 · SA-10](PHASE29_VALIDATION.md#sa-10--disk-activity-monitor) macOS reads whole-media length and per-device driver rates when IOKit exposes them. Windows requests a combined read and write rate for physical disks through PDH. Native Windows execution remains unverified. Mounted logical volumes show capacity separately on either platform. Per-volume throughput is unavailable.
+
+> [Phase 29 · SA-09](PHASE29_VALIDATION.md#sa-09--memory-monitor) macOS reports file-backed and purgeable pages when Mach VM counters are available. Access to swap and pressure can vary by environment. Windows uses performance information for system cache and available RAM, with a fallback for physical RAM. Windows x64 and ARM64 execution awaits native CI.
+
 > [Phase 28.26](PHASE28_VALIDATION.md#2826--release-validation) ARM64 ran natively and x86_64 ran through Rosetta on Apple silicon. Windows x64 and ARM64 library checks covered compilation only.
 
 > [Phase 28.21](PHASE28_VALIDATION.md) macOS uses libproc for the effective user and IOKit for observed whole media. Windows uses Windows Terminal Services process enumeration filtered to the current session and a local PhysicalDisk performance counter. Windows adapters cross-compile for x64. Native Windows testing remains outstanding.

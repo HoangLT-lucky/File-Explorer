@@ -1,0 +1,178 @@
+{
+  "schema_version": 1,
+  "namespace": "MOTION",
+  "project": "Rust File Explorer",
+  "status": "proposed",
+  "tasks": [
+    {
+      "id": "MOTION-01",
+      "title": "Audit",
+      "description": "Inventory actual UI stack, existing tokens, component variants, states, OS support, performance baseline and screenshots.",
+      "depends_on": [],
+      "status": "planned",
+      "acceptance": [
+        "Pass applicable matrix requirements and test plan",
+        "Record implementation paths and real test evidence",
+        "Verify reduced motion, light/dark, and backend safety where applicable"
+      ]
+    },
+    {
+      "id": "MOTION-02",
+      "title": "Foundations",
+      "description": "Map proposed tokens to current UI stack; semantic colors, glass, typography, density, motion, focus and OS preference adapter.",
+      "depends_on": [
+        "MOTION-01"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Pass applicable matrix requirements and test plan",
+        "Record implementation paths and real test evidence",
+        "Verify reduced motion, light/dark, and backend safety where applicable"
+      ]
+    },
+    {
+      "id": "MOTION-03",
+      "title": "Motion engine",
+      "description": "Implement shared interruptible transition primitives, lifecycle cleanup, direct manipulation, reduced motion and deterministic tests.",
+      "depends_on": [
+        "MOTION-02"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Pass applicable matrix requirements and test plan",
+        "Record implementation paths and real test evidence",
+        "Verify reduced motion, light/dark, and backend safety where applicable"
+      ]
+    },
+    {
+      "id": "MOTION-04",
+      "title": "Glass renderer",
+      "description": "Shared native/soft/solid surfaces, opaque fallback and contrast tests; no fake platform-native claims.",
+      "depends_on": [
+        "MOTION-02"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Pass applicable matrix requirements and test plan",
+        "Record implementation paths and real test evidence",
+        "Verify reduced motion, light/dark, and backend safety where applicable"
+      ]
+    },
+    {
+      "id": "MOTION-05",
+      "title": "Shared elements",
+      "description": "Buttons, inputs, controls, navigation indicators, scroll areas; all component variants and interaction states.",
+      "depends_on": [
+        "MOTION-03",
+        "MOTION-04"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Pass applicable matrix requirements and test plan",
+        "Record implementation paths and real test evidence",
+        "Verify reduced motion, light/dark, and backend safety where applicable"
+      ]
+    },
+    {
+      "id": "MOTION-06",
+      "title": "Overlays and feedback",
+      "description": "Menus, popovers, tooltips, dialogs, notifications, progress, skeleton, retry and failure states.",
+      "depends_on": [
+        "MOTION-05"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Pass applicable matrix requirements and test plan",
+        "Record implementation paths and real test evidence",
+        "Verify reduced motion, light/dark, and backend safety where applicable"
+      ]
+    },
+    {
+      "id": "MOTION-07",
+      "title": "Application shell",
+      "description": "Sidebar, toolbar, breadcrumbs, tabs, split panes, inspector, status bar.",
+      "depends_on": [
+        "MOTION-05",
+        "MOTION-06"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Pass applicable matrix requirements and test plan",
+        "Record implementation paths and real test evidence",
+        "Verify reduced motion, light/dark, and backend safety where applicable"
+      ]
+    },
+    {
+      "id": "MOTION-08",
+      "title": "Explorer and photography",
+      "description": "Files, tree, search, selection, drag/drop, gallery, previews, compare and metadata.",
+      "depends_on": [
+        "MOTION-07"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Pass applicable matrix requirements and test plan",
+        "Record implementation paths and real test evidence",
+        "Verify reduced motion, light/dark, and backend safety where applicable"
+      ]
+    },
+    {
+      "id": "MOTION-09",
+      "title": "Storage and operations",
+      "description": "Drive selection, treemap, charts, scans, cleanup, copy/move, archives and job queues.",
+      "depends_on": [
+        "MOTION-07"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Pass applicable matrix requirements and test plan",
+        "Record implementation paths and real test evidence",
+        "Verify reduced motion, light/dark, and backend safety where applicable"
+      ]
+    },
+    {
+      "id": "MOTION-10",
+      "title": "Monitor and settings",
+      "description": "Live metrics, process list and safe controls; appearance, shortcuts, permissions, preference persistence.",
+      "depends_on": [
+        "MOTION-07"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Pass applicable matrix requirements and test plan",
+        "Record implementation paths and real test evidence",
+        "Verify reduced motion, light/dark, and backend safety where applicable"
+      ]
+    },
+    {
+      "id": "MOTION-11",
+      "title": "Cross-platform verification",
+      "description": "Real OS testing of scale, theme, keyboard, a11y, fallback, performance and rapid interrupted interactions.",
+      "depends_on": [
+        "MOTION-08",
+        "MOTION-09",
+        "MOTION-10"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Pass applicable matrix requirements and test plan",
+        "Record implementation paths and real test evidence",
+        "Verify reduced motion, light/dark, and backend safety where applicable"
+      ]
+    },
+    {
+      "id": "MOTION-12",
+      "title": "Release audit",
+      "description": "Component matrix coverage, visual diffs, safety invariants, no unused animations, no regression; rollout behind existing feature strategy.",
+      "depends_on": [
+        "MOTION-11"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Pass applicable matrix requirements and test plan",
+        "Record implementation paths and real test evidence",
+        "Verify reduced motion, light/dark, and backend safety where applicable"
+      ]
+    }
+  ]
+}

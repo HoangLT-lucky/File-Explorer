@@ -24,12 +24,26 @@ export type RecoveryReport = {
 };
 export async function smokeStage(
   smokeStage:
+    | 'ActivityOverview'
+    | 'ActivityProcesses'
+    | 'ActivityApplications'
+    | 'ActivityStartup'
+    | 'ActivityDiagnostics'
+    | 'ActivityHistory'
+    | 'ActivityTasks'
+    | 'ActivityComplete'
     | 'Frames'
+    | 'PauseFixture'
+    | 'ShutdownReview'
+    | 'ResumeFixture'
     | 'Windows'
     | 'Storage'
     | 'NativeItem'
     | 'Duplicates'
     | 'Cleanup'
+    | 'CleanupPlan'
+    | 'CleanupDeferred'
+    | 'CleanupPreview'
     | 'Search'
     | 'Previews',
 ) {
@@ -67,10 +81,46 @@ export async function controlTask(jobId: string, action: TaskControlRequest['act
   await invoke('task_manager_control', { request: payload });
 }
 export async function simulateJob() {
-  await invoke('simulate_job', { request: request() });
+  return invoke<string>('simulate_job', { request: request() });
 }
-export async function quitShell() {
-  await invoke('shell_quit', { request: request() });
+type CloseReply =
+  | { kind: 'review'; token: string }
+  | { kind: 'windowBusy' }
+  | { kind: 'closing' }
+  | { kind: 'checkpoint'; attempt: string };
+function closeReply(value: unknown): CloseReply {
+  if (value && typeof value === 'object' && 'kind' in value) {
+    if (value.kind === 'closing' || value.kind === 'windowBusy') return { kind: value.kind };
+    if (
+      value.kind === 'review' &&
+      'token' in value &&
+      typeof value.token === 'string' &&
+      /^[1-9]\d{0,19}$/.test(value.token)
+    )
+      return { kind: 'review', token: value.token };
+    if (
+      value.kind === 'checkpoint' &&
+      'attempt' in value &&
+      typeof value.attempt === 'string' &&
+      /^[1-9]\d{0,19}$/.test(value.attempt)
+    )
+      return { kind: 'checkpoint', attempt: value.attempt };
+  }
+  throw new Error('Invalid shutdown response');
+}
+export async function quitShell(cancelToken?: string) {
+  return closeReply(await invoke('shell_quit', { request: request(), cancelToken }));
+}
+export async function quitIdle() {
+  const reply = await invoke<{ kind: unknown }>('shell_quit', {
+    request: request(),
+    checkOnly: true,
+  });
+  if (reply?.kind !== 'idle' && reply?.kind !== 'busy') throw new Error('Invalid shutdown status');
+  return reply.kind === 'idle';
+}
+export async function dismissQuit(dismissToken: string) {
+  await invoke('shell_quit', { request: request(), dismissToken });
 }
 export async function shellEvents(command: (id: string) => void, changed: () => void) {
   if (!isTauri()) return () => {};
@@ -213,11 +263,11 @@ export async function openWindow(state: ShellState) {
   await invoke('shell_open_window', { request: { ...request(), state } });
 }
 export async function closeWindow() {
-  await invoke('shell_close_window', { request: request() });
+  return closeReply(await invoke('shell_close_window', { request: request() }));
 }
 
-export async function quitReady() {
-  await invoke('shell_quit_ready', { request: request() });
+export async function quitReady(attempt: string, saved: boolean) {
+  await invoke('shell_quit_ready', { request: request(), attempt, saved });
 }
 
 export type ConflictDecision = {
@@ -526,13 +576,107 @@ export async function nativeItem<A extends NativeAction>(target: NativeTarget, a
 }
 
 import { parseSystemInventory, type SystemInventoryRequest } from '@explorer/contracts';
-export async function systemInventory(action: SystemInventoryRequest['action'], appKey?: string) {
+export async function applicationIcon(appKey: string): Promise<string> {
+  if (!isTauri()) throw new Error('Native desktop required');
+  const data = await invoke<unknown>('application_icon', { request: { ...request(), appKey } });
+  if (
+    !(data instanceof ArrayBuffer) ||
+    data.byteLength > 512 * 1024 ||
+    new Uint8Array(data, 0, Math.min(data.byteLength, 8)).join(',') !== '137,80,78,71,13,10,26,10'
+  )
+    throw new Error('Invalid application icon');
+  // PNG data URLs are already permitted by the desktop image policy.
+  const src = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(new Blob([data], { type: 'image/png' }));
+  });
+  const image = new Image();
+  image.src = src;
+  await image.decode();
+  return src;
+}
+
+type ApplicationAction = 'revealApplication' | 'applicationSize' | 'uninstallReview';
+type InventoryArguments =
+  | [
+      action: Exclude<
+        SystemInventoryRequest['action'],
+        | ApplicationAction
+        | 'setActivityRetention'
+        | 'nativeUninstall'
+        | 'processFiles'
+        | 'requestRestart'
+        | 'requestGracefulQuit'
+        | 'reviewForceQuit'
+      >,
+    ]
+  | [action: 'setActivityRetention', change: NonNullable<SystemInventoryRequest['retention']>]
+  | [action: ApplicationAction, appKey: string]
+  | [action: 'reviewForceQuit', quitKey: string, forceKey: string]
+  | [action: 'requestGracefulQuit' | 'requestRestart', quitKey: string]
+  | [action: 'processFiles', fileKey: string]
+  | [action: 'nativeUninstall', appKey: string | undefined];
+
+export async function systemInventory(...[action, key, forceKey]: InventoryArguments) {
   if (!isTauri()) throw new Error('Native desktop required');
   const response = parseSystemInventory(
     await invoke<unknown>('system_inventory', {
-      request: { ...request(), action, appKey: appKey ?? null },
+      request:
+        action === 'setActivityRetention'
+          ? { ...request(), action, retention: key }
+          : action === 'reviewForceQuit'
+            ? { ...request(), action, quitKey: key, forceKey }
+            : action === 'requestGracefulQuit' || action === 'requestRestart'
+              ? { ...request(), action, quitKey: key }
+              : action === 'processFiles'
+                ? { ...request(), action, fileKey: key }
+                : { ...request(), action, appKey: key ?? null },
     }),
   );
   if (response.kind !== action) throw new Error('Unexpected system inventory response.');
+  if (
+    (response.kind === 'activityRetention' || response.kind === 'setActivityRetention') &&
+    ![100, 250, 500].includes(response.data)
+  )
+    throw Error('Invalid retention.');
+
+  if (
+    response.kind === 'activityHistory' &&
+    (![100, 250, 500].includes(response.data.limit) ||
+      response.data.events.length > response.data.limit ||
+      response.data.events.some(
+        (event) =>
+          !Number.isSafeInteger(event.timestampMs) ||
+          event.timestampMs > 8_640_000_000_000_000 ||
+          event.timestampMs < 0 ||
+          !Number.isSafeInteger(event.durationMs) ||
+          event.durationMs < 0 ||
+          event.durationMs > 0xffffffff ||
+          (event.reference != null &&
+            (!Number.isSafeInteger(event.reference) ||
+              event.reference < 0 ||
+              event.reference > 0xffffffff)),
+      ))
+  ) {
+    throw new Error('Invalid history.');
+  }
+  if (response.kind === 'processFiles' && response.data.status === 'ready') {
+    const files = response.data.files;
+    if (
+      files.length > 64 ||
+      files.some(
+        (file) =>
+          !file.name ||
+          file.name.length > 255 ||
+          file.name === '.' ||
+          file.name === '..' ||
+          /[\\/\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(file.name),
+      )
+    ) {
+      throw new Error('Invalid process file metadata.');
+    }
+  }
   return response;
 }

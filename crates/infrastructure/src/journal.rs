@@ -6,6 +6,34 @@ use std::{
     path::Path,
 };
 
+const STATUS: &str = include_str!("journal/status.sql");
+
+fn advice(phase: &str, plan: &str) -> &'static str {
+    match phase {
+        "trashing" | "trashed" | "outcome unknown" | "Trash receipt incomplete" => {
+            "Check the original folder and Trash or Recycle Bin before retrying."
+        }
+        "removing" | "quarantined" => {
+            "Check the original name and the hidden -source entry. Keep any remainder."
+        }
+        "publishing"
+        | "published"
+        | "verified"
+        | "retiring previous destination"
+        | "checking published copy" => {
+            "Compare both locations and keep any -previous backup until verified."
+        }
+        "staging" if matches!(plan, "planned Rename" | "planned Restore" | "planned Move") => {
+            "Check both names and keep any staged copy."
+        }
+        "staging" => "Check for an unpublished -partial copy. Keep the original.",
+        phase if phase.starts_with("planned ") => {
+            "Only the plan was recorded. Refresh before retrying."
+        }
+        _ => "Inspect the recorded locations before retrying.",
+    }
+}
+
 pub struct OperationJournal {
     db: Connection,
     _lock: std::fs::File,
@@ -67,32 +95,32 @@ impl OperationJournal {
             .map_err(Error::other)
     }
     pub fn recent(&self) -> Result<Vec<String>> {
-        let mut q = self
-            .db
-            .prepare(
-                "WITH latest AS (
-                    SELECT operation,item,min(seq) AS first,max(seq) AS last
-                    FROM events GROUP BY operation,item
-                )
-                SELECT l.operation,l.item,last_event.phase,
-                    first_event.phase || ' ' || first_event.locations ||
-                    CASE WHEN last_event.phase IN ('completed','skipped','not started') THEN ''
-                         ELSE coalesce((SELECT ' · ' || group_concat(locations,' · ') FROM events e
-                             WHERE e.operation=l.operation AND e.item=l.item AND e.seq>l.first AND locations<>''),'')
-                    END
-                FROM latest l JOIN events first_event ON first_event.seq=l.first
-                JOIN events last_event ON last_event.seq=l.last
-                ORDER BY (last_event.phase NOT IN ('completed','skipped','not started')
-                          AND last_event.phase NOT LIKE 'stopped %') DESC,l.last DESC LIMIT 256",
-            )
-            .map_err(Error::other)?;
+        let mut q = self.db.prepare(&format!(
+            "{STATUS}
+            SELECT s.operation,s.item,s.outcome,s.review,s.activity,
+                first_event.phase || ' ' || first_event.locations ||
+                CASE WHEN s.review=0 THEN ''
+                     ELSE coalesce((SELECT ' · ' || group_concat(locations,' · ') FROM (
+                         SELECT locations FROM events e WHERE e.operation=s.operation AND e.item=s.item
+                           AND e.seq>s.first AND locations<>'' AND locations<>first_event.locations
+                         GROUP BY locations ORDER BY min(seq))),'')
+                END, first_event.phase
+            FROM status s JOIN events first_event ON first_event.seq=s.first
+            ORDER BY s.review DESC,s.last DESC LIMIT 256"
+        )).map_err(Error::other)?;
         q.query_map([], |r| {
+            let outcome: String = r.get(2)?;
+            let review = if r.get::<_, bool>(3)? {
+                let phase: String = r.get(4)?;
+                format!("Review · {} ", advice(&phase, &r.get::<_, String>(6)?))
+            } else {
+                String::new()
+            };
             Ok(format!(
-                "{} #{} · {} {}",
+                "{review}{} #{} · {outcome} {}",
                 r.get::<_, String>(0)?,
                 r.get::<_, i64>(1)?.saturating_add(1),
-                r.get::<_, String>(2)?,
-                r.get::<_, String>(3)?
+                r.get::<_, String>(5)?
             ))
         })
         .map_err(Error::other)?
@@ -100,12 +128,32 @@ impl OperationJournal {
         .map_err(Error::other)
     }
     pub fn interrupted(&self) -> Result<i64> {
-        self.db.query_row("SELECT count(*) FROM events WHERE seq IN (SELECT max(seq) FROM events GROUP BY operation,item)
-        AND phase NOT IN ('completed','skipped','not started') AND phase NOT LIKE 'stopped %'",[],|r|r.get(0)).map_err(Error::other)
+        self.db
+            .query_row(
+                &format!("{STATUS} SELECT count(*) FROM status WHERE review=1"),
+                [],
+                |r| r.get(0),
+            )
+            .map_err(Error::other)
     }
 }
 impl Journal for OperationJournal {
     fn record(&mut self, id: &str, index: usize, phase: &str, paths: &[&Path]) -> Result<()> {
+        // The writer holds the journal lock across planning and execution.
+        // Never let a reused batch ID hide an older interruption.
+        if index == 0
+            && phase.starts_with("planned ")
+            && self
+                .db
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM events WHERE operation=?)",
+                    [id],
+                    |row| row.get::<_, bool>(0),
+                )
+                .map_err(Error::other)?
+        {
+            return Err(Error::other("Operation ID already recorded"));
+        }
         let raw = paths
             .iter()
             .flat_map(|p| p.as_os_str().as_encoded_bytes().iter().copied().chain([0]))
@@ -208,5 +256,59 @@ mod cleanup_batch_tests {
             assert!(row.contains(phase) && row.ends_with(&format!("{name:?}")));
         }
         assert_eq!(reopened.interrupted().unwrap(), 1);
+    }
+}
+
+#[cfg(test)]
+mod integrity_tests {
+    use super::*;
+
+    #[test]
+    fn stopped_after_publication_stays_visible_across_reopens_and_id_reuse() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let source = dir.path().join("source");
+        let held = dir.path().join(".explorer-move-0-source");
+        let destination = dir.path().join("destination");
+        std::fs::write(&held, "original")?;
+        std::fs::write(&destination, "copy")?;
+        let mut journal = OperationJournal::open(dir.path())?;
+        journal.record("move", 0, "planned Move", &[&source, &destination])?;
+        journal.record("move", 0, "published", &[&destination])?;
+        journal.record("move", 0, "quarantined", &[&source, &held])?;
+        journal.record("move", 0, "stopped InvalidData", &[])?;
+        journal.record("trash", 0, "planned Trash", &[&source])?;
+        journal.record("trash", 0, "trashing", &[&source])?;
+        journal.record("trash", 0, "outcome unknown", &[])?;
+        journal.record("denied", 0, "planned Trash", &[&source])?;
+        journal.record("denied", 0, "trashing", &[&source])?;
+        journal.record("denied", 0, "stopped before Trash", &[])?;
+        journal.record("early", 0, "planned Copy", &[&source])?;
+        journal.record("early", 0, "stopped PermissionDenied", &[])?;
+        for i in 0..260 {
+            journal.record("older", i, "completed", &[])?;
+        }
+        drop(journal);
+        let mut previous = None;
+        for _ in 0..3 {
+            let mut db = OperationJournal::open(dir.path())?;
+            assert!(db.record("move", 0, "planned Rename", &[&source]).is_err());
+            assert_eq!(db.interrupted()?, 2);
+            let rows = db.recent()?;
+            assert_eq!(rows.len(), 256);
+            assert!(rows[0].contains("Trash or Recycle Bin"));
+            assert!(
+                rows[1].contains("stopped InvalidData")
+                    && rows[1].contains(".explorer-move-0-source")
+            );
+            assert!(rows[2].contains("completed"));
+            if let Some(prior) = previous {
+                assert_eq!(rows, prior);
+            }
+            previous = Some(rows);
+            assert!(!source.exists());
+            assert_eq!(std::fs::read(&held)?, b"original");
+            assert_eq!(std::fs::read(&destination)?, b"copy");
+        }
+        Ok(())
     }
 }

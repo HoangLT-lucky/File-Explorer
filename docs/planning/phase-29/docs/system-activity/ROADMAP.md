@@ -1,0 +1,38 @@
+# Implementation roadmap
+
+- [ ] **SA-01 — Existing application audit**: Inventory architecture, components, safety, settings and tests; no duplicate services
+- [ ] **SA-02 — Navigation architecture**: Integrate sidebar, persistent tabs, toolbar behavior
+- [ ] **SA-03 — Visual design tokens**: Reuse tokens; validate contrast and glass materials
+- [ ] **SA-04 — Icon system**: Consistent semantic icons and native app icons
+- [ ] **SA-05 — Rust architecture**: Typed models, platform adapters, bounded services
+- [ ] **SA-06 — Central Safety Engine**: Backend policy tests pass before destructive commands enabled
+- [ ] **SA-07 — System Overview**: Supported metrics and actionable observations
+- [ ] **SA-08 — CPU Monitor**: Per-core and normalized metrics, history and units
+- [ ] **SA-09 — Memory Monitor**: Pressure, swap and memory categories without misleading totals
+- [ ] **SA-10 — Disk Activity Monitor**: Shared disk selector, throughput, APFS accounting
+- [ ] **SA-11 — Network GPU Energy**: Capability detection and unavailable states
+- [ ] **SA-12 — Applications Monitor**: Group helpers and document aggregation semantics
+- [ ] **SA-13 — Advanced Process Monitor**: Virtualized table, sorting, filtering and columns
+- [ ] **SA-14 — Process Inspector**: Identity, resources, files and safety details
+- [ ] **SA-15 — Context menus and toolbar**: Consistent actions, disabled reasons and keyboard access
+- [ ] **SA-16 — Graceful termination**: Native quit, wait and verify; no auto escalation
+- [ ] **SA-17 — Restricted force quit**: Explicit confirmation, revalidation and single-use authorization
+- [ ] **SA-18 — Protected system processes**: Mandatory protection using multiple identity signals
+- [ ] **SA-19 — Advanced process actions**: Controlled restart; defer suspend/tree kill until proven safe
+- [ ] **SA-20 — Task Manager interface**: Progress and supported controls for internal jobs
+- [ ] **SA-21 — Task lifecycle and scheduling**: Cooperative cancellation and bounded concurrency
+- [ ] **SA-22 — File operation integrity**: Journal, verify, preserve originals and recover
+- [ ] **SA-23 — Shutdown protection**: Wait or safely cancel; recover interrupted tasks
+- [ ] **SA-24 — Photographer-specific monitoring**: Label inferred activity and protect critical writes
+- [ ] **SA-25 — Startup and Background Items**: Read-only initially; supported OS management only
+- [ ] **SA-26 — Diagnostics Center**: On-demand read-only inspection and redacted export
+- [ ] **SA-27 — Rule-based recommendations**: Sustained evidence, no destructive automation
+- [ ] **SA-28 — History and Audit Log**: Local searchable structured events and retention
+- [ ] **SA-29 — Settings design**: Persist preferences; mandatory safety locked
+- [ ] **SA-30 — Keyboard shortcuts and accessibility**: Audit conflicts, VoiceOver and focus
+- [ ] **SA-31 — Empty loading and error states**: Explicit unavailable and permission states
+- [ ] **SA-32 — Performance optimization**: Benchmark CPU, memory and rendering
+- [ ] **SA-33 — Functional testing**: All views, controls, permissions and regressions
+- [ ] **SA-34 — Safety testing**: Disposable targets, race conditions, recovery and bypass tests
+- [ ] **SA-35 — UI UX testing**: Screenshots, icons, charts, dialogs, menus, contrast
+- [ ] **SA-36 — Real-device testing and final audit**: Build, launch, inspect, fix, retest and report

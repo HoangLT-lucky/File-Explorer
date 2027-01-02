@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "parent": "MOTION-03",
+  "status": "proposed",
+  "tasks": [
+    {
+      "id": "ENGINE-01",
+      "title": "Audit",
+      "description": "Identify actual frontend, existing animations, shared tokens, native capabilities and current defects.",
+      "depends_on": [],
+      "status": "planned"
+    },
+    {
+      "id": "ENGINE-02",
+      "title": "Engine contract",
+      "description": "Implement central policy, transition ownership, cancellation/retarget, actual toolkit mapping, test clock.",
+      "depends_on": [
+        "ENGINE-01"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "ENGINE-03",
+      "title": "Motion primitives",
+      "description": "Add accessible tween/spring/layout/overlay/shared-element/gesture and capability fallbacks.",
+      "depends_on": [
+        "ENGINE-02"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "ENGINE-04",
+      "title": "Motion Lab",
+      "description": "Reuse actual components; compare baseline, refined and reduced motion; obtain visual sign-off.",
+      "depends_on": [
+        "ENGINE-03"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "ENGINE-05",
+      "title": "Shell and controls",
+      "description": "Migrate navigation, shared controls, sidebar/inspector, menus and dialogs.",
+      "depends_on": [
+        "ENGINE-04"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "ENGINE-06",
+      "title": "Explorer and Gallery",
+      "description": "Migrate previews, selection, direct manipulation and file transitions.",
+      "depends_on": [
+        "ENGINE-05"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "ENGINE-07",
+      "title": "Storage and monitor",
+      "description": "Migrate treemap, metrics, charts, process lists, activity and progress.",
+      "depends_on": [
+        "ENGINE-06"
+      ],
+      "status": "planned"
+    },
+    {
+      "id": "ENGINE-08",
+      "title": "App-wide validation",
+      "description": "Performance, accessibility, safety, regression testing and controlled rollout.",
+      "depends_on": [
+        "ENGINE-07"
+      ],
+      "status": "planned"
+    }
+  ]
+}

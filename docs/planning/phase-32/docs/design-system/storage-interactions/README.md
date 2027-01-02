@@ -1,0 +1,3 @@
+# Storage design-system addendum
+
+Merge this directory into docs/design-system/storage-interactions/ next to system-wide-interactions. It extends existing storage entries INT-060–INT-066 and MOTION-09; preserve the earlier tokens and safety rules. STO-UI IDs are planning identifiers, not release phases. Read project architecture/AGENTS.md and existing storage roadmap before implementation; reconcile overlaps rather than duplicate components. This package contains no production code and makes no assumptions about actual UI stack or current filesystems supported. Review STORAGE_DESIGN.md, STORAGE_COMPONENTS.md, storage-components.json, storage-backlog.json and STORAGE_TESTS.md.

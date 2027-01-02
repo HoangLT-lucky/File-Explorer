@@ -49,6 +49,8 @@ pub enum JobFailure {
 pub struct JobView {
     pub id: String,
     pub kind: JobKind,
+    pub source_name: Option<String>,
+    pub destination_name: Option<String>,
     pub priority: JobPriority,
     pub state: JobState,
     pub completed: String,

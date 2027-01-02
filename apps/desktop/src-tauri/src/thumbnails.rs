@@ -178,6 +178,24 @@ pub(crate) struct Source {
     pub entry: explorer_application::filesystem::DirectoryEntry,
 }
 
+// Scheduling hint only. Each decoder must still resolve and verify the
+// authorized snapshot after admission, including after a yield.
+pub(crate) fn reserve_volume(
+    context: &JobContext,
+    browse: &BrowseState,
+    owner: &str,
+    snapshot: u64,
+) -> Result<bool, explorer_application::jobs::JobError> {
+    let volume = browse
+        .0
+        .lock()
+        .map_err(|_| explorer_application::jobs::JobError::Permanent)?
+        .iter()
+        .find(|root| root.id == snapshot && root.owner == owner)
+        .and_then(|root| root.identity.map(|id| id.volume));
+    context.try_volume(volume)
+}
+
 pub(crate) fn resolve(
     browse: &BrowseState,
     engine: &FilesystemEngine,
@@ -394,6 +412,7 @@ pub async fn thumbnail_request(
         Priority::Interactive
     };
     spec.memory_bytes = DECODER_BUDGET;
+    spec.discardable = true;
     let (send, receive) = mpsc::sync_channel(1);
     let id = {
         let mut active = pending.0.lock().map_err(|_| error(AppError::Internal))?;
@@ -403,8 +422,12 @@ pub async fn thumbnail_request(
         }
         let id = jobs
             .submit(spec, move |context: &JobContext| {
+                if !reserve_volume(context, &browse, &owner, snapshot)? {
+                    return Ok(Step::Yield);
+                }
                 let result = resolve(&browse, &engine, &owner, snapshot, request.index)
                     .and_then(|source| {
+                        context.describe_source(&source.entry.name);
                         generate(source, size, &storage, || {
                             context.cancellation.is_cancelled()
                         })

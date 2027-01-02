@@ -136,6 +136,28 @@ fn dependencies_failure_and_worker_panic_recovery() {
     wait(&m, success, JobState::Succeeded);
 }
 #[test]
+fn idle_shutdown_preserves_paused_work_and_closes_admission_only_on_success() {
+    let m = manager(1, 8);
+    let (running, release) = block(&m);
+    assert!(m.has_outstanding());
+    assert!(!m.try_stop_idle());
+    let mut spec = JobSpec::new(JobKind::Hash);
+    spec.pause_supported = true;
+    let paused = m.submit(spec, done).unwrap();
+    m.pause(paused).unwrap();
+    release.send(()).unwrap();
+    wait(&m, running, JobState::Succeeded);
+    assert!(m.has_outstanding());
+    assert!(!m.try_stop_idle());
+    m.resume(paused).unwrap();
+    wait(&m, paused, JobState::Succeeded);
+    assert!(!m.has_outstanding());
+    assert!(m.try_stop_idle());
+    assert!(m.submit(JobSpec::new(JobKind::Hash), done).is_err());
+    m.shutdown();
+}
+
+#[test]
 fn pause_releases_worker_and_resume_continues() {
     let m = manager(1, 8);
     let (first, release) = block(&m);
@@ -375,3 +397,65 @@ fn atomic_task_view_and_removal_events() {
     assert_eq!(next.events.len(), 1);
     assert!(next.events[0].removed);
 }
+
+#[test]
+fn task_labels_are_bounded_display_names_without_paths_or_debug_output() {
+    use crate::platform::NativePath::{Unix, Windows};
+    let unix = JobLabel::from_path(&Unix(b"/private/hidden/notes.txt".to_vec())).unwrap();
+    assert_eq!(unix.as_str(), "notes.txt");
+    assert!(!format!("{unix:?}").contains("notes"));
+    let windows = Windows(r"C:\private\Work\Résumé\".encode_utf16().collect());
+    assert_eq!(JobLabel::from_path(&windows).unwrap().as_str(), "Résumé");
+    for path in [
+        Unix(b"/".to_vec()),
+        Unix(b"/a/..".to_vec()),
+        Unix(vec![0xff]),
+        Unix("/private/a\u{202e}z".as_bytes().to_vec()),
+        Unix(b"/a/test\n".to_vec()),
+        Unix(vec![b'a'; 97]),
+        Windows(vec![0xd800]),
+        Windows(r"C:\".encode_utf16().collect()),
+    ] {
+        assert!(JobLabel::from_path(&path).is_none());
+    }
+}
+
+#[test]
+fn task_manager_keeps_details_through_pause_resume_and_removal() {
+    use crate::platform::NativePath::Unix;
+    let m = manager(1, 4);
+    let (_, release) = block(&m);
+    let mut spec = JobSpec::new(JobKind::Copy);
+    spec.pause_supported = true;
+    spec.destination = JobLabel::from_path(&Unix(b"/private/output".to_vec()));
+    let id = m
+        .submit(spec, |ctx: &JobContext| {
+            ctx.describe_source(&Unix(b"/private/input".to_vec()));
+            ctx.report(Progress {
+                completed: u64::MAX,
+                total: Some(u64::MAX),
+            })
+            .unwrap();
+            Ok(Step::Complete)
+        })
+        .unwrap();
+    m.pause(id).unwrap();
+    let (page, rows) = m.task_manager_view(0);
+    let row = rows.iter().find(|r| r.id == id).unwrap();
+    assert_eq!(row.state, JobState::Paused);
+    assert_eq!(row.destination.as_ref().unwrap().as_str(), "output");
+    m.resume(id).unwrap();
+    release.send(()).unwrap();
+    let row = wait(&m, id, JobState::Succeeded);
+    assert_eq!(row.source.unwrap().as_str(), "input");
+    assert_eq!(row.progress.completed, u64::MAX);
+    m.forget(id).unwrap();
+    let (changes, _) = m.task_manager_view(page.latest);
+    assert!(!changes.resync_required);
+    let removed = changes.events.last().unwrap();
+    assert!(removed.removed && removed.job.id == id);
+    assert_eq!(removed.job.destination.as_ref().unwrap().as_str(), "output");
+    m.shutdown();
+}
+
+mod scheduling;

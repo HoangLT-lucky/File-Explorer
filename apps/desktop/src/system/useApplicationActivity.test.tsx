@@ -15,7 +15,9 @@ it('samples sequentially only when requested and stops after pause or unmount', 
           supported: true,
           complete: true,
           unavailable: 0,
-          processes: [{ pid: 1, name: 'App', appKey: 'a', cpuPercent: 10 }],
+          processes: [
+            { pid: 1, monitorOnlyReason: 'critical', name: 'App', appKey: 'a', cpuPercent: 10 },
+          ],
         },
       });
     const hook = renderHook(() => useApplicationActivity(false));

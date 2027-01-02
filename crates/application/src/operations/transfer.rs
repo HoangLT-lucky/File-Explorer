@@ -1,3 +1,4 @@
+use super::verification::Proof;
 use super::*;
 use std::{
     collections::HashMap,
@@ -59,43 +60,6 @@ fn build(n: &dyn Native, item: &Item, stage: &Path, c: &Control, links: &mut Lin
     }
     Ok(())
 }
-fn verify(n: &dyn Native, item: &Item, dest: &Path, c: &Control) -> Result<Tree> {
-    let tree = scan(n, dest, c)?;
-    if tree.len() != item.tree.len() {
-        return Err(changed());
-    }
-    let mut a = vec![0; 256 * 1024];
-    let mut b = vec![0; a.len()];
-    for (rel, s) in &item.tree {
-        c.checkpoint()?;
-        let d = tree.get(rel).ok_or_else(changed)?;
-        if d.kind != s.kind || d.target != s.target {
-            return Err(changed());
-        }
-        if s.kind.is_file() {
-            if d.len != s.len || d.id == s.id {
-                return Err(changed());
-            }
-            let mut src = n.open_read(&at(item.source.as_ref().unwrap(), rel))?;
-            let mut dst = n.open_read(&at(dest, rel))?;
-            let mut left = s.len;
-            while left > 0 {
-                c.checkpoint()?;
-                let len = left.min(a.len() as u64) as usize;
-                src.read_exact(&mut a[..len])?;
-                dst.read_exact(&mut b[..len])?;
-                if a[..len] != b[..len] {
-                    return Err(Error::new(ErrorKind::InvalidData, "Verification failed"));
-                }
-                left -= len as u64;
-            }
-        }
-    }
-    if scan(n, dest, c)? != tree {
-        return Err(changed());
-    }
-    Ok(tree)
-}
 // Never recursively delete an unexamined directory. Unexpected children make remove_dir fail.
 fn remove(
     n: &dyn Native,
@@ -141,7 +105,22 @@ impl Transaction<'_> {
     fn scratch(&self, p: &Path, role: &str) -> PathBuf {
         p.with_file_name(format!(".explorer-{}-{}-{role}", self.id, self.index))
     }
-    fn purge(&mut self, item: &Item, verified: Option<&Tree>) -> Result<()> {
+    // Rollback must never move a substituted sibling or overwrite a new entry.
+    fn restore_sibling(
+        &self,
+        held: &Path,
+        destination: &Path,
+        tree: &Tree,
+        expected_parent: Option<ObjectId>,
+    ) -> Result<()> {
+        if Some(directory(self.n, parent(held)?)?) != expected_parent
+            || stamp(self.n, held)?.id != tree[Path::new("")].id
+        {
+            return Err(changed());
+        }
+        self.n.exclusive(held, destination)
+    }
+    fn purge(&mut self, item: &Item, verified: Option<(&Tree, &Proof)>) -> Result<()> {
         let src = item.source.as_ref().unwrap();
         let held = self.scratch(src, "source");
         self.record("removing", &[src, &held])?;
@@ -155,19 +134,23 @@ impl Transaction<'_> {
         }
         self.n.exclusive(src, &held)?;
         let check = (|| {
-            if scan(self.n, &held, self.c)? != item.tree {
-                return Err(changed());
-            }
-            if let Some(tree) = verified {
+            self.record("quarantined", &[src, &held])?;
+            if let Some((tree, proof)) = verified {
+                // The journal and quarantine may have taken arbitrarily long.
+                // Validate both copies before removing even the first child.
                 let dst = item.dest.as_ref().unwrap();
-                if scan(self.n, dst, self.c)? != *tree {
+                proof.check(self.n, &held, &item.tree, self.c)?;
+                proof.check(self.n, dst, tree, self.c)?;
+                if Some(directory(self.n, parent(dst)?)?) != item.dest_parent {
                     return Err(changed());
                 }
+            } else if scan(self.n, &held, self.c)? != item.tree {
+                return Err(changed());
             }
             self.c.checkpoint()
         })();
         if let Err(e) = check {
-            self.n.exclusive(&held, src)?;
+            self.restore_sibling(&held, src, &item.tree, item.source_parent)?;
             return Err(e);
         }
         if let Err(e) = remove(
@@ -175,10 +158,10 @@ impl Transaction<'_> {
             &held,
             &item.tree,
             item.source_parent.unwrap(),
-            item.dest.as_deref().zip(verified),
+            item.dest.as_deref().zip(verified.map(|(tree, _)| tree)),
         ) {
             // Preserve any undeleted remainder at its original name if still free.
-            self.n.exclusive(&held, src)?;
+            self.restore_sibling(&held, src, &item.tree, item.source_parent)?;
             return Err(e);
         }
         Ok(())
@@ -236,6 +219,7 @@ impl Transaction<'_> {
         let direct = !copying && matches!(action, Action::Move | Action::Rename | Action::Restore);
         let publish = if direct { src.unwrap() } else { &stage };
         self.record("staging", &[publish, dst, &backup])?;
+        c.checkpoint()?;
         if copying {
             build(n, item, &stage, c, &mut self.links)?;
         } else {
@@ -248,13 +232,14 @@ impl Transaction<'_> {
                 _ => {}
             }
         }
-        let expected = if copying {
-            verify(n, item, &stage, c)?
-        } else {
-            scan(n, publish, c)?
-        };
+        let expected = scan(n, publish, c)?;
         self.record("publishing", &[publish, dst, &backup])?;
         item.check(n, c)?;
+        // Verify the exact staged tree after the durable intent, before
+        // moving aside an existing destination or publishing any bytes.
+        let proof = copying
+            .then(|| Proof::compare(n, item, &stage, &expected, c))
+            .transpose()?;
         if let Some(old) = &item.prior {
             if Some(directory(n, parent(dst)?)?) != item.dest_parent
                 || stamp(n, dst)? != old[Path::new("")]
@@ -263,7 +248,7 @@ impl Transaction<'_> {
             }
             n.exclusive(dst, &backup)?;
             if !scan(n, &backup, c).is_ok_and(|t| t == *old) {
-                n.exclusive(&backup, dst)?;
+                self.restore_sibling(&backup, dst, old, item.dest_parent)?;
                 return Err(changed());
             }
         }
@@ -279,36 +264,38 @@ impl Transaction<'_> {
             n.exclusive(publish, dst)
         })();
         if let Err(e) = commit {
-            if item.prior.is_some() {
-                n.exclusive(&backup, dst)?
+            if let Some(old) = &item.prior {
+                self.restore_sibling(&backup, dst, old, item.dest_parent)?
             }
             return Err(e);
         }
         self.record("published", &[dst])?;
-        if scan(n, dst, c)? != expected {
-            return Err(changed());
-        }
-        if copying {
+        if let Some(proof) = &proof {
+            proof.check(n, dst, &expected, c)?;
+            if Some(directory(n, parent(dst)?)?) != item.dest_parent {
+                return Err(changed());
+            }
             for (p, _) in self.links.values_mut() {
                 if let Ok(rel) = p.strip_prefix(&stage) {
                     *p = at(dst, rel)
                 }
             }
             if action == Action::Move {
-                let verified = verify(n, item, dst, c)?;
-                if verified != expected {
-                    return Err(changed());
-                }
                 self.record("verified", &[src.unwrap(), dst])?;
-                self.purge(item, Some(&verified))?;
+                self.purge(item, Some((&expected, proof)))?;
             }
+        } else if scan(n, dst, c)? != expected {
+            return Err(changed());
         }
         if let Some(old) = &item.prior {
-            if scan(n, &backup, c)? != *old {
+            self.record("retiring previous destination", &[&backup])?;
+            if let Some(proof) = &proof {
+                proof.check(n, dst, &expected, c)?;
+            } else if scan(n, dst, c)? != expected {
                 return Err(changed());
             }
-            self.record("retiring previous destination", &[&backup])?;
-            if scan(n, dst, c)? != expected {
+            if scan(n, &backup, c)? != *old || Some(directory(n, parent(dst)?)?) != item.dest_parent
+            {
                 return Err(changed());
             }
             remove(n, &backup, old, item.dest_parent.unwrap(), None)?;
@@ -509,13 +496,20 @@ impl Plan {
             if item.skip {
                 tx.record("skipped", &[])?
             } else {
+                tx.outcome = TrashOutcome::NotStarted;
                 match tx.run(self.action, item) {
                     Ok(receipt) => {
                         receipts.extend(receipt);
                         tx.record("completed", &[])?
                     }
                     Err(error) => {
-                        tx.record(&format!("stopped {:?}", error.kind()), &[])?;
+                        let phase = match tx.outcome {
+                            TrashOutcome::Uncertain => "outcome unknown".to_owned(),
+                            TrashOutcome::Moved => "Trash receipt incomplete".to_owned(),
+                            _ if self.action == Action::Trash => "stopped before Trash".to_owned(),
+                            _ => format!("stopped {:?}", error.kind()),
+                        };
+                        tx.record(&phase, &[])?;
                         for k in i + 1..self.items.len() {
                             tx.index = k;
                             tx.record("not started", &[])?

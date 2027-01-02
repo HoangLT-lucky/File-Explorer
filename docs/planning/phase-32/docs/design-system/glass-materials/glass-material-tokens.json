@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "status": "proposed",
+  "base": "../system-wide-interactions/tokens.json",
+  "modes": [
+    "native",
+    "soft",
+    "solid"
+  ],
+  "roles": {
+    "chrome_glass": {
+      "description": "Floating or fixed navigation/window chrome; one shared material layer",
+      "blur_token": "toolbar",
+      "backdrop": "shared",
+      "fallback": "opaque_chrome"
+    },
+    "sidebar_glass": {
+      "description": "Large navigation or inspector area with stable readability",
+      "blur_token": "sidebar",
+      "backdrop": "shared",
+      "fallback": "opaque_panel"
+    },
+    "floating_glass": {
+      "description": "Elevated anchored menu, popup, tooltip or transient panel",
+      "blur_token": "popover",
+      "backdrop": "shared",
+      "fallback": "opaque_overlay"
+    },
+    "dialog_glass": {
+      "description": "Dialog outer frame only; opaque/near-opaque critical or text-heavy content",
+      "blur_token": "dialog",
+      "backdrop": "shared",
+      "fallback": "opaque_dialog"
+    },
+    "inset_control": {
+      "description": "Control surface with translucent or solid tint inherited from parent, no independent real blur",
+      "backdrop": "none",
+      "fallback": "opaque_control"
+    },
+    "accent_control": {
+      "description": "Primary, selection or active control, semantic solid/tinted accent, no blur",
+      "backdrop": "none",
+      "fallback": "opaque_accent"
+    },
+    "quiet_control": {
+      "description": "Ghost control or inline text on inherited surface; focus and hover semantic tint",
+      "backdrop": "none",
+      "fallback": "opaque_parent"
+    },
+    "solid_data": {
+      "description": "Stable opaque charts, tables, file/gallery content; selected state and borders use shared palette",
+      "backdrop": "none",
+      "fallback": "opaque_data"
+    },
+    "solid_critical": {
+      "description": "Opaque high-contrast warning, error, destructive action or confirmation content",
+      "backdrop": "none",
+      "fallback": "opaque_critical"
+    },
+    "inherit": {
+      "description": "No independent material, use readable parent surface and semantic text/icons",
+      "backdrop": "none",
+      "fallback": "opaque_parent"
+    }
+  },
+  "candidate_treatments": {
+    "edge_highlight": {
+      "light_opacity": 0.35,
+      "dark_opacity": 0.12,
+      "logical_width_px": 1
+    },
+    "border": {
+      "light_opacity": 0.16,
+      "dark_opacity": 0.16,
+      "logical_width_px": 1
+    },
+    "elevation": {
+      "chrome": "subtle",
+      "floating": "medium",
+      "dialog": "high",
+      "data": "none"
+    },
+    "inset_control": {
+      "light_tint_opacity": 0.16,
+      "dark_tint_opacity": 0.08,
+      "independent_blur": false
+    },
+    "focus": {
+      "use_semantic_token": true,
+      "min_nontext_contrast_target": 3
+    },
+    "animation": {
+      "animate_blur_radius": false,
+      "use_existing_motion_presets": true
+    }
+  },
+  "policy": {
+    "max_overlapping_live_backdrop_layers_target": 1,
+    "native_requires_verified_support": true,
+    "reduced_transparency_forces_opaque": true,
+    "high_contrast_forces_stable_opaque_when_needed": true,
+    "solid_data_always_opaque": true
+  }
+}

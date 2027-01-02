@@ -1,8 +1,12 @@
+import { groupProcesses } from '../system/application-model';
+import { energyReading, gpuReading, networkReading } from '../system/hardware-model';
+import { memoryCounters, memoryReading } from '../system/memory-model';
 import * as gateway from '../gateway';
+import { probeCleanup } from './cleanup-probe';
 import type { ShellController } from './controller';
 export async function probeShell(controller: ShellController) {
   await gateway.smokeStage('Frames');
-  await gateway.simulateJob();
+  const simulation = await gateway.simulateJob();
   const status = await gateway.taskStatus();
   const activeJobs = status.jobs.filter(
     (j) => !['Succeeded', 'Cancelled', 'Failed'].includes(j.state),
@@ -27,6 +31,59 @@ export async function probeShell(controller: ShellController) {
     }
     requestAnimationFrame(frame);
   });
+  // Synthetic chord only. The probe never toggles VoiceOver or requests AX access.
+  const locationTab = document.querySelector<HTMLElement>(
+    '.desktop-tabs [role="tab"][aria-selected="true"]',
+  );
+  if (
+    !locationTab ||
+    !locationTab.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'ArrowLeft',
+        ctrlKey: true,
+        altKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    )
+  )
+    throw Error('Modified navigation intercepted');
+  // Only operate on the exact simulation returned by this isolated smoke session.
+  const simulated = async () => {
+    const row = (await gateway.taskStatus()).jobs.find((job) => job.id === simulation);
+    if (!row || row.kind !== 'Hash' || !row.pauseSupported) throw Error('Missing task fixture');
+    return row;
+  };
+  async function waitForTask(matches: (job: Awaited<ReturnType<typeof simulated>>) => boolean) {
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const job = await simulated();
+      if (matches(job)) return job;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    throw Error('Task transition unavailable');
+  }
+  await gateway.smokeStage('PauseFixture');
+  await simulated();
+  await gateway.controlTask(simulation, 'Pause');
+  const paused = await waitForTask((job) => job.state === 'Paused');
+  // A paused fixture must still trigger the host review. Exercise only the
+  // non-destructive choice, and verify it leaves that exact job paused.
+  await gateway.smokeStage('ShutdownReview');
+  await controller.shutdown();
+  if (!controller.state.quitReview?.token || (await gateway.quitIdle()))
+    throw Error('Missing shutdown review');
+  const resumeWork = () =>
+    document.querySelector<HTMLButtonElement>('.shutdown-dialog[open] [data-variant="primary"]');
+  for (let attempt = 0; attempt < 50 && !resumeWork(); attempt++)
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  resumeWork()?.click();
+  if (controller.state.quitReview || (await simulated()).state !== 'Paused')
+    throw Error('Continue working changed the task');
+  await gateway.smokeStage('ResumeFixture');
+  await gateway.controlTask(simulation, 'Resume');
+  await waitForTask((job) => BigInt(job.completed) > BigInt(paused.completed));
+  await gateway.controlTask(simulation, 'Cancel');
+  await waitForTask((job) => job.state === 'Cancelled');
   await gateway.smokeStage('Windows');
   await controller.newWindow();
   for (let attempt = 0; attempt < 30 && !controller.state.windowTargets.length; attempt++) {
@@ -91,7 +148,144 @@ export async function probeShell(controller: ShellController) {
       png.slice(0, 8).join(',') !== '137,80,78,71,13,10,26,10'
     )
       throw new Error('Native details or icon unavailable');
+    // Exercise the production monitor adapters without recording any observed values.
+    const diagnostics = await gateway.systemInventory('diagnostics');
+    if (
+      diagnostics.kind !== 'diagnostics' ||
+      diagnostics.data.inventory.processes.length > 2048 ||
+      diagnostics.data.inventory.processes.some((p) => p.quitKey || p.appKey) ||
+      diagnostics.data.host.diskDevices != null ||
+      (details.viewer === 'Finder' && !diagnostics.data.inventory.supported)
+    )
+      throw new Error('Invalid diagnostic snapshot');
+    const initialLimit = await gateway.systemInventory('activityRetention');
+    if (initialLimit.kind !== 'activityRetention' || initialLimit.data !== 500)
+      throw Error('Unexpected fixture retention');
+    const changedLimit = await gateway.systemInventory('setActivityRetention', {
+      expected: 500,
+      limit: 250,
+    });
+    if (changedLimit.kind !== 'setActivityRetention' || changedLimit.data !== 250)
+      throw Error('Retention change failed');
+    const audit = await gateway.systemInventory('activityHistory');
+    // Session recovery relaunches the same disposable profile. Put the original
+    // limit back before checkpointing so every launch can verify the default.
+    const restoredLimit = await gateway.systemInventory('setActivityRetention', {
+      expected: changedLimit.data,
+      limit: initialLimit.data,
+    });
+    if (restoredLimit.kind !== 'setActivityRetention' || restoredLimit.data !== initialLimit.data)
+      throw Error('Fixture retention was not restored');
+    if (
+      audit.kind !== 'activityHistory' ||
+      audit.data.limit !== 250 ||
+      audit.data.missedWrites ||
+      !audit.data.events.some((event) => event.action === 'diagnostics') ||
+      !['pause', 'resume', 'cancel'].every((action) =>
+        audit.data.events.some(
+          (event) =>
+            event.action === action &&
+            event.result === 'accepted' &&
+            event.reference === Number(simulation),
+        ),
+      )
+    )
+      throw new Error('Missing activity history');
+    const startup = await gateway.systemInventory('startup');
+    if (
+      startup.kind !== 'startup' ||
+      startup.data.entries.length > 512 ||
+      (!startup.data.supported && (startup.data.complete || startup.data.entries.length > 0)) ||
+      (details.viewer === 'Finder' && !startup.data.supported)
+    )
+      throw new Error('Invalid startup inventory');
+    const resources = await gateway.systemInventory('resources');
+    if (
+      resources.kind !== 'resources' ||
+      (resources.data.corePercent?.length ?? 0) > 256 ||
+      (resources.data.diskDevices?.length ?? 0) > 64
+    )
+      throw new Error('Invalid resource sample');
+    const { cpuPercent, cpuUserPercent, cpuSystemPercent, corePercent } = resources.data;
+    if (
+      [cpuPercent, cpuUserPercent, cpuSystemPercent, ...(corePercent ?? [])].some(
+        (n) => n != null && !(n >= 0 && n <= 100),
+      ) ||
+      (cpuPercent != null &&
+        (cpuUserPercent == null ||
+          cpuSystemPercent == null ||
+          Math.abs(cpuPercent - cpuUserPercent - cpuSystemPercent) >= 1e-6))
+    ) {
+      throw new Error('Invalid CPU accounting');
+    }
+    const hardware = resources.data;
+    const network = networkReading(hardware);
+    const energy = energyReading(hardware);
+    if (
+      (hardware.networkInterfaceCount != null && network.count == null) ||
+      (hardware.networkReceiveBytesPerSecond != null && network.receive == null) ||
+      (hardware.networkSendBytesPerSecond != null && network.send == null) ||
+      (hardware.gpuPercent != null ? gpuReading(hardware) == null : !hardware.gpuIssue) ||
+      (hardware.batteryPercent != null && energy.charge == null) ||
+      (hardware.batteryCharging != null && energy.charging == null) ||
+      (hardware.thermalState != null && energy.thermal == null)
+    )
+      throw new Error('Invalid hardware sample');
+    const devices = resources.data.diskDevices ?? [];
+    if (
+      new Set(devices.map((d) => d.id)).size !== devices.length ||
+      devices.some(
+        (d) =>
+          !d.id ||
+          (d.capacityBytes != null && (d.aggregate || !/^[1-9]\d*$/.test(d.capacityBytes))) ||
+          [d.readBytesPerSecond, d.writeBytesPerSecond].some((n) => n != null && !/^\d+$/.test(n)),
+      )
+    )
+      throw new Error('Invalid disk accounting');
+    const memory = memoryReading(resources.data);
+    if (
+      (resources.data.memoryTotal != null && memory.total == null) ||
+      memoryCounters.some(([key]) => resources.data[key] != null && memory[key] == null) ||
+      (resources.data.swapTotal != null && memory.capacity == null) ||
+      (resources.data.swapUsed != null && memory.swap == null)
+    ) {
+      throw new Error('Invalid memory accounting');
+    }
+    const processes = await gateway.systemInventory('processes');
+    if (
+      processes.kind !== 'processes' ||
+      processes.data.processes.length > 2048 ||
+      processes.data.processes.some((sample) => !sample.monitorOnlyReason) ||
+      (!processes.data.supported &&
+        (processes.data.complete || processes.data.processes.length > 0))
+    )
+      throw new Error('Invalid process inventory');
+    const own = processes.data.processes.find((p) => p.monitorOnlyReason === 'fileExplorer');
+    if (own?.fileKey) {
+      const files = await gateway.systemInventory('processFiles', own.fileKey);
+      if (files.kind !== 'processFiles' || files.data.status !== 'ready')
+        throw new Error('Own process metadata unavailable');
+    }
+    const members = processes.data.processes.filter((sample) => sample.appKey);
+    const groups = Array.from(groupProcesses(processes.data).values());
+    if (
+      new Set(members.map((member) => member.pid)).size !== members.length ||
+      members.some((member) => !member.appName) ||
+      groups.reduce((total, group) => total + group.count, 0) !== members.length ||
+      groups.some((group) =>
+        Object.values(group.metrics).some(
+          ({ known, total }) => known > group.count || (known === 0) !== (total == null),
+        ),
+      )
+    )
+      throw new Error('Invalid application grouping');
     if (details.viewer === 'Finder') {
+      const inventory = await gateway.systemInventory('applications');
+      const systemApp =
+        inventory.kind === 'applications' &&
+        inventory.data.applications.find((app) => app.scope === 'System');
+      if (!systemApp || !(await gateway.applicationIcon(systemApp.key)))
+        throw new Error('System application icon unavailable');
       if (!details.preview) throw new Error('Quick Look unavailable');
       // Quick Look opens a separate window and can occlude the frame sampler.
       if (!scrollDirectory) await gateway.nativeItem(target, 'preview');
@@ -133,27 +327,7 @@ export async function probeShell(controller: ShellController) {
         comparison.pair.some((item) => item.excerpt !== 'Safe <script>test</script>')
       )
         throw new Error('Duplicate comparison failed');
-      await gateway.smokeStage('Cleanup');
-      const cleanup = await gateway.storageCleanup(
-        fixture.snapshot,
-        { type: 'scan', exclusions: [] },
-        signal,
-        () => {},
-      );
-      const copy = cleanup.items.find((item) => item.keeper && item.selectable);
-      if (cleanup.groups !== 1 || !copy) throw new Error('Cleanup recommendations unavailable');
-      if (!cleanup.activity) throw new Error('Missing cleanup activity');
-      const deferred = !!cleanup.activity.deferred;
-      const plan = await gateway.storageCleanup(
-        fixture.snapshot,
-        deferred
-          ? { type: 'preview', scan: cleanup.scan, index: copy.index }
-          : { type: 'plan', scan: cleanup.scan, indices: [copy.index] },
-        signal,
-        () => {},
-      );
-      if (!!plan.proposal === deferred || plan.items[0]?.excerpt !== 'Safe <script>test</script>')
-        throw new Error('Cleanup preview failed');
+      await probeCleanup(fixture.snapshot, signal);
       await gateway.smokeStage('Search');
       const request = {
         snapshot: fixture.snapshot,

@@ -1,3 +1,4 @@
+import { CreativeActivity } from './CreativeActivity';
 import { TrendChart } from '@explorer/ui';
 import { formatBytes } from '../features/file-format';
 import type { ActivityState, Field } from './application-model';
@@ -12,24 +13,52 @@ export function ApplicationActivity({ state, appKey }: { state: ActivityState; a
   const group = groups.get(appKey);
   const value = (field: Field, format: (v: number) => string) => {
     const metric = group?.metrics[field];
-    return metric?.total != null
-      ? format(metric.total) + (metric.known !== group?.count ? ' · partial' : '')
-      : 'Unavailable';
+    return (
+      <strong>
+        <span>{metric?.total != null ? format(metric.total) : 'Unavailable'}</span>
+        {group && metric && (
+          <small>
+            {metric.known} of {group.count} reporting
+          </small>
+        )}
+      </strong>
+    );
   };
   return (
     <>
       <div className="application-observation-status">
-        <strong>{group?.count ?? 0} matched processes</strong>
+        <strong>
+          {group?.count ?? 0} matched {group?.count === 1 ? 'process' : 'processes'}
+        </strong>
         <span>{inventory.complete ? 'Observed sample' : 'Partial system sample'}</span>
       </div>
       {!group && (
         <p>No accessible process matched this application. This does not prove it is closed.</p>
       )}
+      {group && (
+        <CreativeActivity processes={inventory.processes.filter((p) => p.appKey === appKey)} />
+      )}
+      <details className="application-method">
+        <summary>How totals work</summary>
+        <p>
+          Each sample groups accessible processes, including helpers, by the closest discovered app
+          bundle containing their executable. Names alone never count as a match.
+        </p>
+        <p>
+          Totals sum the processes reporting each metric. Membership can change. A missing reading
+          leaves a gap in that chart. A partial system sample can omit entire processes.
+        </p>
+        <p>
+          100% CPU equals one logical core, so the sum can exceed 100%. Shared pages can count
+          toward several processes’ resident RAM. Read and write rates cover process I/O across
+          drives.
+        </p>
+      </details>
       <div className="application-activity-charts">
         <article className="process-detail-metric">
           <div>
             <span>Observed CPU</span>
-            <strong>{value('cpuPercent', percent)}</strong>
+            {value('cpuPercent', percent)}
           </div>
           <TrendChart
             label="Application CPU history"
@@ -41,7 +70,7 @@ export function ApplicationActivity({ state, appKey }: { state: ActivityState; a
         <article className="process-detail-metric">
           <div>
             <span>Sum of resident RAM</span>
-            <strong>{value('residentBytes', bytes)}</strong>
+            {value('residentBytes', bytes)}
           </div>
           <TrendChart
             label="Application resident RAM history"
@@ -53,11 +82,11 @@ export function ApplicationActivity({ state, appKey }: { state: ActivityState; a
         <article className="process-detail-metric">
           <div>
             <span>Disk read</span>
-            <strong>{value('readBytesPerSecond', rate)}</strong>
+            {value('readBytesPerSecond', rate)}
           </div>
           <div>
             <span>Disk write</span>
-            <strong>{value('writeBytesPerSecond', rate)}</strong>
+            {value('writeBytesPerSecond', rate)}
           </div>
           <TrendChart
             label="Application I/O history"
@@ -70,10 +99,6 @@ export function ApplicationActivity({ state, appKey }: { state: ActivityState; a
           />
         </article>
       </div>
-      <p>
-        Matched accessible processes only. Shared RAM pages may be counted more than once. Missing
-        metrics leave gaps in charts.
-      </p>
     </>
   );
 }

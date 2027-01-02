@@ -1,6 +1,6 @@
 //! A published copy is independent of the optional, separately approved Trash step.
+use super::verification::checksum;
 use super::*;
-use std::io::Read;
 
 // The transfer engine completes publication before the independent checksum
 // pass. An interruption in between must still appear unfinished in the journal.
@@ -23,32 +23,6 @@ impl Journal for CopyJournal<'_> {
 pub struct VerifiedCopy {
     item: Item,
     checksums: Vec<blake3::Hash>,
-}
-
-fn checksum(
-    n: &dyn Native,
-    path: &Path,
-    expected: &Stamp,
-    c: &Control,
-    buf: &mut [u8],
-) -> Result<blake3::Hash> {
-    if stamp(n, path)? != *expected {
-        return Err(changed());
-    }
-    let mut input = n.open_read(path)?;
-    let mut remaining = expected.len;
-    let mut hash = blake3::Hasher::new();
-    while remaining > 0 {
-        c.checkpoint()?;
-        let count = remaining.min(buf.len() as u64) as usize;
-        input.read_exact(&mut buf[..count])?;
-        hash.update(&buf[..count]);
-        remaining -= count as u64;
-    }
-    if input.read(&mut buf[..1])? != 0 || stamp(n, path)? != *expected {
-        return Err(changed());
-    }
-    Ok(hash.finalize())
 }
 
 fn compare(item: &Item, n: &dyn Native, c: &Control) -> Result<Vec<blake3::Hash>> {

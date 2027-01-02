@@ -756,3 +756,105 @@ fn cloud_review_requires_current_single_link_resident_files() {
     file.cloud_status = Some(CloudStatus::Error);
     assert!(!file.resident() && !file.cloud_reviewable());
 }
+
+#[test]
+fn managed_scans_wait_before_opening_and_recheck_the_mount_after_contention() {
+    use crate::{
+        disk_usage::UsageScan,
+        jobs::{JobContext, JobKind, JobManager, JobSpec, JobState, Step},
+    };
+    use std::sync::mpsc;
+
+    struct Mount {
+        volume: AtomicUsize,
+        opens: AtomicUsize,
+    }
+    impl FilesystemProvider for Mount {
+        fn inspect(&self, _: &NativePath) -> PlatformResult<FsMetadata> {
+            let mut m = meta(FileKind::Directory, 0);
+            let volume = self.volume.load(Ordering::Acquire) as u64;
+            m.volume_id = Some(volume);
+            m.object_id = Some(ObjectId { volume, file: 42 });
+            Ok(m)
+        }
+        fn read_directory(&self, _: &NativePath) -> PlatformResult<DirectoryStream> {
+            self.opens.fetch_add(1, Ordering::AcqRel);
+            Ok(Box::new(std::iter::empty()))
+        }
+    }
+    for replace in [false, true] {
+        let provider = Arc::new(Mount {
+            volume: 1.into(),
+            opens: 0.into(),
+        });
+        let manager = Arc::new(JobManager::new(Default::default()).unwrap());
+        let engine = FilesystemEngine::with_job_manager(
+            provider.clone(),
+            EngineLimits::default(),
+            manager.clone(),
+        )
+        .unwrap();
+        let (started, ready) = mpsc::channel();
+        let (release, gate) = mpsc::channel();
+        manager
+            .submit(JobSpec::new(JobKind::Thumbnail), move |ctx: &JobContext| {
+                assert!(ctx.try_volume(Some(1))?);
+                started.send(()).unwrap();
+                gate.recv_timeout(Duration::from_secs(5)).unwrap();
+                Ok(Step::Complete)
+            })
+            .unwrap();
+        ready.recv_timeout(Duration::from_secs(3)).unwrap();
+        let scan = engine
+            .start(path("/mount"), DirectoryOptions::default())
+            .unwrap();
+        let usage = UsageScan::new(provider.clone(), path("/mount")).expect_root(ObjectId {
+            volume: 1,
+            file: 42,
+        });
+        let result = usage.result.clone();
+        let usage_id = manager
+            .submit(JobSpec::new(JobKind::DiskUsage), usage)
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(3);
+        // Both jobs must attempt acquisition and yield before the owner releases.
+        for kind in [JobKind::DirectoryScan, JobKind::DiskUsage] {
+            while manager
+                .events_since(0)
+                .events
+                .iter()
+                .filter(|e| e.job.kind == kind && e.job.state == JobState::Queued)
+                .count()
+                < 2
+            {
+                assert!(Instant::now() < deadline, "did not yield for {kind:?}");
+                std::thread::yield_now();
+            }
+        }
+        assert_eq!(provider.opens.load(Ordering::Acquire), 0);
+        assert!(scan.completion().is_none());
+        if replace {
+            provider.volume.store(2, Ordering::Release);
+        }
+        release.send(()).unwrap();
+        let completion = collect(&scan);
+        while !manager.snapshot(usage_id).unwrap().state.terminal() {
+            assert!(Instant::now() < deadline);
+            std::thread::yield_now();
+        }
+        manager.shutdown();
+        let usage = result.lock().unwrap();
+        if replace {
+            assert_eq!(completion.unwrap_err().kind, PlatformErrorKind::Unavailable);
+            assert_eq!(manager.snapshot(usage_id).unwrap().state, JobState::Failed);
+            assert!(usage.partial && !usage.finished);
+            assert_eq!(provider.opens.load(Ordering::Acquire), 0);
+        } else {
+            assert_eq!(completion.unwrap().entries, 0);
+            assert!(usage.finished && !usage.partial);
+            assert_eq!(provider.opens.load(Ordering::Acquire), 2);
+        }
+        assert_eq!(engine.stats().active, 0);
+        assert_eq!(engine.stats().queued, 0);
+    }
+}

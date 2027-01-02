@@ -72,7 +72,7 @@ export function ContactSheet({
         if (event.altKey) return;
         const key = event.key.toLowerCase();
         if (event.ctrlKey || event.metaKey) {
-          if (key !== 'a') return;
+          if (event.shiftKey || key !== 'a') return;
           selectAll();
         } else {
           const move: Record<string, number> = {

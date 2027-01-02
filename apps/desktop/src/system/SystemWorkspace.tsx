@@ -1,53 +1,54 @@
-import { useEffect, useMemo, useState } from 'react';
+import { ActivityState } from './ActivityState';
+import { activityFailure } from '../shell/activity-issue';
 import {
-  Button,
-  Icon,
-  SearchField,
-  TrendChart,
-  MetricBars,
-  SegmentedControl,
-  type ChartPoint,
-} from '@explorer/ui';
-import { type SystemInventoryView, errorMessage } from '@explorer/contracts';
+  activityShortcut,
+  escapePanel,
+  focusInspector,
+  returnToSelection,
+} from '../shell/activity-keys';
+import { useEffect, useMemo, useState, useLayoutEffect, useRef } from 'react';
+import { Button, Icon, SearchField, MetricBars, SegmentedControl } from '@explorer/ui';
+import type { SystemInventoryView } from '@explorer/contracts';
 import { systemInventory } from '../gateway';
-import { formatBytes } from '../features/file-format';
+import { intervals, useActivityPreferences } from '../settings/activity-preferences';
+import { formatBytes, formatCount } from '../features/file-format';
 import './system.css';
+import { ApplicationIcon } from './ApplicationIcon';
+import { ProcessMonitor } from './ProcessMonitor';
 import { ProcessTable, type ProcessInventory } from './ProcessTable';
 import {
   appendPoint,
-  numberValue,
   observedRate,
   topProcesses,
+  topHostShares,
   appendHostSample,
   emptyHostHistory,
 } from './monitor-model';
+import { Recommendations } from './Recommendations';
+import { Overview } from './Overview';
+import { hasHostReadings, type Ranking, type Observation } from './overview-model';
+import { HostMemory, MemoryCounters } from './MemoryMonitor';
+import { HostCpu } from './CpuMonitor';
 import { HardwareCards } from './HardwareCards';
-import { ResourceDetails } from './ResourceDetails';
+import { DiskMonitor } from './DiskMonitor';
+import { useDiskMonitor, type RateHistory } from './useDiskMonitor';
+import type { DiskInventory } from './disk-model';
+import { ResourceDetails, type DetailMetric } from './ResourceDetails';
 import { ProcessDetails } from './ProcessDetails';
 import { selectProcess, updateProcess, type ProcessSelection } from './process-model';
 import { useApplicationActivity } from './useApplicationActivity';
 import { ApplicationActivity } from './ApplicationActivity';
-import type { Field, AppObservation } from './application-model';
+import { ApplicationRow } from './ApplicationRow';
+import type { Field } from './application-model';
 
 type Inventory = Extract<SystemInventoryView, { kind: 'applications' }>['data'];
 type Size = Extract<SystemInventoryView, { kind: 'applicationSize' }>['data'];
 type Sample = Extract<SystemInventoryView, { kind: 'resources' }>['data'];
-function appMetric(group: AppObservation | undefined, field: Field) {
-  const metric = group?.metrics[field];
-  if (metric?.total == null) return '—';
-  const text =
-    field === 'cpuPercent'
-      ? percent(metric.total)
-      : field === 'residentBytes'
-        ? bytes(metric.total)
-        : rate(metric.total);
-  return text + (metric.known !== group?.count ? ' *' : '');
-}
-
 const APPLICATION_PAGE_SIZE = 12;
 type ApplicationInspectorView = 'details' | 'activity' | 'processes';
 
 export function ApplicationsWorkspace() {
+  const applications = useRef<HTMLElement>(null);
   const [inventory, setInventory] = useState<Inventory>();
   const [revision, refresh] = useState(0);
   const [busy, setBusy] = useState(true);
@@ -56,6 +57,7 @@ export function ApplicationsWorkspace() {
   const [scope, setScope] = useState('');
   const [index, setIndex] = useState(0);
   const [selected, select] = useState<string>();
+  const [expanded, setExpanded] = useState<string>();
   const [inspectorView, setInspectorView] = useState<ApplicationInspectorView>('details');
   const [size, setSize] = useState<{ key: string; value: Size }>();
   const [measuring, setMeasuring] = useState(false);
@@ -66,18 +68,27 @@ export function ApplicationsWorkspace() {
   const [sizeError, setSizeError] = useState<{ key: string; message: string }>();
   useEffect(() => {
     let alive = true;
-    void systemInventory('applications')
-      .then((result) => {
-        if (alive && result.kind === 'applications') setInventory(result.data);
-      })
-      .catch((e) => {
-        if (alive) setError(errorMessage(e));
-      })
-      .finally(() => {
-        if (alive) setBusy(false);
-      });
+    let timer: ReturnType<typeof setTimeout>;
+    const load = async (attempt: number) => {
+      try {
+        const result = await systemInventory('applications');
+        if (result.kind !== 'applications') throw Error();
+        if (alive) setInventory(result.data);
+      } catch (e) {
+        if (!alive) return;
+        // The departing monitor may still hold the host's single inventory permit.
+        if (attempt < 4 && e && typeof e === 'object' && 'code' in e && e.code === 'Busy') {
+          timer = setTimeout(() => void load(attempt + 1), 150 * 2 ** attempt);
+          return;
+        }
+        setError(activityFailure(e, 'Application inventory unavailable.'));
+      }
+      if (alive) setBusy(false);
+    };
+    void load(0);
     return () => {
       alive = false;
+      clearTimeout(timer);
     };
   }, [revision]);
   const filtered = useMemo(
@@ -105,6 +116,11 @@ export function ApplicationsWorkspace() {
     Math.max(0, Math.floor((filtered.length - 1) / APPLICATION_PAGE_SIZE) * APPLICATION_PAGE_SIZE),
   );
   const app = inventory?.applications.find((a) => a.key === selected);
+  const closeApplication = () => {
+    returnToSelection(applications.current, '.system-app-row[aria-pressed="true"]');
+    select(undefined);
+    activity.select('');
+  };
   const measure = async () => {
     if (!app || measuring || sampling || activity.live) return;
     const key = app.key;
@@ -115,13 +131,17 @@ export function ApplicationsWorkspace() {
       const result = await systemInventory('applicationSize', key);
       if (result.kind === 'applicationSize') setSize({ key, value: result.data });
     } catch (e) {
-      setSizeError({ key, message: errorMessage(e) });
+      setSizeError({
+        key,
+        message: activityFailure(e, 'Bundle size unavailable. Try measuring again.'),
+      });
     } finally {
       setMeasuring(false);
     }
   };
   return (
     <section
+      ref={applications}
       className="system-workspace applications-workspace"
       aria-label="Applications inventory"
     >
@@ -130,17 +150,21 @@ export function ApplicationsWorkspace() {
           <h1>Applications</h1>
           <p>
             {inventory?.supported
-              ? `${inventory.applications.length} discovered applications${inventory.complete ? '' : ' · Partial inventory'}`
+              ? `${formatCount(inventory.applications.length, 'discovered application')}${inventory.complete ? '' : ' · Partial inventory'}`
               : 'Installed application inventory'}
           </p>
         </div>
         <Button
+          data-activity-refresh=""
+          aria-keyshortcuts={activityShortcut('R')}
           disabled={busy || measuring || sampling || activity.live}
           onClick={() => {
             setBusy(true);
+            setInventory(undefined);
             setError('');
             setSize(undefined);
             activity.reset();
+            setExpanded(undefined);
             setObservedOnly(false);
             if (selected) activity.select(selected);
             setSizeError(undefined);
@@ -153,22 +177,37 @@ export function ApplicationsWorkspace() {
         </Button>
       </header>
       {error && (
-        <p role="alert" className="system-notice">
-          {error}
-        </p>
+        <ActivityState
+          kind="error"
+          title={error}
+          detail="Refresh to try reading application locations again."
+        />
       )}
-      {busy && <p role="status">Reading application locations…</p>}
+      {busy && <ActivityState kind="loading" title="Reading application locations…" />}
       {inventory && !inventory.supported ? (
-        <div className="system-empty">
-          <Icon name="app" />
-          <h2>Inventory unavailable on this platform</h2>
-          <p>Native application discovery is not yet supported here.</p>
-        </div>
+        <ActivityState
+          kind="unavailable"
+          title="Inventory unavailable on this platform"
+          detail="Native application discovery is not yet supported here."
+        />
+      ) : inventory && !inventory.applications.length ? (
+        <ActivityState
+          kind={inventory.complete ? 'empty' : 'unavailable'}
+          title={
+            inventory.complete ? 'No applications found.' : 'Application inventory incomplete.'
+          }
+          detail={
+            inventory.complete
+              ? 'No apps were found in the inspected locations.'
+              : 'No apps could be listed. Some locations could not be checked. Refresh to try again.'
+          }
+        />
       ) : (
         inventory && (
           <>
             <div className="system-toolbar">
               <SearchField
+                aria-keyshortcuts={activityShortcut('F')}
                 label="Filter applications"
                 placeholder="Find an application"
                 value={query}
@@ -221,11 +260,21 @@ export function ApplicationsWorkspace() {
               <div>
                 <strong>
                   {activity.state.inventory?.supported
-                    ? `${inventory.applications.filter((a) => activity.state.groups.has(a.key)).length} observed applications`
+                    ? formatCount(
+                        inventory.applications.filter((a) => activity.state.groups.has(a.key))
+                          .length,
+                        'observed application',
+                      )
                     : 'Application activity'}
                 </strong>
                 <small>
                   {activity.live ? 'Live · ' : ''}
+                  {activity.state.inventory?.supported &&
+                    !activity.state.inventory.complete &&
+                    'Partial system sample · '}
+                  {activity.state.inventory &&
+                    !activity.state.inventory.supported &&
+                    'Process activity unavailable · '}
                   {activity.state.at
                     ? `Sampled ${new Date(activity.state.at).toLocaleTimeString()}`
                     : 'Sampling is off by default'}
@@ -254,7 +303,8 @@ export function ApplicationsWorkspace() {
             </div>
             {activity.error && (
               <p role="alert" className="system-notice">
-                {activity.error} · Last successful sample retained.
+                {activity.error}
+                {activity.state.inventory && ' · Last successful sample retained.'}
               </p>
             )}
             <div className="system-layout">
@@ -268,82 +318,91 @@ export function ApplicationsWorkspace() {
                   </span>
                 </div>
                 {filtered.slice(pageIndex, pageIndex + APPLICATION_PAGE_SIZE).map((a) => (
-                  <button
+                  <ApplicationRow
                     key={a.key}
-                    className="system-app-row"
-                    aria-pressed={selected === a.key}
-                    onClick={() => {
+                    app={a}
+                    field={sort === 'name' ? 'cpuPercent' : sort}
+                    inventory={activity.state.inventory}
+                    group={activity.state.groups.get(a.key)}
+                    selected={selected === a.key}
+                    expanded={expanded === a.key}
+                    onExpand={() => setExpanded(expanded === a.key ? undefined : a.key)}
+                    onSelect={(keyboard) => {
+                      if (keyboard)
+                        requestAnimationFrame(() =>
+                          focusInspector(
+                            applications.current?.querySelector<HTMLElement>(
+                              '.system-inspector[tabindex]',
+                            ) ?? null,
+                          ),
+                        );
                       if (selected === a.key) return;
                       select(a.key);
                       setInspectorView(activity.state.inventory ? 'activity' : 'details');
                       activity.select(a.key);
                       setSizeError(undefined);
                     }}
-                  >
-                    <span className="system-app-icon">
-                      <Icon name="app" />
-                    </span>
-                    <span className="system-app-name">
-                      <strong>{a.name}</strong>
-                      <small title={a.location}>{a.location}</small>
-                    </span>
-                    <span className="system-scope">{a.scope}</span>
-                    {activity.state.inventory?.supported && (
-                      <span className="application-row-activity">
-                        <strong>
-                          {activity.state.groups.has(a.key)
-                            ? appMetric(
-                                activity.state.groups.get(a.key),
-                                sort === 'name' ? 'cpuPercent' : sort,
-                              )
-                            : '—'}
-                        </strong>
-                        <small>
-                          {activity.state.groups.has(a.key)
-                            ? `${activity.state.groups.get(a.key)?.count} observed`
-                            : 'Not observed'}
-                        </small>
-                      </span>
-                    )}
-                  </button>
+                  />
                 ))}
-                {!filtered.length && <p className="system-notice">No matching applications.</p>}
-                <footer className="system-pages">
-                  <span>
-                    {filtered.length ? pageIndex + 1 : 0}–
-                    {Math.min(pageIndex + APPLICATION_PAGE_SIZE, filtered.length)} of{' '}
-                    {filtered.length}
-                  </span>
-                  <Button
-                    disabled={!pageIndex}
-                    onClick={() => setIndex(pageIndex - APPLICATION_PAGE_SIZE)}
-                  >
-                    <Icon name="back" />
-                    Previous
-                  </Button>
-                  <Button
-                    disabled={pageIndex + APPLICATION_PAGE_SIZE >= filtered.length}
-                    onClick={() => setIndex(pageIndex + APPLICATION_PAGE_SIZE)}
-                  >
-                    Next
-                    <Icon name="forward" />
-                  </Button>
-                </footer>
+                {!filtered.length ? (
+                  <div className="system-notice">
+                    <p role="status">No matching applications.</p>
+                    <Button
+                      onClick={() => {
+                        setQuery('');
+                        setScope('');
+                        setObservedOnly(false);
+                        setIndex(0);
+                        applications.current
+                          ?.querySelector<HTMLInputElement>('input[type="search"]')
+                          ?.focus();
+                      }}
+                    >
+                      Clear filters
+                    </Button>
+                  </div>
+                ) : (
+                  <footer className="system-pages">
+                    <span>
+                      {filtered.length ? pageIndex + 1 : 0}–
+                      {Math.min(pageIndex + APPLICATION_PAGE_SIZE, filtered.length)} of{' '}
+                      {filtered.length}
+                    </span>
+                    <Button
+                      disabled={!pageIndex}
+                      onClick={() => setIndex(pageIndex - APPLICATION_PAGE_SIZE)}
+                    >
+                      <Icon name="back" />
+                      Previous
+                    </Button>
+                    <Button
+                      disabled={pageIndex + APPLICATION_PAGE_SIZE >= filtered.length}
+                      onClick={() => setIndex(pageIndex + APPLICATION_PAGE_SIZE)}
+                    >
+                      Next
+                      <Icon name="forward" />
+                    </Button>
+                  </footer>
+                )}
               </div>
-              <aside className="system-inspector" aria-label="Application details">
+              <aside
+                className="system-inspector"
+                aria-label="Application details"
+                tabIndex={app ? -1 : undefined}
+                aria-describedby={app ? 'activity-app-name' : undefined}
+                onKeyDown={(e) => {
+                  if (app) escapePanel(e, closeApplication);
+                }}
+              >
                 {app ? (
                   <>
                     <div className="application-inspector-header">
-                      <span className="system-app-icon large">
-                        <Icon name="app" />
-                      </span>
-                      <h2>{app.name}</h2>
+                      <ApplicationIcon appKey={app.key} large />
+                      <h2 id="activity-app-name">{app.name}</h2>
                       <Button
                         aria-label="Close application details"
-                        onClick={() => {
-                          select(undefined);
-                          activity.select('');
-                        }}
+                        aria-keyshortcuts="Escape"
+                        onClick={closeApplication}
                       >
                         <Icon name="close" />
                       </Button>
@@ -433,9 +492,8 @@ export function ApplicationsWorkspace() {
               </aside>
             </div>
             <p className="system-footnote">
-              * Partial metric. Only matched accessible processes are included. Scans standard macOS
-              application folders and one nested folder level. Apps installed elsewhere may not
-              appear.
+              Only accessible processes inside discovered bundles are matched. Discovery covers
+              standard macOS application folders and one nested folder level.
             </p>
           </>
         )
@@ -446,53 +504,112 @@ export function ApplicationsWorkspace() {
 
 const percent = (value: number) => `${value.toFixed(1)}%`;
 const bytes = (value: number) => formatBytes(String(Math.round(value)));
-const rate = (value: number | null) => (value == null ? 'Unavailable' : bytes(value) + '/s');
 
-type DiskHistory = { read: ChartPoint[]; write: ChartPoint[] };
-
-export function SystemMonitorWorkspace() {
+export function SystemMonitorWorkspace({
+  processesOnly = false,
+  inventory,
+}: {
+  processesOnly?: boolean;
+  inventory?: DiskInventory;
+}) {
+  const container = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (container.current) container.current.scrollTop = 0;
+  }, [processesOnly]);
   const [sample, setSample] = useState<Sample>();
   const [last, setLast] = useState<Date>();
   const [error, setError] = useState('');
   const [paused, setPaused] = useState(false);
-  const [intervalMs, setIntervalMs] = useState(3000);
+  const [awaitingRefresh, setAwaitingRefresh] = useState(false);
+  const {
+    preferences: { intervalMs, background },
+    update,
+    failed: saveFailed,
+  } = useActivityPreferences();
+  const previousInterval = useRef(intervalMs);
   const [history, setHistory] = useState(emptyHostHistory);
-  const [diskHistory, setDiskHistory] = useState<DiskHistory>({ read: [], write: [] });
+  const [diskKey, setDiskKey] = useState<string>();
+  const [diskHistory, setDiskHistory] = useState<RateHistory>({ read: [], write: [] });
   const [processes, setProcesses] = useState<ProcessInventory>();
   const [processError, setProcessError] = useState('');
+  const activeSample = useRef<Promise<void> | null>(null);
+  const sampleNow = useRef<() => void>(null);
+  const [sampling, setSampling] = useState(false);
+  const processSection = useRef<HTMLElement>(null);
   const [processTime, setProcessTime] = useState<Date>();
+  const [processCores, setProcessCores] = useState<number>();
   const [selectedProcess, setSelectedProcess] = useState<ProcessSelection>();
-  const [ranking, setRanking] = useState<'cpuPercent' | 'residentBytes'>('cpuPercent');
+  const [ranking, setRanking] = useState<Ranking | 'hostShare'>('cpuPercent');
+  const breakHistory = () => {
+    const at = Date.now();
+    setHistory((old) => appendHostSample(old, at));
+    setSelectedProcess((old) => updateProcess(old, at));
+    setDiskHistory((old) => ({
+      read: appendPoint(old.read, at, null),
+      write: appendPoint(old.write, at, null),
+    }));
+  };
+  const cpuCard = useRef<HTMLElement>(null);
+  const thermalCard = useRef<HTMLElement>(null);
+  const showDetails = useRef<(metric: DetailMetric) => void>(null);
+  const reviewAppRam = useRef<() => void>(null);
+  const processRanking = useRef<HTMLSelectElement>(null);
+  const review = (metric: Observation['metric']) => {
+    if (metric === 'memory') return showDetails.current?.('memory');
+    let target = metric === 'thermal' ? thermalCard.current : cpuCard.current;
+    if (
+      metric === 'cpu' &&
+      !processError &&
+      processes?.supported &&
+      processes.processes.some((p) => p.cpuPercent != null)
+    ) {
+      setRanking('cpuPercent');
+      target = processRanking.current;
+    }
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView?.({ block: 'center' });
+  };
   useEffect(() => {
-    if (paused) return;
     let alive = true;
     let timer: ReturnType<typeof setTimeout>;
+    if (previousInterval.current !== intervalMs && !paused) breakHistory();
+    previousInterval.current = intervalMs;
     const visible = () => document.visibilityState !== 'hidden';
-    const tick = async () => {
-      if (visible()) {
+    let interruptions = 0;
+    const read = async () => {
+      const cycle = interruptions;
+      let sampledCores: number | undefined;
+      const current = () => alive && cycle === interruptions && (visible() || background);
+      if (visible() || background) {
         try {
           const result = await systemInventory('resources');
-          if (alive && result.kind === 'resources') {
+          if (result.kind !== 'resources' || !hasHostReadings(result.data)) throw Error();
+          if (current()) {
             const at = Date.now();
+            sampledCores = result.data.corePercent?.length;
             setSample(result.data);
+            // Pin the initial device. A replacement with the same display name needs a new selection.
+            setDiskKey((currentKey) => currentKey ?? result.data.diskDevices?.[0]?.id);
             setLast(new Date(at));
             setError('');
             setHistory((old) => appendHostSample(old, at, result.data));
           }
         } catch (e) {
-          if (alive) {
+          if (current()) {
             const at = Date.now();
-            setError(errorMessage(e));
+            setError(activityFailure(e, 'System readings unavailable.'));
             setHistory((old) => appendHostSample(old, at));
           }
         }
-        if (alive && visible()) {
+        if (current() && visible()) {
           try {
             const result = await systemInventory('processes');
-            if (alive && result.kind === 'processes') {
+            if (result.kind !== 'processes') throw Error();
+            if (current()) {
               const at = Date.now();
+              setProcessCores(result.data.supported ? sampledCores : undefined);
               setProcesses(result.data);
-              setProcessTime(new Date(at));
+              setProcessTime(result.data.supported ? new Date(at) : undefined);
               setSelectedProcess((old) => updateProcess(old, at, result.data));
               setProcessError('');
               setDiskHistory((old) => ({
@@ -509,9 +626,11 @@ export function SystemMonitorWorkspace() {
               }));
             }
           } catch (e) {
-            if (alive) {
+            if (current()) {
               const at = Date.now();
-              setProcessError(errorMessage(e));
+              setProcessError(activityFailure(e, 'Process sample unavailable.'));
+              // A stale process row must not offer commands or an old identity for inspection.
+              setProcesses(undefined);
               setSelectedProcess((old) => updateProcess(old, at));
               setDiskHistory((old) => ({
                 read: appendPoint(old.read, at, null),
@@ -521,81 +640,168 @@ export function SystemMonitorWorkspace() {
           }
         }
       }
-      if (alive) timer = setTimeout(() => void tick(), intervalMs);
+      if (current() && visible()) setAwaitingRefresh(false);
     };
-    void tick();
+    const schedule = () => {
+      clearTimeout(timer);
+      if (!alive || paused) return;
+      if (visible()) timer = setTimeout(tick, intervalMs);
+      else if (background) timer = setTimeout(tick, 10000);
+    };
+    const tick = () => {
+      if (!alive || activeSample.current || (!visible() && !background)) return;
+      clearTimeout(timer);
+      setSampling(true);
+      activeSample.current = read().finally(() => {
+        activeSample.current = null;
+        setSampling(false);
+        schedule();
+      });
+    };
+    const interrupt = () => {
+      if (paused && !activeSample.current) return;
+      if (!visible() || background) {
+        interruptions++;
+        breakHistory();
+        setAwaitingRefresh(true);
+      }
+      if (!activeSample.current) {
+        if (background && visible() && !paused) tick();
+        else schedule();
+      }
+    };
+    document.addEventListener('visibilitychange', interrupt);
+    sampleNow.current = tick;
+    // A pause, resume or interval change can retire an effect during native I/O.
+    // Wait for that read to release its inventory slot before starting another.
+    if (!paused) {
+      const start = () => {
+        if (visible()) tick();
+        else schedule();
+      };
+      if (activeSample.current) void activeSample.current.then(start);
+      else start();
+    }
     return () => {
       alive = false;
+      sampleNow.current = null;
+      document.removeEventListener('visibilitychange', interrupt);
       clearTimeout(timer);
     };
-  }, [paused, intervalMs]);
+  }, [paused, intervalMs, background]);
 
-  const cpu = numberValue(sample?.cpuPercent);
-  const ram = numberValue(sample?.memoryTotal);
-  const available = numberValue(sample?.memoryAvailable);
-  const free = numberValue(sample?.memoryFree);
-  const active = numberValue(sample?.memoryActive);
-  const memory = [
-    { label: 'Available memory', value: available },
-    { label: 'Active pages', value: numberValue(sample?.memoryActive) },
-    { label: 'Inactive pages', value: numberValue(sample?.memoryInactive) },
-    { label: 'Wired pages', value: numberValue(sample?.memoryWired) },
-    { label: 'Compressed physical pages', value: numberValue(sample?.memoryCompressed) },
-    { label: 'Free pages', value: free },
-  ].filter((row) => row.value != null);
-  const read = observedRate(processes, 'readBytesPerSecond');
-  const write = observedRate(processes, 'writeBytesPerSecond');
-  const rank = useMemo(() => topProcesses(processes, ranking), [processes, ranking]);
+  const hasAppRam =
+    !processesOnly &&
+    !awaitingRefresh &&
+    !processError &&
+    processes?.supported &&
+    processes.processes.some((p) => p.appKey && p.appName && p.residentBytes != null);
+  const disk = useDiskMonitor({
+    sample,
+    history,
+    selected: diskKey,
+    select: setDiskKey,
+    inventory,
+    processes: processesOnly ? undefined : processes,
+    processHistory: diskHistory,
+  });
+  const cores =
+    !error && !processError && !awaitingRefresh && processCores === sample?.corePercent?.length
+      ? processCores
+      : undefined;
+  const cpuRank = ranking !== 'residentBytes';
+  const rank = useMemo(
+    () =>
+      processesOnly
+        ? []
+        : ranking === 'hostShare'
+          ? topHostShares(processes, cores)
+          : topProcesses(processes, ranking),
+    [processesOnly, processes, ranking, cores],
+  );
+  const timestamp = processesOnly ? processTime : last;
+  const failed = processError || (!processesOnly && error);
+  const unsupported = processesOnly && processes && !processes.supported;
   const status = paused
     ? 'Sampling paused'
-    : error || processError
-      ? 'Last successful sample'
-      : last
-        ? 'Live sampling'
-        : 'Waiting for native sample…';
+    : awaitingRefresh
+      ? 'Waiting for fresh readings…'
+      : unsupported
+        ? 'Process sampling unavailable'
+        : failed
+          ? timestamp
+            ? 'Last successful sample'
+            : 'Sample unavailable'
+          : timestamp
+            ? 'Live sampling'
+            : 'Waiting for native sample…';
 
   return (
-    <section className="system-workspace monitor-workspace" aria-label="System monitor">
+    <section
+      ref={container}
+      className="system-workspace monitor-workspace"
+      aria-label={processesOnly ? 'Processes' : 'System monitor'}
+    >
       <header className="system-heading monitor-heading">
         <div>
-          <h1>System Monitor</h1>
+          <h1>{processesOnly ? 'Processes' : 'System Overview'}</h1>
           <p>
             <span
+              role="status"
               className="monitor-status"
               data-state={
-                paused ? 'paused' : error || processError ? 'error' : last ? 'live' : 'waiting'
+                paused
+                  ? 'paused'
+                  : awaitingRefresh
+                    ? 'waiting'
+                    : failed || unsupported
+                      ? 'error'
+                      : timestamp
+                        ? 'live'
+                        : 'waiting'
               }
             >
               <i />
               {status}
             </span>
-            {last && <span className="monitor-timestamp"> · {last.toLocaleTimeString()}</span>}
+            {timestamp && (
+              <span className="monitor-timestamp"> · {timestamp.toLocaleTimeString()}</span>
+            )}
           </p>
         </div>
+        {saveFailed && <p role="alert">The sampling interval could not be saved.</p>}
         <div className="monitor-sampling-controls">
           <label>
             Update every{' '}
             <select
               aria-label="Sampling interval"
               value={intervalMs}
-              onChange={(e) => setIntervalMs(Number(e.target.value))}
+              onChange={(e) => {
+                update({ intervalMs: Number(e.target.value) });
+              }}
             >
-              <option value={3000}>3 sec</option>
-              <option value={5000}>5 sec</option>
-              <option value={10000}>10 sec</option>
+              {intervals.map((ms) => (
+                <option key={ms} value={ms}>
+                  {ms / 1000} sec
+                </option>
+              ))}
             </select>
           </label>
+          {processError && !processTime && (
+            <Button
+              data-activity-refresh=""
+              aria-keyshortcuts={activityShortcut('R')}
+              disabled={sampling}
+              onClick={() => sampleNow.current?.()}
+            >
+              <Icon name="refresh" />
+              {sampling ? 'Retrying…' : 'Retry sample'}
+            </Button>
+          )}
           <Button
             onClick={() => {
-              if (!paused) {
-                const at = Date.now();
-                setHistory((old) => appendHostSample(old, at));
-                setSelectedProcess((old) => updateProcess(old, at));
-                setDiskHistory((old) => ({
-                  read: appendPoint(old.read, at, null),
-                  write: appendPoint(old.write, at, null),
-                }));
-              }
+              if (paused) setAwaitingRefresh(true);
+              else breakHistory();
               setPaused(!paused);
             }}
           >
@@ -604,192 +810,170 @@ export function SystemMonitorWorkspace() {
           </Button>
         </div>
       </header>
-      {error && (
-        <p className="system-notice" role="alert">
-          {error}
-          {sample && ' Showing the last successful sample.'}
-        </p>
+      {!processesOnly && error && (
+        <ActivityState
+          kind="error"
+          title={error}
+          detail={
+            sample
+              ? 'Showing the last successful host sample.'
+              : 'System readings could not be collected.'
+          }
+        />
       )}
-      <div className="monitor-metrics">
-        <article className="monitor-card" data-metric="cpu">
-          <div className="monitor-card-title">
-            <span className="monitor-icon">
-              <Icon name="activity" />
-            </span>
-            <h2>CPU utilization</h2>
-            <small>Host</small>
-          </div>
-          <strong className="monitor-value">{cpu == null ? 'Unavailable' : percent(cpu)}</strong>
-          <div className="monitor-caption">System-wide CPU busy time</div>
-          <TrendChart
-            label="CPU utilization history"
-            series={[{ label: 'CPU', tone: 'cpu', points: history.cpu }]}
-            format={percent}
-            maximum={100}
-            inspect
+      {!processesOnly && (
+        <>
+          <Overview
+            reviewAppRam={reviewAppRam}
+            sample={awaitingRefresh ? undefined : sample}
+            history={history}
+            intervalMs={intervalMs}
+            paused={paused}
+            hostFailed={!!error}
+            processes={awaitingRefresh ? undefined : processes}
+            processFailed={!!processError}
+            onReview={review}
           />
-        </article>
-        <article className="monitor-card" data-metric="memory">
-          <div className="monitor-card-title">
-            <span className="monitor-icon">
-              <Icon name="desktop" />
-            </span>
-            <h2>Physical RAM</h2>
-            <small>Host</small>
-          </div>
-          <strong className="monitor-value">{ram == null ? 'Unavailable' : bytes(ram)}</strong>
-          <div className="monitor-caption">
-            {available != null
-              ? `Available · ${bytes(available)}`
-              : active != null
-                ? `Active pages · ${bytes(active)}${free != null ? ` · Free ${bytes(free)}` : ''}`
-                : free != null
-                  ? `Free pages · ${bytes(free)}`
-                  : 'Capacity only'}
-          </div>
-          <TrendChart
-            label={
-              available != null
-                ? 'Available memory history'
-                : active != null
-                  ? 'Active memory pages history'
-                  : 'Free memory pages history'
-            }
-            series={[
-              {
-                label:
-                  available != null
-                    ? 'Available memory'
-                    : active != null
-                      ? 'Active pages'
-                      : 'Free pages',
-                tone: 'memory',
-                points:
-                  available != null
-                    ? history.available
-                    : active != null
-                      ? history.active
-                      : history.free,
-              },
-            ]}
-            format={bytes}
-            maximum={ram ?? undefined}
-            inspect
-          />
-        </article>
-        <article className="monitor-card" data-metric="disk">
-          <div className="monitor-card-title">
-            <span className="monitor-icon">
-              <Icon name="drive" />
-            </span>
-            <h2>Observed disk I/O</h2>
-            <small>Processes</small>
-          </div>
-          <div className="monitor-rate-pair">
-            <div>
-              <span>
-                <Icon name="down" /> Read
-              </span>
-              <strong>{rate(read.value)}</strong>
-            </div>
-            <div>
-              <span>
-                <Icon name="up" /> Write
-              </span>
-              <strong>{rate(write.value)}</strong>
-            </div>
-          </div>
-          <TrendChart
-            label="Observed process disk throughput history"
-            series={[
-              { label: 'Read', tone: 'disk', points: diskHistory.read },
-              { label: 'Write', tone: 'write', points: diskHistory.write },
-            ]}
-            format={rate}
-            inspect
-          />
-          <div className="monitor-caption">
-            {processes?.supported
-              ? `Read: ${read.known}/${read.count} · Write: ${write.known}/${write.count} accessible processes`
-              : 'Process I/O unavailable'}
-          </div>
-        </article>
-      </div>
-      <HardwareCards sample={sample} history={history} />
-      <ResourceDetails sample={sample} history={history} />
-      <div className="monitor-analysis">
-        <article className="monitor-card monitor-detail" data-metric="memory">
-          <div className="monitor-detail-heading">
-            <h2>Memory counters</h2>
-            <small>Native observations</small>
-          </div>
-          {memory.length ? (
-            <MetricBars
-              label="Independent memory counters"
-              rows={memory.map((row) => ({ id: row.label, ...row, tone: 'memory' }))}
-              format={bytes}
-              maximum={ram ?? undefined}
+          {!paused && !awaitingRefresh && !error && sample && (
+            <Recommendations
+              history={history}
+              interval={intervalMs}
+              disk={disk}
+              review={(item) => {
+                if (item.metric === 'disk') {
+                  disk.select(item.volume);
+                  showDetails.current?.('disk');
+                } else if (item.metric === 'swap') showDetails.current?.('memory');
+                else review(item.metric);
+              }}
             />
-          ) : (
-            <div className="ui-chart-empty">Memory counters unavailable</div>
           )}
-          <p className="system-footnote">
-            Independent OS counters may overlap; not a complete RAM breakdown.
-          </p>
-        </article>
-        <article
-          className="monitor-card monitor-detail"
-          data-metric={ranking === 'cpuPercent' ? 'cpu' : 'memory'}
-        >
-          <div className="monitor-detail-heading">
-            <h2>Top processes</h2>
-            <select
-              aria-label="Rank processes by"
-              value={ranking}
-              onChange={(e) => setRanking(e.target.value as typeof ranking)}
+          <div className="monitor-metrics">
+            <HostCpu
+              sample={sample}
+              history={history}
+              ref={cpuCard}
+              onDetails={() => showDetails.current?.('cpu')}
+            />
+            <HostMemory
+              sample={sample}
+              history={history}
+              onDetails={() => showDetails.current?.('memory')}
+            />
+            <DiskMonitor view={disk} onDetails={() => showDetails.current?.('disk')} />
+          </div>
+          <HardwareCards
+            thermalRef={thermalCard}
+            sample={sample ?? (error || paused ? {} : undefined)}
+            history={history}
+          />
+          <ResourceDetails
+            disk={disk}
+            showDetails={showDetails}
+            sample={sample}
+            history={history}
+          />
+          <div className="monitor-analysis">
+            <MemoryCounters
+              sample={sample}
+              onApps={hasAppRam ? () => reviewAppRam.current?.() : undefined}
+            />
+            <article
+              className="monitor-card monitor-detail"
+              data-metric={cpuRank ? 'cpu' : 'memory'}
             >
-              <option value="cpuPercent">CPU</option>
-              <option value="residentBytes">Resident RAM</option>
-            </select>
+              <div className="monitor-detail-heading">
+                <h2>Top processes</h2>
+                <select
+                  ref={processRanking}
+                  aria-label="Rank processes by"
+                  value={ranking}
+                  onChange={(e) => setRanking(e.target.value as typeof ranking)}
+                >
+                  <option value="cpuPercent">CPU · one core</option>
+                  <option value="hostShare" disabled={!cores}>
+                    CPU · host share
+                  </option>
+                  <option value="residentBytes">Resident RAM</option>
+                </select>
+              </div>
+              {rank.length ? (
+                <MetricBars
+                  label="Top observed processes"
+                  maximum={ranking === 'hostShare' ? 100 : undefined}
+                  rows={rank.map(({ process, value }) => ({
+                    id: String(process.pid),
+                    label: process.name,
+                    detail: `PID ${process.pid}`,
+                    value,
+                    tone: cpuRank ? 'cpu' : 'memory',
+                  }))}
+                  format={cpuRank ? percent : bytes}
+                />
+              ) : (
+                <div className="ui-chart-empty">
+                  {!processes && !processError && !paused
+                    ? 'Waiting for process metrics…'
+                    : 'No process metrics available'}
+                </div>
+              )}
+              <p className="system-footnote">
+                {ranking === 'hostShare'
+                  ? cores
+                    ? 'Estimated host share divides process CPU by ' +
+                      cores +
+                      ' logical CPUs. The host and process samples are taken separately.'
+                    : 'A current logical CPU count and process sample are required.'
+                  : cpuRank
+                    ? '100% equals one logical CPU. A process using several cores can exceed 100%.'
+                    : 'Resident RAM may include shared pages. Values are not additive.'}
+              </p>
+            </article>
           </div>
-          {rank.length ? (
-            <MetricBars
-              label="Top observed processes"
-              rows={rank.map(({ process, value }) => ({
-                id: String(process.pid),
-                label: process.name,
-                detail: `PID ${process.pid}`,
-                value,
-                tone: ranking === 'cpuPercent' ? 'cpu' : 'memory',
-              }))}
-              format={ranking === 'cpuPercent' ? percent : bytes}
-            />
-          ) : (
-            <div className="ui-chart-empty">No process metrics available</div>
-          )}
-          <p className="system-footnote">
-            {ranking === 'cpuPercent'
-              ? '100% equals one logical core; multi-core processes can exceed 100%.'
-              : 'Resident RAM may include shared pages; values are not additive.'}
-          </p>
-        </article>
-      </div>
-      <section className="system-process-section" aria-label="Process activity">
-        <div className="system-process-heading">
-          <h2>Process activity</h2>
-          {processTime && <small>Sampled {processTime.toLocaleTimeString()}</small>}
-        </div>
-        {processError && (
-          <p role="alert" className="system-notice">
-            {processError}
-            {processes && ' Showing the last successful sample.'}
-          </p>
+        </>
+      )}
+      <section
+        ref={processSection}
+        className="system-process-section"
+        aria-label="Process activity"
+      >
+        {!processesOnly && (
+          <div className="system-process-heading">
+            <h2>Process activity</h2>
+            {processTime && <small>Sampled {processTime.toLocaleTimeString()}</small>}
+          </div>
         )}
-        {processes ? (
-          <div className={selectedProcess ? 'process-split has-inspector' : 'process-split'}>
-            <ProcessTable
+        {processError && (
+          <ActivityState
+            kind="error"
+            title={processError}
+            detail="Process details and actions are unavailable until a fresh sample succeeds."
+          />
+        )}
+        {/* Keep filters and pending command feedback mounted through a failed refresh. */}
+        {processes || processTime ? (
+          <div
+            className={
+              selectedProcess && processes ? 'process-split has-inspector' : 'process-split'
+            }
+          >
+            <ProcessMonitor
               inventory={processes}
-              selected={selectedProcess?.status === 'observed' ? selectedProcess.last : undefined}
+              selected={
+                selectedProcess?.status === 'observed' || selectedProcess?.status === 'gap'
+                  ? selectedProcess.last
+                  : undefined
+              }
+              sampling={sampling}
+              onSample={() => sampleNow.current?.()}
+              focusDetails={() =>
+                requestAnimationFrame(() => {
+                  focusInspector(
+                    processSection.current?.querySelector<HTMLElement>('.process-inspector') ??
+                      null,
+                  );
+                })
+              }
               onSelect={(p) =>
                 setSelectedProcess((old) =>
                   old?.status === 'observed' &&
@@ -801,21 +985,39 @@ export function SystemMonitorWorkspace() {
                 )
               }
             />
-            {selectedProcess && (
+            {selectedProcess && processes && (
               <ProcessDetails
+                key={
+                  selectedProcess.last.pid + ':' + (selectedProcess.last.instanceId ?? 'snapshot')
+                }
                 selection={selectedProcess}
-                onClose={() => setSelectedProcess(undefined)}
+                onClose={() => {
+                  returnToSelection(
+                    processSection.current,
+                    '.process-name-button[aria-pressed="true"]',
+                  );
+                  setSelectedProcess(undefined);
+                }}
               />
             )}
           </div>
         ) : (
-          <p className="system-footnote">Waiting for process sample…</p>
+          !processError &&
+          (paused && !sampling ? (
+            <ActivityState
+              title="Sampling paused before the first process reading."
+              detail="Resume monitoring to collect a sample."
+            />
+          ) : (
+            <ActivityState kind="loading" title="Waiting for process sample…" />
+          ))
         )}
       </section>
       <p className="system-footnote">
-        Read-only · Last 60 samples per chart, in memory · Sampling every {intervalMs / 1000}{' '}
-        seconds after each cycle while visible. Disk rates cover observed accessible processes, not
-        whole-drive activity.
+        Last 60 samples per chart, in memory · Sampling every {intervalMs / 1000} seconds after each
+        cycle while visible.{' '}
+        {background && 'While hidden, only host readings update every 10 seconds. '}Disk rates cover
+        observed accessible processes, not whole-drive activity.
       </p>
     </section>
   );

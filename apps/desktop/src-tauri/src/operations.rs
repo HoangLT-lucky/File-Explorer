@@ -87,6 +87,9 @@ impl Operations {
             active: Mutex::default(),
         }
     }
+    pub fn busy(&self) -> bool {
+        !self.active.try_lock().is_ok_and(|active| active.is_none())
+    }
     pub fn cancel_all(&self) {
         if let Ok(active) = self.active.lock()
             && let Some((_, c)) = active.as_ref()
@@ -782,7 +785,7 @@ pub async fn file_operation(
                 json!({"bytes":p.bytes,"total":p.total,"itemsDone":p.items,"count":p.count,"speed":p.speed,"remaining":p.remaining,"paused":p.paused}),
             );
         }
-        if active.is_some() {
+        if active.is_some() || cache.2.stopped() {
             return Err(busy());
         }
         *active = Some((owner.clone(), c.clone()));
@@ -960,6 +963,69 @@ mod tests {
                 .contains("Permanently delete 1")
         );
         assert!(source.join("a").exists());
+    }
+
+    #[test]
+    fn interrupted_batch_rename_reopens_without_replaying_any_item() -> Result<()> {
+        const WORKER: &str = "EXPLORER_RENAME_CRASH_PARENT";
+        if let Some(parent) = std::env::var_os(WORKER) {
+            let fixture = tempfile::tempdir_in(parent)?;
+            let root = fixture.path();
+            struct ExitOnSecond(OperationJournal);
+            impl Journal for ExitOnSecond {
+                fn record(
+                    &mut self,
+                    id: &str,
+                    index: usize,
+                    phase: &str,
+                    paths: &[&std::path::Path],
+                ) -> Result<()> {
+                    self.0.record(id, index, phase, paths)?;
+                    if index == 1 && phase == "published" {
+                        std::process::exit(73);
+                    }
+                    Ok(())
+                }
+            }
+            let mut items = Vec::new();
+            for name in ["one", "two", "three"] {
+                let from = root.join(name);
+                fs::write(&from, name)?;
+                items.push((Some(from), Some(root.join(format!("new-{name}")))));
+            }
+            let n = NativePlatform::default();
+            let c = Control::default();
+            let plan = Plan::new(&n, Action::Rename, items, &c)?;
+            let mut journal = ExitOnSecond(OperationJournal::open(root)?);
+            plan.execute(&n, &mut journal, "batch", &[], false, &c)?;
+            panic!("expected interruption after second rename");
+        }
+        let parent = tempfile::tempdir()?;
+        let child = std::process::Command::new(std::env::current_exe()?)
+            .args([
+                "--exact",
+                "operations::tests::interrupted_batch_rename_reopens_without_replaying_any_item",
+            ])
+            .env(WORKER, parent.path())
+            .output()?;
+        assert_eq!(child.status.code(), Some(73), "{child:?}");
+        let root = fs::read_dir(parent.path())?.next().unwrap()?.path();
+        for _ in 0..3 {
+            let db = OperationJournal::open(&root)?;
+            assert_eq!(db.interrupted()?, 2);
+            let rows = db.recent()?;
+            assert_eq!(rows.len(), 3);
+            assert!(rows[0].contains("batch #2 · published"));
+            assert!(rows[1].contains("Only the plan was recorded") && rows[1].contains("three"));
+            assert!(rows[2].contains("batch #1 · completed"));
+            for name in ["one", "two"] {
+                assert_eq!(fs::read_to_string(root.join(format!("new-{name}")))?, name);
+                assert!(!root.join(name).exists());
+            }
+            assert_eq!(fs::read_to_string(root.join("three"))?, "three");
+            assert!(!root.join("new-three").exists());
+        }
+        Ok(())
     }
 
     #[test]

@@ -5,7 +5,13 @@
   "properties": {
     "action": { "$ref": "#/definitions/InventoryAction" },
     "appKey": { "type": ["string", "null"] },
+    "fileKey": { "type": ["string", "null"] },
+    "forceKey": { "type": ["string", "null"] },
+    "quitKey": { "type": ["string", "null"] },
     "requestId": { "type": "string" },
+    "retention": {
+      "anyOf": [{ "$ref": "#/definitions/RetentionChange" }, { "type": "null" }]
+    },
     "version": {
       "type": "integer",
       "format": "uint8",
@@ -19,16 +25,46 @@
     "InventoryAction": {
       "type": "string",
       "enum": [
+        "activityRetention",
+        "setActivityRetention",
+        "activityHistory",
+        "diagnostics",
+        "startup",
+        "openStartupSettings",
         "applications",
         "resources",
         "processes",
+        "processFiles",
+        "requestGracefulQuit",
+        "requestRestart",
+        "reviewForceQuit",
         "applicationSize",
         "uninstallReview",
+        "revealApplication",
         "nativeUninstall",
         "openStorageSettings",
         "openSnapshotTools",
         "openBackupSettings"
       ]
+    },
+    "RetentionChange": {
+      "type": "object",
+      "properties": {
+        "expected": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "limit": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": ["expected", "limit"]
     }
   }
 }
